@@ -102,7 +102,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     }
 
     /**
-     * Load the DBMS-specific Netgen Layouts DDL and create the nglayouts_* tables.
+     * Load the DBMS-specific Exponential Layouts DDL and create the nglayouts_* tables.
      *
      * The package is looked up under both names it can be installed as:
      * se7enxweb/layouts-core (the fork, which replaces netgen/layouts-core)
@@ -139,7 +139,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         if ($schemaFile === null) {
             $this->output->writeln(
                 \sprintf(
-                    '<comment>Netgen Layouts schema not imported: no layouts-core package found. Looked for %s</comment>',
+                    '<comment>Exponential Layouts schema not imported: no layouts-core package found. Looked for %s</comment>',
                     \implode(' and ', $candidateFiles)
                 )
             );
@@ -149,7 +149,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
 
         $this->output->writeln(
             \sprintf(
-                '<info>Importing Netgen Layouts schema from <comment>%s</comment></info>',
+                '<info>Importing Exponential Layouts schema from <comment>%s</comment></info>',
                 $schemaFile
             )
         );

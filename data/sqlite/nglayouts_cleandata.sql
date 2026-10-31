@@ -1,4 +1,4 @@
--- Netgen Layouts seed data for SQLite.
+-- Exponential Layouts seed data for SQLite.
 -- The SQLite schema fixture (tests/_fixtures/schema/schema.sqlite.sql) ships DDL only.
 -- This file provides the required seed rows and the nglayouts_migration_versions table
 -- that are present in the MySQL/PostgreSQL schema files but absent from the SQLite fixture.
