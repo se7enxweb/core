@@ -47,3 +47,10 @@ jobs:
                       d=$(grep -rlE --include='*.php' --exclude-dir=Tests --exclude-dir=tests '#\[\\?Deprecated\b' src/$set | wc -l)
                       echo "SUMMARY $set files-with-#[Deprecated]: $d (attribute is ignored before 8.4, not a parse error)"
                   done
+            - name: PHP 8.4 runtime features (native lazy objects) in non-test code
+              run: |
+                  for set in ibexa symfony; do
+                      echo "SUMMARY $set lazy-object-files: $(grep -rlE --include='*.php' --exclude-dir=Tests --exclude-dir=tests 'newLazyGhost|newLazyProxy|resetAsLazy|initializeLazyObject|markLazyObjectAsInitialized|isUninitializedLazyObject|getLazyInitializer' src/$set | sed -E 's#src/symfony/symfony/src/Symfony/(Component|Bridge|Bundle)/([^/]+)/.*#\2#; s#src/ibexa/([^/]+)/.*#\1#' | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+                  done
+                  echo "---- non-test files failing on 8.3"
+                  grep -vE '/(Tests?|tests|Fixtures)/' fail-symfony.txt fail-ibexa.txt | sed 's#src/symfony/symfony/src/Symfony/##; s/ in src.*//' || true
