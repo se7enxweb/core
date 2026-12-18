@@ -54,7 +54,7 @@ jobs:
               run: composer config -g github-oauth.github.com "${{ github.token }}"
             - uses: actions/setup-node@v4
               with:
-                  node-version: '22'
+                  node-version: '24'
             - run: corepack enable && yarn --version
             - name: Composer update (recipes and their scripts, assets, encore)
               working-directory: project
@@ -110,7 +110,7 @@ jobs:
                   tools: composer:v2
             - uses: actions/setup-node@v4
               with:
-                  node-version: '22'
+                  node-version: '24'
             - run: corepack enable && yarn --version && php -v | head -1
             - name: Start the database
               run: |
