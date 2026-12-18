@@ -12,7 +12,7 @@ on:
         inputs:
             branch:
                 description: 'Branch of the package forks to build from'
-                default: 'v6sync/exponential-6x'
+                default: '6.x'
 
 permissions:
     contents: read
@@ -20,7 +20,7 @@ permissions:
 env:
     COMPOSER_NO_INTERACTION: 1
     COMPOSER_MEMORY_LIMIT: -1
-    PKG_BRANCH: ${{ github.event.inputs.branch || 'v6sync/exponential-6x' }}
+    PKG_BRANCH: ${{ github.event.inputs.branch || '6.x' }}
 
 jobs:
     resolve:
