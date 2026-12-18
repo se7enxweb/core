@@ -24,7 +24,7 @@ return (new Config())
     ->withProfile((new Profile('core'))
         ->withSuite((new Suite('console'))
             ->withContexts(ConsoleContext::class)
-            ->withPaths('vendor/se7enxweb/exponential-platform-dxp-core/src/bundle/Core/Features/Console'))
+            ->withPaths('vendor/ibexa/core/src/bundle/Core/Features/Console'))
         ->withSuite((new Suite('web'))
             ->withContexts(
                 ContentPreviewContext::class,
@@ -32,8 +32,8 @@ return (new Config())
                 ExceptionContext::class
             )
             ->withPaths(
-                'vendor/se7enxweb/exponential-platform-dxp-core/src/bundle/Core/Features/Content',
-                'vendor/se7enxweb/exponential-platform-dxp-core/src/bundle/Core/Features/Exception'
+                'vendor/ibexa/core/src/bundle/Core/Features/Content',
+                'vendor/ibexa/core/src/bundle/Core/Features/Exception'
             ))
         ->withSuite((new Suite('query_controller'))
             ->withContexts(
@@ -43,7 +43,7 @@ return (new Config())
                 ConfigurationContext::class,
                 QueryControllerContext::class
             )
-            ->withPaths('vendor/se7enxweb/exponential-platform-dxp-core/src/bundle/Core/Features/QueryController/query_controller.feature'))
+            ->withPaths('vendor/ibexa/core/src/bundle/Core/Features/QueryController/query_controller.feature'))
         ->withSuite((new Suite('setup'))
             ->withContexts(
                 ApiContentContext::class,
@@ -51,4 +51,4 @@ return (new Config())
                 ConfigurationContext::class,
                 FileContext::class
             )
-            ->withPaths('vendor/se7enxweb/exponential-platform-dxp-core/src/bundle/Core/Features/QueryController/setup.feature')));
+            ->withPaths('vendor/ibexa/core/src/bundle/Core/Features/QueryController/setup.feature')));

@@ -1213,7 +1213,7 @@ parameters:
 			path: src/bundle/Core/DependencyInjection/IbexaCoreExtension.php
 
 		-
-			message: '#^Binary operation "\." between array\|bool\|float\|int\|string\|null and ''/vendor/se7enxweb/i18n…'' results in an error\.$#'
+			message: '#^Binary operation "\." between array\|bool\|float\|int\|string\|null and ''/vendor/ibexa/i18n…'' results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
 			path: src/bundle/Core/DependencyInjection/IbexaCoreExtension.php
