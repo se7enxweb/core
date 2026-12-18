@@ -200,7 +200,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             return;
         }
 
-        $schemaFile = \realpath($schemaFile);
+        $schemaFile = \realpath($schemaFile) ?: $schemaFile;
 
         // Rewrite every CREATE TABLE → CREATE TABLE IF NOT EXISTS so that
         // re-running the installer does not fail on existing tables.
@@ -361,16 +361,23 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             return;
         }
 
-        $schemaFile = \realpath($schemaFile);
+        $schemaFile = \realpath($schemaFile) ?: $schemaFile;
 
         $sql = \file_get_contents($schemaFile);
+        if ($sql === false) {
+            throw new \RuntimeException(\sprintf('Could not read the legacy extension schema from %s', $schemaFile));
+        }
 
         // The dump contains DROP TABLE IF EXISTS statements; they must not run
         // because the database already contains data. Strip them and use IF NOT EXISTS.
+        // A failed replacement stops the import, so a DROP TABLE is never executed.
         $sql = \preg_replace('/^DROP TABLE IF EXISTS `[^`]+`;\s*$/m', '', $sql);
+        if ($sql === null) {
+            throw new \RuntimeException(\sprintf('Could not strip the DROP TABLE statements from %s', $schemaFile));
+        }
         $sql = \str_ireplace('CREATE TABLE `', 'CREATE TABLE IF NOT EXISTS `', $sql);
 
-        $queries = \array_filter(\preg_split('/;\s*$/m', $sql));
+        $queries = \array_filter(\preg_split('/;\s*$/m', $sql) ?: []);
 
         if (!$this->output->isQuiet()) {
             $this->output->writeln(
