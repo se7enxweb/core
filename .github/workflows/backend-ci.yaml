@@ -10,13 +10,13 @@ on:
 jobs:
     cs-fix:
         name: Run code style check
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: "ubuntu-24.04"
         strategy:
             matrix:
                 php:
                     - '8.3'
         steps:
-            -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+            -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
@@ -34,7 +34,7 @@ jobs:
 
     tests:
         name: Unit tests & SQLite integration tests (${{ matrix.php }}, ${{ matrix.flysystem }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: "ubuntu-24.04"
         timeout-minutes: 15
 
         strategy:
@@ -57,7 +57,7 @@ jobs:
                         schema_builder_event: false
 
         steps:
-            -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+            -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
@@ -99,7 +99,7 @@ jobs:
                     --health-timeout 5s
                     --health-retries 5
                     --tmpfs /var/lib/postgres
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: "ubuntu-24.04"
         timeout-minutes: 60
 
         strategy:
@@ -123,7 +123,7 @@ jobs:
                         schema_builder_event: false
 
         steps:
-            -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+            -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
@@ -163,7 +163,7 @@ jobs:
                     --health-timeout=5s
                     --health-retries=5
                     --tmpfs=/var/lib/mysql
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: "ubuntu-24.04"
         timeout-minutes: 60
 
         strategy:
@@ -187,7 +187,7 @@ jobs:
                         schema_builder_event: false
 
         steps:
-            -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+            -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
@@ -209,7 +209,7 @@ jobs:
 
     solr-integration:
         name: "Solr integration tests"
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: "ubuntu-24.04"
         timeout-minutes: 30
         permissions:
             packages: read
@@ -241,7 +241,7 @@ jobs:
                     - '8.5'
                     - '8.6'
         steps:
-            -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+            -   uses: actions/checkout@v4
                 with:
                     fetch-depth: 0
 
