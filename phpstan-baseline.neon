@@ -3415,12 +3415,6 @@ parameters:
 			path: src/bundle/Core/Imagine/PlaceholderProvider/GenericProvider.php
 
 		-
-			message: '#^Parameter \#2 \$font of method Imagine\\Draw\\DrawerInterface\:\:text\(\) expects Imagine\\Image\\AbstractFont, Imagine\\Image\\FontInterface given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/bundle/Core/Imagine/PlaceholderProvider/GenericProvider.php
-
-		-
 			message: '#^Parameter \#2 \$height of class Imagine\\Image\\Box constructor expects int, int\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -3855,6 +3849,12 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Installer\\CoreInstaller\:\:importSchema\(\) has no return type specified\.$#'
 			identifier: missingType.return
+			count: 1
+			path: src/bundle/RepositoryInstaller/Installer/CoreInstaller.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_filter expects array, list\<string\>\|false given\.$#'
+			identifier: argument.type
 			count: 1
 			path: src/bundle/RepositoryInstaller/Installer/CoreInstaller.php
 
@@ -6187,7 +6187,7 @@ parameters:
 			path: src/lib/FieldType/ISBN/Type.php
 
 		-
-			message: '#^Binary operation "\*" between int\<\-3, 3\> and non\-empty\-string results in an error\.$#'
+			message: '#^Binary operation "\*" between int\<\-1, 3\> and non\-empty\-string results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
 			path: src/lib/FieldType/ISBN/Type.php
@@ -9087,7 +9087,13 @@ parameters:
 		-
 			message: '#^Access to an undefined property PhpParser\\Node\:\:\$args\.$#'
 			identifier: property.notFound
-			count: 5
+			count: 1
+			path: src/lib/MVC/Symfony/Translation/ExceptionMessageTemplateFileVisitor.php
+
+		-
+			message: '#^Access to an undefined property PhpParser\\Node\\Arg\|PhpParser\\Node\\ArgPlaceholder\|PhpParser\\Node\\VariadicPlaceholder\:\:\$value\.$#'
+			identifier: property.notFound
+			count: 1
 			path: src/lib/MVC/Symfony/Translation/ExceptionMessageTemplateFileVisitor.php
 
 		-
@@ -9121,7 +9127,7 @@ parameters:
 			path: src/lib/MVC/Symfony/Translation/FieldTypesTranslationExtractor.php
 
 		-
-			message: '#^Access to an undefined property PhpParser\\Node\\Arg\|PhpParser\\Node\\VariadicPlaceholder\:\:\$value\.$#'
+			message: '#^Access to an undefined property PhpParser\\Node\\Arg\|PhpParser\\Node\\ArgPlaceholder\|PhpParser\\Node\\VariadicPlaceholder\:\:\$value\.$#'
 			identifier: property.notFound
 			count: 1
 			path: src/lib/MVC/Symfony/Translation/TranslatableExceptionsFileVisitor.php
@@ -9139,7 +9145,7 @@ parameters:
 			path: src/lib/MVC/Symfony/Translation/TranslatableExceptionsFileVisitor.php
 
 		-
-			message: '#^Access to an undefined property PhpParser\\Node\\Arg\|PhpParser\\Node\\VariadicPlaceholder\:\:\$value\.$#'
+			message: '#^Access to an undefined property PhpParser\\Node\\Arg\|PhpParser\\Node\\ArgPlaceholder\|PhpParser\\Node\\VariadicPlaceholder\:\:\$value\.$#'
 			identifier: property.notFound
 			count: 2
 			path: src/lib/MVC/Symfony/Translation/ValidationErrorFileVisitor.php
@@ -9809,6 +9815,18 @@ parameters:
 			identifier: assign.propertyType
 			count: 1
 			path: src/lib/Persistence/Cache/AbstractInMemoryHandler.php
+
+		-
+			message: '#^Property Ibexa\\Core\\Persistence\\Cache\\Adapter\\TransactionalInMemoryCacheAdapter\:\:\$deferredItemsDeletion \(array\<string, true\>\) does not accept array\<1, true\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/Persistence/Cache/Adapter/TransactionalInMemoryCacheAdapter.php
+
+		-
+			message: '#^Property Ibexa\\Core\\Persistence\\Cache\\Adapter\\TransactionalInMemoryCacheAdapter\:\:\$deferredTagsInvalidation \(array\<string, true\>\) does not accept array\<1, true\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/Persistence/Cache/Adapter/TransactionalInMemoryCacheAdapter.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Cache\\BookmarkHandler\:\:loadByUserIdAndLocationId\(\) has parameter \$locationIds with no value type specified in iterable type array\.$#'
@@ -10879,12 +10897,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/DateAndTimeConverter.php
 
 		-
-			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldValue\\Converter\\DateAndTimeConverter\:\:getDateIntervalFromXML\(\) should return DateInterval but returns DateInterval\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/DateAndTimeConverter.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldValue\\Converter\\DateAndTimeConverter\:\:toFieldDefinition\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -11359,6 +11371,12 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationConverter.php
 
 		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationConverter.php
+
+		-
 			message: '#^Parameter \#2 \$value of method DOMElement\:\:setAttribute\(\) expects string, bool given\.$#'
 			identifier: argument.type
 			count: 1
@@ -11433,6 +11451,12 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldValue\\Converter\\RelationListConverter\:\:toStorageValue\(\) has no return type specified\.$#'
 			identifier: missingType.return
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListConverter.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListConverter.php
 
@@ -16495,6 +16519,30 @@ parameters:
 			path: src/lib/Repository/ContentTypeService.php
 
 		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentTypeCreateStruct\:\:\$defaultSortField \(int\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/lib/Repository/ContentTypeService.php
+
+		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentTypeCreateStruct\:\:\$defaultSortOrder \(int\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/lib/Repository/ContentTypeService.php
+
+		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentTypeCreateStruct\:\:\$descriptions \(array\<string, string\>\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/lib/Repository/ContentTypeService.php
+
+		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentTypeCreateStruct\:\:\$isContainer \(bool\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/lib/Repository/ContentTypeService.php
+
+		-
 			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\FieldDefinitionCreateStruct\:\:\$names \(array\<string, string\>\) does not accept array\<string, bool\|string\>\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -17803,12 +17851,6 @@ parameters:
 			path: src/lib/Repository/URLService.php
 
 		-
-			message: '#^Call to function is_numeric\(\) with int will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 2
-			path: src/lib/Repository/URLWildcardService.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Repository\\URLWildcardService\:\:__construct\(\) has parameter \$settings with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -18025,12 +18067,6 @@ parameters:
 			path: src/lib/Repository/Values/ContentType/ContentType.php
 
 		-
-			message: '#^Property Ibexa\\Core\\Repository\\Values\\ContentType\\ContentType\:\:\$mainLanguageCode \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: src/lib/Repository/Values/ContentType/ContentType.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Repository\\Values\\ContentType\\ContentTypeDraft\:\:getProperties\(\) has parameter \$dynamicProperties with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -18051,12 +18087,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Repository\\Values\\ContentType\\ContentTypeGroup\:\:getDescription\(\) should return string\|null but returns string\|false\.$#'
 			identifier: return.type
-			count: 1
-			path: src/lib/Repository/Values/ContentType/ContentTypeGroup.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Repository\\Values\\ContentType\\ContentTypeGroup\:\:\$mainLanguageCode \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
 			count: 1
 			path: src/lib/Repository/Values/ContentType/ContentTypeGroup.php
 
@@ -18163,20 +18193,8 @@ parameters:
 			path: src/lib/Repository/Values/ObjectState/ObjectState.php
 
 		-
-			message: '#^Property Ibexa\\Core\\Repository\\Values\\ObjectState\\ObjectState\:\:\$mainLanguageCode \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: src/lib/Repository/Values/ObjectState/ObjectState.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Repository\\Values\\ObjectState\\ObjectStateGroup\:\:getDescription\(\) should return string\|null but returns string\|false\.$#'
 			identifier: return.type
-			count: 1
-			path: src/lib/Repository/Values/ObjectState/ObjectStateGroup.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Repository\\Values\\ObjectState\\ObjectStateGroup\:\:\$mainLanguageCode \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
 			count: 1
 			path: src/lib/Repository/Values/ObjectState/ObjectStateGroup.php
 
@@ -22761,7 +22779,7 @@ parameters:
 		-
 			message: '#^Offset ''scheme'' might not exist on array\{scheme\?\: string, host\: string, port\: int\<0, 65535\>, user\?\: string, pass\?\: string, path\?\: string, query\?\: string, fragment\?\: string\}\.$#'
 			identifier: offsetAccess.notFound
-			count: 4
+			count: 2
 			path: tests/bundle/Core/Routing/DefaultRouterTest.php
 
 		-
@@ -23555,12 +23573,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: tests/integration/Core/Repository/Common/SlugConverter.php
-
-		-
-			message: '#^Variable \$definition might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: tests/integration/Core/Repository/Container/Compiler/SetAllServicesPublicPass.php
 
 		-
 			message: '#^Cannot call method getValue\(\) on Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Field\|null\.$#'
@@ -26989,6 +27001,12 @@ parameters:
 			path: tests/integration/Core/Repository/FieldType/CountryIntegrationTest.php
 
 		-
+			message: '#^Call to Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\SearchBaseIntegrationTestCase\:\:supportsLikeWildcard\(\) on a separate line has no effect\.$#'
+			identifier: staticMethod.resultUnused
+			count: 1
+			path: tests/integration/Core/Repository/FieldType/DateAndTimeIntegrationTest.php
+
+		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\DateAndTimeIntegrationTest\:\:assertCopiedFieldDataLoadedCorrectly\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -27077,6 +27095,12 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: tests/integration/Core/Repository/FieldType/DateAndTimeIntegrationTest.php
+
+		-
+			message: '#^Call to Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\SearchBaseIntegrationTestCase\:\:supportsLikeWildcard\(\) on a separate line has no effect\.$#'
+			identifier: staticMethod.resultUnused
+			count: 1
+			path: tests/integration/Core/Repository/FieldType/DateIntegrationTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\DateIntegrationTest\:\:assertCopiedFieldDataLoadedCorrectly\(\) has no return type specified\.$#'
@@ -27859,6 +27883,12 @@ parameters:
 			path: tests/integration/Core/Repository/FieldType/MapLocationIntegrationTest.php
 
 		-
+			message: '#^Call to Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\SearchBaseIntegrationTestCase\:\:supportsLikeWildcard\(\) on a separate line has no effect\.$#'
+			identifier: staticMethod.resultUnused
+			count: 1
+			path: tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php
+
+		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\RelationIntegrationTest\:\:assertFieldDataLoadedCorrect\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -27911,6 +27941,12 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php
+
+		-
+			message: '#^Call to Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\SearchBaseIntegrationTestCase\:\:supportsLikeWildcard\(\) on a separate line has no effect\.$#'
+			identifier: staticMethod.resultUnused
+			count: 1
+			path: tests/integration/Core/Repository/FieldType/RelationListIntegrationTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\RelationListIntegrationTest\:\:assertFieldDataLoadedCorrect\(\) has no return type specified\.$#'
@@ -30799,6 +30835,12 @@ parameters:
 			path: tests/integration/Core/Repository/FieldType/SearchMultivaluedBaseIntegrationTestCase.php
 
 		-
+			message: '#^Call to Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\SearchBaseIntegrationTestCase\:\:supportsLikeWildcard\(\) on a separate line has no effect\.$#'
+			identifier: staticMethod.resultUnused
+			count: 1
+			path: tests/integration/Core/Repository/FieldType/SelectionIntegrationTest.php
+
+		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\SelectionIntegrationTest\:\:assertCopiedFieldDataLoadedCorrectly\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -31109,6 +31151,12 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: tests/integration/Core/Repository/FieldType/TextLineIntegrationTest.php
+
+		-
+			message: '#^Call to Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\SearchBaseIntegrationTestCase\:\:supportsLikeWildcard\(\) on a separate line has no effect\.$#'
+			identifier: staticMethod.resultUnused
+			count: 1
+			path: tests/integration/Core/Repository/FieldType/TimeIntegrationTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\TimeIntegrationTest\:\:assertCopiedFieldDataLoadedCorrectly\(\) has no return type specified\.$#'
@@ -31633,7 +31681,7 @@ parameters:
 			path: tests/integration/Core/Repository/LanguageServiceAuthorizationTest.php
 
 		-
-			message: '#^Comparison operation "\<" between int\<80300, 80599\> and 50400 is always false\.$#'
+			message: '#^Comparison operation "\<" between int\<80300, 80699\> and 50400 is always false\.$#'
 			identifier: smaller.alwaysFalse
 			count: 1
 			path: tests/integration/Core/Repository/LanguageServiceMaximumSupportedLanguagesTest.php
@@ -31971,7 +32019,7 @@ parameters:
 		-
 			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertInstanceOf\(\) with ''Ibexa\\\\Contracts\\\\Core\\\\Repository\\\\Values\\\\Content\\\\Location'' and Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location will always evaluate to true\.$#'
 			identifier: staticMethod.alreadyNarrowedType
-			count: 12
+			count: 10
 			path: tests/integration/Core/Repository/LocationServiceTest.php
 
 		-
@@ -32749,7 +32797,7 @@ parameters:
 			path: tests/integration/Core/Repository/ObjectStateServiceTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ObjectStateServiceTest\:\:createObjectStateGroups\(\) should return array\<bool\> but returns list\<Ibexa\\Contracts\\Core\\Repository\\Values\\ObjectState\\ObjectStateGroup\>\.$#'
+			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ObjectStateServiceTest\:\:createObjectStateGroups\(\) should return array\<bool\> but returns array\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\ObjectState\\ObjectStateGroup\>\.$#'
 			identifier: return.type
 			count: 1
 			path: tests/integration/Core/Repository/ObjectStateServiceTest.php
@@ -47131,18 +47179,6 @@ parameters:
 			path: tests/lib/Persistence/Legacy/Content/FieldHandlerTest.php
 
 		-
-			message: '#^Variable \$copyField might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: tests/lib/Persistence/Legacy/Content/FieldHandlerTest.php
-
-		-
-			message: '#^Variable \$originalField might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: tests/lib/Persistence/Legacy/Content/FieldHandlerTest.php
-
-		-
 			message: '#^Cannot access offset ''email'' on Ibexa\\Core\\FieldType\\Author\\Author\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -52795,6 +52831,12 @@ parameters:
 			path: tests/lib/Persistence/Legacy/User/Role/LimitationConverterTest.php
 
 		-
+			message: '#^Parameter \#1 \$array of function sort contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: tests/lib/Persistence/Legacy/User/Role/LimitationConverterTest.php
+
+		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\User\\UserHandlerTest\:\:createRole\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -55593,6 +55635,12 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Contracts\\Core\\Persistence\\Content\\Handler\:\:expects\(\)\.$#'
 			identifier: method.notFound
+			count: 1
+			path: tests/lib/Repository/Service/Mock/ContentTest.php
+
+		-
+			message: '#^Call to new Ibexa\\Core\\Repository\\ContentService\(\) on a separate line has no effect\.$#'
+			identifier: new.resultUnused
 			count: 1
 			path: tests/lib/Repository/Service/Mock/ContentTest.php
 

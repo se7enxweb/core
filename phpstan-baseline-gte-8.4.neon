@@ -77,3 +77,9 @@ parameters:
 			identifier: unset.possiblyHookedProperty
 			count: 3
 			path: tests/lib/Repository/SiteAccessAware/AbstractServiceTestCase.php
+
+		-
+			message: '#^Variable \$field might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/bundle/Core/Command/ResizeOriginalImagesCommand.php

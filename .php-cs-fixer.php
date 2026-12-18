@@ -14,5 +14,11 @@ return $factory->buildConfig()
                 __DIR__ . '/src',
                 __DIR__ . '/tests',
             ])
+            // The Exponential installers carry their own copyright header, which the
+            // header_comment rule of the shared code style would replace with the upstream one.
+            ->notPath([
+                'bundle/RepositoryInstaller/Installer/ExponentialMediaInstaller.php',
+                'bundle/RepositoryInstaller/Installer/ExponentialOssInstaller.php',
+            ])
             ->files()->name('*.php')
     );
