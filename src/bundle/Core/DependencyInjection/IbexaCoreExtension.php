@@ -656,7 +656,11 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         }
 
         $fileSystem = new Filesystem();
-        $projectDir = (string)$container->getParameterBag()->get('kernel.project_dir');
+        $projectDir = $container->getParameterBag()->get('kernel.project_dir');
+        if (!is_string($projectDir)) {
+            return;
+        }
+
         foreach (self::TRANSLATIONS_DIRECTORIES as $directory) {
             $translationsPath = $projectDir . $directory;
             if ($fileSystem->exists($translationsPath)) {
