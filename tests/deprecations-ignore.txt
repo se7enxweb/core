@@ -1,0 +1,5 @@
+# Deprecations from third-party test tooling that this repository cannot change, ignored
+# by the Symfony deprecation helper (see SYMFONY_DEPRECATIONS_HELPER in phpunit.xml).
+# PHP 8.6 deprecates spl_object_hash(); PHPUnit 9's sebastian/object-enumerator calls it
+# for every compared object. It is not called from this repository's code.
+/Function spl_object_hash\(\) is deprecated since 8\.6/
