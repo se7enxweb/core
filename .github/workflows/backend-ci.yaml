@@ -43,8 +43,9 @@ jobs:
                 php:
                     - '8.3'
                     - '8.4'
+                    - '8.5'
+                    - '8.6'
                 flysystem:
-                    - 'league/flysystem:^2.5'
                     - 'league/flysystem:^3.36'
                 # true = legacy, event-driven SchemaBuilderEvent path; false = the coexisting
                 # Doctrine Migrations path, run once, on the newest PHP.
@@ -107,6 +108,8 @@ jobs:
                 php:
                     - '8.3'
                     - '8.4'
+                    - '8.5'
+                    - '8.6'
                 image:
                     - 'postgres:14'
                     - 'postgres:18'
@@ -169,6 +172,8 @@ jobs:
                 php:
                     - '8.3'
                     - '8.4'
+                    - '8.5'
+                    - '8.6'
                 image:
                     - 'mysql:8.0'
                     - 'mysql:8.4'
@@ -233,6 +238,8 @@ jobs:
                 php:
                     - '8.3'
                     - '8.4'
+                    - '8.5'
+                    - '8.6'
         steps:
             -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
                 with:
