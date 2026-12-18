@@ -56,7 +56,7 @@ jobs:
               with:
                   node-version: '22'
             - run: corepack enable && yarn --version
-            - name: Composer update (recipes and their scripts: assets, encore)
+            - name: Composer update (recipes and their scripts, assets, encore)
               working-directory: project
               run: |
                   set -o pipefail
