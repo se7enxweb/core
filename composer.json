@@ -161,6 +161,6 @@
         }
     },
     "replace": {
-        "ibexa/core": "*"
+        "ibexa/core": "^6.0"
     }
 }
