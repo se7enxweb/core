@@ -182,7 +182,9 @@ jobs:
                 options:
                     --memory=60m
             solr:
-                image: ghcr.io/ibexa/core/solr
+                # ghcr.io/ibexa/core/solr has no tags left; the Solr bundle publishes
+                # the configured image per line instead.
+                image: ghcr.io/ibexa/solr:5.0
                 ports:
                     - 8983:8983
                 options: >-
@@ -208,9 +210,9 @@ jobs:
                     coverage: none
 
             -   name: Add solr dependency
-                run: |
-                    VERSION=$(jq -r '.extra | ."branch-alias" | ."dev-main"' < composer.json)
-                    composer require --no-update "ibexa/solr:$VERSION"
+                # main is the 5.1 line, built on the 5.0 Platform; ibexa/solr has no 5.1 line,
+                # and its 5.0 line accepts this package because it replaces ibexa/core.
+                run: composer require --no-update "ibexa/solr:~5.0.x-dev"
 
             -   uses: ramsey/composer-install@v3
                 with:
