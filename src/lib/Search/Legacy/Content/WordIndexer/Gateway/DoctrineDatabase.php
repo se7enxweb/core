@@ -8,8 +8,8 @@
 namespace Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway;
 
 use Doctrine\DBAL\Connection;
-use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as SPITypeHandler;
+use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\TransformationProcessor;
 use Ibexa\Core\Search\Legacy\Content\FullTextData;
 use Ibexa\Core\Search\Legacy\Content\FullTextValue;
@@ -29,14 +29,61 @@ class DoctrineDatabase extends Gateway
      */
     public const DB_INT_MAX = 2147483647;
 
+    /** @var Connection */
+    protected $connection;
+
+    /**
+     * Persistence content type handler.
+     *
+     * Need this for being able to pick fields that are searchable.
+     *
+     * @var SPITypeHandler
+     */
+    protected $typeHandler;
+
+    /**
+     * Transformation processor.
+     *
+     * Need this for being able to transform text to searchable value
+     *
+     * @var TransformationProcessor
+     */
+    protected $transformationProcessor;
+
+    /**
+     * LegacySearchService.
+     *
+     * Need this for queries on ezsearch* tables
+     *
+     * @var SearchIndex
+     */
+    protected $searchIndex;
+
+    /** @var MaskGenerator */
+    private $languageMaskGenerator;
+
+    /**
+     * Full text search configuration options.
+     *
+     * @var array
+     */
+    protected $fullTextSearchConfiguration;
+
     public function __construct(
-        protected Connection $connection,
-        protected SPITypeHandler $typeHandler,
-        protected TransformationProcessor $transformationProcessor,
-        protected SearchIndex $searchIndex,
-        private readonly LanguageHandler $languageHandler,
-        protected array $fullTextSearchConfiguration
-    ) {}
+        Connection $connection,
+        SPITypeHandler $typeHandler,
+        TransformationProcessor $transformationProcessor,
+        SearchIndex $searchIndex,
+        MaskGenerator $languageMaskGenerator,
+        array $fullTextSearchConfiguration
+    ) {
+        $this->connection = $connection;
+        $this->typeHandler = $typeHandler;
+        $this->transformationProcessor = $transformationProcessor;
+        $this->searchIndex = $searchIndex;
+        $this->fullTextSearchConfiguration = $fullTextSearchConfiguration;
+        $this->languageMaskGenerator = $languageMaskGenerator;
+    }
 
     /**
      * Index search engine full text data corresponding to content object field values.
@@ -60,8 +107,7 @@ class DoctrineDatabase extends Gateway
             $this->remove($fullTextData->id);
             foreach ($fullTextData->values as $fullTextValue) {
                 /** @var FullTextValue $fullTextValue */
-                $value = (string)$fullTextValue->value;
-                if (is_numeric(trim($value))) {
+                if (is_numeric(trim($fullTextValue->value))) {
                     $integerValue = (int)$fullTextValue->value;
                     if ($integerValue > self::DB_INT_MAX) {
                         $integerValue = 0;
@@ -70,7 +116,7 @@ class DoctrineDatabase extends Gateway
                     $integerValue = 0;
                 }
                 $text = $this->transformationProcessor->transform(
-                    $value,
+                    $fullTextValue->value,
                     !empty($fullTextValue->transformationRules)
                         ? $fullTextValue->transformationRules
                         : $this->fullTextSearchConfiguration['commands']
@@ -226,7 +272,10 @@ class DoctrineDatabase extends Gateway
             $languageCode = $indexArray[$i]['language_code'];
             $wordId = $wordIDArray[$indexWord];
             $isMainAndAlwaysAvailable = $indexArray[$i]['is_main_and_always_available'];
-            $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+            $languageMask = $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+                [$languageCode],
+                $isMainAndAlwaysAvailable
+            );
 
             if (isset($indexArray[$i + 1])) {
                 $nextIndexWord = $indexArray[$i + 1]['Word'];
@@ -249,8 +298,7 @@ class DoctrineDatabase extends Gateway
                 $fullTextData->sectionId,
                 $identifier,
                 $integerValue,
-                $languageId,
-                $isMainAndAlwaysAvailable
+                $languageMask
             );
             $prevWordId = $wordId;
             ++$placement;

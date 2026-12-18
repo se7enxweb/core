@@ -138,8 +138,7 @@ class SearchIndex
         int $sectionId,
         string $identifier,
         int $integerValue,
-        int $languageId,
-        bool $isMainAndAlwaysAvailable
+        int $languageMask
     ): void {
         $query = $this->connection->createQueryBuilder();
         $query
@@ -189,16 +188,8 @@ class SearchIndex
                         ParameterType::INTEGER
                     ),
                     'language_mask' => $query->createPositionalParameter(
-                        $languageId | ($isMainAndAlwaysAvailable ? 1 : 0),
+                        $languageMask,
                         ParameterType::INTEGER
-                    ),
-                    'language_id' => $query->createPositionalParameter(
-                        $languageId,
-                        ParameterType::INTEGER
-                    ),
-                    'is_main_and_always_available' => $query->createPositionalParameter(
-                        $isMainAndAlwaysAvailable,
-                        ParameterType::BOOLEAN
                     ),
                 ]
             );
