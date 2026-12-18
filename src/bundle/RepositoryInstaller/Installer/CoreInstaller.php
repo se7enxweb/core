@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Doctrine\DBAL\Schema\Schema;
@@ -119,11 +120,17 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         // PHP's DOMDocument::loadXML() rejects the literal \n between the XML declaration and
         // the root element with "Start tag expected, '<' not found", so we normalise all stored
         // ezxmltext data_text values to use real newlines after import.
-        $this->db->exec(
-            'UPDATE ezcontentobject_attribute'
-            . " SET data_text = REPLACE(data_text, '\\n', CHAR(10))"
-            . " WHERE data_type_string = 'ezxmltext'"
-        );
+        // MySQL and MariaDB turn \n in a string literal into a newline when the dump is
+        // imported, so only SQLite and PostgreSQL keep the two characters. The strings are
+        // bound as parameters: CHAR(10) is not PostgreSQL, which failed on it with a syntax error.
+        if (!$this->db->getDatabasePlatform() instanceof MySqlPlatform) {
+            $this->db->executeStatement(
+                'UPDATE ezcontentobject_attribute'
+                . ' SET data_text = REPLACE(data_text, ?, ?)'
+                . " WHERE data_type_string = 'ezxmltext'",
+                ['\\n', "\n"]
+            );
+        }
 
         // Remove any SiteAccess limitations — they contain CRC32 hashes of siteaccess
         // names specific to the original eZ Publish demo install and would block
@@ -174,15 +181,22 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     }
 
     /**
-     * Import legacy eZ Publish kernel SQLite tables (CREATE TABLE IF NOT EXISTS).
+     * Import the legacy kernel's own tables (CREATE TABLE IF NOT EXISTS).
      *
-     * Only runs on SQLite. Uses IF NOT EXISTS to skip tables already created by
-     * the Ibexa SchemaBuilder. Also imports ezflow schema when available.
-     * Silently skipped when ezpublish_legacy is not present or on non-SQLite platforms.
+     * Uses IF NOT EXISTS to skip tables already created by the Ibexa SchemaBuilder. On SQLite
+     * it also imports the ezflow schema when available; on MySQL, MariaDB and PostgreSQL it
+     * imports the kernel schema of that platform (importLegacyKernelSchemaForServerPlatform).
+     * Silently skipped when ezpublish_legacy is not present.
      */
     private function importLegacyKernelSchema(): void
     {
-        if (!$this->db->getDatabasePlatform() instanceof SqlitePlatform || empty($this->projectDir)) {
+        if (empty($this->projectDir)) {
+            return;
+        }
+
+        if (!$this->db->getDatabasePlatform() instanceof SqlitePlatform) {
+            $this->importLegacyKernelSchemaForServerPlatform();
+
             return;
         }
 
@@ -218,6 +232,162 @@ class CoreInstaller extends DbBasedInstaller implements Installer
                 }
                 $this->db->exec($query);
             }
+        }
+    }
+
+    /**
+     * Import the legacy kernel schema on MySQL, MariaDB and PostgreSQL.
+     *
+     * The Platform schema has no copy of the tables only the legacy kernel uses (ezbasket,
+     * ezdiscountrule, ezsession and the rest). Without them every legacy siteaccess failed
+     * with "Table ... doesn't exist" as soon as mysqli reports errors as exceptions (PHP 8.1
+     * and later). The kernel schema of the database platform is read from
+     * ezpublish_legacy/kernel/sql/<mysql|postgresql>/kernel_schema.sql.
+     *
+     * A table the Platform schema already created keeps its definition, keys and indexes; it
+     * only gets the legacy columns it lacks. The statements that would change it (ALTER TABLE,
+     * CREATE INDEX on it) are left out, and the rest uses IF NOT EXISTS, so the import can run
+     * on a database the installer has filled before. On MySQL and MariaDB the extension tables
+     * from ezpublish_legacy/share/legacy_schema.sql follow.
+     */
+    private function importLegacyKernelSchemaForServerPlatform(): void
+    {
+        $isPostgreSql = $this->db->getDatabasePlatform() instanceof PostgreSqlPlatform;
+        $legacyDir = $this->projectDir . '/ezpublish_legacy';
+        $schemaFile = $legacyDir . '/kernel/sql/' . ($isPostgreSql ? 'postgresql' : 'mysql') . '/kernel_schema.sql';
+        if (!\is_readable($schemaFile)) {
+            return;
+        }
+
+        $queries = $this->splitLegacySqlFile($schemaFile);
+        $this->output->writeln(\sprintf(
+            '<info>Executing %d legacy kernel schema queries from <comment>%s</comment></info>',
+            \count($queries),
+            $schemaFile
+        ));
+
+        $tablesBeforeImport = \array_map('strtolower', $this->db->getSchemaManager()->listTableNames());
+        foreach ($queries as $query) {
+            if (\preg_match('/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?(\w+)/i', $query, $match)) {
+                $query = $this->replacePattern('/^CREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS\s)/i', 'CREATE TABLE IF NOT EXISTS ', $query);
+                if (\in_array(\strtolower($match[1]), $tablesBeforeImport, true)) {
+                    $this->addMissingLegacyColumnsOnServerPlatform($query, \strtolower($match[1]));
+                    continue;
+                }
+            } elseif (
+                \preg_match('/^ALTER\s+TABLE\s+(?:ONLY\s+)?[`"]?(\w+)/i', $query, $match)
+                || \preg_match('/^CREATE\s+(?:UNIQUE\s+)?INDEX\s+.*?\sON\s+(?:ONLY\s+)?[`"]?(\w+)/is', $query, $match)
+            ) {
+                if (\in_array(\strtolower($match[1]), $tablesBeforeImport, true)) {
+                    continue;
+                }
+                if ($isPostgreSql) {
+                    $query = $this->replacePattern('/^CREATE\s+(UNIQUE\s+)?INDEX\s+(?!IF\s+NOT\s+EXISTS\s)/i', 'CREATE $1INDEX IF NOT EXISTS ', $query);
+                }
+            } elseif ($isPostgreSql) {
+                $query = $this->replacePattern('/^CREATE\s+SEQUENCE\s+(?!IF\s+NOT\s+EXISTS\s)/i', 'CREATE SEQUENCE IF NOT EXISTS ', $query);
+            }
+
+            $this->db->executeStatement($query);
+        }
+
+        if ($isPostgreSql) {
+            return;
+        }
+
+        // A mysqldump of the extension tables (ezinformationcollection_attribute, ezenumvalue
+        // ...). Its DROP TABLE statements must not run against the tables just created.
+        $extensionSchemaFile = $legacyDir . '/share/legacy_schema.sql';
+        if (!\is_readable($extensionSchemaFile)) {
+            return;
+        }
+        $queries = \array_filter(
+            $this->splitLegacySqlFile($extensionSchemaFile),
+            static function (string $query): bool {
+                return !\preg_match('/^DROP\s+TABLE/i', $query);
+            }
+        );
+        $this->output->writeln(\sprintf(
+            '<info>Executing %d legacy extension schema queries from <comment>%s</comment></info>',
+            \count($queries),
+            $extensionSchemaFile
+        ));
+        foreach ($queries as $query) {
+            $this->db->executeStatement(
+                $this->replacePattern('/^CREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS\s)/i', 'CREATE TABLE IF NOT EXISTS ', $query)
+            );
+        }
+    }
+
+    /**
+     * The statements of a legacy SQL file, without the comment lines, so that a comment that
+     * ends in a semicolon does not split a statement and every statement starts with its verb.
+     *
+     * @return string[]
+     */
+    private function splitLegacySqlFile(string $file): array
+    {
+        $sql = $this->replacePattern('/^\s*--.*$/m', '', $this->readSqlFile($file));
+
+        return \array_values(\array_filter(\array_map('trim', $this->splitSqlStatements($sql))));
+    }
+
+    /**
+     * The MySQL and PostgreSQL counterpart of addMissingLegacyColumns(): a legacy table the
+     * Platform schema already created keeps it, and gets the columns only the legacy kernel's
+     * CREATE TABLE has, so that the legacy indexes on them and the legacy queries work.
+     *
+     * The legacy definition is read by creating it once under a probe name and reading the
+     * columns back through the schema manager, so no dialect-specific DDL has to be parsed.
+     * A column that is NOT NULL without a default is added as nullable, and AUTOINCREMENT is
+     * never added to an existing table.
+     *
+     * @param string $table lower-case name of the existing table
+     */
+    private function addMissingLegacyColumnsOnServerPlatform(string $query, string $table): void
+    {
+        if (!\preg_match('/^(CREATE TABLE IF NOT EXISTS\s+)([`"]?)(\w+)\2(?=\s*\()/i', $query, $match)) {
+            return;
+        }
+
+        $platform = $this->db->getDatabasePlatform();
+        $schemaManager = $this->db->getSchemaManager();
+        $probe = 'exp_legacy_column_probe';
+        if ($schemaManager->tablesExist([$probe])) {
+            $schemaManager->dropTable($probe);
+        }
+        $this->db->executeStatement(
+            \substr_replace($query, $match[1] . $match[2] . $probe . $match[2], 0, \strlen($match[0]))
+        );
+        try {
+            $legacyColumns = $schemaManager->listTableColumns($probe);
+        } finally {
+            $schemaManager->dropTable($probe);
+        }
+
+        $existing = [];
+        foreach ($schemaManager->listTableColumns($table) as $column) {
+            $existing[\strtolower($column->getName())] = true;
+        }
+        foreach ($legacyColumns as $column) {
+            if (isset($existing[\strtolower($column->getName())])) {
+                continue;
+            }
+            $definition = $column->toArray();
+            $definition['autoincrement'] = false;
+            if ($column->getNotnull() && $column->getDefault() === null) {
+                $definition['notnull'] = false;
+            }
+            $this->db->executeStatement(\sprintf(
+                'ALTER TABLE %s ADD %s',
+                $platform->quoteIdentifier($table),
+                $platform->getColumnDeclarationSQL($platform->quoteIdentifier($column->getName()), $definition)
+            ));
+            $this->output->writeln(\sprintf(
+                '<info>Added legacy column <comment>%s</comment> to <comment>%s</comment></info>',
+                $column->getName(),
+                $table
+            ));
         }
     }
 
