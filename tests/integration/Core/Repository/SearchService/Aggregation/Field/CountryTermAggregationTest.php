@@ -30,7 +30,7 @@ final class CountryTermAggregationTest extends AbstractAggregationTestCase
             new TermAggregationResult(
                 'country_term',
                 [
-                    new TermAggregationResultEntry('United States of America', 4),
+                    new TermAggregationResultEntry('Canada', 4),
                     new TermAggregationResultEntry('France', 3),
                     new TermAggregationResultEntry('Poland', 2),
                     new TermAggregationResultEntry('Belgium', 1),
@@ -49,7 +49,7 @@ final class CountryTermAggregationTest extends AbstractAggregationTestCase
             new TermAggregationResult(
                 'country_term',
                 [
-                    new TermAggregationResultEntry('US', 4),
+                    new TermAggregationResultEntry('CA', 4),
                     new TermAggregationResultEntry('FR', 3),
                     new TermAggregationResultEntry('PL', 2),
                     new TermAggregationResultEntry('BE', 1),
@@ -68,7 +68,7 @@ final class CountryTermAggregationTest extends AbstractAggregationTestCase
             new TermAggregationResult(
                 'country_term',
                 [
-                    new TermAggregationResultEntry('USA', 4),
+                    new TermAggregationResultEntry('CAN', 4),
                     new TermAggregationResultEntry('FRA', 3),
                     new TermAggregationResultEntry('POL', 2),
                     new TermAggregationResultEntry('BEL', 1),

@@ -43,6 +43,6 @@ class InvalidArgumentType extends InvalidArgumentException
         }
 
         $this->addParameters($parameters);
-        $this->message = /** @Ignore */$this->getBaseTranslation();
+        $this->message = /** @Ignore */ $this->getBaseTranslation();
     }
 }

@@ -67,7 +67,7 @@ final class URIElementNormalizer implements NormalizerInterface, DenormalizerInt
 
     public function getSupportedTypes(?string $format): array
     {
-        return  [
+        return [
             URIElement::class => true,
         ];
     }

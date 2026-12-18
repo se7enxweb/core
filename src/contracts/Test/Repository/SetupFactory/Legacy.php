@@ -377,7 +377,7 @@ class Legacy extends SetupFactory
     {
         $dbType = preg_replace('(^([a-z]+).*)', '\\1', $dsn);
         if (null === $dbType) {
-            throw  new \LogicException("Failed to extract db type from the dsn: '$dsn'");
+            throw new \LogicException("Failed to extract db type from the dsn: '$dsn'");
         }
 
         return $dbType;

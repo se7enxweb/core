@@ -8,6 +8,7 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
@@ -145,7 +146,7 @@ final class InstallPlatformCommand extends Command
     {
         // SQLite: the .db file is created automatically on first connect; listDatabases()
         // is not supported by SQLite so doctrine:database:create would fail.
-        if ($this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\SqlitePlatform) {
+        if ($this->connection->getDatabasePlatform() instanceof SqlitePlatform) {
             $output->writeln('SQLite detected — skipping doctrine:database:create (file will be created automatically).');
 
             return;

@@ -9,6 +9,8 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Filesystem;
@@ -65,7 +67,7 @@ class DbBasedInstaller
      */
     protected function resetPostgreSqlSequences(): void
     {
-        if (!$this->db->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+        if (!$this->db->getDatabasePlatform() instanceof PostgreSQLPlatform) {
             return;
         }
 
@@ -124,9 +126,9 @@ class DbBasedInstaller
     final protected function getKernelSQLFileForDBMS($relativeFilePath)
     {
         $platform = $this->db->getDatabasePlatform();
-        if ($platform instanceof \Doctrine\DBAL\Platforms\SqlitePlatform) {
+        if ($platform instanceof SqlitePlatform) {
             $databasePlatform = 'sqlite';
-        } elseif ($platform instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+        } elseif ($platform instanceof PostgreSQLPlatform) {
             $databasePlatform = 'postgresql';
         } else {
             $databasePlatform = 'mysql';

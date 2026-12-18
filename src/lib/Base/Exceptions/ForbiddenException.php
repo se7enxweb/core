@@ -30,7 +30,7 @@ class ForbiddenException extends APIForbiddenException implements Translatable
         string $messageTemplate,
         array $parameters = []
     ) {
-        $this->setMessageTemplate(/** @Ignore */$messageTemplate);
+        $this->setMessageTemplate(/** @Ignore */ $messageTemplate);
         $this->setParameters($parameters);
 
         parent::__construct($this->getBaseTranslation());

@@ -24,8 +24,8 @@ use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaOnlyDependencyFactory;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
-use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Ibexa\Contracts\DoctrineSchema\Event\SchemaBuilderEvent;
+use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use RuntimeException;
 use Symfony\Component\Console\Helper\ProgressBar;
 
@@ -365,10 +365,12 @@ class CoreInstaller extends DbBasedInstaller implements Installer
      *
      * @param string[] $tablesBeforeImport lower-case names of the tables that existed before the import
      *
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      */
-    private function addMissingLegacyColumns(string $query, array $tablesBeforeImport): void
-    {
+    private function addMissingLegacyColumns(
+        string $query,
+        array $tablesBeforeImport
+    ): void {
         if (!\preg_match('/^(\s*CREATE TABLE IF NOT EXISTS\s+)([`"]?)(\w+)\2(?=\s*\()/i', $query, $match)) {
             return;
         }
@@ -468,7 +470,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
 
         $sql = \file_get_contents($schemaFile);
         if ($sql === false) {
-            throw new \RuntimeException(\sprintf('Could not read the legacy extension schema from %s', $schemaFile));
+            throw new RuntimeException(\sprintf('Could not read the legacy extension schema from %s', $schemaFile));
         }
 
         // The dump contains DROP TABLE IF EXISTS statements; they must not run
@@ -476,7 +478,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         // A failed replacement stops the import, so a DROP TABLE is never executed.
         $sql = \preg_replace('/^DROP TABLE IF EXISTS `[^`]+`;\s*$/m', '', $sql);
         if ($sql === null) {
-            throw new \RuntimeException(\sprintf('Could not strip the DROP TABLE statements from %s', $schemaFile));
+            throw new RuntimeException(\sprintf('Could not strip the DROP TABLE statements from %s', $schemaFile));
         }
         $sql = \str_ireplace('CREATE TABLE `', 'CREATE TABLE IF NOT EXISTS `', $sql);
 

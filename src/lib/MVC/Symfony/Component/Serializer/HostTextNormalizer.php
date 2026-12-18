@@ -62,7 +62,7 @@ final class HostTextNormalizer implements NormalizerInterface, DenormalizerInter
 
     public function getSupportedTypes(?string $format): array
     {
-        return  [
+        return [
             HostText::class => true,
         ];
     }
