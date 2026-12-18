@@ -103,7 +103,7 @@ final class BackwardCompatibleCommandListenerTest extends TestCase
         $outputString = trim(preg_replace(self::MORE_THAN_2_WHITESPACES_AND_NEW_LINES, ' ', $output->fetch()));
 
         $this->assertEquals(
-            '[WARNING] Command alias "ezplatform:command" is deprecated since 3.3 and will be removed in in 4.0. Use "ibexa:command" instead.',
+            '[WARNING] Command alias "ezplatform:command" is deprecated in Exponential Platform 4.6 and will be removed in a future major release. Use "ibexa:command" instead.',
             $outputString
         );
     }

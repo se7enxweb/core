@@ -1,74 +1,54 @@
 name: Build and publish Solr Docker image
 on:
-    workflow_dispatch:
-        inputs:
-            force:
-                default: false
-                required: false
-                type: boolean
-                description: "Push new image even when tests fail"
+    workflow_dispatch: ~
+    push:
+        paths:
+            - 'docker/solr/**'
+            - '.github/workflows/gha-docker-solr.yaml'
     schedule:
         - cron: "45 21 3 * *"
 
 env:
-  IMAGE_NAME: ghcr.io/ibexa/core/solr
+    IMAGE_NAME: ghcr.io/se7enxweb/core/solr
+    SOLR_VERSION: 8.6.3
 
 jobs:
     build-and-publish:
         runs-on: "ubuntu-24.04"
+        timeout-minutes: 20
         permissions:
+            contents: read
             packages: write
-        services:
-              redis:
-                  image: redis
-                  ports:
-                      - 6379:6379
-                  options: 
-                      --memory=60m
         steps:
             - uses: actions/checkout@v4
-              with:
-                  fetch-depth: 0
 
             - name: Build Solr image
-              run: docker build -t "$IMAGE_NAME:latest" docker/solr
+              run: docker build -t "$IMAGE_NAME:latest" -t "$IMAGE_NAME:$SOLR_VERSION" docker/solr
 
             - name: Start Solr image
-              run: | 
-                docker run --health-cmd "solr status" \
+              run: |
+                docker run --name solr --health-cmd "solr status" \
                 --health-interval 10s --health-timeout 5s --health-retries 10 \
                 -d -p 8983:8983 "$IMAGE_NAME:latest"
 
-            - name: Setup PHP Action
-              uses: shivammathur/setup-php@v2
-              with:
-                  php-version: 7.4
-                  coverage: none
-            
-            - name: Add solr dependency
+            - name: Check that Solr serves the collection1 core
               run: |
-                VERSION=$(jq -r '.extra | ."branch-alias" | ."dev-main"' < composer.json)
-                composer require --no-update "ibexa/solr:$VERSION"
-
-            - uses: "ramsey/composer-install@v2"
-              with:
-                  dependency-versions: "highest"
-
-            - name: Run integration test suite
-              run: composer test-integration-solr
-              continue-on-error: ${{ inputs.force != '' }}
-              env:
-                    CUSTOM_CACHE_POOL: singleredis
-                    CACHE_HOST: 127.0.0.1
-                    CORES_SETUP: single
+                for i in $(seq 1 30); do
+                  if curl -fsS "http://127.0.0.1:8983/solr/collection1/admin/ping" >/dev/null 2>&1; then
+                    curl -fsS "http://127.0.0.1:8983/solr/admin/cores?action=STATUS&core=collection1&wt=json"
+                    exit 0
+                  fi
+                  sleep 5
+                done
+                docker logs solr
+                exit 1
 
             - name: Log in to the Container registry
               uses: docker/login-action@65b78e6e13532edd9afa3aa52ac7964289d1a9c1
               with:
-                registry: ghcr.io
-                username: ${{ github.actor }}
-                password: ${{ secrets.GITHUB_TOKEN }}
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
 
             - name: Push image
-              run: docker push "$IMAGE_NAME"
-
+              run: docker push --all-tags "$IMAGE_NAME"

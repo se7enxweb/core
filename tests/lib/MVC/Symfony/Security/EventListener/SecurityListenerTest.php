@@ -92,7 +92,11 @@ class SecurityListenerTest extends TestCase
 
     public function testOnInteractiveLoginAlreadyEzUser()
     {
+        $apiUser = $this->createMock(APIUser::class);
         $user = $this->createMock(UserInterface::class);
+        $user
+            ->method('getAPIUser')
+            ->willReturn($apiUser);
         $token = $this->createMock(TokenInterface::class);
         $token
             ->expects($this->once())
@@ -103,6 +107,10 @@ class SecurityListenerTest extends TestCase
         $this->eventDispatcher
             ->expects($this->never())
             ->method('dispatch');
+        $this->permissionResolver
+            ->expects($this->once())
+            ->method('setCurrentUserReference')
+            ->with($apiUser);
 
         $this->listener->onInteractiveLogin($event);
     }

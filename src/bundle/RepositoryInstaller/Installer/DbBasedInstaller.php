@@ -89,7 +89,7 @@ class DbBasedInstaller
         $platform = $this->db->getDatabasePlatform();
         if ($platform instanceof \Doctrine\DBAL\Platforms\SqlitePlatform) {
             $databasePlatform = 'sqlite';
-        } elseif ($platform instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+        } elseif ($platform instanceof \Doctrine\DBAL\Platforms\PostgreSqlPlatform) {
             $databasePlatform = 'postgresql';
         } else {
             $databasePlatform = 'mysql';
