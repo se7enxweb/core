@@ -204,10 +204,11 @@ class CoreInstaller extends DbBasedInstaller implements Installer
 
         // Rewrite every CREATE TABLE → CREATE TABLE IF NOT EXISTS so that
         // re-running the installer does not fail on existing tables.
-        $sql = \str_ireplace(
-            'CREATE TABLE ',
+        // A statement that already says IF NOT EXISTS keeps it once.
+        $sql = (string)\preg_replace(
+            '/\bCREATE TABLE (?!IF NOT EXISTS )/i',
             'CREATE TABLE IF NOT EXISTS ',
-            \file_get_contents($schemaFile)
+            (string)\file_get_contents($schemaFile)
         );
 
         // PostgreSQL index names share one namespace per schema, so a legacy index named like
