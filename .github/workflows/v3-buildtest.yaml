@@ -52,12 +52,17 @@ jobs:
                   sleep 1; curl -sf http://127.0.0.1:8099/index.json >/dev/null && echo endpoint up
             - name: Composer authentication
               run: composer config -g github-oauth.github.com "${{ github.token }}"
-            - name: Composer update (recipes applied, scripts later)
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '22'
+            - run: corepack enable && yarn --version
+            - name: Composer update (recipes and their scripts: assets, encore)
               working-directory: project
               run: |
+                  set -o pipefail
                   mkdir -p src config public
-                  printf 'APP_ENV=prod\nAPP_DEBUG=0\n' > .env.local
-                  composer update --no-progress --prefer-dist --no-scripts 2>&1 | tail -n 60
+                  printf 'APP_ENV=prod\nAPP_DEBUG=0\nDATABASE_URL="sqlite:///%%kernel.project_dir%%/var/build.db"\n' > .env.local
+                  composer update --no-progress --prefer-dist 2>&1 | tail -n 80
                   composer show | grep -E '^(se7enxweb|ibexa|symfony/framework-bundle|symfony/http-kernel|doctrine/dbal|twig/twig)\b' || true
                   ls config/packages | head -60
                   rm .env.local
@@ -124,11 +129,11 @@ jobs:
                       echo "APP_ENV=prod"; echo "APP_DEBUG=0"; echo "APP_SECRET=$(openssl rand -hex 32)"
                       echo "DATABASE_URL=\"${url}\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"
                   } > .env.local
-            - name: Autoloader and the recipes' scripts (assets, encore)
+            - name: Autoloader and assets
               working-directory: project
               run: |
                   composer dump-autoload --optimize
-                  composer run-script auto-scripts
+                  php bin/console assets:install public
             - name: Install the database
               working-directory: project
               run: php bin/console ibexa:install --no-interaction
