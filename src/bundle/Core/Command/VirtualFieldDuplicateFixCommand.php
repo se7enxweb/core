@@ -40,6 +40,9 @@ final class VirtualFieldDuplicateFixCommand extends Command implements BackwardC
         $this->connection = $connection;
     }
 
+    /**
+     * @return string[]
+     */
     public function getAliases(): array
     {
         return ['ibexa:content:remove-duplicate-fields'];

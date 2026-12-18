@@ -68,6 +68,9 @@ EOT;
         $this->ioService = $ioService;
     }
 
+    /**
+     * @return string[]
+     */
     public function getAliases(): array
     {
         return ['ibexa:images:normalize-paths'];

@@ -314,7 +314,12 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
             return;
         }
 
-        $queries = array_filter(preg_split('(;\\s*$)m', file_get_contents($schemaFile)));
+        $sql = file_get_contents($schemaFile);
+        $queries = $sql === false ? false : preg_split('(;\\s*$)m', $sql);
+        if ($queries === false) {
+            throw new \RuntimeException(sprintf('Could not read the statements of %s', $schemaFile));
+        }
+        $queries = array_filter($queries);
         $output->writeln(sprintf(
             '<info>Executing %d Netgen Layouts queries from <comment>%s</comment></info>',
             count($queries),

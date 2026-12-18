@@ -49,6 +49,9 @@ final class SetSystemContentTypeGroupCommand extends Command implements Backward
         $this->userService = $userService;
     }
 
+    /**
+     * @return string[]
+     */
     public function getAliases(): array
     {
         return ['ibexa:content-type-group:set-system'];

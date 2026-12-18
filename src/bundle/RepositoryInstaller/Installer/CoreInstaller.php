@@ -10,7 +10,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
-use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
@@ -191,10 +191,10 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $schemaFile = $legacyDir . '/kernel/sql/sqlite/schema.sql';
         if (\is_readable($schemaFile)) {
             $this->output->writeln('<info>Importing legacy kernel schema...</info>');
-            $sql = \file_get_contents($schemaFile);
+            $sql = $this->readSqlFile($schemaFile);
             // Avoid "table already exists" for tables created by Ibexa SchemaBuilder
-            $sql = \preg_replace('/\bCREATE TABLE\b/', 'CREATE TABLE IF NOT EXISTS', $sql);
-            $queries = \array_filter(\preg_split('(;\s*$)m', $sql));
+            $sql = $this->replacePattern('/\bCREATE TABLE\b/', 'CREATE TABLE IF NOT EXISTS', $sql);
+            $queries = $this->splitSqlStatements($sql);
             foreach ($queries as $query) {
                 // sqlite_sequence is an internal SQLite table; skip any reference to it
                 if (\stripos($query, 'sqlite_sequence') !== false) {
@@ -209,9 +209,9 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $ezflowSchema = $legacyDir . '/extension/ezflow/sql/sqlite/sqlite.sql';
         if (\is_readable($ezflowSchema)) {
             $this->output->writeln('<info>Importing ezflow schema...</info>');
-            $sql = \file_get_contents($ezflowSchema);
-            $sql = \preg_replace('/\bCREATE TABLE\b/', 'CREATE TABLE IF NOT EXISTS', $sql);
-            $queries = \array_filter(\preg_split('(;\s*$)m', $sql));
+            $sql = $this->readSqlFile($ezflowSchema);
+            $sql = $this->replacePattern('/\bCREATE TABLE\b/', 'CREATE TABLE IF NOT EXISTS', $sql);
+            $queries = $this->splitSqlStatements($sql);
             foreach ($queries as $query) {
                 if (\stripos($query, 'sqlite_sequence') !== false) {
                     continue;
@@ -246,9 +246,9 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             if (\in_array(\strtolower($name), $existing, true)) {
                 continue;
             }
-            $definition = \trim(\preg_replace('/\b(PRIMARY KEY|AUTOINCREMENT)\b/i', '', \rtrim($definition, ',')));
+            $definition = \trim($this->replacePattern('/\b(PRIMARY KEY|AUTOINCREMENT)\b/i', '', \rtrim($definition, ',')));
             if (\stripos($definition, 'NOT NULL') !== false && \stripos($definition, 'DEFAULT') === false) {
-                $definition = \trim(\preg_replace('/\bNOT NULL\b/i', '', $definition));
+                $definition = \trim($this->replacePattern('/\bNOT NULL\b/i', '', $definition));
             }
             $this->db->exec('ALTER TABLE "' . $table[1] . '" ADD COLUMN `' . $name . '` ' . $definition);
         }
@@ -274,7 +274,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         }
 
         $this->output->writeln('<info>Importing legacy kernel seed data...</info>');
-        $sql = \file_get_contents($cleanDataFile);
+        $sql = $this->readSqlFile($cleanDataFile);
         // The legacy cleandata uses MySQL backslash-escape conventions inside single-quoted
         // string literals: \" means literal double-quote, \' means literal single-quote.
         // MySQL strips the backslash at import time; SQLite stores it verbatim, corrupting
@@ -283,8 +283,8 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $sql = \str_replace('\\"', '"', $sql);    // \" → "
         $sql = \str_replace("\\'", "''", $sql);   // \' → '' (SQLite single-quote escape)
         // Skip rows that conflict with seed data already inserted by our cleandata.sql
-        $sql = \preg_replace('/\bINSERT INTO\b/', 'INSERT OR IGNORE INTO', $sql);
-        $queries = \array_filter(\preg_split('(;\s*$)m', $sql));
+        $sql = $this->replacePattern('/\bINSERT INTO\b/', 'INSERT OR IGNORE INTO', $sql);
+        $queries = $this->splitSqlStatements($sql);
 
         // The legacy seed data has its own copies of the content items our cleandata.sql seeded
         // (content 1 version 6, Media's fields in eng-US, a language this installation does not
@@ -389,7 +389,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
 
         if ($platform instanceof SqlitePlatform) {
             $schemaFile = $vendorDir . '/netgen/layouts-core/tests/_fixtures/schema/schema.sqlite.sql';
-        } elseif ($platform instanceof PostgreSQLPlatform) {
+        } elseif ($platform instanceof PostgreSqlPlatform) {
             $schemaFile = $vendorDir . '/netgen/layouts-core/resources/data/schema.pgsql.sql';
         } else {
             $schemaFile = $vendorDir . '/netgen/layouts-core/resources/data/schema.mysql.sql';
@@ -407,6 +407,39 @@ class CoreInstaller extends DbBasedInstaller implements Installer
                 $this->runQueriesFromFile(\realpath($seedFile));
             }
         }
+    }
+
+    private function readSqlFile(string $file): string
+    {
+        $sql = \file_get_contents($file);
+        if ($sql === false) {
+            throw new \RuntimeException(\sprintf('Could not read %s', $file));
+        }
+
+        return $sql;
+    }
+
+    private function replacePattern(string $pattern, string $replacement, string $subject): string
+    {
+        $result = \preg_replace($pattern, $replacement, $subject);
+        if ($result === null) {
+            throw new \RuntimeException(\sprintf('Could not apply %s: PCRE error %d', $pattern, \preg_last_error()));
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function splitSqlStatements(string $sql): array
+    {
+        $queries = \preg_split('(;\s*$)m', $sql);
+        if ($queries === false) {
+            throw new \RuntimeException(\sprintf('Could not split the SQL into statements: PCRE error %d', \preg_last_error()));
+        }
+
+        return \array_filter($queries);
     }
 }
 

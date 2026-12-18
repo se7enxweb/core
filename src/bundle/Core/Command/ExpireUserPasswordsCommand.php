@@ -67,6 +67,9 @@ EOT;
         parent::__construct();
     }
 
+    /**
+     * @return string[]
+     */
     public function getAliases(): array
     {
         return ['ibexa:user:expire-password'];

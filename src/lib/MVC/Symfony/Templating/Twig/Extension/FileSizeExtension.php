@@ -115,7 +115,7 @@ class FileSizeExtension extends AbstractExtension
         );
         $formatter->setAttribute(NumberFormatter::MAX_FRACTION_DIGITS, $precision);
 
-        return $formatter->format($number);
+        return (string) $formatter->format($number);
     }
 }
 
