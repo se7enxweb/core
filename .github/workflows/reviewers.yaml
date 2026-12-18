@@ -6,7 +6,7 @@ on:
 
 jobs:
   call-expand-team-reviewers:
-    if: ${{ github.event.requested_team }}
+    if: github.repository_owner == 'ibexa' && (github.event.requested_team)
     uses: ibexa/gh-workflows/.github/workflows/expand-team-reviewers.yml@main
     with:
       requested_team: ${{ github.event.requested_team.slug }}
