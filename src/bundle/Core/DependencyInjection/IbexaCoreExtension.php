@@ -52,7 +52,8 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         ],
     ];
 
-    private const TRANSLATIONS_DIRECTORY = '/vendor/se7enxweb/i18n/translations';
+    /** The i18n package is installed as se7enxweb/i18n in a project, as ibexa/i18n in a package's own CI. */
+    private const TRANSLATIONS_DIRECTORIES = ['/vendor/se7enxweb/i18n/translations', '/vendor/ibexa/i18n/translations'];
 
     private const DEBUG_PARAM = 'kernel.debug';
 
@@ -655,10 +656,14 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         }
 
         $fileSystem = new Filesystem();
-        $translationsPath = $container->getParameterBag()->get('kernel.project_dir') . self::TRANSLATIONS_DIRECTORY;
+        $projectDir = (string)$container->getParameterBag()->get('kernel.project_dir');
+        foreach (self::TRANSLATIONS_DIRECTORIES as $directory) {
+            $translationsPath = $projectDir . $directory;
+            if ($fileSystem->exists($translationsPath)) {
+                $container->prependExtensionConfig('framework', ['translator' => ['paths' => [$translationsPath]]]);
 
-        if ($fileSystem->exists($translationsPath)) {
-            $container->prependExtensionConfig('framework', ['translator' => ['paths' => [$translationsPath]]]);
+                return;
+            }
         }
     }
 
