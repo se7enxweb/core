@@ -15,4 +15,7 @@ return $factory->buildConfig()
                 __DIR__ . '/tests',
             ])
             ->files()->name('*.php')
+            // Written for Exponential, not by Ibexa: the header_comment rule would rewrite its
+            // copyright line to Ibexa AS, so the fixer leaves this one file alone.
+            ->notPath('bundle/RepositoryInstaller/Installer/ExponentialOssInstaller.php')
     );

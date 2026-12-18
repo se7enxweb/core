@@ -112,6 +112,7 @@ class SecurityListener implements EventSubscriberInterface
             if ($originalUser instanceof IbexaUser) {
                 $this->permissionResolver->setCurrentUserReference($originalUser->getAPIUser());
             }
+
             return;
         }
 
