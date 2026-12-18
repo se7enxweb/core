@@ -249,7 +249,10 @@ jobs:
                 options: 
                     --memory=60m
             solr:
-                image: ghcr.io/ibexa/core/solr
+                image: ghcr.io/se7enxweb/core/solr:latest
+                credentials:
+                    username: ${{ github.actor }}
+                    password: ${{ secrets.GITHUB_TOKEN }}
                 ports:
                     - 8983:8983
                 options: >-
