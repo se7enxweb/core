@@ -13,6 +13,10 @@ on:
             - 'ci-baseline/**'
     workflow_dispatch: ~
 
+env:
+    # The checkout is a feature branch; the 6.0 dependencies require ibexa/core 6.0.x-dev.
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+
 concurrency:
     group: exponential-ci-${{ github.ref }}
     cancel-in-progress: true
