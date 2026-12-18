@@ -2917,12 +2917,6 @@ parameters:
 			path: src/bundle/Core/Features/Context/YamlConfigurationContext.php
 
 		-
-			message: '#^Offset ''message'' might not exist on array\{type\: int, message\: string, file\: string, line\: int\}\|null\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: src/bundle/Core/Features/Context/YamlConfigurationContext.php
-
-		-
 			message: '#^Parameter \#1 \$input of static method Symfony\\Component\\Yaml\\Yaml\:\:parse\(\) expects string, string\|false given\.$#'
 			identifier: argument.type
 			count: 1
@@ -15667,12 +15661,6 @@ parameters:
 			path: src/lib/Persistence/TransformationProcessor/PcreCompiler.php
 
 		-
-			message: '#^Parameter \#1 \$codepoint of function chr expects int, float\|int given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/lib/Persistence/TransformationProcessor/PcreCompiler.php
-
-		-
 			message: '#^Parameter \#1 \$hex_string of function hexdec expects string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -16887,12 +16875,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Repository\\ProxyFactory\\ProxyGenerator\:\:warmUp\(\) has parameter \$classes with no value type specified in iterable type iterable\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/Repository/ProxyFactory/ProxyGenerator.php
-
-		-
-			message: '#^Offset ''message'' might not exist on array\{type\: int, message\: string, file\: string, line\: int\}\|null\.$#'
-			identifier: offsetAccess.notFound
 			count: 1
 			path: src/lib/Repository/ProxyFactory/ProxyGenerator.php
 

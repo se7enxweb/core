@@ -242,7 +242,7 @@ class ContentMapper
     public function getUpdatedLanguageCodes(ContentUpdateStruct $contentUpdateStruct): array
     {
         $languageCodes = [
-            $contentUpdateStruct->initialLanguageCode => true,
+            $contentUpdateStruct->initialLanguageCode ?? '' => true,
         ];
 
         foreach ($contentUpdateStruct->fields as $field) {

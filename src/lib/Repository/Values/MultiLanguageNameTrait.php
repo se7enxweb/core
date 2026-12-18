@@ -41,6 +41,8 @@ trait MultiLanguageNameTrait
             return $this->names[$this->mainLanguageCode];
         }
 
-        return $this->names[array_key_first($this->names)] ?? null;
+        $firstLanguageCode = array_key_first($this->names);
+
+        return $firstLanguageCode !== null ? $this->names[$firstLanguageCode] : null;
     }
 }
