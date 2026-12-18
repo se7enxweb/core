@@ -7693,6 +7693,7 @@ INSERT INTO "ibexa_policy_limitation_value" ("id", "limitation_id", "value") VAL
 INSERT INTO "ibexa_policy_limitation_value" ("id", "limitation_id", "value") VALUES (5081,1218,'1816985314');
 INSERT INTO "ibexa_policy_limitation_value" ("id", "limitation_id", "value") VALUES (5082,1218,'3789625260');
 INSERT INTO "ibexa_policy_limitation_value" ("id", "limitation_id", "value") VALUES (5083,1218,'871880069');
+INSERT INTO "ibexa_policy_limitation_value" ("id", "limitation_id", "value") VALUES (5107,1218,'1190376188');
 INSERT INTO "ibexa_policy_limitation_value" ("id", "limitation_id", "value") VALUES (5084,1219,'105');
 INSERT INTO "ibexa_policy_limitation_value" ("id", "limitation_id", "value") VALUES (5085,1219,'41');
 INSERT INTO "ibexa_policy_limitation_value" ("id", "limitation_id", "value") VALUES (5086,1219,'42');
