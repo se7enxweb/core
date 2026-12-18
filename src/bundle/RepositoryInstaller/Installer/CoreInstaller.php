@@ -87,7 +87,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
 
         $progressBar->finish();
         // go to the next line after ProgressBar::finish and add one more extra blank line for readability
-        $this->output->writeln(\PHP_EOL);
+        $this->output->writeln(PHP_EOL);
         // clear any leftover progress bar parts in the output buffer
         $progressBar->clear();
 
@@ -241,7 +241,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             return;
         }
         // one column per line: "  `name` type ..." or ",  `name` type ..."; constraints are not quoted
-        \preg_match_all('/^\s*,?\s*`(\w+)`\s+(.+?)\s*$/m', $query, $columns, \PREG_SET_ORDER);
+        \preg_match_all('/^\s*,?\s*`(\w+)`\s+(.+?)\s*$/m', $query, $columns, PREG_SET_ORDER);
         foreach ($columns as [, $name, $definition]) {
             if (\in_array(\strtolower($name), $existing, true)) {
                 continue;
