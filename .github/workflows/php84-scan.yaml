@@ -1,0 +1,51 @@
+name: PHP 8.4 scan of the 6.0 line
+
+on:
+    push:
+        branches: ['ci/v6sync-php84-scan']
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    scan:
+        name: PHP ${{ matrix.php }} lint
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.4', '8.5', '8.6']
+        steps:
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+            - name: Clone the 6.0 packages
+              run: |
+                  mkdir src && cd src
+                  for r in admin-ui admin-ui-assets content-forms core core-persistence core-search cron design-engine design-system-twig doctrine-schema doctrine-migrations fieldtype-matrix fieldtype-query fieldtype-richtext graphql http-cache i18n messenger notifications post-install rest search solr standard-design system-info translations twig-components user; do
+                      git clone -q --depth 1 -b 6.0 "https://github.com/ibexa/$r.git" "$r" || echo "NOBRANCH $r"
+                  done
+            - name: Lint every PHP file
+              run: |
+                  cd src
+                  : > ../fail.txt
+                  for r in */; do
+                      r=${r%/}
+                      n=0; f=0
+                      while IFS= read -r -d '' file; do
+                          n=$((n+1))
+                          out=$(php -l "$file" 2>&1) || { f=$((f+1)); echo "$out" | head -2 >> ../fail.txt; }
+                      done < <(find "$r" -name '*.php' -not -path '*/vendor/*' -print0)
+                      echo "$r files=$n failed=$f"
+                  done
+                  echo "---- failures"; cat ../fail.txt
+            - name: PHP 8.5-only functions and syntax in use
+              run: |
+                  cd src
+                  grep -rnoE --include='*.php' '\b(array_first|array_last|get_error_handler|get_exception_handler|curl_multi_get_handles|locale_is_right_to_left|grapheme_levenshtein|IntlListFormatter|Uri\\(Rfc3986|WhatWg))\b|\|>|#\[\\?NoDiscard\]|\(void\)|clone\([^)]*,' . | grep -v '/Tests\?/' | awk -F: '{print $1": "$3}' | sort | uniq -c | sort -rn | head -200 || true
+            - name: Composer php constraints
+              run: |
+                  cd src
+                  for r in */; do printf '%s %s\n' "${r%/}" "$(jq -r '.require.php // "-"' "$r/composer.json")"; done
