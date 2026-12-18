@@ -8,7 +8,6 @@
 namespace Ibexa\Bundle\Core\Command;
 
 use DateTime;
-use const DIRECTORY_SEPARATOR;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\Core\Command\Indexer\ContentIdListGeneratorStrategyInterface;
