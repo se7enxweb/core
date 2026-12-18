@@ -79,6 +79,7 @@ class ExponentialMediaInstaller extends CoreInstaller
     public function importData(): void
     {
         $this->runQueriesFromFile($this->getKernelSQLFileForDBMS('media_data.sql'));
+        $this->resetPostgreSqlSequences();
     }
 
     /**
