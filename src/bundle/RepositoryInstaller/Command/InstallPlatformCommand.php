@@ -7,8 +7,8 @@
 
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
-use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
