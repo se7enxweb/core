@@ -18,7 +18,6 @@ use Ibexa\Core\Persistence\Legacy\Content\Mapper as ContentMapper;
 use Ibexa\Core\Search\Legacy\Content;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler as CommonCriterionHandler;
-use Ibexa\Core\Search\Legacy\Content\Common\Gateway\LanguagePriorityConditionBuilder;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler as CommonSortClauseHandler;
 use Ibexa\Core\Search\Legacy\Content\Gateway as ContentGateway;
@@ -119,23 +118,19 @@ class HandlerLocationTest extends AbstractTestCase
                                 $compositeValueHandler
                             ),
                             $transformationProcessor,
-                            $joinedTablesTracker,
-                            new LanguagePriorityConditionBuilder(
-                                $connection,
-                                $this->getLanguageHandler()
-                            )
+                            $joinedTablesTracker
                         ),
                         new CommonCriterionHandler\FullText(
                             $connection,
                             $transformationProcessor,
-                            new LanguagePriorityConditionBuilder($connection, $this->getLanguageHandler()),
+                            $this->getLanguageMaskGenerator(),
                             $joinedTablesTracker,
                             $fullTextSearchConfiguration
                         ),
                         new CommonCriterionHandler\LanguageCode(
                             $connection,
-                            $joinedTablesTracker,
-                            new LanguagePriorityConditionBuilder($connection, $this->getLanguageHandler())
+                            $this->getLanguageMaskGenerator(),
+                            $joinedTablesTracker
                         ),
                         new CommonCriterionHandler\LogicalAnd($connection, $joinedTablesTracker),
                         new CommonCriterionHandler\LogicalNot($connection, $joinedTablesTracker),
@@ -144,11 +139,7 @@ class HandlerLocationTest extends AbstractTestCase
                             $connection,
                             $this->getContentTypeHandler(),
                             $this->getLanguageHandler(),
-                            $joinedTablesTracker,
-                            new LanguagePriorityConditionBuilder(
-                                $connection,
-                                $this->getLanguageHandler()
-                            )
+                            $joinedTablesTracker
                         ),
                         new CommonCriterionHandler\MatchAll($connection, $joinedTablesTracker),
                         new CommonCriterionHandler\ObjectStateId($connection, $joinedTablesTracker),
@@ -156,11 +147,7 @@ class HandlerLocationTest extends AbstractTestCase
                             $connection,
                             $this->getContentTypeHandler(),
                             $this->getLanguageHandler(),
-                            $joinedTablesTracker,
-                            new LanguagePriorityConditionBuilder(
-                                $connection,
-                                $this->getLanguageHandler()
-                            )
+                            $joinedTablesTracker
                         ),
                         new CommonCriterionHandler\RemoteId($connection, $joinedTablesTracker),
                         new CommonCriterionHandler\SectionId($connection, $joinedTablesTracker),
@@ -173,17 +160,14 @@ class HandlerLocationTest extends AbstractTestCase
                         new CommonSortClauseHandler\ContentId($connection),
                     ]
                 ),
-                new LanguagePriorityConditionBuilder(
-                    $this->getDatabaseConnection(),
-                    $this->getLanguageHandler()
-                )
+                $this->getLanguageHandler()
             ),
             new Content\WordIndexer\Gateway\DoctrineDatabase(
                 $this->getDatabaseConnection(),
                 $this->getContentTypeHandler(),
                 $transformationProcessor,
                 new Content\WordIndexer\Repository\SearchIndex($this->getDatabaseConnection()),
-                $this->getLanguageHandler(),
+                $this->getLanguageMaskGenerator(),
                 $this->getFullTextSearchConfiguration()
             ),
             self::createStub(ContentMapper::class),
@@ -216,7 +200,6 @@ class HandlerLocationTest extends AbstractTestCase
                             if (!isset($locations[$locationId])) {
                                 $locations[$locationId] = new SPILocation();
                                 $locations[$locationId]->id = $locationId;
-                                $locations[$locationId]->contentId = (int)$row['contentobject_id'];
                             }
                         }
 

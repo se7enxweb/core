@@ -95,12 +95,12 @@ class AbstractTestCase extends LanguageAwareTestCase
                 new ContentTypeGateway(
                     $this->getDatabaseConnection(),
                     $this->getSharedGateway(),
-                    $this->getLanguageHandler(),
+                    $this->getLanguageMaskGenerator(),
                     $this->getCriterionVisitor()
                 ),
                 new ContentTypeMapper(
                     $this->getConverterRegistry(),
-                    $this->getLanguageHandler(),
+                    $this->getLanguageMaskGenerator(),
                     self::createStub(StorageDispatcherInterface::class),
                     $this->getFieldTypeAliasResolver(),
                 ),

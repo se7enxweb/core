@@ -4,7 +4,6 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
-declare(strict_types=1);
 
 namespace Ibexa\Core\Search\Legacy\Content\WordIndexer\Repository;
 
@@ -139,8 +138,7 @@ class SearchIndex
         int $sectionId,
         string $identifier,
         int $integerValue,
-        int $languageId,
-        bool $isMainAndAlwaysAvailable
+        int $languageMask
     ): void {
         $query = $this->connection->createQueryBuilder();
         $query
@@ -189,13 +187,9 @@ class SearchIndex
                         $integerValue,
                         ParameterType::INTEGER
                     ),
-                    'language_id' => $query->createPositionalParameter(
-                        $languageId,
+                    'language_mask' => $query->createPositionalParameter(
+                        $languageMask,
                         ParameterType::INTEGER
-                    ),
-                    'is_main_and_always_available' => $query->createPositionalParameter(
-                        $isMainAndAlwaysAvailable,
-                        ParameterType::BOOLEAN
                     ),
                 ]
             );

@@ -164,15 +164,6 @@ abstract class Gateway
         int $status
     ): array;
 
-    /**
-     * Loads the language codes each of the given (Type id, status) pairs is translated into.
-     *
-     * @param array<array{id: int, status: int}> $typeIdStatusPairs
-     *
-     * @return array<string, string[]> "{typeId}:{status}" => language codes
-     */
-    abstract public function loadContentTypeTranslations(array $typeIdStatusPairs): array;
-
     abstract public function countInstancesOfType(int $typeId): int;
 
     /**

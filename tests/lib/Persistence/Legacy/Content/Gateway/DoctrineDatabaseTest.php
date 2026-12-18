@@ -44,29 +44,6 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     protected $databaseGateway;
 
     /**
-     * None of this file's fixtures populate "ibexa_content_language", but insertContentObject()/
-     * insertVersion()/updateVersion() now also write to "ibexa_content_translation"/
-     * "ibexa_content_version_translation", which FK-reference it - seed the same 3 languages
-     * LanguageHandlerMock already pretends exist, so those inserts don't violate the constraint.
-     */
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        foreach ($this->getLanguageHandler()->loadAll() as $language) {
-            $this->getDatabaseConnection()->insert(
-                'ibexa_content_language',
-                [
-                    'id' => $language->id,
-                    'locale' => $language->languageCode,
-                    'name' => $language->name,
-                    'disabled' => 0,
-                ]
-            );
-        }
-    }
-
-    /**
      * @todo Fix not available fields
      */
     public function testInsertContentObject(): void
@@ -86,7 +63,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                     'current_version' => '1',
                     'initial_language_id' => '2',
                     'remote_id' => 'some_remote_id',
-                    'always_available' => '1',
+                    'language_mask' => '3',
                     'modified' => '0',
                     'published' => '0',
                     'status' => ContentInfo::STATUS_DRAFT,
@@ -102,7 +79,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                     'current_version',
                     'initial_language_id',
                     'remote_id',
-                    'always_available',
+                    'language_mask',
                     'modified',
                     'published',
                     'status'
@@ -210,7 +187,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                     'status' => '0',
                     'workflow_event_pos' => '0',
                     'version' => '1',
-                    'always_available' => '1',
+                    'language_mask' => '5',
                     'initial_language_id' => '4',
                     // Not needed, according to field mapping document
                     // 'user_id',
@@ -226,7 +203,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                     'status',
                     'workflow_event_pos',
                     'version',
-                    'always_available',
+                    'language_mask',
                     'initial_language_id'
                 )->from(Gateway::CONTENT_VERSION_TABLE)
         );
@@ -326,7 +303,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         self::assertQueryResult(
             [
                 [
-                    'initial_language_id' => '4',
+                    'initial_language_id' => '3',
                     'modified' => '234567',
                     'owner_id' => '42',
                     'published' => '123456',
@@ -373,7 +350,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         $struct = new MetadataUpdateStruct();
         $struct->ownerId = 42;
         $struct->publicationDate = 123456;
-        $struct->mainLanguageId = 4;
+        $struct->mainLanguageId = 3;
         $struct->modificationDate = 234567;
         $struct->remoteId = 'ghjk1234567890ghjk1234567890';
         $struct->name = 'Thoth';
@@ -485,7 +462,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                     'data_text' => 'Test text',
                     'data_type_string' => 'ibexa_string',
                     'language_code' => self::ENG_GB,
-                    'language_id' => '4',
+                    'language_id' => '5',
                     'sort_key_int' => '23',
                     'sort_key_string' => 'Test',
                     'version' => '1',
@@ -1451,48 +1428,6 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * @throws \Doctrine\DBAL\Exception
      */
-    public function testDeleteTranslationFromContentKeepsVersionsWithOnlyThatTranslation(): void
-    {
-        $connection = $this->getDatabaseConnection();
-        $connection->insert(Gateway::CONTENT_ITEM_TABLE, [
-            'id' => 1,
-            'content_type_id' => 1,
-            'current_version' => 2,
-            'initial_language_id' => 2,
-            'name' => 'Foo',
-            'owner_id' => 14,
-            'remote_id' => 'foo',
-        ]);
-        foreach ([2, 8] as $languageId) {
-            $connection->insert(Gateway::CONTENT_TRANSLATION_TABLE, ['content_id' => 1, 'language_id' => $languageId]);
-        }
-        foreach ([1 => [8], 2 => [2, 8]] as $versionId => $languageIds) {
-            $connection->insert(Gateway::CONTENT_VERSION_TABLE, [
-                'id' => $versionId,
-                'contentobject_id' => 1,
-                'version' => $versionId,
-                'initial_language_id' => $languageIds[0],
-            ]);
-            foreach ($languageIds as $languageId) {
-                $connection->insert(
-                    Gateway::CONTENT_VERSION_TRANSLATION_TABLE,
-                    ['content_version_id' => $versionId, 'language_id' => $languageId]
-                );
-            }
-        }
-
-        $this->getDatabaseGateway()->deleteTranslationFromContent(1, 'ger-DE');
-
-        self::assertQueryResult(
-            [['content_version_id' => 1, 'language_id' => 8], ['content_version_id' => 2, 'language_id' => 2]],
-            $connection->createQueryBuilder()
-                ->select('content_version_id', 'language_id')
-                ->from(Gateway::CONTENT_VERSION_TRANSLATION_TABLE)
-                ->orderBy('content_version_id')
-                ->addOrderBy('language_id')
-        );
-    }
-
     public function testUpdateAlwaysAvailableFlagRemove(): void
     {
         $this->insertDatabaseFixture(
@@ -1503,12 +1438,56 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         $gateway->updateAlwaysAvailableFlag(103, false);
 
         $connection = $this->getDatabaseConnection();
+        $query = $connection->createQueryBuilder();
         self::assertQueryResult(
-            [['always_available' => 0]],
-            $connection->createQueryBuilder()
-                ->select('always_available')
+            [['id' => 2]],
+            $query
+                ->select('language_mask')
                 ->from(Gateway::CONTENT_ITEM_TABLE)
-                ->where('id = 103')
+                ->where(
+                    $query->expr()->eq(
+                        'id',
+                        $query->createPositionalParameter(103, ParameterType::INTEGER)
+                    )
+                )
+        );
+
+        $query = $connection->createQueryBuilder();
+        self::assertQueryResult(
+            [['language_id' => 2]],
+            $query
+                ->select(
+                    'language_id'
+                )->from(
+                    Gateway::CONTENT_NAME_TABLE
+                )->where(
+                    $query->expr()->and(
+                        $query->expr()->eq(
+                            'contentobject_id',
+                            $query->createPositionalParameter(103, ParameterType::INTEGER)
+                        ),
+                        $query->expr()->eq(
+                            'content_version',
+                            $query->createPositionalParameter(1, ParameterType::INTEGER)
+                        )
+                    )
+                )
+        );
+
+        $query = $connection->createQueryBuilder();
+        self::assertQueryResult(
+            [
+                ['language_id' => 2],
+            ],
+            $query
+                ->select('DISTINCT language_id')
+                ->from(Gateway::CONTENT_FIELD_TABLE)
+                ->where(
+                    $query->expr()->and(
+                        $query->expr()->eq('contentobject_id', $query->createNamedParameter(103, ParameterType::INTEGER)),
+                        $query->expr()->eq('version', $query->createNamedParameter(1, ParameterType::INTEGER))
+                    )
+                )
         );
     }
 
@@ -1526,12 +1505,58 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         $gateway->updateAlwaysAvailableFlag($contentId, true);
 
         $connection = $this->getDatabaseConnection();
+        $expectedLanguageId = 3;
         self::assertQueryResult(
-            [['always_available' => 1]],
+            [['id' => $expectedLanguageId]],
             $connection->createQueryBuilder()
-                ->select('always_available')
+                ->select('language_mask')
                 ->from(Gateway::CONTENT_ITEM_TABLE)
                 ->where('id = 102')
+        );
+
+        $versionNo = 1;
+        $query = $this->getDatabaseConnection()->createQueryBuilder();
+        self::assertQueryResult(
+            [
+                ['language_id' => $expectedLanguageId],
+            ],
+            $query
+                ->select('language_id')
+                ->from(Gateway::CONTENT_NAME_TABLE)
+                ->where(
+                    $query->expr()->and(
+                        $query->expr()->eq(
+                            'contentobject_id',
+                            $query->createPositionalParameter($contentId, ParameterType::INTEGER)
+                        ),
+                        $query->expr()->eq(
+                            'content_version',
+                            $query->createPositionalParameter($versionNo, ParameterType::INTEGER)
+                        )
+                    )
+                )
+        );
+
+        $query = $this->getDatabaseConnection()->createQueryBuilder();
+        self::assertQueryResult(
+            [
+                ['language_id' => $expectedLanguageId],
+            ],
+            $query
+                ->select('DISTINCT language_id')
+                ->from(Gateway::CONTENT_FIELD_TABLE)
+                ->where(
+                    $query->expr()->and(
+                        $query->expr()->eq(
+                            'contentobject_id',
+                            $query->createPositionalParameter($contentId, ParameterType::INTEGER)
+                        ),
+                        $query->expr()->eq(
+                            'version',
+                            $query->createPositionalParameter($versionNo, ParameterType::INTEGER)
+                        )
+                    )
+                )
         );
     }
 
@@ -1555,9 +1580,9 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         $gateway->updateContent(4, $contentMetadataUpdateStruct);
 
         self::assertQueryResult(
-            [['always_available' => 1]],
+            [['id' => 7]],
             $this->getDatabaseConnection()->createQueryBuilder()->select(
-                'always_available'
+                'language_mask'
             )->from(
                 Gateway::CONTENT_ITEM_TABLE
             )->where(
@@ -1565,14 +1590,12 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             )
         );
 
-        // ibexa_content_field.language_id is no longer touched by an always-available cascade -
-        // it retains its original (fixture) values, unchanged, for both versions.
         $this->assertContentVersionAttributesLanguages(
             4,
             2,
             [
                 ['id' => '7', 'language_id' => 2],
-                ['id' => '8', 'language_id' => 4],
+                ['id' => '8', 'language_id' => 5],
             ]
         );
 
@@ -1581,7 +1604,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             1,
             [
                 ['id' => '7', 'language_id' => 2],
-                ['id' => '8', 'language_id' => 4],
+                ['id' => '8', 'language_id' => 5],
             ]
         );
     }
@@ -1606,9 +1629,9 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         $gateway->updateContent(4, $contentMetadataUpdateStruct);
 
         self::assertQueryResult(
-            [['always_available' => 0]],
+            [['id' => 6]],
             $this->getDatabaseConnection()->createQueryBuilder()->select(
-                'always_available'
+                'language_mask'
             )->from(
                 Gateway::CONTENT_ITEM_TABLE
             )->where(
@@ -1616,8 +1639,6 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             )
         );
 
-        // ibexa_content_field.language_id is no longer touched by an always-available cascade -
-        // it retains its original (fixture) values, unchanged, for both versions.
         $this->assertContentVersionAttributesLanguages(
             4,
             2,
@@ -1632,7 +1653,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             1,
             [
                 ['id' => '7', 'language_id' => 2],
-                ['id' => '8', 'language_id' => 4],
+                ['id' => '8', 'language_id' => 5],
             ]
         );
     }
@@ -1890,6 +1911,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                 $this->getSharedGateway(),
                 new DoctrineDatabase\QueryBuilder($connection),
                 $this->getLanguageHandler(),
+                $this->getLanguageMaskGenerator(),
                 $this->getFieldTypeAliasResolver()
             );
         }

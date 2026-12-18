@@ -4,7 +4,6 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
-declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Content\Gateway;
 
@@ -38,6 +37,7 @@ use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase\QueryBuilder;
+use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
@@ -54,11 +54,18 @@ use Throwable;
  */
 final class DoctrineDatabase extends Gateway
 {
+    /**
+     * Pre-computed integer constant which, when combined with proper bit-wise operator,
+     * removes always available flag from the mask.
+     */
+    private const int REMOVE_ALWAYS_AVAILABLE_LANG_MASK_OPERAND = -2;
+
     public function __construct(
         protected Connection $connection,
         private readonly SharedGateway $sharedGateway,
         protected QueryBuilder $queryBuilder,
         protected LanguageHandler $languageHandler,
+        protected LanguageMaskGenerator $languageMaskGenerator,
         private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver
     ) {}
 
@@ -104,22 +111,20 @@ final class DoctrineDatabase extends Gateway
                         ContentInfo::STATUS_DRAFT,
                         ParameterType::INTEGER
                     ),
-                    'always_available' => $query->createPositionalParameter(
-                        $struct->alwaysAvailable,
-                        ParameterType::BOOLEAN
+                    'language_mask' => $query->createPositionalParameter(
+                        $this->languageMaskGenerator->generateLanguageMaskForFields(
+                            $struct->fields,
+                            $initialLanguageCode,
+                            $struct->alwaysAvailable
+                        ),
+                        ParameterType::INTEGER
                     ),
                 ]
             );
 
         $query->executeStatement();
 
-        $contentId = (int)$this->connection->lastInsertId();
-        $this->insertContentTranslations(
-            $contentId,
-            $this->collectFieldLanguageCodes($struct->fields, $initialLanguageCode)
-        );
-
-        return $contentId;
+        return (int)$this->connection->lastInsertId();
     }
 
     public function insertVersion(
@@ -161,120 +166,20 @@ final class DoctrineDatabase extends Gateway
                         $versionInfo->contentInfo->id,
                         ParameterType::INTEGER
                     ),
-                    'always_available' => $query->createPositionalParameter(
-                        $versionInfo->contentInfo->alwaysAvailable,
-                        ParameterType::BOOLEAN
+                    'language_mask' => $query->createPositionalParameter(
+                        $this->languageMaskGenerator->generateLanguageMaskForFields(
+                            $fields,
+                            $versionInfo->initialLanguageCode,
+                            $versionInfo->contentInfo->alwaysAvailable
+                        ),
+                        ParameterType::INTEGER
                     ),
                 ]
             );
 
         $query->executeStatement();
 
-        $versionId = (int)$this->connection->lastInsertId();
-        $this->insertVersionTranslations(
-            $versionId,
-            $this->collectFieldLanguageCodes($fields, $versionInfo->initialLanguageCode)
-        );
-
-        return $versionId;
-    }
-
-    /**
-     * Collects the unique language codes a Content/Version's fields are written in, always
-     * including $initialLanguageCode, for populating "ibexa_content_translation"/
-     * "ibexa_content_version_translation".
-     *
-     * @param Field[] $fields
-     *
-     * @return string[]
-     */
-    private function collectFieldLanguageCodes(
-        array $fields,
-        string $initialLanguageCode
-    ): array {
-        $languageCodes = [$initialLanguageCode => true];
-        foreach ($fields as $field) {
-            $languageCodes[$field->languageCode] = true;
-        }
-
-        return array_keys($languageCodes);
-    }
-
-    /**
-     * @param string[] $languageCodes
-     */
-    private function insertContentTranslations(
-        int $contentId,
-        array $languageCodes
-    ): void {
-        foreach (array_unique($languageCodes) as $languageCode) {
-            $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
-            $this->connection->executeStatement(
-                'INSERT INTO ' . self::CONTENT_TRANSLATION_TABLE . ' (content_id, language_id) VALUES (:contentId, :languageId)',
-                ['contentId' => $contentId, 'languageId' => $languageId],
-                ['contentId' => ParameterType::INTEGER, 'languageId' => ParameterType::INTEGER]
-            );
-        }
-    }
-
-    /**
-     * @param string[] $languageCodes
-     */
-    private function insertVersionTranslations(
-        int $versionId,
-        array $languageCodes
-    ): void {
-        foreach (array_unique($languageCodes) as $languageCode) {
-            $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
-            $this->connection->executeStatement(
-                'INSERT INTO ' . self::CONTENT_VERSION_TRANSLATION_TABLE . ' (content_version_id, language_id) VALUES (:versionId, :languageId)',
-                ['versionId' => $versionId, 'languageId' => $languageId],
-                ['versionId' => ParameterType::INTEGER, 'languageId' => ParameterType::INTEGER]
-            );
-        }
-    }
-
-    /**
-     * Adds $languageCodes to Version $versionId's translations, leaving any already present untouched.
-     *
-     * @param string[] $languageCodes
-     */
-    private function addVersionTranslationsIfMissing(
-        int $versionId,
-        array $languageCodes
-    ): void {
-        $translationTable = self::CONTENT_VERSION_TRANSLATION_TABLE;
-        foreach (array_unique($languageCodes) as $languageCode) {
-            $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
-            $this->connection->executeStatement(
-                "INSERT INTO {$translationTable} (content_version_id, language_id)
-                 SELECT :versionId, :languageId
-                 WHERE NOT EXISTS (
-                     SELECT 1 FROM {$translationTable}
-                     WHERE content_version_id = :versionId AND language_id = :languageId
-                 )",
-                ['versionId' => $versionId, 'languageId' => $languageId],
-                ['versionId' => ParameterType::INTEGER, 'languageId' => ParameterType::INTEGER]
-            );
-        }
-    }
-
-    /**
-     * Replaces Content $contentId's translations with exactly $languageCodes.
-     *
-     * @param string[] $languageCodes
-     */
-    private function replaceContentTranslations(
-        int $contentId,
-        array $languageCodes
-    ): void {
-        $this->connection->executeStatement(
-            'DELETE FROM ' . self::CONTENT_TRANSLATION_TABLE . ' WHERE content_id = :contentId',
-            ['contentId' => $contentId],
-            ['contentId' => ParameterType::INTEGER]
-        );
-
-        $this->insertContentTranslations($contentId, $languageCodes);
+        return (int)$this->connection->lastInsertId();
     }
 
     public function updateContent(
@@ -330,10 +235,13 @@ final class DoctrineDatabase extends Gateway
         }
 
         if ($prePublishVersionInfo !== null) {
-            $alwaysAvailable = $struct->alwaysAvailable ?? $prePublishVersionInfo->contentInfo->alwaysAvailable;
+            $mask = $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+                $prePublishVersionInfo->languageCodes,
+                $struct->alwaysAvailable ?? $prePublishVersionInfo->contentInfo->alwaysAvailable
+            );
             $query->set(
-                'always_available',
-                $query->createNamedParameter($alwaysAvailable, ParameterType::BOOLEAN, ':alwaysAvailable')
+                'language_mask',
+                $query->createNamedParameter($mask, ParameterType::INTEGER, ':languageMask')
             );
             $hasSetClause = true;
         }
@@ -352,10 +260,6 @@ final class DoctrineDatabase extends Gateway
         // Handle alwaysAvailable flag update separately as it's a more complex task and has impact on several tables
         if (isset($struct->alwaysAvailable) || isset($struct->mainLanguageId)) {
             $this->updateAlwaysAvailableFlag($contentId, $struct->alwaysAvailable);
-        }
-
-        if ($prePublishVersionInfo !== null) {
-            $this->replaceContentTranslations($contentId, $prePublishVersionInfo->languageCodes);
         }
     }
 
@@ -376,11 +280,27 @@ final class DoctrineDatabase extends Gateway
             ->set('creator_id', ':creator_id')
             ->set('modified', ':modified')
             ->set('initial_language_id', ':initial_language_id')
+            ->set(
+                'language_mask',
+                $this->getDatabasePlatform()->getBitOrComparisonExpression(
+                    'language_mask',
+                    ':language_mask'
+                )
+            )
             ->setParameter('creator_id', $struct->creatorId, ParameterType::INTEGER)
             ->setParameter('modified', $struct->modificationDate, ParameterType::INTEGER)
             ->setParameter(
                 'initial_language_id',
                 $struct->initialLanguageId,
+                ParameterType::INTEGER
+            )
+            ->setParameter(
+                'language_mask',
+                $this->languageMaskGenerator->generateLanguageMaskForFields(
+                    $struct->fields,
+                    $this->languageHandler->load($struct->initialLanguageId)->languageCode,
+                    false
+                ),
                 ParameterType::INTEGER
             )
             ->where('contentobject_id = :content_id')
@@ -389,43 +309,47 @@ final class DoctrineDatabase extends Gateway
             ->setParameter('version_no', $versionNo, ParameterType::INTEGER);
 
         $query->executeStatement();
-
-        $versionId = $this->connection->createQueryBuilder()
-            ->select('id')
-            ->from(self::CONTENT_VERSION_TABLE)
-            ->where('contentobject_id = :content_id')
-            ->andWhere('version = :version_no')
-            ->setParameter('content_id', $contentId, ParameterType::INTEGER)
-            ->setParameter('version_no', $versionNo, ParameterType::INTEGER)
-            ->executeQuery()
-            ->fetchOne();
-
-        $this->addVersionTranslationsIfMissing(
-            (int)$versionId,
-            $this->collectFieldLanguageCodes(
-                $struct->fields,
-                $this->languageHandler->load($struct->initialLanguageId)->languageCode
-            )
-        );
     }
 
     public function updateAlwaysAvailableFlag(
         int $contentId,
         ?bool $alwaysAvailable = null
     ): void {
+        // We will need to know some info on the current language mask to update the flag
+        // everywhere needed
+        $contentInfoRow = $this->loadContentInfo($contentId);
+        $versionNo = (int)$contentInfoRow['current_version'];
+        $languageMask = (int)$contentInfoRow['language_mask'];
+        $initialLanguageId = (int)$contentInfoRow['initial_language_id'];
         if (!isset($alwaysAvailable)) {
-            $contentInfoRow = $this->loadContentInfo($contentId);
-            $alwaysAvailable = (bool)$contentInfoRow['always_available'];
+            $alwaysAvailable = 1 === ($languageMask & 1);
         }
 
+        $this->updateContentItemAlwaysAvailableFlag($contentId, $alwaysAvailable);
+        $this->updateContentNameAlwaysAvailableFlag(
+            $contentId,
+            $versionNo,
+            $alwaysAvailable
+        );
+        $this->updateContentFieldsAlwaysAvailableFlag(
+            $contentId,
+            $versionNo,
+            $alwaysAvailable,
+            $languageMask,
+            $initialLanguageId
+        );
+    }
+
+    private function updateContentItemAlwaysAvailableFlag(
+        int $contentId,
+        bool $alwaysAvailable
+    ): void {
         $query = $this->connection->createQueryBuilder();
         $expr = $query->expr();
         $query
-            ->update(self::CONTENT_ITEM_TABLE)
-            ->set(
-                'always_available',
-                $query->createNamedParameter($alwaysAvailable, ParameterType::BOOLEAN, ':alwaysAvailable')
-            )
+            ->update(self::CONTENT_ITEM_TABLE);
+        $this
+            ->setLanguageMaskForUpdateQuery($alwaysAvailable, $query, 'language_mask')
             ->where(
                 $expr->eq(
                     'id',
@@ -433,6 +357,118 @@ final class DoctrineDatabase extends Gateway
                 )
             );
         $query->executeStatement();
+    }
+
+    private function updateContentNameAlwaysAvailableFlag(
+        int $contentId,
+        int $versionNo,
+        bool $alwaysAvailable
+    ): void {
+        $query = $this->connection->createQueryBuilder();
+        $expr = $query->expr();
+        $query
+            ->update(self::CONTENT_NAME_TABLE);
+        $this
+            ->setLanguageMaskForUpdateQuery($alwaysAvailable, $query, 'language_id')
+            ->where(
+                $expr->eq(
+                    'contentobject_id',
+                    $query->createNamedParameter($contentId, ParameterType::INTEGER, ':contentId')
+                )
+            )
+            ->andWhere(
+                $expr->eq(
+                    'content_version',
+                    $query->createNamedParameter($versionNo, ParameterType::INTEGER, ':versionNo')
+                )
+            );
+        $query->executeStatement();
+    }
+
+    private function updateContentFieldsAlwaysAvailableFlag(
+        int $contentId,
+        int $versionNo,
+        bool $alwaysAvailable,
+        int $languageMask,
+        int $initialLanguageId
+    ): void {
+        $query = $this->connection->createQueryBuilder();
+        $expr = $query->expr();
+        $query
+            ->update(self::CONTENT_FIELD_TABLE)
+            ->where(
+                $expr->eq(
+                    'contentobject_id',
+                    $query->createNamedParameter($contentId, ParameterType::INTEGER, ':contentId')
+                )
+            )
+            ->andWhere(
+                $expr->eq(
+                    'version',
+                    $query->createNamedParameter($versionNo, ParameterType::INTEGER, ':versionNo')
+                )
+            );
+
+        // If there is only a single language, update all fields and return
+        if (!$this->languageMaskGenerator->isLanguageMaskComposite($languageMask)) {
+            $this->setLanguageMaskForUpdateQuery($alwaysAvailable, $query, 'language_id');
+
+            $query->executeStatement();
+
+            return;
+        }
+
+        // Otherwise:
+        // 1. Remove always available flag on all fields
+        $query
+            ->set(
+                'language_id',
+                $this->getDatabasePlatform()->getBitAndComparisonExpression(
+                    'language_id',
+                    ':languageMaskOperand'
+                )
+            )
+            ->setParameter('languageMaskOperand', self::REMOVE_ALWAYS_AVAILABLE_LANG_MASK_OPERAND)
+        ;
+        $query->executeStatement();
+
+        // 2. If Content is always available set the flag only on fields in main language
+        if ($alwaysAvailable) {
+            $mainLanguageQuery = $this->connection->createQueryBuilder();
+            $mainLanguageExpr = $mainLanguageQuery->expr();
+            $mainLanguageQuery
+                ->update(self::CONTENT_FIELD_TABLE)
+                ->where(
+                    $mainLanguageExpr->eq(
+                        'contentobject_id',
+                        $mainLanguageQuery->createNamedParameter($contentId, ParameterType::INTEGER, ':contentId')
+                    )
+                )
+                ->andWhere(
+                    $mainLanguageExpr->eq(
+                        'version',
+                        $mainLanguageQuery->createNamedParameter($versionNo, ParameterType::INTEGER, ':versionNo')
+                    )
+                )
+                ->set(
+                    'language_id',
+                    $this->getDatabasePlatform()->getBitOrComparisonExpression(
+                        'language_id',
+                        ':languageMaskOperand'
+                    )
+                )
+                ->setParameter('languageMaskOperand', 1)
+                ->andWhere(
+                    $mainLanguageExpr->gt(
+                        $this->getDatabasePlatform()->getBitAndComparisonExpression(
+                            'language_id',
+                            $mainLanguageQuery->createNamedParameter($initialLanguageId, ParameterType::INTEGER, ':initialLanguageId')
+                        ),
+                        $mainLanguageQuery->createNamedParameter(0, ParameterType::INTEGER, ':zero')
+                    )
+                );
+            $mainLanguageQuery->executeStatement();
+        }
     }
 
     public function setStatus(
@@ -595,9 +631,25 @@ final class DoctrineDatabase extends Gateway
             )
             ->setParameter(
                 'language_id',
-                $this->languageHandler->loadByLanguageCode($field->languageCode)->id,
+                $this->languageMaskGenerator->generateLanguageIndicator(
+                    $field->languageCode,
+                    $this->isLanguageAlwaysAvailable($content, $field->languageCode)
+                ),
                 ParameterType::INTEGER
             );
+    }
+
+    /**
+     * Check if $languageCode is always available in $content.
+     */
+    private function isLanguageAlwaysAvailable(
+        Content $content,
+        string $languageCode
+    ): bool {
+        return
+            $content->versionInfo->contentInfo->alwaysAvailable &&
+            $content->versionInfo->contentInfo->mainLanguageCode === $languageCode
+        ;
     }
 
     public function updateField(
@@ -705,7 +757,7 @@ final class DoctrineDatabase extends Gateway
                 'c.published AS content_published',
                 'c.status AS content_status',
                 'c.name AS content_name',
-                'c.always_available AS content_always_available',
+                'c.language_mask AS content_language_mask',
                 'c.is_hidden AS content_is_hidden',
                 'v.id AS content_version_id',
                 'v.version AS content_version_version',
@@ -713,7 +765,7 @@ final class DoctrineDatabase extends Gateway
                 'v.creator_id AS content_version_creator_id',
                 'v.created AS content_version_created',
                 'v.status AS content_version_status',
-                'v.always_available AS content_version_always_available',
+                'v.language_mask AS content_version_language_mask',
                 'v.initial_language_id AS content_version_initial_language_id',
                 'a.id AS content_field_id',
                 'a.content_type_field_definition_id AS content_field_content_type_field_definition_id',
@@ -1410,7 +1462,7 @@ final class DoctrineDatabase extends Gateway
                         'content_version' => ':version_no',
                         'content_translation' => ':language_code',
                         'name' => ':name',
-                        'language_id' => ':language_id',
+                        'language_id' => $this->getSetNameLanguageMaskSubQuery(),
                         'real_translation' => ':language_code',
                     ]
                 );
@@ -1418,7 +1470,7 @@ final class DoctrineDatabase extends Gateway
             $query
                 ->update(self::CONTENT_NAME_TABLE)
                 ->set('name', ':name')
-                ->set('language_id', ':language_id')
+                ->set('language_id', $this->getSetNameLanguageMaskSubQuery())
                 ->set('real_translation', ':language_code')
                 ->where('contentobject_id = :content_id')
                 ->andWhere('content_version = :version_no')
@@ -1426,6 +1478,19 @@ final class DoctrineDatabase extends Gateway
         }
 
         $query->executeStatement();
+    }
+
+    /**
+     * Return a language sub select query for setName.
+     *
+     * The query generates the proper language mask at the runtime of the INSERT/UPDATE query
+     * generated by setName.
+     *
+     * @see setName
+     */
+    private function getSetNameLanguageMaskSubQuery(): string
+    {
+        return $this->sharedGateway->getSetNameLanguageMaskSubQuery();
     }
 
     public function deleteContent(int $contentId): void
@@ -1840,53 +1905,6 @@ final class DoctrineDatabase extends Gateway
         return $query->executeQuery()->fetchAllAssociative();
     }
 
-    public function loadContentTranslations(array $contentIds): array
-    {
-        return $this->loadTranslations(self::CONTENT_TRANSLATION_TABLE, 'content_id', $contentIds);
-    }
-
-    public function loadVersionTranslations(array $versionIds): array
-    {
-        return $this->loadTranslations(self::CONTENT_VERSION_TRANSLATION_TABLE, 'content_version_id', $versionIds);
-    }
-
-    /**
-     * @param int[] $ids
-     *
-     * @return array<int, int[]>
-     */
-    private function loadTranslations(
-        string $tableName,
-        string $idColumn,
-        array $ids
-    ): array {
-        if (empty($ids)) {
-            return [];
-        }
-
-        $query = $this->connection->createQueryBuilder();
-        $rows = $query
-            ->select($idColumn, 'language_id')
-            ->from($tableName)
-            ->where(
-                $query->expr()->in(
-                    $idColumn,
-                    $query->createNamedParameter(array_values(array_unique($ids)), ArrayParameterType::INTEGER, ':ids')
-                )
-            )
-            ->orderBy($idColumn)
-            ->addOrderBy('language_id')
-            ->executeQuery()
-            ->fetchAllAssociative();
-
-        $translations = [];
-        foreach ($rows as $row) {
-            $translations[(int)$row[$idColumn]][] = (int)$row['language_id'];
-        }
-
-        return $translations;
-    }
-
     /**
      * @throws Exception
      */
@@ -2046,47 +2064,47 @@ final class DoctrineDatabase extends Gateway
     }
 
     /**
-     * Remove language from ibexa_content_translation.
+     * Remove language from language_mask of ibexa_content.
+     *
+     * @param int $contentId
+     * @param int $languageId
      *
      * @throws BadStateException
-     * @throws Exception
      */
     private function deleteTranslationFromContentObject(
-        int $contentId,
-        int $languageId
-    ): void {
-        $hasOtherLanguages = (bool)$this->connection->fetchOne(
-            'SELECT 1 FROM ' . self::CONTENT_TRANSLATION_TABLE . ' WHERE content_id = :contentId AND language_id != :languageId',
-            ['contentId' => $contentId, 'languageId' => $languageId],
-            ['contentId' => ParameterType::INTEGER, 'languageId' => ParameterType::INTEGER]
-        );
+        $contentId,
+        $languageId
+    ) {
+        $query = $this->connection->createQueryBuilder();
+        $query->update(Gateway::CONTENT_ITEM_TABLE)
+            // parameter for bitwise operation has to be placed verbatim (w/o binding) for this to work cross-DBMS
+            ->set('language_mask', 'language_mask & ~ ' . $languageId)
+            ->set('modified', ':now')
+            ->where('id = :contentId')
+            ->andWhere(
+                // make sure removed translation is not the last one (incl. alwaysAvailable)
+                $query->expr()->and(
+                    'language_mask & ~ ' . $languageId . ' <> 0',
+                    'language_mask & ~ ' . $languageId . ' <> 1'
+                )
+            )
+            ->setParameter('now', time())
+            ->setParameter('contentId', $contentId)
+        ;
 
-        // most likely somehow it was the last remaining translation
-        if (!$hasOtherLanguages) {
+        $rowCount = $query->executeStatement();
+
+        // no rows updated means that most likely somehow it was the last remaining translation
+        if ($rowCount === 0) {
             throw new BadStateException(
                 '$languageCode',
                 'The provided translation is the only translation in this version'
             );
         }
-
-        $query = $this->connection->createQueryBuilder();
-        $query->update(Gateway::CONTENT_ITEM_TABLE)
-            ->set('modified', ':now')
-            ->where('id = :contentId')
-            ->setParameter('now', time())
-            ->setParameter('contentId', $contentId)
-        ;
-        $query->executeStatement();
-
-        $this->connection->executeStatement(
-            'DELETE FROM ' . self::CONTENT_TRANSLATION_TABLE . ' WHERE content_id = :contentId AND language_id = :languageId',
-            ['contentId' => $contentId, 'languageId' => $languageId],
-            ['contentId' => ParameterType::INTEGER, 'languageId' => ParameterType::INTEGER]
-        );
     }
 
     /**
-     * Remove language from ibexa_content_version_translation and update initialLanguageId
+     * Remove language from language_mask of ibexa_content_version and update initialLanguageId
      * if it matches the removed one.
      *
      * @param int|null $versionNo optional, if specified, apply to this Version only.
@@ -2099,41 +2117,10 @@ final class DoctrineDatabase extends Gateway
         ?int $versionNo = null
     ) {
         $contentTable = Gateway::CONTENT_ITEM_TABLE;
-        $versionTable = Gateway::CONTENT_VERSION_TABLE;
-        $versionTranslationTable = Gateway::CONTENT_VERSION_TRANSLATION_TABLE;
-
-        $versionIdsQuery = $this->connection->createQueryBuilder();
-        $versionIdsQuery
-            ->select('id')
-            ->from($versionTable)
-            ->where('contentobject_id = :contentId')
-            ->andWhere(
-                // make sure removed translation is not the last one
-                "EXISTS (SELECT 1 FROM {$versionTranslationTable} cvt WHERE cvt.content_version_id = {$versionTable}.id AND cvt.language_id != :languageId)"
-            )
-            ->setParameter('contentId', $contentId, ParameterType::INTEGER)
-            ->setParameter('languageId', $languageId, ParameterType::INTEGER)
-        ;
-
-        if (null !== $versionNo) {
-            $versionIdsQuery
-                ->andWhere('version = :versionNo')
-                ->setParameter('versionNo', $versionNo, ParameterType::INTEGER)
-            ;
-        }
-
-        $versionIds = array_map('intval', $versionIdsQuery->executeQuery()->fetchFirstColumn());
-
-        // most likely somehow it was the last remaining translation
-        if ($versionIds === []) {
-            throw new BadStateException(
-                '$languageCode',
-                'The provided translation is the only translation in this version'
-            );
-        }
-
         $query = $this->connection->createQueryBuilder();
-        $query->update($versionTable)
+        $query->update(Gateway::CONTENT_VERSION_TABLE)
+            // parameter for bitwise operation has to be placed verbatim (w/o binding) for this to work cross-DBMS
+            ->set('language_mask', 'language_mask & ~ ' . $languageId)
             ->set('modified', ':now')
             // update initial_language_id only if it matches removed translation languageId
             ->set(
@@ -2142,19 +2129,67 @@ final class DoctrineDatabase extends Gateway
                 "THEN (SELECT initial_language_id AS main_language_id FROM $contentTable c WHERE c.id = :contentId) " .
                 'ELSE initial_language_id END'
             )
-            ->where($query->expr()->in('id', ':versionIds'))
+            ->where('contentobject_id = :contentId')
+            ->andWhere(
+                // make sure removed translation is not the last one (incl. alwaysAvailable)
+                $query->expr()->and(
+                    'language_mask & ~ ' . $languageId . ' <> 0',
+                    'language_mask & ~ ' . $languageId . ' <> 1'
+                )
+            )
             ->setParameter('now', time())
             ->setParameter('contentId', $contentId)
             ->setParameter('languageId', $languageId)
-            ->setParameter('versionIds', $versionIds, ArrayParameterType::INTEGER)
         ;
-        $query->executeStatement();
 
-        $this->connection->executeStatement(
-            "DELETE FROM {$versionTranslationTable} WHERE language_id = :languageId AND content_version_id IN (:versionIds)",
-            ['languageId' => $languageId, 'versionIds' => $versionIds],
-            ['languageId' => ParameterType::INTEGER, 'versionIds' => ArrayParameterType::INTEGER]
-        );
+        if (null !== $versionNo) {
+            $query
+                ->andWhere('version = :versionNo')
+                ->setParameter('versionNo', $versionNo)
+            ;
+        }
+
+        $rowCount = $query->executeStatement();
+
+        // no rows updated means that most likely somehow it was the last remaining translation
+        if ($rowCount === 0) {
+            throw new BadStateException(
+                '$languageCode',
+                'The provided translation is the only translation in this version'
+            );
+        }
+    }
+
+    /**
+     * Compute language mask and append it to a QueryBuilder (both column and parameter).
+     *
+     * **Can be used on UPDATE queries only!**
+     */
+    private function setLanguageMaskForUpdateQuery(
+        bool $alwaysAvailable,
+        DoctrineQueryBuilder $query,
+        string $languageMaskColumnName
+    ): DoctrineQueryBuilder {
+        if ($alwaysAvailable) {
+            $languageMaskExpr = $this->getDatabasePlatform()->getBitOrComparisonExpression(
+                $languageMaskColumnName,
+                ':languageMaskOperand'
+            );
+        } else {
+            $languageMaskExpr = $this->getDatabasePlatform()->getBitAndComparisonExpression(
+                $languageMaskColumnName,
+                ':languageMaskOperand'
+            );
+        }
+
+        $query
+            ->set($languageMaskColumnName, $languageMaskExpr)
+            ->setParameter(
+                'languageMaskOperand',
+                $alwaysAvailable ? 1 : self::REMOVE_ALWAYS_AVAILABLE_LANG_MASK_OPERAND
+            );
+
+        return $query;
     }
 
     /**

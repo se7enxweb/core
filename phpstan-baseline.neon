@@ -10591,6 +10591,12 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php
 
 		-
+			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Gateway\\DoctrineDatabase\:\:deleteTranslationFromContentObject\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php
+
+		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Gateway\\DoctrineDatabase\:\:deleteTranslationFromContentVersions\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -10979,6 +10985,42 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/Language/Mapper.php
+
+		-
+			message: '#^Call to function is_int\(\) with 2\|int\<4, max\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/Language/MaskGenerator.php
+
+		-
+			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGenerator\:\:extractLanguageCodesFromMask\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/Language/MaskGenerator.php
+
+		-
+			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGenerator\:\:extractLanguageIdsFromMask\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/Language/MaskGenerator.php
+
+		-
+			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGenerator\:\:isLanguageAlwaysAvailable\(\) has parameter \$languages with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/Language/MaskGenerator.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_keys expects array, iterable\<Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/Language/MaskGenerator.php
+
+		-
+			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGenerator\:\:\$languageHandler \(Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\Handler\) does not accept Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/Language/MaskGenerator.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Location\\Gateway\:\:getBasicNodeData\(\) return type has no value type specified in iterable type array\.$#'
@@ -11383,6 +11425,12 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/Location/Trash/Handler.php
 
 		-
+			message: '#^Call to function is_int\(\) with 2\|int\<4, max\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/Mapper.php
+
+		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Mapper\:\:extractContentInfoFromRows\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -11637,6 +11685,12 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\ObjectState\\Mapper\:\:createObjectStateListFromData\(\) has parameter \$data with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/ObjectState/Mapper.php
+
+		-
+			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\ObjectState\\Mapper\:\:\$languageHandler \(Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\Handler\) does not accept Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler\.$#'
+			identifier: assign.propertyType
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/ObjectState/Mapper.php
 
@@ -12547,6 +12601,24 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/UrlAlias/Gateway/DoctrineDatabase.php
 
 		-
+			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\Gateway\\DoctrineDatabase\:\:updateRow\(\) has parameter \$values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/UrlAlias/Gateway/DoctrineDatabase.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(int\)\: bool\)\|null, Closure\(mixed\)\: int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/UrlAlias/Gateway/DoctrineDatabase.php
+
+		-
+			message: '#^Variable \$connection in PHPDoc tag @var does not match assigned variable \$query\.$#'
+			identifier: varTag.differentVariable
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/UrlAlias/Gateway/DoctrineDatabase.php
+
+		-
 			message: '#^Dead catch \- PDOException is never thrown in the try block\.$#'
 			identifier: catch.neverThrown
 			count: 2
@@ -12775,7 +12847,13 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/UrlAlias/Handler.php
 
 		-
-			message: '#^Parameter \#1 \$languageCode of method Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler\:\:loadByLanguageCode\(\) expects string, string\|null given\.$#'
+			message: '#^Parameter \#1 \$languageCode of method Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\CachingHandler\:\:loadByLanguageCode\(\) expects string, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/UrlAlias/Handler.php
+
+		-
+			message: '#^Parameter \#1 \$parentId of method Ibexa\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\Gateway\:\:removeCustomAlias\(\) expects int, string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/UrlAlias/Handler.php
@@ -12784,6 +12862,12 @@ parameters:
 			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\DTO\\SwappedLocationProperties\:\:\$name \(string\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 3
+			path: src/lib/Persistence/Legacy/Content/UrlAlias/Handler.php
+
+		-
+			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\Handler\:\:\$languageHandler \(Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\CachingHandler\) does not accept Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler\.$#'
+			identifier: assign.propertyType
+			count: 1
 			path: src/lib/Persistence/Legacy/Content/UrlAlias/Handler.php
 
 		-
@@ -17077,6 +17161,12 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/Field.php
 
 		-
+			message: '#^Cannot call method getBitAndComparisonExpression\(\) on Doctrine\\DBAL\\Platforms\\AbstractPlatform\|null\.$#'
+			identifier: method.nonObject
+			count: 8
+			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/FieldBase.php
+
+		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Common\\Gateway\\CriterionHandler\\FieldBase\:\:getFieldCondition\(\) has parameter \$languageSettings with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -17275,8 +17365,20 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/IsUserEnabled.php
 
 		-
+			message: '#^Cannot call method getBitAndComparisonExpression\(\) on Doctrine\\DBAL\\Platforms\\AbstractPlatform\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/LanguageCode.php
+
+		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Common\\Gateway\\CriterionHandler\\LanguageCode\:\:handle\(\) has parameter \$languageSettings with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/LanguageCode.php
+
+		-
+			message: '#^Parameter \#1 \$languageCodes of method Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGenerator\:\:generateLanguageMaskFromLanguageCodes\(\) expects array\<string\>, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
+			identifier: argument.type
 			count: 1
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/LanguageCode.php
 
@@ -17497,6 +17599,12 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Common/Gateway/SortClauseHandler/Factory/RandomSortClauseHandlerFactory.php
 
 		-
+			message: '#^Cannot call method getBitAndComparisonExpression\(\) on Doctrine\\DBAL\\Platforms\\AbstractPlatform\|null\.$#'
+			identifier: method.nonObject
+			count: 8
+			path: src/lib/Search/Legacy/Content/Common/Gateway/SortClauseHandler/Field.php
+
+		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Common\\Gateway\\SortClauseHandler\\Field\:\:applySelect\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -17683,6 +17791,12 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Gateway/DoctrineDatabase.php
 
 		-
+			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Gateway\\DoctrineDatabase\:\:getLanguageMask\(\) has parameter \$languageSettings with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Search/Legacy/Content/Gateway/DoctrineDatabase.php
+
+		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Gateway\\DoctrineDatabase\:\:getQueryCondition\(\) has parameter \$languageFilter with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -17739,6 +17853,30 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Handler\:\:deleteLocation\(\) has no return type specified\.$#'
 			identifier: missingType.return
+			count: 1
+			path: src/lib/Search/Legacy/Content/Handler.php
+
+		-
+			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Handler\:\:extractMatchedLanguage\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: src/lib/Search/Legacy/Content/Handler.php
+
+		-
+			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Handler\:\:extractMatchedLanguage\(\) has parameter \$languageMask with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: src/lib/Search/Legacy/Content/Handler.php
+
+		-
+			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Handler\:\:extractMatchedLanguage\(\) has parameter \$languageSettings with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: src/lib/Search/Legacy/Content/Handler.php
+
+		-
+			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Handler\:\:extractMatchedLanguage\(\) has parameter \$mainLanguageId with no type specified\.$#'
+			identifier: missingType.parameter
 			count: 1
 			path: src/lib/Search/Legacy/Content/Handler.php
 
@@ -17935,6 +18073,12 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Location/Gateway/DoctrineDatabase.php
 
 		-
+			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Location\\Gateway\\DoctrineDatabase\:\:getLanguageMask\(\) has parameter \$languageFilter with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Search/Legacy/Content/Location/Gateway/DoctrineDatabase.php
+
+		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Location\\Gateway\\DoctrineDatabase\:\:getTotalCount\(\) has parameter \$languageFilter with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -18075,6 +18219,12 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\WordIndexer\\Gateway\\DoctrineDatabase\:\:purgeIndex\(\) has no return type specified\.$#'
 			identifier: missingType.return
+			count: 1
+			path: src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
+
+		-
+			message: '#^Property Ibexa\\Core\\Search\\Legacy\\Content\\WordIndexer\\Gateway\\DoctrineDatabase\:\:\$fullTextSearchConfiguration type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
 
@@ -32407,6 +32557,66 @@ parameters:
 			path: tests/lib/Persistence/Legacy/Content/Language/LanguageHandlerTest.php
 
 		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGeneratorTest\:\:getLanguageHandler\(\) should return Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\Handler but returns Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler\.$#'
+			identifier: return.type
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGeneratorTest\:\:getLanguageIndicatorData\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGeneratorTest\:\:isAlwaysAvailableProvider\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGeneratorTest\:\:languageIdsFromMaskProvider\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGeneratorTest\:\:removeAlwaysAvailableFlagProvider\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGeneratorTest\:\:testExtractLanguageIdsFromMask\(\) has parameter \$expectedResult with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGeneratorTest\:\:testRemoveAlwaysAvailableFlag\(\) has parameter \$expectedResult with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGeneratorTest\:\:testRemoveAlwaysAvailableFlag\(\) has parameter \$langMask with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Offset string might not exist on array\{\}\|array\{eng\-US\?\: Ibexa\\Contracts\\Core\\Persistence\\Content\\Language, eng\-GB\?\: Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
+			message: '#^Property Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\LanguageAwareTestCase\:\:\$languageHandler \(Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
+
+		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\LanguageAwareTestCase\:\:getFullTextSearchConfiguration\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -32420,6 +32630,12 @@ parameters:
 
 		-
 			message: '#^Property Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\LanguageAwareTestCase\:\:\$languageHandler \(Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/LanguageAwareTestCase.php
+
+		-
+			message: '#^Property Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\LanguageAwareTestCase\:\:\$languageMaskGenerator \(Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGenerator\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/LanguageAwareTestCase.php
@@ -33289,6 +33505,12 @@ parameters:
 			path: tests/lib/Persistence/Legacy/Content/Type/MapperTest.php
 
 		-
+			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Type\\MapperTest\:\:getMaskGeneratorMock\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/Type/MapperTest.php
+
+		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\Type\\ContentUpdater\:\:expects\(\)\.$#'
 			identifier: method.notFound
 			count: 2
@@ -33914,6 +34136,12 @@ parameters:
 
 		-
 			message: '#^Property Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\UrlAliasHandlerTest\:\:\$languageHandler \(Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\Handler\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: tests/lib/Persistence/Legacy/Content/UrlAlias/UrlAliasHandlerTest.php
+
+		-
+			message: '#^Property Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\UrlAliasHandlerTest\:\:\$languageMaskGenerator \(Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGenerator\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/UrlAlias/UrlAliasHandlerTest.php

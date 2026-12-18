@@ -1,0 +1,159 @@
+name: Exponential CI
+
+# Runs on GitHub-hosted runners without any private secrets, so it works on
+# the se7enxweb fork, where backend-ci.yaml (self-hosted runners) never starts.
+
+on:
+    pull_request:
+        branches:
+            - '6.x'
+    push:
+        branches:
+            - '6.x'
+            - 'ci-baseline/**'
+    workflow_dispatch: ~
+
+env:
+    # The checkout is a feature branch; the 6.0 dependencies require ibexa/core 6.0.x-dev.
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+
+concurrency:
+    group: exponential-ci-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    cs-fix:
+        name: Code style (8.5)
+        runs-on: ubuntu-24.04
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with:
+                    php-version: '8.5'
+            -   name: Run code style check
+                run: composer run-script check-cs
+
+    tests:
+        name: Unit + SQLite integration (${{ matrix.php }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.5', '8.6']
+                schema_builder_event: [true]
+                include:
+                    -   php: '8.5'
+                        schema_builder_event: false
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with:
+                    php-version: ${{ matrix.php }}
+            -   name: Run PHPStan analysis
+                if: matrix.php == '8.5' && matrix.schema_builder_event
+                run: composer run-script phpstan
+                continue-on-error: true
+            -   name: Run unit test suite
+                run: vendor/bin/phpunit -c phpunit.xml
+            -   name: Run integration test suites (SQLite)
+                run: composer run-script integration
+                env:
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}
+
+    integration-tests-postgres:
+        name: PostgreSQL integration (${{ matrix.php }}, postgres:${{ matrix.postgres_version }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 60
+        services:
+            postgres:
+                image: postgres:${{ matrix.postgres_version }}
+                ports:
+                    - 5432
+                env:
+                    POSTGRES_PASSWORD: postgres
+                    POSTGRES_DB: testdb
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+                    --tmpfs /var/lib/postgres
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.5', '8.6']
+                postgres_version: ['14', '18']
+                schema_builder_event: [true]
+                include:
+                    -   php: '8.5'
+                        postgres_version: '14'
+                        schema_builder_event: false
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with:
+                    php-version: ${{ matrix.php }}
+            -   name: Run integration test suite vs PostgreSQL
+                run: composer run-script integration
+                env:
+                    DATABASE_URL: "pgsql://postgres:postgres@localhost:${{ job.services.postgres.ports[5432] }}/testdb?serverVersion=${{ matrix.postgres_version }}"
+                    DATABASE: "pgsql://postgres:postgres@localhost:${{ job.services.postgres.ports[5432] }}/testdb"
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}
+
+    integration-tests-mysql:
+        name: MySQL/MariaDB integration (${{ matrix.php }}, ${{ matrix.image }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 60
+        services:
+            mysql:
+                image: ${{ matrix.image }}
+                ports:
+                    - 3306/tcp
+                env:
+                    MYSQL_RANDOM_ROOT_PASSWORD: true
+                    MYSQL_USER: mysql
+                    MYSQL_PASSWORD: mysql
+                    MYSQL_DATABASE: testdb
+                    MARIADB_RANDOM_ROOT_PASSWORD: true
+                    MARIADB_USER: mysql
+                    MARIADB_PASSWORD: mysql
+                    MARIADB_DATABASE: testdb
+                options: >-
+                    --health-cmd="${{ matrix.health_cmd }}"
+                    --health-interval=10s
+                    --health-timeout=5s
+                    --health-retries=10
+                    --tmpfs=/var/lib/mysql
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.5', '8.6']
+                image: ['mysql:8.0', 'mysql:8.4', 'mariadb:11.4']
+                schema_builder_event: [true]
+                include:
+                    -   image: 'mysql:8.0'
+                        server_version: '8.0.0'
+                        health_cmd: 'mysqladmin ping'
+                    -   image: 'mysql:8.4'
+                        server_version: '8.4.0'
+                        health_cmd: 'mysqladmin ping'
+                    -   image: 'mariadb:11.4'
+                        server_version: '11.4.0-MariaDB'
+                        health_cmd: 'healthcheck.sh --connect --innodb_initialized'
+                    -   php: '8.5'
+                        image: 'mysql:8.0'
+                        server_version: '8.0.0'
+                        health_cmd: 'mysqladmin ping'
+                        schema_builder_event: false
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with:
+                    php-version: ${{ matrix.php }}
+            -   name: Run integration test suite vs MySQL/MariaDB
+                run: composer run-script integration
+                env:
+                    DATABASE_URL: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb?serverVersion=${{ matrix.server_version }}"
+                    DATABASE: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb?serverVersion=${{ matrix.server_version }}"
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}

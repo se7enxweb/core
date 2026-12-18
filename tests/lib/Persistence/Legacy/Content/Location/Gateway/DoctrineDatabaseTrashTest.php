@@ -24,7 +24,7 @@ class DoctrineDatabaseTrashTest extends LanguageAwareTestCase
     {
         return new DoctrineDatabase(
             $this->getDatabaseConnection(),
-            $this->getLanguageHandler(),
+            $this->getLanguageMaskGenerator(),
             $this->getTrashCriteriaConverterDependency(),
             $this->getTrashSortClauseConverterDependency(),
             $this->getLimitedCountQueryBuilderDependency(),

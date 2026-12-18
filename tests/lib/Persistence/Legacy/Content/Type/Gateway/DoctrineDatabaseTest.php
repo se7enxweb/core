@@ -358,7 +358,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             $rows
         );
         self::assertCount(
-            49,
+            50,
             $rows[0]
         );
 
@@ -386,7 +386,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             $rows
         );
         self::assertCount(
-            49,
+            50,
             $rows[0]
         );
     }
@@ -405,7 +405,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             $rows
         );
         self::assertCount(
-            49,
+            50,
             $rows[0]
         );
     }
@@ -425,6 +425,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             ['identifier', 'folder'],
             ['initial_language_id', '2'],
             ['is_container', '1'],
+            ['language_mask', 7],
             ['modified', '1082454875'],
             ['modifier_id', '14'],
             ['remote_id', 'a3d405b81be900468eb153d774f4f0d2'],
@@ -465,7 +466,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     {
         return [
             ['content_type_status', [0, 0]],
-            ['language_id', [2, 4]],
+            ['language_id', [3, 4]],
             ['language_locale', ['eng-US', 'eng-GB']],
             ['name', ['Folder', 'Folder (GB)']],
         ];
@@ -858,7 +859,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                 [
                     'content_type_id' => 1,
                     'content_type_status' => 0,
-                    'language_id' => 2,
+                    'language_id' => 3,
                     'language_locale' => 'eng-US',
                     'name' => 'New Folder',
                 ],
@@ -896,7 +897,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             ['url_alias_name', 'some scheke'],
             ['contentobject_name', '<short_name>'],
             ['is_container', '0'],
-            ['initial_language_id', '4'],
+            ['initial_language_id', '23'],
             ['sort_field', '3'],
             ['sort_order', '0'],
             ['always_available', '1'],
@@ -926,7 +927,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         $type->urlAliasSchema = 'some scheke';
         $type->nameSchema = '<short_name>';
         $type->isContainer = false;
-        $type->initialLanguageId = 4;
+        $type->initialLanguageId = 23;
         $type->sortField = 3;
         $type->sortOrder = Location::SORT_ORDER_DESC;
         $type->defaultAlwaysAvailable = true;
@@ -1153,7 +1154,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             $this->gateway = new DoctrineDatabase(
                 $this->getDatabaseConnection(),
                 $this->getSharedGateway(),
-                $this->getLanguageHandler(),
+                $this->getLanguageMaskGenerator(),
                 $this->getCriterionVisitor()
             );
         }
