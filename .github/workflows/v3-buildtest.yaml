@@ -72,13 +72,6 @@ jobs:
                   python3 buildtest/tools/make_project.py project endpoint "$PKG_BRANCH"
                   nohup php -S 127.0.0.1:8099 -t endpoint > endpoint.log 2>&1 &
                   sleep 1; curl -sf http://127.0.0.1:8099/index.json | head -c 300; echo
-            - name: Composer install
-              working-directory: project
-              run: |
-                  mkdir -p src config public
-                  composer update --no-progress --no-scripts
-                  composer show | grep -E '^(se7enxweb|ibexa|symfony/framework-bundle|symfony/http-kernel|doctrine/dbal|twig/twig)\b' || true
-                  composer show -s | head -20
             - name: Configure the environment
               working-directory: project
               run: |
@@ -91,10 +84,14 @@ jobs:
                       echo "APP_ENV=prod"; echo "APP_DEBUG=0"; echo "APP_SECRET=$(openssl rand -hex 32)"
                       echo "DATABASE_URL=\"${url}\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"
                   } > .env.local
-                  ls config/packages | head -50
-            - name: Run the recipes' scripts (assets, encore)
+                  mkdir -p src config public
+            - name: Composer install
               working-directory: project
-              run: composer run-script auto-scripts
+              run: |
+                  composer update --no-progress
+                  composer show | grep -E '^(se7enxweb|ibexa|symfony/framework-bundle|symfony/http-kernel|doctrine/dbal|twig/twig)\b' || true
+                  composer show -s | head -20
+                  ls config/packages | head -60
             - name: Install the database
               working-directory: project
               run: php bin/console ibexa:install --no-interaction

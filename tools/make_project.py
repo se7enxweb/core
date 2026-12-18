@@ -70,13 +70,18 @@ for repo, name in PKGS.items():
         rec = get(RAW + f"ibexa.{repo}.6.0.json")["manifests"][f"ibexa/{repo}"]
     except Exception:
         rec = {"manifest": {}, "files": {}, "ref": "0" * 40}
+    if isinstance(rec.get("files"), list):
+        rec["files"] = {}
+    for k, v in list(rec.get("manifest", {}).items()):
+        if v == [] and k != "gitignore":
+            rec["manifest"][k] = {}
     if repo == "core":
         m = rec["manifest"]
         for key in ("bundles", "copy-from-recipe", "env", "composer-scripts"):
-            merged = dict(m.get(key, {})); merged.update(osr["manifest"].get(key, {}))
+            merged = dict(m.get(key) or {}); merged.update(osr["manifest"].get(key) or {})
             m[key] = merged
         m["gitignore"] = m.get("gitignore", []) + osr["manifest"].get("gitignore", [])
-        rec["files"] = {**rec.get("files", {}), **osr.get("files", {})}
+        rec["files"] = {**rec.get("files", {}), **(osr.get("files") or {})}
     if not rec["manifest"] and not rec.get("files"):
         continue
     index["recipes"][name] = ["6.0"]
