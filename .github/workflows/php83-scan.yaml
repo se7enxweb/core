@@ -1,0 +1,49 @@
+name: PHP 8.3 scan of the 6.0 line and Symfony 8.2
+
+on:
+    push:
+        branches: ['ci/v6sync-php84-scan']
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    scan:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  coverage: none
+            - name: Clone
+              run: |
+                  mkdir -p src/ibexa src/symfony
+                  cd src/ibexa
+                  for r in admin-ui admin-ui-assets content-forms core core-persistence core-search cron design-engine design-system-twig doctrine-schema doctrine-migrations fieldtype-matrix fieldtype-query fieldtype-richtext graphql http-cache i18n messenger notifications post-install rest search solr standard-design system-info translations twig-components user; do
+                      git clone -q --depth 1 -b 6.0 "https://github.com/ibexa/$r.git" "$r"
+                  done
+                  cd ../symfony && git clone -q --depth 1 -b 8.2 https://github.com/symfony/symfony.git symfony
+            - name: Lint on PHP 8.3
+              run: |
+                  php -v | head -1
+                  for set in ibexa symfony; do
+                      : > fail-$set.txt; n=0
+                      while IFS= read -r -d '' f; do
+                          n=$((n+1))
+                          php -l "$f" >/dev/null 2>err.txt || { echo "$f: $(grep -m1 -E 'error' err.txt)" >> fail-$set.txt; }
+                      done < <(find src/$set -name '*.php' -not -path '*/vendor/*' -not -path '*/Fixtures/*' -print0)
+                      echo "SUMMARY $set files=$n failed=$(wc -l < fail-$set.txt)"
+                      echo "SUMMARY $set failing-in-tests=$(grep -c '/Tests\?/' fail-$set.txt)"
+                      echo "SUMMARY $set failing-packages: $(sed -E 's#^src/[a-z]+/([^/]+/)?(src/Symfony/(Component|Bridge|Bundle|Contracts)/)?([^/]+)/.*#\1\4#' fail-$set.txt | sort | uniq -c | sort -rn | head -40 | tr -s ' ' | tr '\n' ';')"
+                      echo "SUMMARY $set error-kinds: $(sed -E 's/.*error: //; s/ in .*//' fail-$set.txt | sort | uniq -c | sort -rn | head -12 | tr -s ' ' | tr '\n' ';')"
+                  done
+                  echo "---- first failures"; head -40 fail-ibexa.txt; head -40 fail-symfony.txt
+            - name: PHP 8.4-only functions in non-test code
+              run: |
+                  for set in ibexa symfony; do
+                      c=$(grep -rhoE --include='*.php' --exclude-dir=Tests --exclude-dir=tests --exclude-dir=Fixtures '\b(array_find|array_find_key|array_any|array_all|mb_trim|mb_ltrim|mb_rtrim|mb_ucfirst|mb_lcfirst|bcdivmod|grapheme_str_split|http_get_last_response_headers|http_clear_last_response_headers|request_parse_body|fpow)\(' src/$set | sort | uniq -c | sort -rn | tr -s ' ' | tr '\n' ';')
+                      echo "SUMMARY $set 8.4-functions: $c"
+                      d=$(grep -rlE --include='*.php' --exclude-dir=Tests --exclude-dir=tests '#\[\\?Deprecated\b' src/$set | wc -l)
+                      echo "SUMMARY $set files-with-#[Deprecated]: $d (attribute is ignored before 8.4, not a parse error)"
+                  done
