@@ -56,7 +56,7 @@ composer = {
     "minimum-stability": "dev", "prefer-stable": True,
     "require": req, "repositories": repos,
     "autoload": {"psr-4": {"App\\": "src/"}},
-    "config": {"sort-packages": True, "secure-http": False, "platform": {"php": "8.4.1"}, "allow-plugins": {"symfony/flex": True, "symfony/runtime": True, "php-http/discovery": True}},
+    "config": {"sort-packages": True, "secure-http": False, "platform": {"php": "8.4.1"}, "allow-plugins": {"symfony/flex": True, "symfony/runtime": True, "php-http/discovery": True, "se7enxweb/post-install": True, "ibexa/post-install": True}},
     "conflict": oss.get("conflict", {}),
     "scripts": {
         "auto-scripts": {"cache:clear": "symfony-cmd", "assets:install %PUBLIC_DIR%": "symfony-cmd"},
