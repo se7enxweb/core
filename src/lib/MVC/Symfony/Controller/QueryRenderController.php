@@ -71,7 +71,7 @@ final class QueryRenderController
     {
         $resolver = new OptionsResolver();
 
-        $resolver->setDefault('query', static function (OptionsResolver $resolver): void {
+        $resolver->setOptions('query', static function (OptionsResolver $resolver): void {
             $resolver->setDefaults([
                 'parameters' => [],
                 'assign_results_to' => 'items',
@@ -83,7 +83,7 @@ final class QueryRenderController
             $resolver->setAllowedTypes('assign_results_to', 'string');
         });
 
-        $resolver->setDefault('pagination', static function (OptionsResolver $resolver): void {
+        $resolver->setOptions('pagination', static function (OptionsResolver $resolver): void {
             $resolver->setDefaults([
                 'enabled' => true,
                 'limit' => 10,
