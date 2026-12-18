@@ -131,9 +131,12 @@ final class MaskTranslationGateway
      */
     public function countWrongAlwaysAvailableFlags(MaskedTable $table): int
     {
-        return (int)$this->connection->fetchOne(
-            "SELECT COUNT(*) FROM {$table->sourceTable()} WHERE {$this->buildWrongAlwaysAvailableCondition($table)}"
-        );
+        $condition = $this->buildWrongAlwaysAvailableCondition($table);
+        if ($condition === null) {
+            return 0;
+        }
+
+        return (int)$this->connection->fetchOne("SELECT COUNT(*) FROM {$table->sourceTable()} WHERE {$condition}");
     }
 
     /**
@@ -144,13 +147,18 @@ final class MaskTranslationGateway
         int $fromId,
         int $toId
     ): int {
+        $condition = $this->buildWrongAlwaysAvailableCondition($table);
+        if ($condition === null) {
+            return 0;
+        }
+
         return $this->executeForRange(
             sprintf(
                 'UPDATE %s SET %s = ((%s & 1) = 1) WHERE id BETWEEN :from AND :to AND %s',
                 $table->sourceTable(),
                 $table->alwaysAvailableColumn(),
                 $table->maskColumn(),
-                $this->buildWrongAlwaysAvailableCondition($table)
+                $condition
             ),
             $fromId,
             $toId
@@ -192,9 +200,14 @@ final class MaskTranslationGateway
         );
     }
 
-    private function buildWrongAlwaysAvailableCondition(MaskedTable $table): string
+    private function buildWrongAlwaysAvailableCondition(MaskedTable $table): ?string
     {
-        return "{$table->alwaysAvailableColumn()} <> (({$table->maskColumn()} & 1) = 1)";
+        $alwaysAvailableColumn = $table->alwaysAvailableColumn();
+        if ($alwaysAvailableColumn === null) {
+            return null;
+        }
+
+        return "{$alwaysAvailableColumn} <> (({$table->maskColumn()} & 1) = 1)";
     }
 
     private function getOwnerColumn(MaskedTable $table): string

@@ -90,10 +90,10 @@ final class ExceptionConversion extends Gateway
 
     public function historizeBeforeSwap(
         string $action,
-        array $languageIds
+        int $languageMask
     ): void {
         try {
-            $this->innerGateway->historizeBeforeSwap($action, $languageIds);
+            $this->innerGateway->historizeBeforeSwap($action, $languageMask);
         } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
         }
@@ -211,17 +211,6 @@ final class ExceptionConversion extends Gateway
     {
         try {
             return $this->innerGateway->loadPathData($id);
-        } catch (DBALException | PDOException $e) {
-            throw DatabaseException::wrap($e);
-        }
-    }
-
-    public function loadTranslationLanguageIds(
-        int $parent,
-        string $textMD5
-    ): array {
-        try {
-            return $this->innerGateway->loadTranslationLanguageIds($parent, $textMD5);
         } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
         }
