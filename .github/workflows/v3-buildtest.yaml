@@ -41,9 +41,9 @@ jobs:
             - name: Clone the package forks
               run: |
                   mkdir packages
-                  for r in $(python3 -c 'import re;s=open("buildtest/tools/make_project.py").read();print(" ".join(re.findall(r"\"([a-z0-9-]+)\": \"se7enxweb/", s)))'); do
+                  for r in $(python3 buildtest/tools/make_project.py --list); do
                       git clone -q --depth 1 -b "$PKG_BRANCH" "https://github.com/se7enxweb/$r.git" "packages/$r"
-                      echo "$r $(git -C packages/$r rev-parse --short HEAD) $(jq -r '.name+" php "+.require.php' packages/$r/composer.json)"
+                      echo "$r $(git -C packages/$r rev-parse --short HEAD) $(jq -r '.name+" php "+(.require.php // "-")' packages/$r/composer.json)"
                   done
             - name: Write the project and the recipe endpoint
               run: |

@@ -8,7 +8,10 @@ metapackage would bring in a real skeleton.
 """
 import json, os, sys, urllib.request
 
-project, endpoint, branch = sys.argv[1:4]
+if sys.argv[1:2] == ["--list"]:
+    project = endpoint = branch = None
+else:
+    project, endpoint, branch = sys.argv[1:4]
 PKGS = {  # repo -> composer name
     "admin-ui": "se7enxweb/admin-ui", "admin-ui-assets": "se7enxweb/admin-ui-assets",
     "content-forms": "se7enxweb/content-forms", "core": "se7enxweb/exponential-platform-dxp-core",
@@ -24,6 +27,8 @@ PKGS = {  # repo -> composer name
     "system-info": "se7enxweb/system-info", "translations": "se7enxweb/translations",
     "twig-components": "se7enxweb/twig-components", "user": "se7enxweb/user",
 }
+if project is None:
+    print(" ".join(PKGS)); sys.exit(0)
 RAW = "https://raw.githubusercontent.com/ibexa/recipes/flex/main/"
 GH = "https://raw.githubusercontent.com/ibexa/oss/6.0/composer.json"
 
