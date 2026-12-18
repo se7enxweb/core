@@ -13,6 +13,13 @@ parameters:
     ignoreErrors:
         -
             message: "#^Cannot call method warning\\(\\) on Psr\\\\Log\\\\LoggerInterface\\|null\\.$#"
+        # The legacy kernel schema import passes the file contents to str_ireplace() unchecked.
+        # The pending rewrite of that statement casts them, so the entry may stop matching.
+        -
+            message: '#^Parameter \#3 \$subject of function str_ireplace expects array\<string\>\|string, string\|false given\.$#'
+            identifier: argument.type
+            path: src/bundle/RepositoryInstaller/Installer/CoreInstaller.php
+            reportUnmatched: false
     paths:
         - src
         - tests
