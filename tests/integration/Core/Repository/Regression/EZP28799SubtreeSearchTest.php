@@ -7,6 +7,7 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository\Regression;
 
+use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 
@@ -16,7 +17,7 @@ use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 class EZP28799SubtreeSearchTest extends BaseTestCase
 {
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content[]
+     * @return Content[]
      */
     public function createTestContent()
     {
@@ -28,19 +29,19 @@ class EZP28799SubtreeSearchTest extends BaseTestCase
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
         $locationCreateStruct = $locationService->newLocationCreateStruct($rootLocationId);
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
         $contentCreateStruct->setField('name', 'LEFT');
 
         $draft = $contentService->createContent($contentCreateStruct, [$locationCreateStruct]);
         $leftFolder = $contentService->publishVersion($draft->versionInfo);
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
         $contentCreateStruct->setField('name', 'RIGHT');
 
         $draft = $contentService->createContent($contentCreateStruct, [$locationCreateStruct]);
         $rightFolder = $contentService->publishVersion($draft->versionInfo);
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
         $contentCreateStruct->setField('name', 'TARGET');
 
         $locationCreateStructLeft = $locationService->newLocationCreateStruct(

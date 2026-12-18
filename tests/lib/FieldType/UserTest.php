@@ -8,6 +8,7 @@
 namespace Ibexa\Tests\Core\FieldType;
 
 use DateTimeImmutable;
+use Ibexa\Contracts\Core\FieldType\ValidationError as ValidationErrorInterface;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\User;
 use Ibexa\Contracts\Core\Repository\PasswordHashService;
@@ -206,7 +207,7 @@ class UserTest extends FieldTypeTestCase
      *
      * @dataProvider providerForTestValidate
      *
-     * @param \Ibexa\Core\FieldType\User\Value $userValue
+     * @param UserValue $userValue
      * @param array $expectedValidationErrors
      * @param callable|null $loadByLoginBehaviorCallback
      *
@@ -359,8 +360,10 @@ class UserTest extends FieldTypeTestCase
      *
      * @dataProvider providerForTestCreatePersistenceValue
      */
-    public function testCreatePersistenceValue(array $userValueDate, array $expectedFieldValueExternalData): void
-    {
+    public function testCreatePersistenceValue(
+        array $userValueDate,
+        array $expectedFieldValueExternalData
+    ): void {
         $passwordHashServiceMock = $this->createMock(PasswordHashService::class);
         $passwordHashServiceMock->method('getDefaultHashType')->willReturn(RepositoryUser::DEFAULT_PASSWORD_HASH);
         $userType = new UserType(
@@ -622,7 +625,7 @@ class UserTest extends FieldTypeTestCase
     }
 
     /**
-     * @return \Ibexa\Contracts\Core\FieldType\ValidationError[]
+     * @return ValidationErrorInterface[]
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
      */
@@ -650,5 +653,18 @@ class UserTest extends FieldTypeTestCase
         $fieldDefinition = new CoreFieldDefinition(['fieldSettings' => $fieldSettings]);
 
         return $userType->validate($fieldDefinition, $validateUserValue);
+    }
+
+    public function testValidateValidatorConfigurationNamesUnknownValidator(): void
+    {
+        $validationErrors = $this->getFieldTypeUnderTest()->validateValidatorConfiguration(['FooValidator' => []]);
+
+        self::assertSame(
+            ["Validator 'FooValidator' is unknown"],
+            array_map(
+                static fn (ValidationErrorInterface $validationError): string => (string)$validationError->getTranslatableMessage(),
+                $validationErrors,
+            ),
+        );
     }
 }

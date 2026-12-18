@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\Core\Repository\ContentTypeService;
 
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\Criterion\ContainsFieldDefinitionId;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\Criterion\ContentTypeGroupId;
@@ -30,7 +31,7 @@ final class FindContentTypesTest extends RepositoryTestCase
 {
     public function testFindContentTypesWithNullQueryFinds25Results(): void
     {
-        $contentTypeService = self::getContentTypeService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
 
         $contentTypes = $contentTypeService->findContentTypes();
 
@@ -45,9 +46,11 @@ final class FindContentTypesTest extends RepositoryTestCase
      *
      * @dataProvider dataProviderForTestFindContentTypes
      */
-    public function testFindContentTypes(ContentTypeQuery $query, array $expectedIdentifiers): void
-    {
-        $contentTypeService = self::getContentTypeService();
+    public function testFindContentTypes(
+        ContentTypeQuery $query,
+        array $expectedIdentifiers
+    ): void {
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
 
         $contentTypes = $contentTypeService->findContentTypes($query);
         $identifiers = array_map(
@@ -61,7 +64,7 @@ final class FindContentTypesTest extends RepositoryTestCase
 
     public function testFindContentTypesAscSortedByIdentifier(): void
     {
-        $contentTypeService = self::getContentTypeService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
 
         $contentTypes = $contentTypeService->findContentTypes(
             new ContentTypeQuery(
@@ -80,7 +83,7 @@ final class FindContentTypesTest extends RepositoryTestCase
 
     public function testFindContentTypesAscSortedByName(): void
     {
-        $contentTypeService = self::getContentTypeService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
 
         $contentTypes = $contentTypeService->findContentTypes(
             new ContentTypeQuery(
@@ -100,7 +103,7 @@ final class FindContentTypesTest extends RepositoryTestCase
 
     public function testPagination(): void
     {
-        $contentTypeService = self::getContentTypeService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
 
         $collectedContentTypeIDs = [];
         $pageSize = 10;
@@ -126,7 +129,7 @@ final class FindContentTypesTest extends RepositoryTestCase
 
     public function testFindContentTypesContainingFieldDefinitions(): void
     {
-        $contentTypeService = self::getContentTypeService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
         $folderContentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
         $fieldDefinitionToInclude = null;
@@ -148,8 +151,37 @@ final class FindContentTypesTest extends RepositoryTestCase
         self::assertSame('folder', $contentTypes->getContentTypes()[0]->getIdentifier());
     }
 
+    public function testFindContentTypesReturnsFieldDefinitionsSortedByPosition(): void
+    {
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
+
+        $createStruct = $contentTypeService->newContentTypeCreateStruct('field_definition_order');
+        $createStruct->mainLanguageCode = 'eng-GB';
+        $createStruct->names = ['eng-GB' => 'Field definition order'];
+        foreach (['image' => 30, 'title' => 10, 'body' => 20] as $identifier => $position) {
+            $fieldDefinitionCreateStruct = $contentTypeService->newFieldDefinitionCreateStruct($identifier, 'ibexa_string');
+            $fieldDefinitionCreateStruct->names = ['eng-GB' => ucfirst($identifier)];
+            $fieldDefinitionCreateStruct->position = $position;
+            $createStruct->addFieldDefinition($fieldDefinitionCreateStruct);
+        }
+
+        $contentTypeDraft = $contentTypeService->createContentType(
+            $createStruct,
+            [$contentTypeService->loadContentTypeGroupByIdentifier('Content')],
+        );
+        self::assertSame(['title', 'body', 'image'], self::getFieldDefinitionIdentifiers($contentTypeDraft));
+
+        $contentTypeService->publishContentTypeDraft($contentTypeDraft);
+
+        $contentTypes = $contentTypeService->findContentTypes(
+            new ContentTypeQuery(new ContentTypeIdentifier(['field_definition_order'])),
+        )->getContentTypes();
+        self::assertCount(1, $contentTypes);
+        self::assertSame(['title', 'body', 'image'], self::getFieldDefinitionIdentifiers($contentTypes[0]));
+    }
+
     /**
-     * @return iterable<array{\Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery, list<string>}>
+     * @return iterable<array{ContentTypeQuery, list<string>}>
      */
     public function dataProviderForTestFindContentTypes(): iterable
     {
@@ -272,5 +304,16 @@ final class FindContentTypesTest extends RepositoryTestCase
             ),
             ['folder', 'article', 'user'],
         ];
+    }
+
+    /**
+     * @return string[]
+     */
+    private static function getFieldDefinitionIdentifiers(ContentType $contentType): array
+    {
+        return array_map(
+            static fn (FieldDefinition $fieldDefinition): string => $fieldDefinition->getIdentifier(),
+            $contentType->getFieldDefinitions()->toArray(),
+        );
     }
 }

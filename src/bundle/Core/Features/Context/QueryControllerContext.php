@@ -7,8 +7,9 @@
 
 namespace Ibexa\Bundle\Core\Features\Context;
 
+use Behat\Mink\Element\NodeElement;
 use Behat\MinkExtension\Context\RawMinkContext;
-use PHPUnit\Framework\Assert;
+use Webmozart\Assert\Assert;
 
 class QueryControllerContext extends RawMinkContext
 {
@@ -19,25 +20,29 @@ class QueryControllerContext extends RawMinkContext
     {
         $variableTypes = $this->getVariableTypesFromTemplate();
 
-        Assert::assertArrayHasKey($twigVariableName, $variableTypes, "The $twigVariableName twig variable was not set");
+        Assert::keyExists($variableTypes, $twigVariableName, "The $twigVariableName twig variable was not set");
     }
 
     /**
      * @Then the Query results assigned to the :arg1 twig variable is a :arg2 object
      */
-    public function theQueryResultsAssignedToTheTwigVariableIsAObject($twigVariableName, $className)
-    {
+    public function theQueryResultsAssignedToTheTwigVariableIsAObject(
+        $twigVariableName,
+        $className
+    ) {
         $variableTypes = $this->getVariableTypesFromTemplate();
 
-        Assert::assertArrayHasKey($twigVariableName, $variableTypes, "The $twigVariableName twig variable was not set");
-        Assert::assertEquals($className, $variableTypes[$twigVariableName], "The $twigVariableName twig variable does not have $className type");
+        Assert::keyExists($variableTypes, $twigVariableName, "The $twigVariableName twig variable was not set");
+        Assert::eq($variableTypes[$twigVariableName], $className, "The $twigVariableName twig variable does not have $className type");
     }
 
     /**
      * @Then the Query results assigned to the twig variable is a Pagerfanta object and has limit :arg1 and selected page :arg2
      */
-    public function theQueryResultsAssignedToTheTwigVariableIsAObjectAndHasLimitAndCountParams($pageLimit, $pageValue)
-    {
+    public function theQueryResultsAssignedToTheTwigVariableIsAObjectAndHasLimitAndCountParams(
+        $pageLimit,
+        $pageValue
+    ) {
         $pageLimitFound = false;
         $currentPageFound = false;
 
@@ -45,26 +50,26 @@ class QueryControllerContext extends RawMinkContext
         $maxPerPage = $page->findAll('css', 'div#maxPerPage');
         $currentPage = $page->findAll('css', 'div#currentPage');
 
-        /** @var \Behat\Mink\Element\NodeElement $variableNode */
+        /** @var NodeElement $variableNode */
         foreach ($maxPerPage as $variableNode) {
             if ($variableNode->getText() === $pageLimit) {
                 $pageLimitFound = true;
             }
         }
 
-        /** @var \Behat\Mink\Element\NodeElement $valueNodes */
+        /** @var NodeElement $valueNodes */
         foreach ($currentPage as $valueNode) {
             if ($valueNode->getText() === $pageValue) {
                 $currentPageFound = true;
             }
         }
 
-        Assert::assertTrue(
+        Assert::true(
             $pageLimitFound,
             "The maxPerPage $pageLimit twig variable was not set"
         );
 
-        Assert::assertTrue(
+        Assert::true(
             $currentPageFound,
             "The currentPage $pageValue twig variable  was not set"
         );

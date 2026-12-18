@@ -7,21 +7,23 @@
 
 namespace Ibexa\Bundle\Core\DependencyInjection\Configuration\Parser;
 
-use Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigResolver;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\SiteAccessAware\ContextualizerInterface;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 
 class LocationView extends View
 {
     public const string NODE_KEY = 'location_view';
     public const string INFO = 'Template selection settings when displaying a location. Deprecated from 5.4.5/2015.09, use content_view instead.';
 
-    public function preMap(array $config, ContextualizerInterface $contextualizer): void
-    {
+    public function preMap(
+        array $config,
+        ContextualizerInterface $contextualizer
+    ): void {
         $scopes = array_merge(
-            [ConfigResolver::SCOPE_GLOBAL],
+            [ConfigResolverInterface::SCOPE_GLOBAL],
             $config['siteaccess']['list'],
             array_keys($config['siteaccess']['groups']),
-            [ConfigResolver::SCOPE_DEFAULT]
+            [ConfigResolverInterface::SCOPE_DEFAULT]
         );
 
         foreach ($scopes as $scope) {

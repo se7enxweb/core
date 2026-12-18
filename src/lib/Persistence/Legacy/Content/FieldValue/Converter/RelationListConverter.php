@@ -22,7 +22,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
 
 class RelationListConverter implements Converter
 {
-    /** @var \Doctrine\DBAL\Connection */
+    /** @var Connection */
     private $connection;
 
     public function __construct(Connection $connection)
@@ -33,8 +33,10 @@ class RelationListConverter implements Converter
     /**
      * Converts data from $value to $storageFieldValue.
      */
-    public function toStorageValue(FieldValue $value, StorageFieldValue $storageFieldValue)
-    {
+    public function toStorageValue(
+        FieldValue $value,
+        StorageFieldValue $storageFieldValue
+    ) {
         $doc = new DOMDocument('1.0', 'utf-8');
         $root = $doc->createElement('related-objects');
         $doc->appendChild($root);
@@ -75,8 +77,10 @@ class RelationListConverter implements Converter
     /**
      * Converts data from $value to $fieldValue.
      */
-    public function toFieldValue(StorageFieldValue $value, FieldValue $fieldValue)
-    {
+    public function toFieldValue(
+        StorageFieldValue $value,
+        FieldValue $fieldValue
+    ) {
         $fieldValue->data = ['destinationContentIds' => []];
         if ($value->dataText === null) {
             return;
@@ -102,8 +106,10 @@ class RelationListConverter implements Converter
     /**
      * Converts field definition data in $fieldDef into $storageFieldDef.
      */
-    public function toStorageFieldDefinition(FieldDefinition $fieldDef, StorageFieldDefinition $storageDef)
-    {
+    public function toStorageFieldDefinition(
+        FieldDefinition $fieldDef,
+        StorageFieldDefinition $storageDef
+    ) {
         $fieldSettings = $fieldDef->fieldTypeConstraints->fieldSettings;
         $validators = $fieldDef->fieldTypeConstraints->validators;
         $doc = new DOMDocument('1.0', 'utf-8');
@@ -185,8 +191,10 @@ class RelationListConverter implements Converter
      *   </related-objects>
      * </code>
      */
-    public function toFieldDefinition(StorageFieldDefinition $storageDef, FieldDefinition $fieldDef)
-    {
+    public function toFieldDefinition(
+        StorageFieldDefinition $storageDef,
+        FieldDefinition $fieldDef
+    ) {
         // default settings
         $fieldDef->fieldTypeConstraints->fieldSettings = [
             'selectionMethod' => 0,
@@ -236,12 +244,11 @@ class RelationListConverter implements Converter
             $fieldSettings['selectionDefaultLocation'] = (int)$defaultLocation->getAttribute('node-id');
         }
 
-        if (!($constraints = $dom->getElementsByTagName('constraints'))) {
-            return;
-        }
-
-        foreach ($constraints->item(0)->getElementsByTagName('allowed-class') as $allowedClass) {
-            $fieldSettings['selectionContentTypes'][] = $allowedClass->getAttribute('contentclass-identifier');
+        $constraints = $dom->getElementsByTagName('constraints')->item(0);
+        if ($constraints !== null) {
+            foreach ($constraints->getElementsByTagName('allowed-class') as $allowedClass) {
+                $fieldSettings['selectionContentTypes'][] = $allowedClass->getAttribute('contentclass-identifier');
+            }
         }
 
         // read validators configuration from storage

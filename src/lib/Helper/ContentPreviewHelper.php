@@ -15,42 +15,65 @@ use Ibexa\Core\MVC\Symfony\SiteAccess;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessAware;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessRouterInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
-class ContentPreviewHelper implements SiteAccessAware
+class ContentPreviewHelper implements SiteAccessAware, ResetInterface
 {
-    /** @var \Symfony\Component\EventDispatcher\EventDispatcherInterface */
+    /** @var EventDispatcherInterface */
     protected $eventDispatcher;
 
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessRouterInterface */
+    /** @var SiteAccessRouterInterface */
     protected $siteAccessRouter;
 
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess */
+    /** @var SiteAccess */
     protected $originalSiteAccess;
+
+    /**
+     * The shared SiteAccess object, updated in place for every request. setPreviewActive() replaces
+     * $originalSiteAccess with a snapshot of it, which stays until the next reset().
+     */
+    private ?SiteAccess $siteAccess = null;
 
     /** @var bool */
     private $previewActive = false;
 
-    /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content */
-    private $previewedContent;
+    private ?Content $previewedContent = null;
 
-    /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Location */
-    private $previewedLocation;
+    private ?Location $previewedLocation = null;
 
-    public function __construct(EventDispatcherInterface $eventDispatcher, SiteAccessRouterInterface $siteAccessRouter)
-    {
+    public function __construct(
+        EventDispatcherInterface $eventDispatcher,
+        SiteAccessRouterInterface $siteAccessRouter
+    ) {
         $this->eventDispatcher = $eventDispatcher;
         $this->siteAccessRouter = $siteAccessRouter;
     }
 
     public function setSiteAccess(?SiteAccess $siteAccess = null)
     {
-        $this->originalSiteAccess = $siteAccess;
+        $this->siteAccess = $siteAccess;
+        if ($siteAccess !== null) {
+            $this->originalSiteAccess = $siteAccess;
+        }
+    }
+
+    /**
+     * Makes the next request see its own SiteAccess and no preview left active by a previous one.
+     */
+    public function reset(): void
+    {
+        if ($this->siteAccess !== null) {
+            $this->originalSiteAccess = $this->siteAccess;
+        }
+        $this->previewActive = false;
+        $this->previewedContent = null;
+        $this->previewedLocation = null;
     }
 
     /**
      * Return original SiteAccess.
      *
-     * @return \Ibexa\Core\MVC\Symfony\SiteAccess
+     * @return SiteAccess
      */
     public function getOriginalSiteAccess()
     {
@@ -62,7 +85,7 @@ class ContentPreviewHelper implements SiteAccessAware
      *
      * @param string $siteAccessName
      *
-     * @return \Ibexa\Core\MVC\Symfony\SiteAccess
+     * @return SiteAccess
      */
     public function changeConfigScope($siteAccessName)
     {
@@ -75,7 +98,7 @@ class ContentPreviewHelper implements SiteAccessAware
     /**
      * Restores original config scope.
      *
-     * @return \Ibexa\Core\MVC\Symfony\SiteAccess
+     * @return SiteAccess
      */
     public function restoreConfigScope()
     {
@@ -103,7 +126,7 @@ class ContentPreviewHelper implements SiteAccessAware
     }
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content|null
      */
     public function getPreviewedContent()
     {
@@ -111,7 +134,7 @@ class ContentPreviewHelper implements SiteAccessAware
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $previewedContent
+     * @param Content $previewedContent
      */
     public function setPreviewedContent(Content $previewedContent)
     {
@@ -119,7 +142,7 @@ class ContentPreviewHelper implements SiteAccessAware
     }
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Location
+     * @return Location|null
      */
     public function getPreviewedLocation()
     {
@@ -127,7 +150,7 @@ class ContentPreviewHelper implements SiteAccessAware
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location $previewedLocation
+     * @param Location $previewedLocation
      */
     public function setPreviewedLocation(Location $previewedLocation)
     {

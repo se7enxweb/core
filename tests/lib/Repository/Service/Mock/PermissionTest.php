@@ -8,6 +8,7 @@
 namespace Ibexa\Tests\Core\Repository\Service\Mock;
 
 use Ibexa\Contracts\Core\Limitation\Type;
+use Ibexa\Contracts\Core\Persistence\User\Handler as UserHandler;
 use Ibexa\Contracts\Core\Persistence\User\Policy;
 use Ibexa\Contracts\Core\Persistence\User\Role;
 use Ibexa\Contracts\Core\Persistence\User\RoleAssignment;
@@ -17,10 +18,13 @@ use Ibexa\Contracts\Core\Repository\Values\ValueObject;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
 use Ibexa\Core\Base\Exceptions\NotFound\LimitationNotFoundException;
+use Ibexa\Core\Repository\Mapper\RoleDomainMapper;
+use Ibexa\Core\Repository\Permission\LimitationService;
 use Ibexa\Core\Repository\Permission\PermissionResolver;
 use Ibexa\Core\Repository\Repository as CoreRepository;
 use Ibexa\Core\Repository\Values\User\UserReference;
 use Ibexa\Tests\Core\Repository\Service\Mock\Base as BaseServiceMockTest;
+use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * Mock test case for PermissionResolver.
@@ -103,8 +107,10 @@ class PermissionTest extends BaseServiceMockTest
      *
      * @dataProvider providerForTestHasAccessReturnsTrue
      */
-    public function testHasAccessReturnsTrue(array $roles, array $roleAssignments)
-    {
+    public function testHasAccessReturnsTrue(
+        array $roles,
+        array $roleAssignments
+    ) {
         /** @var $userHandlerMock \PHPUnit\Framework\MockObject\MockObject */
         $userHandlerMock = $this->getPersistenceMock()->userHandler();
         $mockedService = $this->getPermissionResolverMock(null);
@@ -174,8 +180,10 @@ class PermissionTest extends BaseServiceMockTest
      *
      * @dataProvider providerForTestHasAccessReturnsFalse
      */
-    public function testHasAccessReturnsFalse(array $roles, array $roleAssignments)
-    {
+    public function testHasAccessReturnsFalse(
+        array $roles,
+        array $roleAssignments
+    ) {
         /** @var $userHandlerMock \PHPUnit\Framework\MockObject\MockObject */
         $userHandlerMock = $this->getPersistenceMock()->userHandler();
         $service = $this->getPermissionResolverMock(null);
@@ -225,6 +233,41 @@ class PermissionTest extends BaseServiceMockTest
         );
 
         self::assertTrue($result);
+    }
+
+    public function testSudoIsLeftOnError(): void
+    {
+        $userHandlerMock = $this->createMock(UserHandler::class);
+        $userHandlerMock
+            ->expects(self::once())
+            ->method('loadRoleAssignmentsByGroupId')
+            ->with(10, true)
+            ->willReturn([]);
+
+        $configResolver = self::createStub(ConfigResolverInterface::class);
+        $configResolver->method('getParameter')->willReturn(10);
+
+        $service = new PermissionResolver(
+            self::createStub(RoleDomainMapper::class),
+            self::createStub(LimitationService::class),
+            $userHandlerMock,
+            $configResolver,
+            ['dummy-module' => ['dummy-function' => ['dummy-limitation' => true]]]
+        );
+
+        try {
+            $service->sudo(
+                static function (): void {
+                    throw new \Error('sudo callback failure');
+                },
+                self::createStub(Repository::class)
+            );
+            self::fail('Error thrown inside sudo() was not rethrown');
+        } catch (\Error $e) {
+            self::assertSame('sudo callback failure', $e->getMessage());
+        }
+
+        self::assertFalse($service->hasAccess('dummy-module', 'dummy-function'));
     }
 
     /**
@@ -286,8 +329,10 @@ class PermissionTest extends BaseServiceMockTest
      *
      * @dataProvider providerForTestHasAccessReturnsPermissionSets
      */
-    public function testHasAccessReturnsPermissionSets(array $roles, array $roleAssignments)
-    {
+    public function testHasAccessReturnsPermissionSets(
+        array $roles,
+        array $roleAssignments
+    ) {
         /** @var $userHandlerMock \PHPUnit\Framework\MockObject\MockObject */
         $userHandlerMock = $this->getPersistenceMock()->userHandler();
         $roleDomainMapper = $this->getRoleDomainMapperMock(['buildDomainPolicyObject']);
@@ -400,8 +445,10 @@ class PermissionTest extends BaseServiceMockTest
      *
      * @dataProvider providerForTestHasAccessReturnsLimitationNotFoundException
      */
-    public function testHasAccessReturnsLimitationNotFoundException(array $roles, array $roleAssignments)
-    {
+    public function testHasAccessReturnsLimitationNotFoundException(
+        array $roles,
+        array $roleAssignments
+    ) {
         $this->expectException(LimitationNotFoundException::class);
 
         /** @var $userHandlerMock \PHPUnit\Framework\MockObject\MockObject */
@@ -515,8 +562,10 @@ class PermissionTest extends BaseServiceMockTest
      *
      * @dataProvider providerForTestHasAccessReturnsInvalidArgumentValueException
      */
-    public function testHasAccessReturnsInvalidArgumentValueException(array $roles, array $roleAssignments)
-    {
+    public function testHasAccessReturnsInvalidArgumentValueException(
+        array $roles,
+        array $roleAssignments
+    ) {
         $this->expectException(InvalidArgumentValue::class);
 
         $permissionResolverMock = $this->getPermissionResolverMock(['getCurrentUserReference']);
@@ -539,10 +588,10 @@ class PermissionTest extends BaseServiceMockTest
                         [
                             [
                                 'dummy-module', 'dummy-function', [
-                                'Subtree' => [
-                                    '/1/2/',
+                                    'Subtree' => [
+                                        '/1/2/',
+                                    ],
                                 ],
-                            ],
                             ],
                         ],
                         32
@@ -580,8 +629,10 @@ class PermissionTest extends BaseServiceMockTest
      *
      * @dataProvider providerForTestHasAccessReturnsPermissionSetsWithRoleLimitation
      */
-    public function testHasAccessReturnsPermissionSetsWithRoleLimitation(array $roles, array $roleAssignments)
-    {
+    public function testHasAccessReturnsPermissionSetsWithRoleLimitation(
+        array $roles,
+        array $roleAssignments
+    ) {
         /** @var $userHandlerMock \PHPUnit\Framework\MockObject\MockObject */
         $userHandlerMock = $this->getPersistenceMock()->userHandler();
         $limitationTypeMock = $this->createMock(Type::class);
@@ -652,10 +703,12 @@ class PermissionTest extends BaseServiceMockTest
      * @param array $policiesData
      * @param mixed $roleId
      *
-     * @return \Ibexa\Contracts\Core\Persistence\User\Role
+     * @return Role
      */
-    private function createRole(array $policiesData, $roleId = null)
-    {
+    private function createRole(
+        array $policiesData,
+        $roleId = null
+    ) {
         $policies = [];
         foreach ($policiesData as $policyData) {
             $policies[] = new Policy(
@@ -691,8 +744,10 @@ class PermissionTest extends BaseServiceMockTest
      *
      * @dataProvider providerForTestCanUserSimple
      */
-    public function testCanUserSimple($permissionSets, $result)
-    {
+    public function testCanUserSimple(
+        $permissionSets,
+        $result
+    ) {
         $permissionResolverMock = $this->getPermissionResolverMock(['hasAccess']);
 
         $permissionResolverMock
@@ -889,8 +944,11 @@ class PermissionTest extends BaseServiceMockTest
      *
      * @dataProvider providerForTestCanUserComplex
      */
-    public function testCanUserComplex(array $roleLimitationEvaluations, array $policyLimitationEvaluations, $userCan)
-    {
+    public function testCanUserComplex(
+        array $roleLimitationEvaluations,
+        array $policyLimitationEvaluations,
+        $userCan
+    ) {
         /** @var $valueObject \Ibexa\Contracts\Core\Repository\Values\ValueObject */
         $valueObject = $this->createMock(ValueObject::class);
         $limitationServiceMock = $this->getLimitationServiceMock();
@@ -1008,7 +1066,7 @@ class PermissionTest extends BaseServiceMockTest
     protected $permissionResolverMock;
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\PermissionResolver|\PHPUnit\Framework\MockObject\MockObject
+     * @return \Ibexa\Contracts\Core\Repository\PermissionResolver|MockObject
      */
     protected function getPermissionResolverMock($methods = [])
     {
@@ -1068,7 +1126,7 @@ class PermissionTest extends BaseServiceMockTest
     protected $repositoryMock;
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Repository|\PHPUnit\Framework\MockObject\MockObject
+     * @return Repository|MockObject
      */
     protected function getRepositoryMock(): Repository
     {

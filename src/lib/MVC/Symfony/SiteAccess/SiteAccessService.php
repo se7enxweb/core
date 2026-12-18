@@ -9,32 +9,69 @@ declare(strict_types=1);
 namespace Ibexa\Core\MVC\Symfony\SiteAccess;
 
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
+use Ibexa\Core\MVC\Symfony\Event\ScopeChangeEvent;
+use Ibexa\Core\MVC\Symfony\MVCEvents;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Contracts\Service\ResetInterface;
+
 use function iterator_to_array;
 
-class SiteAccessService implements SiteAccessServiceInterface, SiteAccessAware
+class SiteAccessService implements SiteAccessServiceInterface, SiteAccessAware, EventSubscriberInterface, ResetInterface
 {
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessProviderInterface */
-    private $provider;
-
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess */
-    private $siteAccess;
-
-    /** @var \Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface */
-    private $configResolver;
+    /** @var list<SiteAccess> */
+    private array $siteAccessStack = [];
 
     public function __construct(
-        SiteAccessProviderInterface $provider,
-        ConfigResolverInterface $configResolver
-    ) {
-        $this->provider = $provider;
-        $this->configResolver = $configResolver;
+        private readonly SiteAccessProviderInterface $provider,
+        private readonly ConfigResolverInterface $configResolver
+    ) {}
+
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            MVCEvents::CONFIG_SCOPE_CHANGE => 'onConfigScopeChange',
+            MVCEvents::CONFIG_SCOPE_RESTORE => 'onConfigScopeRestore',
+        ];
     }
 
     public function setSiteAccess(?SiteAccess $siteAccess = null): void
     {
-        $this->siteAccess = $siteAccess;
+        $this->siteAccessStack = $siteAccess !== null ? [$siteAccess] : [];
+    }
+
+    /**
+     * Pushes the new SiteAccess onto the stack, so that getCurrent() reflects it until the
+     * matching restore happens.
+     */
+    public function onConfigScopeChange(ScopeChangeEvent $event): void
+    {
+        $this->siteAccessStack[] = $event->getSiteAccess();
+    }
+
+    /**
+     * Pops the SiteAccess pushed by the matching onConfigScopeChange(), but never below one
+     * remaining entry: the bottom-most entry (the current request's SiteAccess) must survive an
+     * unbalanced restore.
+     */
+    public function onConfigScopeRestore(ScopeChangeEvent $event): void
+    {
+        if (count($this->siteAccessStack) <= 1) {
+            return;
+        }
+
+        array_pop($this->siteAccessStack);
+    }
+
+    /**
+     * Drops scope changes a previous request/message left unrestored, keeping only the bottom-most entry:
+     * the shared SiteAccess object, which is updated in place when the next request is matched.
+     */
+    public function reset(): void
+    {
+        $this->siteAccessStack = array_slice($this->siteAccessStack, 0, 1);
     }
 
     public function exists(string $name): bool
@@ -58,15 +95,19 @@ class SiteAccessService implements SiteAccessServiceInterface, SiteAccessAware
 
     public function getCurrent(): ?SiteAccess
     {
-        return $this->siteAccess ?? null;
+        return $this->siteAccessStack !== [] ? end($this->siteAccessStack) : null;
     }
 
     public function getSiteAccessesRelation(?SiteAccess $siteAccess = null): array
     {
-        $siteAccess = $siteAccess ?? $this->siteAccess;
+        $siteAccess = $siteAccess ?? $this->getCurrent();
+        if ($siteAccess === null) {
+            throw new InvalidArgumentException('siteAccess', 'no SiteAccess given and none currently set');
+        }
+
         $saRelationMap = [];
 
-        /** @var \Ibexa\Core\MVC\Symfony\SiteAccess[] $saList */
+        /** @var SiteAccess[] $saList */
         $saList = iterator_to_array($this->provider->getSiteAccesses());
         // First build the SiteAccess relation map, indexed by repository and rootLocationId.
         foreach ($saList as $sa) {

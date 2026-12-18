@@ -15,25 +15,30 @@ use Ibexa\Contracts\Core\Search\FieldType\RemoteIdentifierField;
 use Ibexa\Contracts\Core\Search\FieldType\StringField;
 use Ibexa\Core\Search\Common\FieldValueMapper\RemoteIdentifierMapper;
 use Ibexa\Tests\Core\Search\TestCase;
+use Psr\Log\LoggerInterface;
 
 /**
  * @covers \Ibexa\Core\Search\Common\FieldValueMapper\RemoteIdentifierMapper
  */
 final class RemoteIdentifierMapperTest extends TestCase
 {
-    /** @var \Ibexa\Core\Search\Common\FieldValueMapper\RemoteIdentifierMapper */
+    /** @var RemoteIdentifierMapper */
     private $mapper;
 
     protected function setUp(): void
     {
-        $this->mapper = new RemoteIdentifierMapper();
+        $this->mapper = new RemoteIdentifierMapper(
+            $this->createMock(LoggerInterface::class)
+        );
     }
 
     /**
      * @dataProvider getDataForTestCanMap
      */
-    public function testCanMap(Field $field, bool $canMap): void
-    {
+    public function testCanMap(
+        Field $field,
+        bool $canMap
+    ): void {
         self::assertSame($canMap, $this->mapper->canMap($field));
     }
 
@@ -63,8 +68,10 @@ final class RemoteIdentifierMapperTest extends TestCase
     /**
      * @dataProvider getDataForTestMap
      */
-    public function testMap(Field $field, string $expectedMappedValue): void
-    {
+    public function testMap(
+        Field $field,
+        string $expectedMappedValue
+    ): void {
         self::assertSame($expectedMappedValue, $this->mapper->map($field));
     }
 

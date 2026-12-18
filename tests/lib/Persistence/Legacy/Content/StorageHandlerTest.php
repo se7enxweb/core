@@ -8,24 +8,27 @@
 namespace Ibexa\Tests\Core\Persistence\Legacy\Content;
 
 use Ibexa\Contracts\Core\FieldType\FieldStorage;
+use Ibexa\Contracts\Core\FieldType\GatewayBasedStorage;
+use Ibexa\Contracts\Core\FieldType\ReferenceAwareExternalStorage;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\Persistence\Legacy\Content\StorageHandler;
 use Ibexa\Core\Persistence\Legacy\Content\StorageRegistry;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
+use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * @covers \Ibexa\Core\Persistence\Legacy\Content\StorageHandler
  */
 class StorageHandlerTest extends TestCase
 {
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\StorageRegistry&\PHPUnit\Framework\MockObject\MockObject */
+    /** @var StorageRegistry&MockObject */
     protected StorageRegistry $storageRegistryMock;
 
     protected StorageHandler $storageHandler;
 
-    /** @var \Ibexa\Contracts\Core\FieldType\FieldStorage&\PHPUnit\Framework\MockObject\MockObject */
+    /** @var FieldStorage&MockObject */
     protected FieldStorage $storageMock;
 
     protected VersionInfo $versionInfoMock;
@@ -154,10 +157,65 @@ class StorageHandlerTest extends TestCase
         $handler->deleteFieldData('foobar', new VersionInfo(), [1, 2, 3]);
     }
 
+    public function testReferenceFieldDataWithReferenceAwareStorage(): void
+    {
+        $referenceAwareStorageMock = $this->createMock(ReferenceAwareFieldStorageStub::class);
+        $storageRegistryMock = $this->getStorageRegistryMock();
+        $versionInfo = $this->getVersionInfoMock();
+
+        $field = new Field();
+        $field->type = 'foobar';
+        $field->value = new FieldValue();
+        $originalField = clone $field;
+
+        $storageRegistryMock
+            ->expects(self::once())
+            ->method('getStorage')
+            ->with(self::equalTo('foobar'))
+            ->willReturn($referenceAwareStorageMock);
+
+        $referenceAwareStorageMock
+            ->expects(self::once())
+            ->method('referenceLegacyField')
+            ->with($versionInfo, $field, $originalField);
+
+        $handler = $this->getStorageHandler();
+        $handler->referenceFieldData($versionInfo, $field, $originalField);
+    }
+
+    public function testReferenceFieldDataFallsBackToCopyForNonReferenceAwareStorage(): void
+    {
+        $storageMock = $this->getMockBuilder(GatewayBasedStorage::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['copyLegacyField'])
+            ->getMockForAbstractClass();
+        $storageRegistryMock = $this->getStorageRegistryMock();
+        $versionInfo = $this->getVersionInfoMock();
+
+        $field = new Field();
+        $field->type = 'foobar';
+        $field->value = new FieldValue();
+        $originalField = clone $field;
+
+        $storageRegistryMock
+            ->expects(self::once())
+            ->method('getStorage')
+            ->with(self::equalTo('foobar'))
+            ->willReturn($storageMock);
+
+        $storageMock
+            ->expects(self::once())
+            ->method('copyLegacyField')
+            ->with($versionInfo, $field, $originalField);
+
+        $handler = $this->getStorageHandler();
+        $handler->referenceFieldData($versionInfo, $field, $originalField);
+    }
+
     /**
      * Returns the StorageHandler to test.
      *
-     * @return \Ibexa\Core\Persistence\Legacy\Content\StorageHandler
+     * @return StorageHandler
      */
     protected function getStorageHandler(): StorageHandler
     {
@@ -184,7 +242,7 @@ class StorageHandlerTest extends TestCase
     /**
      * Returns a StorageRegistry mock.
      *
-     * @return \Ibexa\Core\Persistence\Legacy\Content\StorageRegistry&\PHPUnit\Framework\MockObject\MockObject
+     * @return StorageRegistry&MockObject
      */
     protected function getStorageRegistryMock(): StorageRegistry
     {
@@ -201,7 +259,7 @@ class StorageHandlerTest extends TestCase
     /**
      * Returns a Storage mock.
      *
-     * @return \Ibexa\Contracts\Core\FieldType\FieldStorage&\PHPUnit\Framework\MockObject\MockObject
+     * @return FieldStorage&MockObject
      */
     protected function getStorageMock(): FieldStorage
     {
@@ -221,3 +279,10 @@ class StorageHandlerTest extends TestCase
         return $this->versionInfoMock;
     }
 }
+
+/**
+ * Stub that combines FieldStorage and ReferenceAwareExternalStorage for mocking purposes.
+ */
+abstract class ReferenceAwareFieldStorageStub implements FieldStorage, ReferenceAwareExternalStorage {}
+
+class_alias(StorageHandlerTest::class, 'eZ\Publish\Core\Persistence\Legacy\Tests\Content\StorageHandlerTest');

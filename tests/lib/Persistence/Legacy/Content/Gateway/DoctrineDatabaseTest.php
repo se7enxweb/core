@@ -18,6 +18,9 @@ use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
+use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
+use Ibexa\Core\FieldType\FieldTypeAliasResolver;
+use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
@@ -28,10 +31,16 @@ use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
  */
 class DoctrineDatabaseTest extends LanguageAwareTestCase
 {
+    private const array RELATION_FIELD_TYPE_ALIASES = [
+        'ezimageasset' => 'ibexa_image_asset',
+        'ezobjectrelation' => 'ibexa_object_relation',
+        'ezobjectrelationlist' => 'ibexa_object_relation_list',
+    ];
+
     /**
      * Database gateway to test.
      *
-     * @var \Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase
+     * @var DoctrineDatabase
      */
     protected $databaseGateway;
 
@@ -82,7 +91,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Returns a Content fixture.
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\CreateStruct
+     * @return CreateStruct
      */
     protected function getCreateStructFixture()
     {
@@ -109,7 +118,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Returns a Content fixture.
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content
+     * @return Content
      */
     protected function getContentFixture()
     {
@@ -139,7 +148,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Returns a Version fixture.
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\VersionInfo
+     * @return VersionInfo
      */
     protected function getVersionFixture()
     {
@@ -319,7 +328,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Returns an UpdateStruct fixture.
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\UpdateStruct
+     * @return UpdateStruct
      */
     protected function getUpdateStructFixture()
     {
@@ -335,7 +344,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Returns a MetadataUpdateStruct fixture.
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct
+     * @return MetadataUpdateStruct
      */
     protected function getMetadataUpdateStructFixture()
     {
@@ -536,7 +545,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         $fieldGb->id = $gateway->insertNewField($content, $fieldGb, $value);
         $fieldUs->id = $gateway->insertNewField($content, $fieldUs, $value);
 
-        $updateStruct = new Content\UpdateStruct();
+        $updateStruct = new UpdateStruct();
 
         $newValue = new StorageFieldValue(
             [
@@ -774,8 +783,11 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
      * @param string[] $expectedValues
      * @param string[][] $actualRows
      */
-    protected function assertValuesInRows($columnKey, array $expectedValues, array $actualRows)
-    {
+    protected function assertValuesInRows(
+        $columnKey,
+        array $expectedValues,
+        array $actualRows
+    ) {
         $expectedValues = array_fill_keys(
             array_values($expectedValues),
             true
@@ -1551,7 +1563,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
 
     /**
      * @throws \Doctrine\DBAL\Exception
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     public function testUpdateContentAddAlwaysAvailableFlagMultilingual(): void
     {
@@ -1600,7 +1612,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
 
     /**
      * @throws \Doctrine\DBAL\Exception
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     public function testUpdateContentRemoveAlwaysAvailableFlagMultilingual(): void
     {
@@ -1673,8 +1685,10 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
      *
      * @throws \Doctrine\DBAL\Exception
      */
-    protected function countContentRelations(?int $fromId = null, ?int $toId = null): int
-    {
+    protected function countContentRelations(
+        ?int $fromId = null,
+        ?int $toId = null
+    ): int {
         $connection = $this->getDatabaseConnection();
         $query = $connection->createQueryBuilder();
         $query
@@ -1818,8 +1832,10 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
      * @param string $file
      * @param mixed $fixture
      */
-    protected function storeFixture($file, $fixture)
-    {
+    protected function storeFixture(
+        $file,
+        $fixture
+    ) {
         file_put_contents(
             $file,
             "<?php\n\nreturn " . str_replace(" \n", "\n", var_export($fixture, true)) . ";\n"
@@ -1829,7 +1845,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Returns a Field fixture.
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\Field
+     * @return Field
      */
     protected function getFieldFixture()
     {
@@ -1846,7 +1862,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Returns a Field fixture in a different language.
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\Field
+     * @return Field
      */
     protected function getOtherLanguageFieldFixture()
     {
@@ -1859,7 +1875,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Returns a StorageFieldValue fixture.
      *
-     * @return \Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue
+     * @return StorageFieldValue
      */
     protected function getStorageValueFixture()
     {
@@ -1874,6 +1890,16 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         return $value;
     }
 
+    protected function getFieldTypeAliasResolver(): FieldTypeAliasResolverInterface
+    {
+        $fieldTypeAliasRegistry = new FieldTypeAliasRegistry();
+        foreach (self::RELATION_FIELD_TYPE_ALIASES as $legacyAlias => $alias) {
+            $fieldTypeAliasRegistry->register($legacyAlias, $alias);
+        }
+
+        return new FieldTypeAliasResolver($fieldTypeAliasRegistry);
+    }
+
     /**
      * Returns a ready to test DoctrineDatabase gateway.
      */
@@ -1886,7 +1912,8 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                 $this->getSharedGateway(),
                 new DoctrineDatabase\QueryBuilder($connection),
                 $this->getLanguageHandler(),
-                $this->getLanguageMaskGenerator()
+                $this->getLanguageMaskGenerator(),
+                $this->getFieldTypeAliasResolver()
             );
         }
 
@@ -1896,7 +1923,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * DoctrineDatabaseTest::getRelationCreateStructFixture().
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct
+     * @return RelationCreateStruct
      */
     protected function getRelationCreateStructFixture()
     {

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\Filter\SortClauseQueryBuilder\Location;
 
 use Ibexa\Contracts\Core\Persistence\Filter\Doctrine\FilteringQueryBuilder;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause;
 use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
@@ -28,17 +29,27 @@ abstract class BaseLocationSortClauseQueryBuilder implements SortClauseQueryBuil
         $locationContext = $this->prepareLocationContext($queryBuilder);
         $locationAlias = $locationContext['alias'];
 
-        $sort = $this->getSortingExpressionForAlias($locationAlias);
-        $sortAlias = $this->getSortFieldAlias($sort);
-        $queryBuilder->addSelect(sprintf('%s AS %s', $sort, $sortAlias));
-
         if ($locationContext['needsMainLocationJoin']) {
             $this->joinMainLocationOnly($queryBuilder, $locationAlias);
         }
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause $sortClause */
+        $this->joinAdditionalTables($queryBuilder, $locationAlias);
+
+        $sort = $this->getSortingExpressionForAlias($locationAlias);
+        $sortAlias = $this->getSortFieldAlias($sort);
+        $queryBuilder->addSelect(sprintf('%s AS %s', $sort, $sortAlias));
+
+        /** @var SortClause $sortClause */
         $queryBuilder->addOrderBy($sortAlias, $sortClause->direction);
     }
+
+    /**
+     * Hook for sort clauses which need to join further tables against the resolved Location alias.
+     */
+    protected function joinAdditionalTables(
+        FilteringQueryBuilder $queryBuilder,
+        string $locationAlias
+    ): void {}
 
     /**
      * @return array{alias: string, needsMainLocationJoin: bool}
@@ -72,8 +83,10 @@ abstract class BaseLocationSortClauseQueryBuilder implements SortClauseQueryBuil
         return false;
     }
 
-    private function joinMainLocationOnly(FilteringQueryBuilder $queryBuilder, string $alias): void
-    {
+    private function joinMainLocationOnly(
+        FilteringQueryBuilder $queryBuilder,
+        string $alias
+    ): void {
         $queryBuilder->joinOnce(
             'content',
             LocationGateway::CONTENT_TREE_TABLE,

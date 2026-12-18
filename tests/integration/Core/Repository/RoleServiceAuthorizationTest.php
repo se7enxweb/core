@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Integration\Core\Repository;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\PolicyDraft;
+use Ibexa\Contracts\Core\Repository\Values\User\Role;
 use Ibexa\Contracts\Core\Repository\Values\User\UserRoleAssignment;
 
 /**
@@ -264,7 +265,7 @@ class RoleServiceAuthorizationTest extends BaseTestCase
         $roleCreate = $roleService->newRoleCreateStruct('newRole');
 
         // @todo uncomment when support for multilingual names and descriptions is added EZP-24776
-        // $roleCreate->mainLanguageCode = 'eng-US';
+        // $roleCreate->mainLanguageCode = 'eng-GB';
 
         // Create a new role with two policies
         $roleDraft = $roleService->createRole($roleCreate);
@@ -663,7 +664,7 @@ class RoleServiceAuthorizationTest extends BaseTestCase
     /**
      * Create a role fixture in a variable named <b>$role</b>,.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\Role
+     * @return Role
      */
     private function createRole()
     {
@@ -680,7 +681,7 @@ class RoleServiceAuthorizationTest extends BaseTestCase
         $roleCreate = $roleService->newRoleCreateStruct('testRole');
 
         // @todo uncomment when support for multilingual names and descriptions is added EZP-24776
-        // $roleCreate->mainLanguageCode = 'eng-GB';
+        // $roleCreate->mainLanguageCode = 'eng-US';
 
         $roleCreate->addPolicy($policyCreate);
 

@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
 use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo as APIVersionInfo;
@@ -30,6 +31,7 @@ use Ibexa\Contracts\Core\Repository\Values\User\UserGroupUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\User\UserTokenUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\User\UserUpdateStruct;
 use Ibexa\Core\FieldType\User\Type;
+use Ibexa\Core\FieldType\User\Value;
 use Ibexa\Core\FieldType\ValidationError;
 use Ibexa\Core\Persistence\Legacy\User\Gateway;
 use Ibexa\Core\Repository\Values\Content\Content;
@@ -234,7 +236,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Test for the newUserGroupCreateStruct() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\UserGroupCreateStruct
+     * @return UserGroupCreateStruct
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::newUserGroupCreateStruct()
      */
@@ -245,7 +247,7 @@ class UserServiceTest extends BaseTestCase
         /* BEGIN: Use Case */
         $userService = $repository->getUserService();
 
-        $groupCreate = $userService->newUserGroupCreateStruct('eng-US');
+        $groupCreate = $userService->newUserGroupCreateStruct('eng-GB');
         /* END: Use Case */
 
         self::assertInstanceOf(
@@ -259,7 +261,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Test for the newUserGroupCreateStruct() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\UserGroupCreateStruct $groupCreate
+     * @param UserGroupCreateStruct $groupCreate
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::newUserGroupCreateStruct()
      *
@@ -267,13 +269,13 @@ class UserServiceTest extends BaseTestCase
      */
     public function testNewUserGroupCreateStructSetsMainLanguageCode($groupCreate)
     {
-        self::assertEquals('eng-US', $groupCreate->mainLanguageCode);
+        self::assertEquals('eng-GB', $groupCreate->mainLanguageCode);
     }
 
     /**
      * Test for the newUserGroupCreateStruct() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\UserGroupCreateStruct $groupCreate
+     * @param UserGroupCreateStruct $groupCreate
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::newUserGroupCreateStruct()
      *
@@ -307,7 +309,7 @@ class UserServiceTest extends BaseTestCase
 
         // Instantiate a new group create struct
         $groupCreate = $userService->newUserGroupCreateStruct(
-            'eng-US',
+            'eng-GB',
             $groupType
         );
         /* END: Use Case */
@@ -388,7 +390,7 @@ class UserServiceTest extends BaseTestCase
         $parentUserGroup = $userService->loadUserGroup($mainGroupId);
 
         // Instantiate a new create struct
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
         $userGroupCreate->setField('name', 'Example Group');
         $userGroupCreate->remoteId = '5f7f0bdb3381d6a461d8c29ff53d908f';
 
@@ -424,7 +426,7 @@ class UserServiceTest extends BaseTestCase
         $parentUserGroup = $userService->loadUserGroup($mainGroupId);
 
         // Instantiate a new create struct
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
         $userGroupCreate->setField('name', new \stdClass());
 
         // This call will fail with an "InvalidArgumentException", because the
@@ -459,7 +461,7 @@ class UserServiceTest extends BaseTestCase
         $parentUserGroup = $userService->loadUserGroup($mainGroupId);
 
         // Instantiate a new create struct
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
 
         // This call will fail with a "ContentFieldValidationException", because the
         // only mandatory field "name" is not set.
@@ -492,7 +494,7 @@ class UserServiceTest extends BaseTestCase
             $parentUserGroup = $userService->loadUserGroup($mainGroupId);
 
             // Instantiate a new create struct
-            $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
+            $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
             $userGroupCreate->setField('name', 'Example Group');
 
             // Create the new user group
@@ -736,7 +738,7 @@ class UserServiceTest extends BaseTestCase
 
         // Create a content update struct and update the group name
         $contentUpdate = $contentService->newContentUpdateStruct();
-        $contentUpdate->setField('name', 'Sindelfingen', 'eng-US');
+        $contentUpdate->setField('name', 'Sindelfingen', 'eng-GB');
 
         // Create a group update struct and set content update struct
         $groupUpdate = $userService->newUserGroupUpdateStruct();
@@ -749,7 +751,7 @@ class UserServiceTest extends BaseTestCase
         );
         /* END: Use Case */
 
-        self::assertEquals('Sindelfingen', $userGroup->getFieldValue('name', 'eng-US'));
+        self::assertEquals('Sindelfingen', $userGroup->getFieldValue('name', 'eng-GB'));
 
         $versionInfo = $userGroup->getVersionInfo();
 
@@ -824,7 +826,7 @@ class UserServiceTest extends BaseTestCase
         // Create a content update struct and update the group name
         $contentUpdate = $contentService->newContentUpdateStruct();
         // An object of stdClass is not accepted as a value by the field "name"
-        $contentUpdate->setField('name', new \stdClass(), 'eng-US');
+        $contentUpdate->setField('name', new \stdClass(), 'eng-GB');
 
         // Create a group update struct and set content update struct
         $groupUpdate = $userService->newUserGroupUpdateStruct();
@@ -852,7 +854,7 @@ class UserServiceTest extends BaseTestCase
             'user',
             'user@example.com',
             'secret',
-            'eng-US'
+            'eng-GB'
         );
         /* END: Use Case */
 
@@ -880,7 +882,7 @@ class UserServiceTest extends BaseTestCase
         $userGroup = $userService->loadUserGroup(42);
         $userGroupUpdateStruct = $userService->newUserGroupUpdateStruct();
         $userGroupUpdateStruct->contentUpdateStruct = $contentService->newContentUpdateStruct();
-        $userGroupUpdateStruct->contentUpdateStruct->setField('name', '', 'eng-US');
+        $userGroupUpdateStruct->contentUpdateStruct->setField('name', '', 'eng-GB');
 
         $userService->updateUserGroup($userGroup, $userGroupUpdateStruct);
     }
@@ -888,7 +890,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Test for the newUserCreateStruct() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\UserCreateStruct $userCreate
+     * @param UserCreateStruct $userCreate
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::newUserCreateStruct()
      *
@@ -901,7 +903,7 @@ class UserServiceTest extends BaseTestCase
                 'login' => 'user',
                 'email' => 'user@example.com',
                 'password' => 'secret',
-                'mainLanguageCode' => 'eng-US',
+                'mainLanguageCode' => 'eng-GB',
             ],
             [
                 'login' => $userCreate->login,
@@ -933,7 +935,7 @@ class UserServiceTest extends BaseTestCase
             'user',
             'user@example.com',
             'secret',
-            'eng-US',
+            'eng-GB',
             $userType
         );
         /* END: Use Case */
@@ -957,7 +959,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Test for the createUser() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\User
+     * @return User
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::createUser()
      *
@@ -981,7 +983,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Test for the createUser() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\User $user
+     * @param User $user
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::createUser()
      *
@@ -993,7 +995,7 @@ class UserServiceTest extends BaseTestCase
             [
                 'login' => 'user',
                 'email' => 'user@example.com',
-                'mainLanguageCode' => 'eng-US',
+                'mainLanguageCode' => 'eng-GB',
             ],
             [
                 'login' => $user->login,
@@ -1028,7 +1030,7 @@ class UserServiceTest extends BaseTestCase
             'user',
             'user@example.com',
             'secret',
-            'eng-US'
+            'eng-GB'
         );
 
         // Do not set the mandatory fields "first_name" and "last_name"
@@ -1069,7 +1071,7 @@ class UserServiceTest extends BaseTestCase
             'user',
             'user@example.com',
             'secret',
-            'eng-US'
+            'eng-GB'
         );
 
         // An object of stdClass is not a valid value for the field first_name
@@ -1109,7 +1111,7 @@ class UserServiceTest extends BaseTestCase
             'admin',
             'user@example.com',
             'secret',
-            'eng-US'
+            'eng-GB'
         );
 
         $userCreate->setField('first_name', 'Example');
@@ -1168,7 +1170,7 @@ class UserServiceTest extends BaseTestCase
             // email is already taken
             'unique@email.com',
             'VerySecure@Password.1234',
-            'eng-US',
+            'eng-GB',
             $userContentType
         );
 
@@ -1220,7 +1222,7 @@ class UserServiceTest extends BaseTestCase
             'invalid@user',
             'unique@email.com',
             'VerySecure@Password.1234',
-            'eng-US',
+            'eng-GB',
             $userContentType
         );
 
@@ -1293,7 +1295,7 @@ class UserServiceTest extends BaseTestCase
         $repository = $this->getRepository();
         $userService = $repository->getUserService();
 
-        $userCreateStruct = $userService->newUserCreateStruct('new_user', 'new_user@ibexa.co', 'password', 'eng-GB');
+        $userCreateStruct = $userService->newUserCreateStruct('new_user', 'new_user@ibexa.co', 'password', 'eng-US');
         $userCreateStruct->setField('first_name', 'New');
         $userCreateStruct->setField('last_name', 'User');
 
@@ -1366,7 +1368,7 @@ class UserServiceTest extends BaseTestCase
      *
      * @depends testCreateUser
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     public function testLoadUser(): void
     {
@@ -1721,7 +1723,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Test for the updateUser() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\User
+     * @return User
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::updateUser()
      *
@@ -1835,7 +1837,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Test for the updateUser() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\User $user
+     * @param User $user
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::updateUser()
      *
@@ -1870,7 +1872,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Test for the updateUser() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\User $user
+     * @param User $user
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::updateUser()
      *
@@ -1944,8 +1946,8 @@ class UserServiceTest extends BaseTestCase
 
         // Create a content update struct and change the remote id.
         $contentUpdate = $contentService->newContentUpdateStruct();
-        $contentUpdate->setField('first_name', 'Hello', 'eng-US');
-        $contentUpdate->setField('last_name', 'World', 'eng-US');
+        $contentUpdate->setField('first_name', 'Hello', 'eng-GB');
+        $contentUpdate->setField('last_name', 'World', 'eng-GB');
 
         // Create a new update struct instance
         $userUpdate = $userService->newUserUpdateStruct();
@@ -1989,7 +1991,7 @@ class UserServiceTest extends BaseTestCase
 
         // Create a content update struct and change the remote id.
         $contentUpdate = $contentService->newContentUpdateStruct();
-        $contentUpdate->setField('first_name', null, 'eng-US');
+        $contentUpdate->setField('first_name', null, 'eng-GB');
 
         // Create a new update struct instance
         $userUpdate = $userService->newUserUpdateStruct();
@@ -2027,7 +2029,7 @@ class UserServiceTest extends BaseTestCase
 
         $contentUpdate = $contentService->newContentUpdateStruct();
         // An object of stdClass is not valid for the field first_name
-        $contentUpdate->setField('first_name', new \stdClass(), 'eng-US');
+        $contentUpdate->setField('first_name', new \stdClass(), 'eng-GB');
 
         // Create a new update struct instance
         $userUpdate = $userService->newUserUpdateStruct();
@@ -2163,8 +2165,8 @@ class UserServiceTest extends BaseTestCase
     /**
      * @throws \Doctrine\DBAL\Exception
      * @throws \ErrorException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ContentFieldValidationException
+     * @throws UnauthorizedException
      */
     public function testUpdateUserPasswordWithUnsupportedHashType(): void
     {
@@ -2544,11 +2546,11 @@ class UserServiceTest extends BaseTestCase
 
         $userGroupUpdateStruct = $userService->newUserGroupUpdateStruct();
         $userGroupUpdateStruct->contentMetadataUpdateStruct = $contentService->newContentMetadataUpdateStruct();
-        $userGroupUpdateStruct->contentMetadataUpdateStruct->mainLanguageCode = 'eng-GB';
+        $userGroupUpdateStruct->contentMetadataUpdateStruct->mainLanguageCode = 'eng-US';
         $userService->updateUserGroup($userGroup, $userGroupUpdateStruct);
 
         if ($expectedLanguageCode === null) {
-            $expectedLanguageCode = 'eng-GB';
+            $expectedLanguageCode = 'eng-US';
         }
 
         $loadedUserGroup = $userService->loadUserGroup($userGroup->id, $prioritizedLanguages);
@@ -2663,14 +2665,14 @@ class UserServiceTest extends BaseTestCase
 
         $user = $this->createMultiLanguageUser();
         // sanity check
-        self::assertEquals($user->contentInfo->mainLanguageCode, 'eng-US');
+        self::assertEquals($user->contentInfo->mainLanguageCode, 'eng-GB');
 
         $userUpdateStruct = $userService->newUserUpdateStruct();
         $userUpdateStruct->contentMetadataUpdateStruct = $contentService->newContentMetadataUpdateStruct();
-        $userUpdateStruct->contentMetadataUpdateStruct->mainLanguageCode = 'eng-GB';
+        $userUpdateStruct->contentMetadataUpdateStruct->mainLanguageCode = 'eng-US';
         $userService->updateUser($user, $userUpdateStruct);
         if ($expectedLanguageCode === null) {
-            $expectedLanguageCode = 'eng-GB';
+            $expectedLanguageCode = 'eng-US';
         }
 
         $loadedUser = $userService->loadUser($user->id, $prioritizedLanguages);
@@ -2857,13 +2859,13 @@ class UserServiceTest extends BaseTestCase
     {
         return [
             [[], null],
-            [['eng-US'], 'eng-US'],
             [['eng-GB'], 'eng-GB'],
-            [['eng-US', 'eng-GB'], 'eng-US'],
+            [['eng-US'], 'eng-US'],
             [['eng-GB', 'eng-US'], 'eng-GB'],
+            [['eng-US', 'eng-GB'], 'eng-US'],
             // use non-existent group as the first one
             [['ger-DE'], null],
-            [['ger-DE', 'eng-GB'], 'eng-GB'],
+            [['ger-DE', 'eng-US'], 'eng-US'],
         ];
     }
 
@@ -2881,11 +2883,11 @@ class UserServiceTest extends BaseTestCase
         $parentGroupId = $this->generateId('group', $parentGroupId);
         $parentGroup = $userService->loadUserGroup($parentGroupId);
 
-        $userGroupCreateStruct = $userService->newUserGroupCreateStruct('eng-US');
-        $userGroupCreateStruct->setField('name', 'US user group', 'eng-US');
-        $userGroupCreateStruct->setField('name', 'GB user group', 'eng-GB');
-        $userGroupCreateStruct->setField('description', 'US user group description', 'eng-US');
-        $userGroupCreateStruct->setField('description', 'GB user group description', 'eng-GB');
+        $userGroupCreateStruct = $userService->newUserGroupCreateStruct('eng-GB');
+        $userGroupCreateStruct->setField('name', 'US user group', 'eng-GB');
+        $userGroupCreateStruct->setField('name', 'GB user group', 'eng-US');
+        $userGroupCreateStruct->setField('description', 'US user group description', 'eng-GB');
+        $userGroupCreateStruct->setField('description', 'GB user group description', 'eng-US');
         $userGroupCreateStruct->alwaysAvailable = true;
 
         return $userService->createUserGroup($userGroupCreateStruct, $parentGroup);
@@ -2910,7 +2912,7 @@ class UserServiceTest extends BaseTestCase
         $parentUserGroup = $userService->loadUserGroup($mainGroupId);
 
         // Instantiate a new create struct
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
         $userGroupCreate->setField('name', 'Example Group');
 
         // Create the new user group
@@ -2928,7 +2930,7 @@ class UserServiceTest extends BaseTestCase
      *
      * @param int $userGroupId User group ID (default 13 - Editors)
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\User
+     * @return User
      */
     private function createMultiLanguageUser($userGroupId = 13)
     {
@@ -2941,13 +2943,13 @@ class UserServiceTest extends BaseTestCase
             $randomLogin,
             "{$randomLogin}@example.com",
             'secret',
-            'eng-US'
+            'eng-GB'
         );
         $userCreateStruct->enabled = true;
         $userCreateStruct->alwaysAvailable = true;
 
         // set field for each language
-        foreach (['eng-US', 'eng-GB'] as $languageCode) {
+        foreach (['eng-GB', 'eng-US'] as $languageCode) {
             $userCreateStruct->setField('first_name', "{$languageCode} Example", $languageCode);
             $userCreateStruct->setField('last_name', "{$languageCode} User", $languageCode);
             $userCreateStruct->setField('signature', "{$languageCode} signature", $languageCode);
@@ -2975,7 +2977,7 @@ class UserServiceTest extends BaseTestCase
             'user',
             'user@example.com',
             'secret',
-            'eng-US'
+            'eng-GB'
         );
 
         // Set some fields required by the user ContentType.
@@ -2995,7 +2997,7 @@ class UserServiceTest extends BaseTestCase
             self::fail('User FieldType not found in userCreateStruct!');
         }
 
-        /** @var \Ibexa\Core\FieldType\User\Value $userValue */
+        /** @var Value $userValue */
         $userValue = $userFieldDef->value;
 
         // Set not supported hash type.
@@ -3114,8 +3116,10 @@ class UserServiceTest extends BaseTestCase
      *
      * @dataProvider dataProviderForValidatePassword
      */
-    public function testValidatePassword(string $password, array $expectedErrors)
-    {
+    public function testValidatePassword(
+        string $password,
+        array $expectedErrors
+    ) {
         $userService = $this->getRepository()->getUserService();
         $contentType = $this->createUserContentTypeWithStrongPassword();
 
@@ -3198,7 +3202,7 @@ class UserServiceTest extends BaseTestCase
      * @dataProvider getDataForTestPasswordUpdateRespectsAllValidationSettings
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
-     * @throws \Exception
+     * @throws Exception
      */
     public function testUpdateUserPasswordPerformsValidation(
         string $oldPassword,
@@ -3329,12 +3333,14 @@ class UserServiceTest extends BaseTestCase
      * Creates a user with given password.
      *
      * @param string $password
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType $contentType
+     * @param ContentType $contentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\User
+     * @return User
      */
-    private function createTestUserWithPassword(string $password, ContentType $contentType): User
-    {
+    private function createTestUserWithPassword(
+        string $password,
+        ContentType $contentType
+    ): User {
         $userService = $this->getRepository()->getUserService();
         // ID of the "Editors" user group in an Ibexa demo installation
         $editorsGroupId = 13;
@@ -3344,7 +3350,7 @@ class UserServiceTest extends BaseTestCase
             'johndoe',
             'johndoe@example.com',
             $password,
-            'eng-US',
+            'eng-GB',
             $contentType
         );
         $userCreate->enabled = true;
@@ -3359,7 +3365,7 @@ class UserServiceTest extends BaseTestCase
     /**
      * Creates the User content type with password constraints.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType
+     * @return ContentType
      */
     private function createUserContentTypeWithStrongPassword(): ContentType
     {
@@ -3396,24 +3402,24 @@ class UserServiceTest extends BaseTestCase
         $permissionResolver = $repository->getPermissionResolver();
 
         $typeCreate = $contentTypeService->newContentTypeCreateStruct($identifier);
-        $typeCreate->mainLanguageCode = 'eng-GB';
+        $typeCreate->mainLanguageCode = 'eng-US';
         $typeCreate->urlAliasSchema = 'url|scheme';
         $typeCreate->nameSchema = 'name|scheme';
         $typeCreate->names = [
-            'eng-GB' => 'User: ' . $identifier,
+            'eng-US' => 'User: ' . $identifier,
         ];
         $typeCreate->descriptions = [
-            'eng-GB' => '',
+            'eng-US' => '',
         ];
         $typeCreate->creatorId = $this->generateId('user', $permissionResolver->getCurrentUserReference()->getUserId());
         $typeCreate->creationDate = $this->createDateTime();
 
         $firstNameFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('first_name', 'ibexa_string');
         $firstNameFieldCreate->names = [
-            'eng-GB' => 'First name',
+            'eng-US' => 'First name',
         ];
         $firstNameFieldCreate->descriptions = [
-            'eng-GB' => '',
+            'eng-US' => '',
         ];
         $firstNameFieldCreate->fieldGroup = 'default';
         $firstNameFieldCreate->position = 1;
@@ -3434,10 +3440,10 @@ class UserServiceTest extends BaseTestCase
 
         $lastNameFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('last_name', 'ibexa_string');
         $lastNameFieldCreate->names = [
-            'eng-GB' => 'Last name',
+            'eng-US' => 'Last name',
         ];
         $lastNameFieldCreate->descriptions = [
-            'eng-GB' => '',
+            'eng-US' => '',
         ];
         $lastNameFieldCreate->fieldGroup = 'default';
         $lastNameFieldCreate->position = 2;
@@ -3458,10 +3464,10 @@ class UserServiceTest extends BaseTestCase
 
         $accountFieldCreateStruct = $contentTypeService->newFieldDefinitionCreateStruct('user_account', 'ibexa_user');
         $accountFieldCreateStruct->names = [
-            'eng-GB' => 'User account',
+            'eng-US' => 'User account',
         ];
         $accountFieldCreateStruct->descriptions = [
-            'eng-GB' => '',
+            'eng-US' => '',
         ];
         $accountFieldCreateStruct->fieldGroup = 'default';
         $accountFieldCreateStruct->position = 3;
@@ -3487,8 +3493,10 @@ class UserServiceTest extends BaseTestCase
      * @throws \Doctrine\DBAL\Exception
      * @throws \ErrorException
      */
-    protected function updateRawPasswordHash(int $userId, int $newHashType): void
-    {
+    protected function updateRawPasswordHash(
+        int $userId,
+        int $newHashType
+    ): void {
         $connection = $this->getRawDatabaseConnection();
         $queryBuilder = $connection->createQueryBuilder();
         $queryBuilder
@@ -3501,8 +3509,10 @@ class UserServiceTest extends BaseTestCase
         $queryBuilder->executeStatement();
     }
 
-    private function assertIsSameUser(User $expectedUser, User $actualUser): void
-    {
+    private function assertIsSameUser(
+        User $expectedUser,
+        User $actualUser
+    ): void {
         self::assertSame($expectedUser->getUserId(), $actualUser->getUserId());
         self::assertSame($expectedUser->getName(), $actualUser->getName());
         self::assertSame($expectedUser->login, $actualUser->login);

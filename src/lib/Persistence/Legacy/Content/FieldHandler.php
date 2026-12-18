@@ -14,7 +14,9 @@ use Ibexa\Contracts\Core\Persistence\Content\Type;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
 use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\FieldTypeRegistry;
+use Ibexa\Core\Persistence\Legacy\Content\Language\Handler;
 
 /**
  * Field Handler.
@@ -24,31 +26,31 @@ class FieldHandler
     /**
      * Content Gateway.
      *
-     * @var \Ibexa\Core\Persistence\Legacy\Content\Gateway
+     * @var Gateway
      */
     protected $contentGateway;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\Language\Handler */
+    /** @var Handler */
     protected $languageHandler;
 
     /**
      * Content Mapper.
      *
-     * @var \Ibexa\Core\Persistence\Legacy\Content\Mapper
+     * @var Mapper
      */
     protected $mapper;
 
     /**
      * Storage Handler.
      *
-     * @var \Ibexa\Core\Persistence\Legacy\Content\StorageHandler
+     * @var StorageHandler
      */
     protected $storageHandler;
 
     /**
      * FieldType registry.
      *
-     * @var \Ibexa\Core\Persistence\FieldTypeRegistry
+     * @var FieldTypeRegistry
      */
     protected $fieldTypeRegistry;
 
@@ -59,37 +61,34 @@ class FieldHandler
      */
     protected $fieldTypes;
 
-    /**
-     * Creates a new Field Handler.
-     *
-     * @param \Ibexa\Core\Persistence\Legacy\Content\Gateway $contentGateway
-     * @param \Ibexa\Core\Persistence\Legacy\Content\Mapper $mapper
-     * @param \Ibexa\Core\Persistence\Legacy\Content\StorageHandler $storageHandler
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Language\Handler $languageHandler
-     * @param \Ibexa\Core\Persistence\FieldTypeRegistry $fieldTypeRegistry
-     */
+    private FieldTypeAliasResolverInterface $fieldTypeAliasResolver;
+
     public function __construct(
         Gateway $contentGateway,
         Mapper $mapper,
         StorageHandler $storageHandler,
         LanguageHandler $languageHandler,
-        FieldTypeRegistry $fieldTypeRegistry
+        FieldTypeRegistry $fieldTypeRegistry,
+        FieldTypeAliasResolverInterface $fieldTypeAliasResolver
     ) {
         $this->contentGateway = $contentGateway;
         $this->mapper = $mapper;
         $this->storageHandler = $storageHandler;
         $this->languageHandler = $languageHandler;
         $this->fieldTypeRegistry = $fieldTypeRegistry;
+        $this->fieldTypeAliasResolver = $fieldTypeAliasResolver;
     }
 
     /**
      * Creates new fields in the database from $content of $contentType.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Type $contentType
+     * @param Content $content
+     * @param Type $contentType
      */
-    public function createNewFields(Content $content, Type $contentType)
-    {
+    public function createNewFields(
+        Content $content,
+        Type $contentType
+    ) {
         $fieldsToCopy = [];
         $languageCodes = [];
         $fields = $this->getFieldMap($content->fields, $languageCodes);
@@ -125,13 +124,15 @@ class FieldHandler
      *
      * Uses FieldType to create empty field value.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition $fieldDefinition
+     * @param FieldDefinition $fieldDefinition
      * @param string $languageCode
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\Field
+     * @return Field
      */
-    protected function getEmptyField(FieldDefinition $fieldDefinition, $languageCode)
-    {
+    protected function getEmptyField(
+        FieldDefinition $fieldDefinition,
+        $languageCode
+    ) {
         $fieldType = $this->fieldTypeRegistry->getFieldType($fieldDefinition->fieldType);
 
         return new Field(
@@ -147,16 +148,20 @@ class FieldHandler
     /**
      * Creates existing fields in a new version for $content.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
+     * @param Content $content
      */
-    public function createExistingFieldsInNewVersion(Content $content): void
-    {
+    public function createExistingFieldsInNewVersion(
+        Content $content,
+        ?string $editedLanguageCode = null
+    ): void {
         foreach ($content->fields as $field) {
             if ($field->id === null) {
                 // Virtual field with default value, skip creating field as it has no id
                 continue;
             }
-            $this->createExistingFieldInNewVersion($field, $content);
+
+            $referenceOnly = $editedLanguageCode !== null && $field->languageCode !== $editedLanguageCode;
+            $this->createExistingFieldInNewVersion($field, $content, $referenceOnly);
         }
     }
 
@@ -165,11 +170,13 @@ class FieldHandler
      *
      * Used by self::createNewFields() and self::updateFields()
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Field $field
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
+     * @param Field $field
+     * @param Content $content
      */
-    protected function createNewField(Field $field, Content $content)
-    {
+    protected function createNewField(
+        Field $field,
+        Content $content
+    ) {
         $field->versionNo = $content->versionInfo->versionNo;
 
         $field->id = $this->contentGateway->insertNewField(
@@ -191,10 +198,12 @@ class FieldHandler
 
     /**
      * @param array $fields
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
+     * @param Content $content
      */
-    protected function copyFields(array $fields, Content $content)
-    {
+    protected function copyFields(
+        array $fields,
+        Content $content
+    ) {
         foreach ($fields as $languageFields) {
             foreach ($languageFields as $languageCode => $field) {
                 $this->copyField($field, $languageCode, $content);
@@ -207,12 +216,15 @@ class FieldHandler
      *
      * Used by self::createNewFields() and self::updateFields()
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Field $originalField
+     * @param Field $originalField
      * @param string $languageCode
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
+     * @param Content $content
      */
-    protected function copyField(Field $originalField, $languageCode, Content $content)
-    {
+    protected function copyField(
+        Field $originalField,
+        $languageCode,
+        Content $content
+    ) {
         $originalField->versionNo = $content->versionInfo->versionNo;
         $field = clone $originalField;
         $field->languageCode = $languageCode;
@@ -241,11 +253,13 @@ class FieldHandler
      *
      * Used by self::createNewFields() and self::updateFields()
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Field $field
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
+     * @param Field $field
+     * @param Content $content
      */
-    protected function updateField(Field $field, Content $content)
-    {
+    protected function updateField(
+        Field $field,
+        Content $content
+    ) {
         $this->contentGateway->updateField(
             $field,
             $this->mapper->convertToStorageValue($field)
@@ -271,12 +285,12 @@ class FieldHandler
      * External data is being copied here as some FieldTypes require original field external data.
      * By default copying falls back to storing, it is upon external storage implementation to override
      * the behaviour as needed.
-     *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Field $field
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
      */
-    protected function createExistingFieldInNewVersion(Field $field, Content $content)
-    {
+    protected function createExistingFieldInNewVersion(
+        Field $field,
+        Content $content,
+        bool $referenceOnly = false
+    ): void {
         $originalField = clone $field;
         $field->versionNo = $content->versionInfo->versionNo;
 
@@ -289,7 +303,11 @@ class FieldHandler
         // If the storage handler returns true, it means that $field value has been modified
         // So we need to update it in order to store those modifications
         // Field converter is called once again via the Mapper
-        if ($this->storageHandler->copyFieldData($content->versionInfo, $field, $originalField) === true) {
+        $storageResult = $referenceOnly
+            ? $this->storageHandler->referenceFieldData($content->versionInfo, $field, $originalField)
+            : $this->storageHandler->copyFieldData($content->versionInfo, $field, $originalField);
+
+        if ($storageResult === true) {
             $this->contentGateway->updateField(
                 $field,
                 $this->mapper->convertToStorageValue($field)
@@ -300,7 +318,7 @@ class FieldHandler
     /**
      * Performs external loads for the fields in $content.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
+     * @param Content $content
      */
     public function loadExternalFieldData(Content $content)
     {
@@ -312,12 +330,15 @@ class FieldHandler
     /**
      * Updates the fields in for content identified by $contentId and $versionNo in the database in respect to $updateStruct.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
-     * @param \Ibexa\Contracts\Core\Persistence\Content\UpdateStruct $updateStruct
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Type $contentType
+     * @param Content $content
+     * @param UpdateStruct $updateStruct
+     * @param Type $contentType
      */
-    public function updateFields(Content $content, UpdateStruct $updateStruct, Type $contentType)
-    {
+    public function updateFields(
+        Content $content,
+        UpdateStruct $updateStruct,
+        Type $contentType
+    ) {
         $updatedFields = [];
         $fieldsToCopy = [];
         $nonTranslatableCopiesUpdateSet = [];
@@ -393,13 +414,17 @@ class FieldHandler
      * By default copying falls back to storing, it is upon external storage implementation to override
      * the behaviour as needed.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Field $field
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Field $updateField
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Field $originalField
-     * @param \Ibexa\Contracts\Core\Persistence\Content $content
+     * @param Field $field
+     * @param Field $updateField
+     * @param Field $originalField
+     * @param Content $content
      */
-    protected function updateCopiedField(Field $field, Field $updateField, Field $originalField, Content $content)
-    {
+    protected function updateCopiedField(
+        Field $field,
+        Field $updateField,
+        Field $originalField,
+        Content $content
+    ) {
         $field->versionNo = $content->versionInfo->versionNo;
         $field->value = clone $updateField->value;
 
@@ -422,13 +447,15 @@ class FieldHandler
     /**
      * Returns given $fields structured in hash array with field definition ids and language codes as keys.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Field[] $fields
+     * @param Field[] $fields
      * @param array $languageCodes
      *
-     * @return array<int, array<string, \Ibexa\Contracts\Core\Persistence\Content\Field>>
+     * @return array<int, array<string, Field>>
      */
-    protected function getFieldMap(array $fields, &$languageCodes = null)
-    {
+    protected function getFieldMap(
+        array $fields,
+        &$languageCodes = null
+    ) {
         $fieldMap = [];
         foreach ($fields as $field) {
             if (isset($languageCodes)) {
@@ -444,11 +471,17 @@ class FieldHandler
      * Deletes the fields for $contentId in $versionInfo from the database.
      *
      * @param int $contentId
-     * @param \Ibexa\Contracts\Core\Persistence\Content\VersionInfo $versionInfo
+     * @param VersionInfo $versionInfo
      */
-    public function deleteFields($contentId, VersionInfo $versionInfo)
-    {
-        foreach ($this->contentGateway->getFieldIdsByType($contentId, $versionInfo->versionNo) as $fieldType => $ids) {
+    public function deleteFields(
+        $contentId,
+        VersionInfo $versionInfo
+    ) {
+        $fieldTypeIdsMap = $this->resolveFieldTypeIdentifiers(
+            $this->contentGateway->getFieldIdsByType($contentId, $versionInfo->versionNo)
+        );
+
+        foreach ($fieldTypeIdsMap as $fieldType => $ids) {
             $this->storageHandler->deleteFieldData($fieldType, $versionInfo, $ids);
         }
         $this->contentGateway->deleteFields($contentId, $versionInfo->versionNo);
@@ -458,17 +491,22 @@ class FieldHandler
      * Deletes translated fields and their external storage data for the given Content Versions.
      *
      * @param int $contentId
-     * @param \Ibexa\Contracts\Core\Persistence\Content\VersionInfo[] $versions
+     * @param VersionInfo[] $versions
      * @param string $languageCode
      */
-    public function deleteTranslationFromContentFields($contentId, array $versions, $languageCode)
-    {
+    public function deleteTranslationFromContentFields(
+        $contentId,
+        array $versions,
+        $languageCode
+    ) {
         foreach ($versions as $versionInfo) {
             // FT-specific implementations require VersionInfo to delete data
-            $fieldTypeIdsMap = $this->contentGateway->getFieldIdsByType(
-                $versionInfo->contentInfo->id,
-                $versionInfo->versionNo,
-                $languageCode
+            $fieldTypeIdsMap = $this->resolveFieldTypeIdentifiers(
+                $this->contentGateway->getFieldIdsByType(
+                    $versionInfo->contentInfo->id,
+                    $versionInfo->versionNo,
+                    $languageCode
+                )
             );
 
             foreach ($fieldTypeIdsMap as $fieldType => $ids) {
@@ -482,15 +520,19 @@ class FieldHandler
     /**
      * Deletes translated fields and their external storage data for the given $versionInfo.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\VersionInfo $versionInfo
+     * @param VersionInfo $versionInfo
      * @param string $languageCode
      */
-    public function deleteTranslationFromVersionFields(VersionInfo $versionInfo, $languageCode)
-    {
-        $fieldTypeIdsMap = $this->contentGateway->getFieldIdsByType(
-            $versionInfo->contentInfo->id,
-            $versionInfo->versionNo,
-            $languageCode
+    public function deleteTranslationFromVersionFields(
+        VersionInfo $versionInfo,
+        $languageCode
+    ) {
+        $fieldTypeIdsMap = $this->resolveFieldTypeIdentifiers(
+            $this->contentGateway->getFieldIdsByType(
+                $versionInfo->contentInfo->id,
+                $versionInfo->versionNo,
+                $languageCode
+            )
         );
         foreach ($fieldTypeIdsMap as $fieldType => $ids) {
             $this->storageHandler->deleteFieldData($fieldType, $versionInfo, $ids);
@@ -500,5 +542,27 @@ class FieldHandler
             $versionInfo->contentInfo->id,
             $versionInfo->versionNo
         );
+    }
+
+    /**
+     * @param array<string, int[]> $fieldTypeIdsMap
+     *
+     * @return array<string, int[]>
+     */
+    private function resolveFieldTypeIdentifiers(array $fieldTypeIdsMap): array
+    {
+        $resolvedFieldTypeIdsMap = [];
+        foreach ($fieldTypeIdsMap as $fieldTypeIdentifier => $ids) {
+            $resolvedFieldTypeIdentifier = $this->fieldTypeAliasResolver->resolveIdentifier(
+                $fieldTypeIdentifier
+            );
+
+            $resolvedFieldTypeIdsMap[$resolvedFieldTypeIdentifier] = array_merge(
+                $resolvedFieldTypeIdsMap[$resolvedFieldTypeIdentifier] ?? [],
+                $ids
+            );
+        }
+
+        return $resolvedFieldTypeIdsMap;
     }
 }

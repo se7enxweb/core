@@ -41,8 +41,6 @@ class RelationIntegrationTest extends SearchBaseIntegrationTestCase
      */
     protected function supportsLikeWildcard($value): bool
     {
-        parent::supportsLikeWildcard($value);
-
         return false;
     }
 
@@ -192,7 +190,7 @@ class RelationIntegrationTest extends SearchBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was stored and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertFieldDataLoadedCorrect(Field $field)
     {
@@ -257,7 +255,7 @@ class RelationIntegrationTest extends SearchBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was copied and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertCopiedFieldDataLoadedCorrectly(Field $field): void
     {
@@ -363,5 +361,33 @@ class RelationIntegrationTest extends SearchBaseIntegrationTestCase
         }
 
         return 4;
+    }
+
+    public function testDeleteContentClearsRelationStoredUnderLegacyFieldTypeIdentifier(): void
+    {
+        $repository = $this->getRepository();
+        $contentService = $repository->getContentService();
+
+        $target = $this->createFolder(['eng-US' => 'Relation target'], 2);
+        $referrer = $contentService->publishVersion(
+            $this->createContent(new RelationValue($target->getId()))->getVersionInfo()
+        );
+
+        $fieldDefinition = $referrer->getContentType()->getFieldDefinition('data');
+        self::assertNotNull($fieldDefinition);
+
+        $this->downgradeFieldTypeIdentifierToLegacyAlias(
+            'ezobjectrelation',
+            $referrer->getId(),
+            $referrer->getVersionInfo()->getVersionNo(),
+            $fieldDefinition->getId()
+        );
+
+        $contentService->deleteContent($target->getVersionInfo()->getContentInfo());
+
+        $reloaded = $contentService->loadContent($referrer->getId());
+        $value = $reloaded->getFieldValue('data');
+        self::assertInstanceOf(RelationValue::class, $value);
+        self::assertNull($value->destinationContentId);
     }
 }

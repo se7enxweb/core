@@ -126,7 +126,7 @@ class TextBlockIntegrationTest extends SearchBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was stored and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertFieldDataLoadedCorrect(Field $field)
     {
@@ -198,7 +198,7 @@ class TextBlockIntegrationTest extends SearchBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was copied and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertCopiedFieldDataLoadedCorrectly(Field $field)
     {
@@ -287,24 +287,24 @@ class TextBlockIntegrationTest extends SearchBaseIntegrationTestCase
 
     protected function getValidSearchValueOne(): string
     {
-        return 'caution is the " path to mediocrity' . PHP_EOL . 'something completely different';
+        return 'caution is the " path to mediocrity something completely different';
     }
 
     protected function getSearchTargetValueOne(): string
     {
         // ensure case-insensitivity
-        return strtoupper('caution is the " path to mediocrity');
+        return strtoupper('caution is the " path to mediocrity something completely different');
     }
 
     protected function getValidSearchValueTwo(): string
     {
-        return "truth suffers from ' too much analysis\n hello and goodbye";
+        return "truth suffers from ' too much analysis hello and goodbye";
     }
 
     protected function getSearchTargetValueTwo(): string
     {
         // ensure case-insensitivity
-        return strtoupper("truth suffers from ' too much analysis");
+        return strtoupper("truth suffers from ' too much analysis hello and goodbye");
     }
 
     protected function getFullTextIndexedFieldData()

@@ -7,6 +7,8 @@
 
 namespace Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter;
 
+use DateMalformedStringException;
+use DateTime;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
 use Ibexa\Core\FieldType\Date\Type as DateType;
@@ -23,23 +25,45 @@ class DateConverter implements Converter
     /**
      * Converts data from $value to $storageFieldValue.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\FieldValue $value
-     * @param \Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue $storageFieldValue
+     * @param FieldValue $value
+     * @param StorageFieldValue $storageFieldValue
      */
-    public function toStorageValue(FieldValue $value, StorageFieldValue $storageFieldValue)
+    public function toStorageValue(
+        FieldValue $value,
+        StorageFieldValue $storageFieldValue
+    ): void {
+        try {
+            $timestamp = $this->resolveTimestampFromFieldValue($value->data);
+        } catch (DateMalformedStringException) {
+            $timestamp = null;
+        }
+
+        $storageFieldValue->dataInt = $timestamp;
+        $storageFieldValue->sortKeyInt = (int)($value->sortKey ?: $timestamp);
+    }
+
+    /**
+     * @throws DateMalformedStringException
+     */
+    private function resolveTimestampFromFieldValue(mixed $data): ?int
     {
-        $storageFieldValue->dataInt = ($value->data !== null ? $value->data['timestamp'] : null);
-        $storageFieldValue->sortKeyInt = (int)$value->sortKey;
+        return match (true) {
+            isset($data['timestamp']) => (int)$data['timestamp'],
+            isset($data['timestring']) => (new DateTime($data['timestring']))->getTimestamp(),
+            default => null,
+        };
     }
 
     /**
      * Converts data from $value to $fieldValue.
      *
-     * @param \Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue $value
-     * @param \Ibexa\Contracts\Core\Persistence\Content\FieldValue $fieldValue
+     * @param StorageFieldValue $value
+     * @param FieldValue $fieldValue
      */
-    public function toFieldValue(StorageFieldValue $value, FieldValue $fieldValue)
-    {
+    public function toFieldValue(
+        StorageFieldValue $value,
+        FieldValue $fieldValue
+    ): void {
         if ($value->dataInt === null || $value->dataInt == 0) {
             return;
         }
@@ -54,22 +78,26 @@ class DateConverter implements Converter
     /**
      * Converts field definition data in $fieldDef into $storageFieldDef.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition $fieldDef
-     * @param \Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition $storageDef
+     * @param FieldDefinition $fieldDef
+     * @param StorageFieldDefinition $storageDef
      */
-    public function toStorageFieldDefinition(FieldDefinition $fieldDef, StorageFieldDefinition $storageDef)
-    {
+    public function toStorageFieldDefinition(
+        FieldDefinition $fieldDef,
+        StorageFieldDefinition $storageDef
+    ): void {
         $storageDef->dataInt1 = $fieldDef->fieldTypeConstraints->fieldSettings['defaultType'] ?? null;
     }
 
     /**
      * Converts field definition data in $storageDef into $fieldDef.
      *
-     * @param \Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition $storageDef
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition $fieldDef
+     * @param StorageFieldDefinition $storageDef
+     * @param FieldDefinition $fieldDef
      */
-    public function toFieldDefinition(StorageFieldDefinition $storageDef, FieldDefinition $fieldDef)
-    {
+    public function toFieldDefinition(
+        StorageFieldDefinition $storageDef,
+        FieldDefinition $fieldDef
+    ): void {
         $fieldDef->fieldTypeConstraints->fieldSettings = new FieldSettings(
             [
                 'defaultType' => $storageDef->dataInt1,

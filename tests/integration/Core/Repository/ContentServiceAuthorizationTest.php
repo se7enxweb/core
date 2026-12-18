@@ -7,14 +7,20 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
+use Ibexa\Contracts\Core\Repository\ContentService;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Repository;
+use Ibexa\Contracts\Core\Repository\UserService;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\Relation;
+use Ibexa\Contracts\Core\Repository\Values\Content\RelationList\RelationListItemInterface;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\LanguageLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\LocationLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
+use Ibexa\Contracts\Core\Repository\Values\User\User;
 
 /**
  * Test case for operations in the ContentServiceAuthorization using in memory storage.
@@ -28,22 +34,22 @@ use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
  */
 class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
 {
-    /** @var \Ibexa\Contracts\Core\Repository\Values\User\User */
+    /** @var User */
     private $administratorUser;
 
-    /** @var \Ibexa\Contracts\Core\Repository\Values\User\User */
+    /** @var User */
     private $anonymousUser;
 
-    /** @var \Ibexa\Contracts\Core\Repository\Repository */
+    /** @var Repository */
     private $repository;
 
-    /** @var \Ibexa\Contracts\Core\Repository\PermissionResolver */
+    /** @var PermissionResolver */
     private $permissionResolver;
 
-    /** @var \Ibexa\Contracts\Core\Repository\UserService */
+    /** @var UserService */
     private $userService;
 
-    /** @var \Ibexa\Contracts\Core\Repository\ContentService */
+    /** @var ContentService */
     private $contentService;
 
     public function setUp(): void
@@ -77,7 +83,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('forum');
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, 'eng-GB');
         $contentCreate->setField('name', 'Awesome Sindelfingen forum');
 
         $contentCreate->remoteId = 'abcdef0123456789abcdef0123456789';
@@ -314,7 +320,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $this->expectException(UnauthorizedException::class);
         $this->expectExceptionMessageMatches('/\'read\' \'content\'/');
 
-        $this->contentService->loadContentByContentInfo($contentInfo, ['eng-US']);
+        $this->contentService->loadContentByContentInfo($contentInfo, ['eng-GB']);
     }
 
     /**
@@ -333,7 +339,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $this->expectException(UnauthorizedException::class);
         $this->expectExceptionMessageMatches('/\'read\' \'content\'/');
 
-        $this->contentService->loadContentByContentInfo($contentInfo, ['eng-US'], 2);
+        $this->contentService->loadContentByContentInfo($contentInfo, ['eng-GB'], 2);
     }
 
     /**
@@ -375,7 +381,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $this->expectException(UnauthorizedException::class);
         $this->expectExceptionMessageMatches('/\'read\' \'content\'/');
 
-        $this->contentService->loadContentByVersionInfo($versionInfo, ['eng-US']);
+        $this->contentService->loadContentByVersionInfo($versionInfo, ['eng-GB']);
     }
 
     /**
@@ -411,7 +417,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $this->expectException(UnauthorizedException::class);
         $this->expectExceptionMessageMatches('/\'read\' \'content\'/');
 
-        $this->contentService->loadContent($anonymousUserId, ['eng-US']);
+        $this->contentService->loadContent($anonymousUserId, ['eng-GB']);
     }
 
     /**
@@ -429,7 +435,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $this->expectException(UnauthorizedException::class);
         $this->expectExceptionMessageMatches('/\'read\' \'content\'/');
 
-        $this->contentService->loadContent($anonymousUserId, ['eng-US'], 2);
+        $this->contentService->loadContent($anonymousUserId, ['eng-GB'], 2);
     }
 
     /**
@@ -477,7 +483,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         // create folder
         $newStruct = $this->contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            'eng-US'
+            'eng-GB'
         );
         $newStruct->setField('name', 'Test Folder');
         $draft = $this->contentService->createContent(
@@ -540,7 +546,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $this->expectException(UnauthorizedException::class);
         $this->expectExceptionMessageMatches('/\'read\' \'content\'/');
 
-        $this->contentService->loadContentByRemoteId($anonymousRemoteId, ['eng-US']);
+        $this->contentService->loadContentByRemoteId($anonymousRemoteId, ['eng-GB']);
     }
 
     /**
@@ -559,7 +565,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $this->expectException(UnauthorizedException::class);
         $this->expectExceptionMessageMatches('/\'read\' \'content\'/');
 
-        $this->contentService->loadContentByRemoteId($anonymousRemoteId, ['eng-US'], 2);
+        $this->contentService->loadContentByRemoteId($anonymousRemoteId, ['eng-GB'], 2);
     }
 
     /**
@@ -580,7 +586,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $metadataUpdate = $this->contentService->newContentMetadataUpdateStruct();
 
         $metadataUpdate->remoteId = 'aaaabbbbccccddddeeeeffff11112222';
-        $metadataUpdate->mainLanguageCode = 'eng-US';
+        $metadataUpdate->mainLanguageCode = 'eng-GB';
         $metadataUpdate->alwaysAvailable = false;
         $metadataUpdate->publishedDate = $this->createDateTime();
         $metadataUpdate->modificationDate = $this->createDateTime();
@@ -623,7 +629,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $contentVersion2 = $this->createMultipleLanguageContentVersion2();
         $contentInfo = $contentVersion2->contentInfo;
         $limitations = [
-            new LanguageLimitation(['limitationValues' => ['eng-US']]),
+            new LanguageLimitation(['limitationValues' => ['eng-GB']]),
         ];
 
         $user = $this->createUserWithPolicies(
@@ -650,7 +656,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $contentInfo = $contentVersion2->contentInfo;
 
         $limitations = [
-            new LanguageLimitation(['limitationValues' => ['eng-US', 'eng-GB']]),
+            new LanguageLimitation(['limitationValues' => ['eng-GB', 'eng-US']]),
         ];
 
         $user = $this->createUserWithPolicies(
@@ -723,32 +729,31 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentDraftList()
      *
-     * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadContentDrafts
-     * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadContentDrafts
+     * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadContentDraftList
      */
-    public function testLoadContentDraftsThrowsUnauthorizedException()
+    public function testLoadContentDraftListReturnsEmptyListForUserWithoutVersionReadAccess(): void
     {
         $this->permissionResolver->setCurrentUserReference($this->anonymousUser);
 
-        $this->expectException(UnauthorizedException::class);
-        $this->expectExceptionMessageMatches('/\'versionread\' \'content\'/');
+        $draftList = $this->contentService->loadContentDraftList();
 
-        $this->contentService->loadContentDraftList();
+        self::assertSame(0, $draftList->totalCount);
+        self::assertEmpty($draftList->items);
     }
 
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentDraftList($user)
      *
-     * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadContentDrafts
+     * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadContentDraftList
      */
-    public function testLoadContentDraftsThrowsUnauthorizedExceptionWithUser()
+    public function testLoadContentDraftListReturnsEmptyListForUserWithoutVersionReadAccessWithUser(): void
     {
         $this->permissionResolver->setCurrentUserReference($this->anonymousUser);
 
-        $this->expectException(UnauthorizedException::class);
-        $this->expectExceptionMessageMatches('/\'versionread\' \'content\'/');
+        $draftList = $this->contentService->loadContentDraftList($this->administratorUser);
 
-        $this->contentService->loadContentDraftList($this->administratorUser);
+        self::assertSame(0, $draftList->totalCount);
+        self::assertEmpty($draftList->items);
     }
 
     /**
@@ -769,9 +774,9 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         // Create an update struct and modify some fields
         $contentUpdate = $this->contentService->newContentUpdateStruct();
         $contentUpdate->setField('name', 'An awesome² story about ezp.');
-        $contentUpdate->setField('name', 'An awesome²³ story about ezp.', 'eng-GB');
+        $contentUpdate->setField('name', 'An awesome²³ story about ezp.', 'eng-US');
 
-        $contentUpdate->initialLanguageCode = 'eng-US';
+        $contentUpdate->initialLanguageCode = 'eng-GB';
 
         $this->expectException(UnauthorizedException::class);
         /* TODO - the `content/edit` policy should be probably needed */
@@ -911,13 +916,11 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
     }
 
     /**
-     * Test for the loadRelations() method.
-     *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadRelationList()
      *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadRelationList
      */
-    public function testLoadRelationsThrowsUnauthorizedException()
+    public function testLoadRelationsReturnsEmptyListForUserWithoutReadAccess(): void
     {
         $mediaEditor = $this->createMediaUserVersion1();
 
@@ -931,29 +934,27 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
 
         $this->permissionResolver->setCurrentUserReference($mediaEditor);
 
-        $this->expectException(UnauthorizedException::class);
-        $this->expectExceptionMessageMatches('/\'read\' \'content\'/');
+        $relationList = $this->contentService->loadRelationList($versionInfo);
 
-        $this->contentService->loadRelationList($versionInfo);
+        self::assertSame(0, $relationList->totalCount);
+        self::assertEmpty($relationList->items);
     }
 
     /**
-     * Test for the loadRelations() method.
-     *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadRelationList()
      *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadRelationList
      */
-    public function testLoadRelationsForDraftVersionThrowsUnauthorizedException()
+    public function testLoadRelationsForDraftVersionReturnsEmptyListForUserWithoutVersionReadAccess(): void
     {
         $draft = $this->createContentDraftVersion1();
 
         $this->permissionResolver->setCurrentUserReference($this->anonymousUser);
 
-        $this->expectException(UnauthorizedException::class);
-        $this->expectExceptionMessageMatches('/\'versionread\' \'content\'/');
+        $relationList = $this->contentService->loadRelationList($draft->versionInfo);
 
-        $this->contentService->loadRelationList($draft->versionInfo);
+        self::assertSame(0, $relationList->totalCount);
+        self::assertEmpty($relationList->items);
     }
 
     /**
@@ -1042,7 +1043,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
      * Creates a pseudo editor with a limitation to objects in the "Media/Images"
      * subtree.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\User
+     * @return User
      */
     private function createAnonymousWithEditorRole()
     {
@@ -1066,9 +1067,9 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
     }
 
     /**
-     * Test that for an user that doesn't have access (read permissions) to an
-     * related object, executing loadRelations() would not throw any exception,
-     * only that the non-readable related object(s) won't be loaded.
+     * Test that for a user that doesn't have access (read permissions) to a
+     * related object, executing loadRelationList() would not throw any exception, and
+     * would instead expose the non-readable related object(s) as unauthorized list items.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadRelationList()
      *
@@ -1076,7 +1077,7 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
      */
     public function testLoadRelationsWithUnauthorizedRelations()
     {
-        $mainLanguage = 'eng-GB';
+        $mainLanguage = 'eng-US';
 
         $contentTypeService = $this->repository->getContentTypeService();
         $locationService = $this->repository->getLocationService();
@@ -1180,31 +1181,42 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
         $actualRelations = $this->contentService->loadRelationList($testFolder->getVersionInfo());
 
         // assert results
-        // verify that the only expected relations are from the 2 readable objects
+        // one item per relation, non-readable targets come back as UnauthorizedRelationListItem
+        self::assertCount(
+            4,
+            $actualRelations->items,
+            'Expected one list item per relation, including the unauthorized ones'
+        );
+
+        // verify that the only readable relations are from the 2 readable objects
         // Main Folder and Available Folder
         $expectedRelations = [
             $mainRelation->destinationContentInfo->id => $mainRelation,
             $availableRelation->destinationContentInfo->id => $availableRelation,
         ];
 
-        // assert there are as many expected relations as actual ones
-        self::assertEquals(
-            count($expectedRelations),
-            count($actualRelations->items),
-            "Expected '" . count($expectedRelations)
-            . "' relations found '" . count($actualRelations->items) . "'"
-        );
+        $unauthorizedItemsCount = 0;
 
         // assert each relation
         /**
-         * @var \Ibexa\Contracts\Core\Repository\Values\Content\RelationList\RelationListItemInterface $relationListItem
+         * @var RelationListItemInterface $relationListItem
          */
         foreach ($actualRelations as $relationListItem) {
-            /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Relation $relation */
+            if (!$relationListItem->hasRelation()) {
+                // non-readable target
+                ++$unauthorizedItemsCount;
+                continue;
+            }
+
+            /** @var Relation $relation */
             $relation = $relationListItem->getRelation();
             $destination = $relation->destinationContentInfo;
+            self::assertArrayHasKey(
+                $destination->id,
+                $expectedRelations,
+                "Non expected relation with '{$destination->id}' id found"
+            );
             $expected = $expectedRelations[$destination->id]->destinationContentInfo;
-            self::assertNotEmpty($expected, "Non expected relation with '{$destination->id}' id found");
             self::assertEquals(
                 $expected->id,
                 $destination->id,
@@ -1220,12 +1232,19 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
             unset($expectedRelations[$destination->id]);
         }
 
-        // verify all expected relations were found
+        // verify all expected (readable) relations were found
         self::assertCount(
             0,
             $expectedRelations,
             "Expected to find '" . (count($expectedRelations) + count($actualRelations->items))
             . "' relations found '" . count($actualRelations->items) . "'"
+        );
+
+        // verify the 2 non-readable relations came back as unauthorized placeholders
+        self::assertSame(
+            2,
+            $unauthorizedItemsCount,
+            'Expected the 2 relations towards non-readable content to be reported as unauthorized'
         );
     }
 
@@ -1329,10 +1348,10 @@ class ContentServiceAuthorizationTest extends BaseContentServiceTestCase
     }
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo
+     * @return ContentInfo
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     private function getContentInfoForAnonymousUser(): ContentInfo
     {

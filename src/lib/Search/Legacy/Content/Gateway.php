@@ -7,7 +7,11 @@
 
 namespace Ibexa\Core\Search\Legacy\Content;
 
+use Doctrine\DBAL\Exception as DBALException;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 
 /**
  * The Content Search Gateway provides the implementation for one database to
@@ -18,17 +22,19 @@ abstract class Gateway
     /**
      * Returns a list of object satisfying the $criterion.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface $criterion
+     * @param CriterionInterface $criterion
      * @param int $offset
      * @param int $limit
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause[] $sort
+     * @param SortClause[] $sort
      * @param array $languageFilter
      * @param bool $doCount
      *
      * @return mixed[][]
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException if Criterion is not applicable to its target
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException if a given Criterion Handler or Sort Clause is not implemented
+     * @throws InvalidArgumentException if Criterion is not applicable to its target
+     * @throws NotImplementedException if a given Criterion Handler or Sort Clause is not implemented
+     * @throws DBALException
+     * @throws \PDOException
      */
     abstract public function find(
         CriterionInterface $criterion,

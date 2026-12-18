@@ -8,13 +8,15 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\Filtering;
 
-use function array_map;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Contracts\Core\Repository\Values\Filter\Filter;
 use Ibexa\Tests\Integration\Core\Repository\Filtering\Fixtures\LegacyLocationSortClause;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
+
+use function array_map;
 use function iterator_to_array;
 
 /**
@@ -47,7 +49,7 @@ final class LegacyContentFilteringTest extends RepositoryTestCase
             )
             ->withSortClause(new LegacyLocationSortClause(Query::SORT_ASC));
 
-        $contentService = self::getContentService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
         $list = $contentService->find($filter, []);
 
         self::assertCount(2, $list);
@@ -74,14 +76,14 @@ final class LegacyContentFilteringTest extends RepositoryTestCase
         string $name,
         int $parentLocationId = self::CONTENT_TREE_ROOT_ID
     ): Content {
-        $contentService = self::getContentService();
-        $contentTypeService = self::getContentTypeService();
-        $locationService = self::getLocationService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
+        $locationService = $this->getIbexaTestCore()->getLocationService();
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType $folderType */
+        /** @var ContentType $folderType */
         $folderType = $contentTypeService->loadContentTypeByIdentifier('folder');
-        $createStruct = $contentService->newContentCreateStruct($folderType, 'eng-GB');
-        $createStruct->setField('name', $name, 'eng-GB');
+        $createStruct = $contentService->newContentCreateStruct($folderType, 'eng-US');
+        $createStruct->setField('name', $name, 'eng-US');
         $createStruct->remoteId = $remoteId;
 
         $locationCreateStruct = $locationService->newLocationCreateStruct($parentLocationId);

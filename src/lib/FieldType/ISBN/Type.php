@@ -8,6 +8,7 @@
 namespace Ibexa\Core\FieldType\ISBN;
 
 use Ibexa\Contracts\Core\FieldType\Value as SPIValue;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
 use Ibexa\Core\FieldType\FieldType;
@@ -29,6 +30,8 @@ class Type extends FieldType implements TranslationContainerInterface
     public const ISBN13_PREFIX_978 = '978';
     public const ISBN13_PREFIX_979 = '979';
 
+    private const ISBN_TARGET = 'isbn';
+
     protected $settingsSchema = [
         'isISBN13' => [
             'type' => 'boolean',
@@ -47,12 +50,15 @@ class Type extends FieldType implements TranslationContainerInterface
     }
 
     /**
-     * @param \Ibexa\Core\FieldType\ISBN\Value|\Ibexa\Contracts\Core\FieldType\Value $value
+     * @param Value|SPIValue $value
      *
      * @return string
      */
-    public function getName(SPIValue $value, FieldDefinition $fieldDefinition, string $languageCode): string
-    {
+    public function getName(
+        SPIValue $value,
+        FieldDefinition $fieldDefinition,
+        string $languageCode
+    ): string {
         return (string)$value->isbn;
     }
 
@@ -60,7 +66,7 @@ class Type extends FieldType implements TranslationContainerInterface
      * Returns the fallback default value of field type when no such default
      * value is provided in the field definition in content types.
      *
-     * @return \Ibexa\Core\FieldType\ISBN\Value
+     * @return Value
      */
     public function getEmptyValue()
     {
@@ -82,9 +88,9 @@ class Type extends FieldType implements TranslationContainerInterface
     /**
      * Inspects given $inputValue and potentially converts it into a dedicated value object.
      *
-     * @param string|\Ibexa\Core\FieldType\ISBN\Value $inputValue
+     * @param string|Value $inputValue
      *
-     * @return \Ibexa\Core\FieldType\ISBN\Value The potentially converted and structurally plausible value.
+     * @return Value The potentially converted and structurally plausible value.
      */
     protected function createValueFromInput($inputValue)
     {
@@ -98,9 +104,9 @@ class Type extends FieldType implements TranslationContainerInterface
     /**
      * Throws an exception if value structure is not of expected format.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException If the value does not match the expected structure.
+     * @throws InvalidArgumentException If the value does not match the expected structure.
      *
-     * @param \Ibexa\Core\FieldType\ISBN\Value $value
+     * @param Value $value
      */
     protected function checkValueStructure(BaseValue $value)
     {
@@ -118,15 +124,17 @@ class Type extends FieldType implements TranslationContainerInterface
      *
      * Does not use validators.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     * @throws InvalidArgumentException
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition $fieldDefinition The field definition of the field
-     * @param \Ibexa\Core\FieldType\ISBN\Value $fieldValue The field value for which an action is performed
+     * @param FieldDefinition $fieldDefinition The field definition of the field
+     * @param Value $fieldValue The field value for which an action is performed
      *
      * @return \Ibexa\Contracts\Core\FieldType\ValidationError[]
      */
-    public function validate(FieldDefinition $fieldDefinition, SPIValue $fieldValue)
-    {
+    public function validate(
+        FieldDefinition $fieldDefinition,
+        SPIValue $fieldValue
+    ) {
         $validationErrors = [];
         if ($this->isEmptyValue($fieldValue)) {
             return $validationErrors;
@@ -142,7 +150,7 @@ class Type extends FieldType implements TranslationContainerInterface
                 'ISBN-10 must be 10 character length',
                 null,
                 [],
-                'isbn'
+                self::ISBN_TARGET
             );
         } elseif (strlen($isbnTestNumber) === 10) {
             // ISBN-10 check
@@ -151,18 +159,14 @@ class Type extends FieldType implements TranslationContainerInterface
                     'ISBN value must be in a valid ISBN-10 format',
                     null,
                     [],
-                    'isbn'
+                    self::ISBN_TARGET
                 );
             }
         } else {
             // ISBN-13 check
-            if (!$this->validateISBN13Checksum($isbnTestNumber, $error)) {
-                $validationErrors[] = new ValidationError(
-                    $error,
-                    null,
-                    [],
-                    'isbn'
-                );
+            $validationError = $this->validateISBN13Checksum($isbnTestNumber);
+            if ($validationError !== null) {
+                $validationErrors[] = $validationError;
             }
         }
 
@@ -172,7 +176,7 @@ class Type extends FieldType implements TranslationContainerInterface
     /**
      * Returns information for FieldValue->$sortKey relevant to the field type.
      *
-     * @param \Ibexa\Core\FieldType\ISBN\Value $value
+     * @param Value $value
      *
      * @return string
      */
@@ -186,7 +190,7 @@ class Type extends FieldType implements TranslationContainerInterface
      *
      * @param mixed $hash
      *
-     * @return \Ibexa\Core\FieldType\ISBN\Value $value
+     * @return Value $value
      */
     public function fromHash($hash)
     {
@@ -200,7 +204,7 @@ class Type extends FieldType implements TranslationContainerInterface
     /**
      * Converts a $Value to a hash.
      *
-     * @param \Ibexa\Core\FieldType\ISBN\Value $value
+     * @param Value $value
      *
      * @return mixed
      */
@@ -284,7 +288,7 @@ class Type extends FieldType implements TranslationContainerInterface
                 if (($i === 1) && ($isbnNr[9] === 'X')) {
                     $result += 10 * $i;
                 } else {
-                    $result += $isbnNr[10 - $i] * $i;
+                    $result += (int)$isbnNr[10 - $i] * $i;
                 }
             } else {
                 return false;
@@ -298,28 +302,30 @@ class Type extends FieldType implements TranslationContainerInterface
      *  Validates the ISBN-13 number.
      *
      * @param string $isbnNr A string containing the number without any dashes.
-     * @param string $error is used to send back an error message that will be shown to the user if the
-     *                      ISBN number validated.
-     *
-     * @return bool
      */
-    private function validateISBN13Checksum($isbnNr, &$error): bool
+    private function validateISBN13Checksum(string $isbnNr): ?ValidationError
     {
-        if (!$isbnNr) {
-            return false;
-        }
-
         if (strlen($isbnNr) !== self::ISBN13_LENGTH) {
-            $error = 'ISBN-13 must be 13 digit, digit count is: ' . strlen($isbnNr);
-
-            return false;
+            return new ValidationError(
+                'ISBN-13 must be 13 digit, digit count is: %count%',
+                null,
+                [
+                    '%count%' => strlen($isbnNr),
+                ],
+                self::ISBN_TARGET
+            );
         }
 
         if (substr($isbnNr, 0, self::ISBN13_PREFIX_LENGTH) !== self::ISBN13_PREFIX_978 &&
              substr($isbnNr, 0, self::ISBN13_PREFIX_LENGTH) !== self::ISBN13_PREFIX_979) {
-            $error = 'ISBN-13 value must start with 978 or 979, got: ' . substr($isbnNr, 0, self::ISBN13_PREFIX_LENGTH);
-
-            return false;
+            return new ValidationError(
+                'ISBN-13 value must start with 978 or 979, got: %prefix%',
+                null,
+                [
+                    '%prefix%' => substr($isbnNr, 0, self::ISBN13_PREFIX_LENGTH),
+                ],
+                self::ISBN_TARGET
+            );
         }
 
         $checksum13 = 0;
@@ -327,25 +333,34 @@ class Type extends FieldType implements TranslationContainerInterface
         //compute checksum
         $val = 0;
         for ($i = 0; $i < self::ISBN13_LENGTH; ++$i) {
-            $val = $isbnNr[$i];
             if (!is_numeric($isbnNr[$i])) {
-                $error = 'All ISBN-13 characters need to be numeric';
-
-                return false;
+                return new ValidationError(
+                    'All ISBN-13 characters need to be numeric',
+                    null,
+                    [],
+                    self::ISBN_TARGET
+                );
             }
+            $val = (int)$isbnNr[$i];
             $checksum13 = $checksum13 + $weight13 * $val;
             $weight13 = ($weight13 + 2) % 4;
         }
         if (($checksum13 % 10) !== 0) {
             // Calculate the last digit from the 12 first numbers.
             $checkDigit = (10 - (($checksum13 - (($weight13 + 2) % 4) * $val) % 10)) % 10;
-            //bad checksum
-            $error = 'Bad checksum, last digit of ISBN-13 should be ' . $checkDigit;
 
-            return false;
+            //bad checksum
+            return new ValidationError(
+                'Bad checksum, last digit of ISBN-13 should be %checkDigit%',
+                null,
+                [
+                    '%checkDigit%' => $checkDigit,
+                ],
+                self::ISBN_TARGET
+            );
         }
 
-        return true;
+        return null;
     }
 
     public static function getTranslationMessages(): array

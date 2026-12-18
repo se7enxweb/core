@@ -7,7 +7,6 @@
 
 namespace Ibexa\Core\Repository;
 
-use Exception;
 use Ibexa\Contracts\Core\Persistence\Content\Language as SPILanguage;
 use Ibexa\Contracts\Core\Persistence\Content\Language\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler;
@@ -17,44 +16,50 @@ use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Repository as RepositoryInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
 use Ibexa\Contracts\Core\Repository\Values\Content\LanguageCreateStruct;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use LogicException;
+use Throwable;
 
 /**
  * Language service, used for language operations.
  */
 class LanguageService implements LanguageServiceInterface
 {
-    /** @var \Ibexa\Contracts\Core\Repository\Repository */
+    /** @var RepositoryInterface */
     protected $repository;
 
-    /** @var \Ibexa\Contracts\Core\Persistence\Content\Language\Handler */
+    /** @var Handler */
     protected $languageHandler;
 
     /** @var array */
     protected $settings;
 
-    /** @var \Ibexa\Contracts\Core\Repository\PermissionResolver */
+    /** @var PermissionResolver */
     private $permissionResolver;
+
+    private ?ConfigResolverInterface $configResolver;
 
     /**
      * Setups service with reference to repository object that created it & corresponding handler.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Repository $repository
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Language\Handler $languageHandler
+     * @param RepositoryInterface $repository
+     * @param Handler $languageHandler
      * @param array $settings
      */
     public function __construct(
         RepositoryInterface $repository,
         Handler $languageHandler,
         PermissionResolver $permissionResolver,
-        array $settings = []
+        array $settings = [],
+        ?ConfigResolverInterface $configResolver = null
     ) {
         $this->repository = $repository;
         $this->languageHandler = $languageHandler;
         $this->permissionResolver = $permissionResolver;
+        $this->configResolver = $configResolver;
         // Union makes sure default settings are ignored if provided in argument
         $this->settings = $settings + [
             'languages' => ['eng-GB'],
@@ -64,9 +69,9 @@ class LanguageService implements LanguageServiceInterface
     /**
      * Creates the a new Language in the content repository.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\LanguageCreateStruct $languageCreateStruct
+     * @param LanguageCreateStruct $languageCreateStruct
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Language
+     * @return Language
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException If user does not have access to content translations
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException if the languageCode already exists
@@ -108,7 +113,7 @@ class LanguageService implements LanguageServiceInterface
         try {
             $createdLanguage = $this->languageHandler->create($createStruct);
             $this->repository->commit();
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
         }
@@ -119,17 +124,19 @@ class LanguageService implements LanguageServiceInterface
     /**
      * Changes the name of the language in the content repository.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Language $language
+     * @param Language $language
      * @param string $newName
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Language
+     * @return Language
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException if languageCode argument
      *         is not string
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException If user does not have access to content translations
      */
-    public function updateLanguageName(Language $language, string $newName): Language
-    {
+    public function updateLanguageName(
+        Language $language,
+        string $newName
+    ): Language {
         if (empty($newName)) {
             throw new InvalidArgumentValue('newName', $newName);
         }
@@ -153,7 +160,7 @@ class LanguageService implements LanguageServiceInterface
         try {
             $this->languageHandler->update($updateLanguageStruct);
             $this->repository->commit();
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
         }
@@ -164,9 +171,9 @@ class LanguageService implements LanguageServiceInterface
     /**
      * Enables a language.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Language $language
+     * @param Language $language
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Language
+     * @return Language
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException If user does not have access to content translations
      */
@@ -191,7 +198,7 @@ class LanguageService implements LanguageServiceInterface
         try {
             $this->languageHandler->update($updateLanguageStruct);
             $this->repository->commit();
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
         }
@@ -202,9 +209,9 @@ class LanguageService implements LanguageServiceInterface
     /**
      * Disables a language.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Language $language
+     * @param Language $language
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Language
+     * @return Language
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException If user does not have access to content translations
      */
@@ -229,7 +236,7 @@ class LanguageService implements LanguageServiceInterface
         try {
             $this->languageHandler->update($updateLanguageStruct);
             $this->repository->commit();
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
         }
@@ -242,11 +249,11 @@ class LanguageService implements LanguageServiceInterface
      *
      * @param string $languageCode
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Language
+     * @return Language
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException if languageCode argument
      *         is not string
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException if language could not be found
+     * @throws APINotFoundException if language could not be found
      */
     public function loadLanguage(string $languageCode): Language
     {
@@ -262,7 +269,7 @@ class LanguageService implements LanguageServiceInterface
     /**
      * Loads all Languages.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Language[]
+     * @return Language[]
      */
     public function loadLanguages(): iterable
     {
@@ -281,9 +288,9 @@ class LanguageService implements LanguageServiceInterface
      *
      * @param mixed $languageId
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Language
+     * @return Language
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException if language could not be found
+     * @throws APINotFoundException if language could not be found
      */
     public function loadLanguageById(int $languageId): Language
     {
@@ -325,7 +332,7 @@ class LanguageService implements LanguageServiceInterface
     /**
      * Deletes  a language from content repository.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Language $language
+     * @param Language $language
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException if language can not be deleted
      *         because it is still assigned to some content / type / (...).
@@ -346,7 +353,7 @@ class LanguageService implements LanguageServiceInterface
         } catch (LogicException $e) {
             $this->repository->rollback();
             throw new InvalidArgumentException('language', $e->getMessage(), $e);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
         }
@@ -359,24 +366,32 @@ class LanguageService implements LanguageServiceInterface
      */
     public function getDefaultLanguageCode(): string
     {
-        return $this->settings['languages'][0];
+        return $this->getPrioritizedLanguageCodeList()[0];
     }
 
     /**
      * Returns a configured list of prioritized languageCodes.
      *
+     * The "languages" setting is read on each call, as the Repository can be built before the SiteAccess is matched.
      *
      * @return string[]
      */
     public function getPrioritizedLanguageCodeList()
     {
+        if ($this->configResolver !== null && $this->configResolver->hasParameter('languages')) {
+            $languageCodes = $this->configResolver->getParameter('languages');
+            if (is_array($languageCodes) && $languageCodes !== []) {
+                return $languageCodes;
+            }
+        }
+
         return $this->settings['languages'];
     }
 
     /**
      * Instantiates an object to be used for creating languages.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\LanguageCreateStruct
+     * @return LanguageCreateStruct
      */
     public function newLanguageCreateStruct(): LanguageCreateStruct
     {
@@ -386,9 +401,9 @@ class LanguageService implements LanguageServiceInterface
     /**
      * Builds Language domain object from ValueObject returned by Persistence API.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Language $spiLanguage
+     * @param SPILanguage $spiLanguage
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Language
+     * @return Language
      */
     protected function buildDomainObject(SPILanguage $spiLanguage)
     {

@@ -13,21 +13,24 @@ use Ibexa\Contracts\Core\Repository\Values\User\Limitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\ObjectStateLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SiteAccessLimitation;
 use Ibexa\Contracts\Core\Repository\Values\ValueObject;
+use Ibexa\Core\FieldType\ValidationError;
 use Ibexa\Core\Limitation\SiteAccessLimitationType;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
+use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
+use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * Test Case for LimitationType.
  */
 class SiteAccessLimitationTypeTest extends Base
 {
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface|\PHPUnit\Framework\MockObject\MockObject */
+    /** @var SiteAccessServiceInterface|MockObject */
     private $siteAccessServiceMock;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->siteAccessServiceMock = $this->createMock(SiteAccess\SiteAccessServiceInterface::class);
+        $this->siteAccessServiceMock = $this->createMock(SiteAccessServiceInterface::class);
         $this->siteAccessServiceMock
             ->method('getAll')
             ->willReturn([
@@ -38,7 +41,7 @@ class SiteAccessLimitationTypeTest extends Base
     }
 
     /**
-     * @return \Ibexa\Core\Limitation\SiteAccessLimitationType
+     * @return SiteAccessLimitationType
      */
     public function testConstruct()
     {
@@ -85,11 +88,13 @@ class SiteAccessLimitationTypeTest extends Base
      *
      * @dataProvider providerForTestAcceptValue
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\Limitation\SiteAccessLimitation $limitation
-     * @param \Ibexa\Core\Limitation\SiteAccessLimitationType $limitationType
+     * @param SiteAccessLimitation $limitation
+     * @param SiteAccessLimitationType $limitationType
      */
-    public function testAcceptValue(SiteAccessLimitation $limitation, SiteAccessLimitationType $limitationType)
-    {
+    public function testAcceptValue(
+        SiteAccessLimitation $limitation,
+        SiteAccessLimitationType $limitationType
+    ) {
         $limitationType->acceptValue($limitation);
     }
 
@@ -109,11 +114,13 @@ class SiteAccessLimitationTypeTest extends Base
      *
      * @dataProvider providerForTestAcceptValueException
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\Limitation $limitation
-     * @param \Ibexa\Core\Limitation\SiteAccessLimitationType $limitationType
+     * @param Limitation $limitation
+     * @param SiteAccessLimitationType $limitationType
      */
-    public function testAcceptValueException(Limitation $limitation, SiteAccessLimitationType $limitationType)
-    {
+    public function testAcceptValueException(
+        Limitation $limitation,
+        SiteAccessLimitationType $limitationType
+    ) {
         $this->expectException(InvalidArgumentException::class);
 
         $limitationType->acceptValue($limitation);
@@ -167,20 +174,52 @@ class SiteAccessLimitationTypeTest extends Base
      *
      * @depends testConstruct
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\Limitation\SiteAccessLimitation $limitation
+     * @param SiteAccessLimitation $limitation
      * @param int $errorCount
-     * @param \Ibexa\Core\Limitation\SiteAccessLimitationType $limitationType
+     * @param SiteAccessLimitationType $limitationType
      */
-    public function testValidateError(SiteAccessLimitation $limitation, $errorCount, SiteAccessLimitationType $limitationType)
-    {
+    public function testValidateError(
+        SiteAccessLimitation $limitation,
+        $errorCount,
+        SiteAccessLimitationType $limitationType
+    ) {
         $validationErrors = $limitationType->validate($limitation);
         self::assertCount($errorCount, $validationErrors);
     }
 
     /**
      * @depends testConstruct
+     */
+    public function testValidateErrorMessage(SiteAccessLimitationType $limitationType): void
+    {
+        $limitation = new SiteAccessLimitation(
+            [
+                'limitationValues' => [
+                    sprintf('%u', crc32('eng')),
+                    '2339567439',
+                ],
+            ]
+        );
+
+        self::assertEquals(
+            [
+                new ValidationError(
+                    '$limitationValue->limitationValues[%key%] => Invalid SiteAccess value "%value%"',
+                    null,
+                    [
+                        '%value%' => '2339567439',
+                        '%key%' => 1,
+                    ]
+                ),
+            ],
+            $limitationType->validate($limitation)
+        );
+    }
+
+    /**
+     * @depends testConstruct
      *
-     * @param \Ibexa\Core\Limitation\SiteAccessLimitationType $limitationType
+     * @param SiteAccessLimitationType $limitationType
      */
     public function testBuildValue(SiteAccessLimitationType $limitationType)
     {
@@ -287,7 +326,7 @@ class SiteAccessLimitationTypeTest extends Base
     /**
      * @depends testConstruct
      *
-     * @param \Ibexa\Core\Limitation\SiteAccessLimitationType $limitationType
+     * @param SiteAccessLimitationType $limitationType
      */
     public function testGetCriterion(SiteAccessLimitationType $limitationType)
     {
@@ -299,7 +338,7 @@ class SiteAccessLimitationTypeTest extends Base
     /**
      * @depends testConstruct
      *
-     * @param \Ibexa\Core\Limitation\SiteAccessLimitationType $limitationType
+     * @param SiteAccessLimitationType $limitationType
      */
     public function testValueSchema(SiteAccessLimitationType $limitationType)
     {

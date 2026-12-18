@@ -20,6 +20,13 @@ parameters:
             identifier: argument.type
             path: src/bundle/RepositoryInstaller/Installer/CoreInstaller.php
             reportUnmatched: false
+        -
+            # ObjectManager::find() declares 2 parameters, but the runtime EntityManager
+            # supports $lockMode and $lockVersion, forwarded like Doctrine\ORM\Decorator\EntityManagerDecorator does
+            message: '#^Method Doctrine\\Persistence\\ObjectManager\:\:find\(\) invoked with 4 parameters, 2 required\.$#'
+            identifier: arguments.count
+            count: 1
+            path: src/lib/Persistence/Doctrine/SiteAccessAwareEntityManager.php
     paths:
         - src
         - tests

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\ContentService;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\Exception;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 
 /**
@@ -16,14 +17,14 @@ use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 final class LoadVersionInfoTest extends RepositoryTestCase
 {
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     public function testLoadVersionInfoListByContentInfo(): void
     {
-        $contentService = self::getContentService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
 
-        $folder1 = $this->createFolder(['eng-GB' => 'Folder1'], 2);
-        $folder2 = $this->createFolder(['eng-GB' => 'Folder2'], 2);
+        $folder1 = $this->createFolder(['eng-US' => 'Folder1'], 2);
+        $folder2 = $this->createFolder(['eng-US' => 'Folder2'], 2);
 
         $versionInfoList = $contentService->loadVersionInfoListByContentInfo(
             [
@@ -45,8 +46,8 @@ final class LoadVersionInfoTest extends RepositoryTestCase
 
     public function testLoadVersionInfoListByContentInfoForTopLevelNode(): void
     {
-        $contentService = self::getContentService();
-        $locationService = self::getLocationService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
+        $locationService = $this->getIbexaTestCore()->getLocationService();
 
         $location = $locationService->loadLocation(1);
 

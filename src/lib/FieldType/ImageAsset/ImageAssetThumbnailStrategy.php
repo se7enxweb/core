@@ -10,6 +10,7 @@ namespace Ibexa\Core\FieldType\ImageAsset;
 
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Strategy\ContentThumbnail\Field\FieldTypeBasedThumbnailStrategy;
 use Ibexa\Contracts\Core\Repository\Strategy\ContentThumbnail\ThumbnailStrategy as ContentThumbnailStrategy;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
@@ -21,10 +22,10 @@ class ImageAssetThumbnailStrategy implements FieldTypeBasedThumbnailStrategy
     /** @var string */
     private $fieldTypeIdentifier;
 
-    /** @var \Ibexa\Contracts\Core\Repository\ContentService */
+    /** @var ContentService */
     private $contentService;
 
-    /** @var \Ibexa\Contracts\Core\Repository\Strategy\ContentThumbnail\ThumbnailStrategy */
+    /** @var ContentThumbnailStrategy */
     private $thumbnailStrategy;
 
     public function __construct(
@@ -42,15 +43,17 @@ class ImageAssetThumbnailStrategy implements FieldTypeBasedThumbnailStrategy
         return $this->fieldTypeIdentifier;
     }
 
-    public function getThumbnail(Field $field, ?VersionInfo $versionInfo = null): ?Thumbnail
-    {
+    public function getThumbnail(
+        Field $field,
+        ?VersionInfo $versionInfo = null
+    ): ?Thumbnail {
         try {
             $content = $this->contentService->loadContent(
                 (int) $field->value->destinationContentId,
                 null,
                 $versionInfo ? $versionInfo->versionNo : null
             );
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException | UnauthorizedException $e) {
             return null;
         }
 
