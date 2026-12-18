@@ -222,7 +222,7 @@ class ContentMapper
         Content $content
     ): array {
         $languageCodes = array_fill_keys($content->versionInfo->languageCodes, true);
-        $languageCodes[$contentUpdateStruct->initialLanguageCode] = true;
+        $languageCodes[$contentUpdateStruct->initialLanguageCode ?? ''] = true;
 
         $updatedLanguageCodes = $this->getUpdatedLanguageCodes($contentUpdateStruct);
         foreach ($updatedLanguageCodes as $languageCode) {

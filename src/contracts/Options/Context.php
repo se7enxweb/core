@@ -64,6 +64,12 @@ final class Context implements OptionsBag, ArrayAccess
         $offset,
         $value
     ): void {
+        if ($offset === null) {
+            $this->data[] = $value;
+
+            return;
+        }
+
         $this->data[$offset] = $value;
     }
 
