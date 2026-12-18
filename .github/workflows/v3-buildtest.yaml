@@ -1,9 +1,9 @@
 name: Exponential Platform DXP v3.0 build test
 
 # Builds a project from the Exponential 6.x packages (se7enxweb forks of the
-# 6.0 line), installs it on SQLite, MariaDB and PostgreSQL, serves it with
-# PHP's built-in server and checks the front page, the admin login page and
-# an administrator sign-in, on PHP 8.4, 8.5 and 8.6.
+# 6.0 line), resolved once for PHP 8.4, then installs it on SQLite, MariaDB
+# and PostgreSQL, serves it with PHP's built-in server and checks the front
+# page, the admin login page and an administrator sign-in on PHP 8.4, 8.5 and 8.6.
 
 on:
     push:
@@ -23,19 +23,67 @@ env:
     PKG_BRANCH: ${{ github.event.inputs.branch || 'v6sync/exponential-6x' }}
 
 jobs:
+    resolve:
+        name: Resolve and install the packages (PHP 8.4 platform)
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  path: buildtest
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  coverage: none
+                  extensions: gd, intl, xsl, pdo_sqlite, sqlite3, pdo_mysql, pdo_pgsql, curl, mbstring, zip, sodium
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+            - name: Clone the package forks
+              run: |
+                  mkdir packages
+                  for r in $(python3 -c 'import re;s=open("buildtest/tools/make_project.py").read();print(" ".join(re.findall(r"\"([a-z0-9-]+)\": \"se7enxweb/", s)))'); do
+                      git clone -q --depth 1 -b "$PKG_BRANCH" "https://github.com/se7enxweb/$r.git" "packages/$r"
+                      echo "$r $(git -C packages/$r rev-parse --short HEAD) $(jq -r '.name+" php "+.require.php' packages/$r/composer.json)"
+                  done
+            - name: Write the project and the recipe endpoint
+              run: |
+                  python3 buildtest/tools/make_project.py project endpoint "$PKG_BRANCH"
+                  nohup php -S 127.0.0.1:8099 -t endpoint > endpoint.log 2>&1 &
+                  sleep 1; curl -sf http://127.0.0.1:8099/index.json >/dev/null && echo endpoint up
+            - name: Composer authentication
+              run: composer config -g github-oauth.github.com "${{ github.token }}"
+            - name: Composer update (recipes applied, scripts later)
+              working-directory: project
+              run: |
+                  mkdir -p src config public
+                  printf 'APP_ENV=prod\nAPP_DEBUG=0\n' > .env.local
+                  composer update --no-progress --prefer-dist --no-scripts 2>&1 | tail -n 60
+                  composer show | grep -E '^(se7enxweb|ibexa|symfony/framework-bundle|symfony/http-kernel|doctrine/dbal|twig/twig)\b' || true
+                  ls config/packages | head -60
+                  rm .env.local
+            - name: Pack the project
+              run: tar -czf project.tgz project packages endpoint
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: project
+                  path: project.tgz
+                  retention-days: 3
+
     install:
         name: PHP ${{ matrix.php }}, ${{ matrix.database }}
+        needs: resolve
         runs-on: ubuntu-latest
-        timeout-minutes: 75
+        timeout-minutes: 60
         strategy:
             fail-fast: false
             matrix:
                 php: ['8.4', '8.5', '8.6']
                 database: [sqlite, mariadb, postgresql]
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/download-artifact@v4
               with:
-                  path: buildtest
+                  name: project
+            - run: tar -xzf project.tgz
             - uses: actions/checkout@v4
               with:
                   repository: se7enxweb/gh-workflows
@@ -52,10 +100,7 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version: '22'
-            - name: Yarn
-              run: corepack enable && yarn --version
-            - name: Composer authentication
-              run: composer config -g github-oauth.github.com "${{ github.token }}"
+            - run: corepack enable && yarn --version && php -v | head -1
             - name: Start the database
               run: |
                   case "${{ matrix.database }}" in
@@ -67,11 +112,6 @@ jobs:
                       docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=root -e POSTGRES_DB=exponential postgres:17
                       for i in $(seq 1 60); do docker exec db pg_isready -U postgres >/dev/null 2>&1 && break; sleep 2; done ;;
                   esac
-            - name: Write the project and the recipe endpoint
-              run: |
-                  python3 buildtest/tools/make_project.py project endpoint "$PKG_BRANCH"
-                  nohup php -S 127.0.0.1:8099 -t endpoint > endpoint.log 2>&1 &
-                  sleep 1; curl -sf http://127.0.0.1:8099/index.json | head -c 300; echo
             - name: Configure the environment
               working-directory: project
               run: |
@@ -84,14 +124,11 @@ jobs:
                       echo "APP_ENV=prod"; echo "APP_DEBUG=0"; echo "APP_SECRET=$(openssl rand -hex 32)"
                       echo "DATABASE_URL=\"${url}\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"
                   } > .env.local
-                  mkdir -p src config public
-            - name: Composer install
+            - name: Autoloader and the recipes' scripts (assets, encore)
               working-directory: project
               run: |
-                  composer update --no-progress
-                  composer show | grep -E '^(se7enxweb|ibexa|symfony/framework-bundle|symfony/http-kernel|doctrine/dbal|twig/twig)\b' || true
-                  composer show -s | head -20
-                  ls config/packages | head -60
+                  composer dump-autoload --optimize
+                  composer run-script auto-scripts
             - name: Install the database
               working-directory: project
               run: php bin/console ibexa:install --no-interaction
@@ -123,7 +160,6 @@ jobs:
             - name: Logs on failure
               if: failure()
               run: |
-                  tail -n 50 endpoint.log 2>/dev/null || true
                   head -c 3000 project/var/login.html 2>/dev/null || true
                   head -c 3000 project/var/front.html 2>/dev/null || true
                   tail -n 100 project/var/php-server.log 2>/dev/null || true

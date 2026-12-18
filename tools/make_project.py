@@ -37,17 +37,21 @@ req["php"] = ">=8.4"
 req["symfony/runtime"] = "^8.0"
 for ext in ("ext-gd", "ext-curl", "ext-json", "ext-xsl", "ext-xml", "ext-intl", "ext-mbstring"):
     req[ext] = "*"
-ver = "6.0.x-dev" if branch == "6.x" else f"dev-{branch} as 6.0.x-dev"
+ver = "6.x-dev"
 for repo, name in PKGS.items():
     req[name] = ver
-repos = [{"type": "vcs", "url": f"https://github.com/se7enxweb/{r}"} for r in PKGS]
+# The forks are cloned next to the project (git, no API calls) and read as path repositories.
+pkgdir = os.path.abspath(os.path.join(project, "..", "packages"))
+version = "6.x-dev"
+repos = [{"type": "path", "url": os.path.join(pkgdir, r),
+          "options": {"symlink": False, "versions": {n: version}}} for r, n in PKGS.items()]
 composer = {
     "name": "se7enxweb/exponential-platform-dxp-v3-buildtest",
     "type": "project", "license": "GPL-2.0-only",
     "minimum-stability": "dev", "prefer-stable": True,
     "require": req, "repositories": repos,
     "autoload": {"psr-4": {"App\\": "src/"}},
-    "config": {"sort-packages": True, "secure-http": False, "allow-plugins": {"symfony/flex": True, "symfony/runtime": True, "php-http/discovery": True}},
+    "config": {"sort-packages": True, "secure-http": False, "platform": {"php": "8.4.0"}, "allow-plugins": {"symfony/flex": True, "symfony/runtime": True, "php-http/discovery": True}},
     "conflict": oss.get("conflict", {}),
     "scripts": {
         "auto-scripts": {"cache:clear": "symfony-cmd", "assets:install %PUBLIC_DIR%": "symfony-cmd"},
