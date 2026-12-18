@@ -4363,12 +4363,6 @@ parameters:
 			path: src/bundle/Core/Imagine/PlaceholderProvider/GenericProvider.php
 
 		-
-			message: '#^Parameter \#2 \$font of method Imagine\\Draw\\DrawerInterface\:\:text\(\) expects Imagine\\Image\\AbstractFont, Imagine\\Image\\FontInterface given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/bundle/Core/Imagine/PlaceholderProvider/GenericProvider.php
-
-		-
 			message: '#^Parameter \#2 \$height of class Imagine\\Image\\Box constructor expects int, int\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -15771,12 +15765,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\Templating\\Twig\\Extension\\FileSizeExtension\:\:getLocale\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: src/lib/MVC/Symfony/Templating/Twig/Extension/FileSizeExtension.php
-
-		-
-			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\Templating\\Twig\\Extension\\FileSizeExtension\:\:sizeFilter\(\) should return string but returns string\|false\.$#'
-			identifier: return.type
 			count: 1
 			path: src/lib/MVC/Symfony/Templating/Twig/Extension/FileSizeExtension.php
 

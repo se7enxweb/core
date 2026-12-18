@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\Command;
 
 use Doctrine\DBAL\Connection;
-use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -41,6 +40,9 @@ final class VirtualFieldDuplicateFixCommand extends Command implements BackwardC
         $this->connection = $connection;
     }
 
+    /**
+     * @return string[]
+     */
     public function getAliases(): array
     {
         return ['ibexa:content:remove-duplicate-fields'];

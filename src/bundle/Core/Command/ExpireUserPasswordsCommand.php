@@ -19,7 +19,6 @@ use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Contracts\Core\Repository\Values\Filter\Filter;
 use InvalidArgumentException;
-use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputInterface;
@@ -68,6 +67,9 @@ EOT;
         parent::__construct();
     }
 
+    /**
+     * @return string[]
+     */
     public function getAliases(): array
     {
         return ['ibexa:user:expire-password'];
