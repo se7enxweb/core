@@ -210,6 +210,14 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             \file_get_contents($schemaFile)
         );
 
+        // PostgreSQL index names share one namespace per schema, so a legacy index named like
+        // a Platform index (sort_key_int on ezcontentobject_attribute and on the Platform's
+        // content field table) fails with "relation already exists". The legacy kernel reaches
+        // those tables through the Platform tables, so an index that exists is left as it is.
+        if ($platform instanceof PostgreSQLPlatform) {
+            $sql = (string)\preg_replace('/\bCREATE (UNIQUE )?INDEX (?!IF NOT EXISTS )/i', 'CREATE $1INDEX IF NOT EXISTS ', $sql);
+        }
+
         $queries = \array_filter(\preg_split('(;\s*$)m', $sql));
 
         // SQLite reserves the sqlite_sequence table for its own AUTOINCREMENT
