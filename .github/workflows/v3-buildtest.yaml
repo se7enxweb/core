@@ -1,0 +1,133 @@
+name: Exponential Platform DXP v3.0 build test
+
+# Builds a project from the Exponential 6.x packages (se7enxweb forks of the
+# 6.0 line), installs it on SQLite, MariaDB and PostgreSQL, serves it with
+# PHP's built-in server and checks the front page, the admin login page and
+# an administrator sign-in, on PHP 8.4, 8.5 and 8.6.
+
+on:
+    push:
+        branches: ['ci/v3-buildtest']
+    workflow_dispatch:
+        inputs:
+            branch:
+                description: 'Branch of the package forks to build from'
+                default: 'v6sync/exponential-6x'
+
+permissions:
+    contents: read
+
+env:
+    COMPOSER_NO_INTERACTION: 1
+    COMPOSER_MEMORY_LIMIT: -1
+    PKG_BRANCH: ${{ github.event.inputs.branch || 'v6sync/exponential-6x' }}
+
+jobs:
+    install:
+        name: PHP ${{ matrix.php }}, ${{ matrix.database }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 75
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.4', '8.5', '8.6']
+                database: [sqlite, mariadb, postgresql]
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  path: buildtest
+            - uses: actions/checkout@v4
+              with:
+                  repository: se7enxweb/gh-workflows
+                  ref: main
+                  path: .gh-workflows
+                  sparse-checkout: actions/exponential-browser-tests
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: gd, intl, xsl, pdo_sqlite, sqlite3, pdo_mysql, pdo_pgsql, curl, mbstring, zip, sodium
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '22'
+            - name: Yarn
+              run: corepack enable && yarn --version
+            - name: Composer authentication
+              run: composer config -g github-oauth.github.com "${{ github.token }}"
+            - name: Start the database
+              run: |
+                  case "${{ matrix.database }}" in
+                  mariadb)
+                      docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=exponential mariadb:11.4 \
+                          --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+                      for i in $(seq 1 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 2; done ;;
+                  postgresql)
+                      docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=root -e POSTGRES_DB=exponential postgres:17
+                      for i in $(seq 1 60); do docker exec db pg_isready -U postgres >/dev/null 2>&1 && break; sleep 2; done ;;
+                  esac
+            - name: Write the project and the recipe endpoint
+              run: |
+                  python3 buildtest/tools/make_project.py project endpoint "$PKG_BRANCH"
+                  nohup php -S 127.0.0.1:8099 -t endpoint > endpoint.log 2>&1 &
+                  sleep 1; curl -sf http://127.0.0.1:8099/index.json | head -c 300; echo
+            - name: Composer install
+              working-directory: project
+              run: |
+                  mkdir -p src config public
+                  composer update --no-progress --no-scripts
+                  composer show | grep -E '^(se7enxweb|ibexa|symfony/framework-bundle|symfony/http-kernel|doctrine/dbal|twig/twig)\b' || true
+                  composer show -s | head -20
+            - name: Configure the environment
+              working-directory: project
+              run: |
+                  case "${{ matrix.database }}" in
+                  mariadb) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=mariadb-11.4.0&charset=utf8mb4' ;;
+                  postgresql) url='postgresql://postgres:root@127.0.0.1:5432/exponential?serverVersion=17&charset=utf8' ;;
+                  *) url='sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db' ;;
+                  esac
+                  {
+                      echo "APP_ENV=prod"; echo "APP_DEBUG=0"; echo "APP_SECRET=$(openssl rand -hex 32)"
+                      echo "DATABASE_URL=\"${url}\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"
+                  } > .env.local
+                  ls config/packages | head -50
+            - name: Run the recipes' scripts (assets, encore)
+              working-directory: project
+              run: composer run-script auto-scripts
+            - name: Install the database
+              working-directory: project
+              run: php bin/console ibexa:install --no-interaction
+            - name: Start the web server
+              working-directory: project
+              run: |
+                  php bin/console cache:clear
+                  nohup php -S 127.0.0.1:8000 -t public "$GITHUB_WORKSPACE/.gh-workflows/actions/exponential-browser-tests/router.php" > var/php-server.log 2>&1 &
+                  for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8000/ && break; sleep 2; done
+            - name: HTTP checks (front page, admin login)
+              working-directory: project
+              run: |
+                  base=http://127.0.0.1:8000; fail=0
+                  code=$(curl -s -o var/front.html -w '%{http_code}' "$base/"); echo "Front page: HTTP $code"
+                  [ "$code" = 200 ] || { echo "::error::front page answered HTTP $code"; fail=1; }
+                  code=$(curl -s -o var/login.html -w '%{http_code}' "$base/admin/login"); echo "Admin login page: HTTP $code"
+                  [ "$code" = 200 ] || { echo "::error::admin login page answered HTTP $code"; fail=1; }
+                  grep -q 'name="_username"' var/login.html || { echo "::error::no login form"; fail=1; }
+                  exit $fail
+            - name: Install Chromium
+              working-directory: .gh-workflows/actions/exponential-browser-tests
+              run: |
+                  npm init -y >/dev/null
+                  npm install --no-audit --no-fund playwright@1.48.2
+                  npx playwright install --with-deps chromium
+            - name: Administrator sign-in (Chromium)
+              working-directory: .gh-workflows/actions/exponential-browser-tests
+              run: node smoke.mjs http://127.0.0.1:8000 /admin/login admin publish "$GITHUB_WORKSPACE/screenshots"
+            - name: Logs on failure
+              if: failure()
+              run: |
+                  tail -n 50 endpoint.log 2>/dev/null || true
+                  head -c 3000 project/var/login.html 2>/dev/null || true
+                  head -c 3000 project/var/front.html 2>/dev/null || true
+                  tail -n 100 project/var/php-server.log 2>/dev/null || true
+                  tail -n 200 project/var/log/*.log 2>/dev/null || true
