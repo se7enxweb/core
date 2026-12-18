@@ -53,6 +53,38 @@ class DbBasedInstaller
         }
     }
 
+    /**
+     * On PostgreSQL, move every sequence that feeds a column past the largest value of that
+     * column. The data files insert rows with their ids, which leaves the sequences at their
+     * start, so the first row the repository creates afterwards would reuse an existing id.
+     * Other platforms continue their auto increment counters from the inserted rows.
+     */
+    protected function resetPostgreSqlSequences(): void
+    {
+        if (!$this->db->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+            return;
+        }
+
+        $sequences = $this->db->fetchAllAssociative(
+            "SELECT seq.relname AS sequence_name, tab.relname AS table_name, attr.attname AS column_name
+               FROM pg_class seq
+               JOIN pg_depend dep ON dep.objid = seq.oid AND dep.deptype IN ('a', 'i')
+               JOIN pg_class tab ON tab.oid = dep.refobjid
+               JOIN pg_attribute attr ON attr.attrelid = tab.oid AND attr.attnum = dep.refobjsubid
+               JOIN pg_namespace ns ON ns.oid = seq.relnamespace
+              WHERE seq.relkind = 'S' AND ns.nspname = current_schema()"
+        );
+
+        foreach ($sequences as $sequence) {
+            $this->db->executeStatement(sprintf(
+                'SELECT setval(%s, COALESCE((SELECT MAX(%s) FROM %s), 0) + 1, false)',
+                $this->db->quote($sequence['sequence_name']),
+                $this->db->quoteIdentifier($sequence['column_name']),
+                $this->db->quoteIdentifier($sequence['table_name'])
+            ));
+        }
+    }
+
     protected function runQueriesFromFile($file)
     {
         $queries = array_filter(preg_split('(;\\s*$)m', file_get_contents($file)));

@@ -408,6 +408,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     public function importData()
     {
         $this->runQueriesFromFile($this->getKernelSQLFileForDBMS('cleandata.sql'));
+        $this->resetPostgreSqlSequences();
     }
 
     /**
