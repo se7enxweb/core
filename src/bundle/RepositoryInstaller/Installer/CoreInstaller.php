@@ -87,7 +87,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
 
         $progressBar->finish();
         // go to the next line after ProgressBar::finish and add one more extra blank line for readability
-        $this->output->writeln(PHP_EOL);
+        $this->output->writeln(\PHP_EOL);
         // clear any leftover progress bar parts in the output buffer
         $progressBar->clear();
 
@@ -120,7 +120,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         // the root element with "Start tag expected, '<' not found", so we normalise all stored
         // ezxmltext data_text values to use real newlines after import.
         $this->db->exec(
-            "UPDATE ezcontentobject_attribute"
+            'UPDATE ezcontentobject_attribute'
             . " SET data_text = REPLACE(data_text, '\\n', CHAR(10))"
             . " WHERE data_type_string = 'ezxmltext'"
         );

@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
@@ -160,6 +161,7 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
             if (!is_dir($dir)) {
                 mkdir($dir, 0775, true);
             }
+
             return;
         }
 
@@ -319,6 +321,7 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
             count($queries),
             $schemaFile
         ));
+
         foreach ($queries as $query) {
             $this->connection->exec($query);
         }
