@@ -1,5 +1,5 @@
 {
-    "name": "ibexa/core",
+    "name": "se7enxweb/exponential-platform-dxp-core",
     "description": "Ibexa DXP and Open Source core. Provides the Content Repository, its APIs, and the application's Symfony framework integration.",
     "homepage": "https://ibexa.co",
     "license": "(GPL-2.0-only or proprietary)",
@@ -7,7 +7,7 @@
         "php-64bit": "For support of more than 30 languages, a 64bit php installation on all involved prod/dev machines is required"
     },
     "require": {
-        "php": ">=8.5",
+        "php": ">=8.4",
         "ext-PDO": "*",
         "ext-SPL": "*",
         "ext-ctype": "*",
@@ -159,5 +159,8 @@
         "branch-alias": {
             "dev-main": "6.0.x-dev"
         }
+    },
+    "replace": {
+        "ibexa/core": "*"
     }
 }

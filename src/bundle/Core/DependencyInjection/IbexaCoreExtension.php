@@ -52,7 +52,7 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         ],
     ];
 
-    private const TRANSLATIONS_DIRECTORY = '/vendor/ibexa/i18n/translations';
+    private const TRANSLATIONS_DIRECTORY = '/vendor/se7enxweb/i18n/translations';
 
     private const DEBUG_PARAM = 'kernel.debug';
 
