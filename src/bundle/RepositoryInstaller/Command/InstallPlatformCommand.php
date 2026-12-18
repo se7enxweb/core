@@ -7,6 +7,7 @@
 
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
@@ -142,6 +143,14 @@ final class InstallPlatformCommand extends Command
 
     private function checkCreateDatabase(OutputInterface $output): void
     {
+        // SQLite creates the database file on the first connection; it has no
+        // CREATE DATABASE, so doctrine:database:create cannot be used for it.
+        if ($this->connection->getDatabasePlatform() instanceof SQLitePlatform) {
+            $output->writeln('SQLite detected, skipping doctrine:database:create (the file is created on the first connection).');
+
+            return;
+        }
+
         $output->writeln(
             sprintf(
                 'Creating connection <comment>%s</comment> if it does not exist, using doctrine:database:create --if-not-exists',
