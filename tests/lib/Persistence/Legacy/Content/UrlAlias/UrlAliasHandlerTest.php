@@ -5369,7 +5369,7 @@ class UrlAliasHandlerTest extends TestCase
         if (!isset($this->locationGateway)) {
             $this->locationGateway = new DoctrineDatabaseLocation(
                 $this->getDatabaseConnection(),
-                $this->getLanguageHandler(),
+                $this->getLanguageMaskGenerator(),
                 $this->getTrashCriteriaConverterDependency(),
                 $this->getTrashSortClauseConverterDependency(),
                 $this->getLimitedCountQueryBuilderDependency()

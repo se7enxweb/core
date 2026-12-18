@@ -153,10 +153,7 @@ class TreeHandler
 
         return $this->contentMapper->extractVersionInfoListFromRows(
             $rows,
-            $nameRows,
-            $this->contentGateway->loadVersionTranslations(
-                array_map(static fn (array $row): int => (int)$row['content_version_id'], $rows)
-            )
+            $nameRows
         );
     }
 

@@ -76,13 +76,7 @@ class RemoveField extends Action
 
         foreach ($versionNumbers as $versionNo) {
             $contentRows = $this->contentGateway->load($contentId, $versionNo);
-            $contentList = $this->contentMapper->extractContentFromRows(
-                $contentRows,
-                $nameRows,
-                $this->contentGateway->loadVersionTranslations(
-                    array_map(static fn (array $row): int => (int)$row['content_version_id'], $contentRows)
-                )
-            );
+            $contentList = $this->contentMapper->extractContentFromRows($contentRows, $nameRows);
             $content = $contentList[0];
             $versionFieldIdSet = [];
 
