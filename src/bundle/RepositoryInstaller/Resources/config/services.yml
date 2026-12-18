@@ -38,12 +38,18 @@ services:
     Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller:
         autowire: true
         parent: Ibexa\Bundle\RepositoryInstaller\Installer\DbBasedInstaller
+        arguments:
+            $doctrineMigrationsEnabled: '%ibexa.installer.doctrine_migrations.enabled%'
+            $taggedMigrationsRunner: '@?Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner'
         tags:
             - { name: ibexa.installer, type: exponential-oss }
 
     Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller:
         autowire: true
         parent: Ibexa\Bundle\RepositoryInstaller\Installer\DbBasedInstaller
+        arguments:
+            $doctrineMigrationsEnabled: '%ibexa.installer.doctrine_migrations.enabled%'
+            $taggedMigrationsRunner: '@?Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner'
         calls:
             - [setProjectDir, ['%kernel.project_dir%']]
             - [setStoragePath, ['public/var/site/storage']]
