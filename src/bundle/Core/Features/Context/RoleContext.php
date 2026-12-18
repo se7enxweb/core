@@ -10,14 +10,15 @@ namespace Ibexa\Bundle\Core\Features\Context;
 use Behat\Behat\Context\Context;
 use Ibexa\Contracts\Core\Repository\Exceptions as ApiExceptions;
 use Ibexa\Contracts\Core\Repository\RoleService;
-use PHPUnit\Framework\Assert as Assertion;
+use Ibexa\Contracts\Core\Repository\Values\User\Role;
+use Webmozart\Assert\Assert as Assertion;
 
 /**
  * Sentences for Roles.
  */
 class RoleContext implements Context
 {
-    /** @var \Ibexa\Contracts\Core\Repository\roleService */
+    /** @var RoleService */
     protected $roleService;
 
     public function __construct(RoleService $roleService)
@@ -30,7 +31,7 @@ class RoleContext implements Context
      *
      * @param string $name Role identifier
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\Role
+     * @return Role
      */
     public function ensureRoleExists($name)
     {
@@ -51,7 +52,7 @@ class RoleContext implements Context
      *
      * @param string $identifier Role identifier
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\Role
+     * @return Role
      */
     public function getRole($identifier)
     {
@@ -70,7 +71,7 @@ class RoleContext implements Context
      *
      * Ensures a role exists with name ':name', creating a new one if necessary.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\Role
+     * @return Role
      */
     public function iHaveRole($name)
     {
@@ -85,7 +86,7 @@ class RoleContext implements Context
     public function iSeeRole($name)
     {
         $role = $this->getRole($name);
-        Assertion::assertNotNull(
+        Assertion::notNull(
             $role,
             "Couldn't find Role with name $name"
         );
@@ -97,12 +98,12 @@ class RoleContext implements Context
     public function noAssginedPolicies($name)
     {
         $role = $this->getRole($name);
-        Assertion::assertNotNull(
+        Assertion::notNull(
             $role,
             "Couldn't find Role with name $name"
         );
         $policies = $role->getPolicies();
-        Assertion::assertEmpty($policies, "Role $name has policies associated");
+        Assertion::isEmpty($policies, "Role $name has policies associated");
     }
 
     /**
@@ -111,12 +112,12 @@ class RoleContext implements Context
     public function noAssigneGroups($name)
     {
         $role = $this->getRole($name);
-        Assertion::assertNotNull(
+        Assertion::notNull(
             $role,
             "Couldn't find Role with name $name"
         );
         $roleAssigments = $this->roleService->getRoleAssignments($role);
-        Assertion::assertEmpty($roleAssigments, "Role $name has Users or groups associated");
+        Assertion::isEmpty($roleAssigments, "Role $name has Users or groups associated");
     }
 
     /**
@@ -127,7 +128,7 @@ class RoleContext implements Context
     public function iDontSeeRole($name)
     {
         $role = $this->getRole($name);
-        Assertion::assertNull(
+        Assertion::null(
             $role,
             "Found Role with name $name"
         );

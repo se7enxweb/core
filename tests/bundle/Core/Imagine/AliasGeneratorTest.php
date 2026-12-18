@@ -11,13 +11,14 @@ namespace Ibexa\Tests\Bundle\Core\Imagine;
 use DateTime;
 use Ibexa\Bundle\Core\Imagine\AliasGenerator;
 use Ibexa\Bundle\Core\Imagine\Variation\ImagineAwareAliasGenerator;
-use Ibexa\Contracts\Core\FieldType\Value;
 use Ibexa\Contracts\Core\FieldType\Value as FieldTypeValue;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidVariationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Contracts\Core\Variation\Values\ImageVariation;
 use Ibexa\Contracts\Core\Variation\VariationHandler;
 use Ibexa\Contracts\Core\Variation\VariationPathGenerator;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
 use Ibexa\Core\FieldType\Image\Value as ImageValue;
 use Ibexa\Core\FieldType\TextLine\Value as TextLineValue;
 use Ibexa\Core\IO\IOServiceInterface;
@@ -40,29 +41,29 @@ use Psr\Log\LoggerInterface;
 
 final class AliasGeneratorTest extends TestCase
 {
-    private MockObject&LoaderInterface $dataLoader;
+    private MockObject & LoaderInterface $dataLoader;
 
-    private MockObject&FilterManager $filterManager;
+    private MockObject & FilterManager $filterManager;
 
-    private MockObject&ResolverInterface $ioResolver;
+    private MockObject & ResolverInterface $ioResolver;
 
     private FilterConfiguration $filterConfiguration;
 
-    private MockObject&LoggerInterface $logger;
+    private MockObject & LoggerInterface $logger;
 
-    private MockObject&ImagineInterface $imagine;
+    private MockObject & ImagineInterface $imagine;
 
     private AliasGenerator $aliasGenerator;
 
     private VariationHandler $decoratedAliasGenerator;
 
-    private MockObject&BoxInterface $box;
+    private MockObject & BoxInterface $box;
 
-    private MockObject&ImageInterface $image;
+    private MockObject & ImageInterface $image;
 
-    private MockObject&IOServiceInterface $ioService;
+    private MockObject & IOServiceInterface $ioService;
 
-    private MockObject&VariationPathGenerator $variationPathGenerator;
+    private MockObject & VariationPathGenerator $variationPathGenerator;
 
     protected function setUp(): void
     {
@@ -98,8 +99,10 @@ final class AliasGeneratorTest extends TestCase
     /**
      * @dataProvider supportsValueProvider
      */
-    public function testSupportsValue(Value $value, bool $isSupported): void
-    {
+    public function testSupportsValue(
+        FieldTypeValue $value,
+        bool $isSupported
+    ): void {
         self::assertSame($isSupported, $this->aliasGenerator->supportsValue($value));
     }
 
@@ -115,10 +118,10 @@ final class AliasGeneratorTest extends TestCase
     public function supportsValueProvider(): array
     {
         return [
-            [$this->createMock(FieldTypeValue::class), false],
+            [self::createStub(FieldTypeValue::class), false],
             [new TextLineValue(), false],
             [new ImageValue(), true],
-            [$this->createMock(ImageValue::class), true],
+            [self::createStub(ImageValue::class), true],
         ];
     }
 
@@ -136,7 +139,7 @@ final class AliasGeneratorTest extends TestCase
     /**
      * Test obtaining Image Variation that hasn't been stored yet.
      *
-     * @throws \Ibexa\Core\Base\Exceptions\InvalidArgumentType
+     * @throws InvalidArgumentType
      */
     public function testGetVariationNotStored(): void
     {
@@ -158,7 +161,7 @@ final class AliasGeneratorTest extends TestCase
             ->expects(self::once())
             ->method('debug');
 
-        $binary = $this->createMock(BinaryInterface::class);
+        $binary = self::createStub(BinaryInterface::class);
         $this->dataLoader
             ->expects(self::once())
             ->method('find')
@@ -247,10 +250,61 @@ final class AliasGeneratorTest extends TestCase
         );
     }
 
+    public function testGetVariationOriginalWithNullWidthAndHeight(): void
+    {
+        $originalPath = 'foo/bar/image.jpg';
+        $variationName = 'original';
+        $imageId = '123-45';
+        $imageValue = new ImageValue(
+            [
+                'id' => $originalPath,
+                'imageId' => $imageId,
+                'width' => null,
+                'height' => null,
+                'fileSize' => 1024,
+                'mime' => 'image/jpeg',
+            ]
+        );
+        $field = new Field([
+            'value' => $imageValue,
+            'fieldDefIdentifier' => 'image_field',
+        ]);
+        $expectedUrl = 'http://localhost/foo/bar/image.jpg';
+
+        $this->ioResolver
+            ->expects(self::once())
+            ->method('resolve')
+            ->with($originalPath, $variationName)
+            ->will(self::returnValue($expectedUrl));
+
+        $expected = new ImageVariation(
+            [
+                'name' => $variationName,
+                'fileName' => 'image.jpg',
+                'dirPath' => 'http://localhost/foo/bar',
+                'uri' => $expectedUrl,
+                'imageId' => $imageId,
+                'height' => null,
+                'width' => null,
+                'fileSize' => 1024,
+                'mimeType' => 'image/jpeg',
+            ]
+        );
+
+        self::assertEquals(
+            $expected,
+            $this->aliasGenerator->getVariation(
+                $field,
+                new VersionInfo(),
+                $variationName
+            )
+        );
+    }
+
     /**
      * Test obtaining Image Variation that hasn't been stored yet and has multiple references.
      *
-     * @throws \Ibexa\Core\Base\Exceptions\InvalidArgumentType
+     * @throws InvalidArgumentType
      */
     public function testGetVariationNotStoredHavingReferences(): void
     {
@@ -279,7 +333,7 @@ final class AliasGeneratorTest extends TestCase
             ->expects(self::once())
             ->method('debug');
 
-        $binary = $this->createMock(BinaryInterface::class);
+        $binary = self::createStub(BinaryInterface::class);
         $this->dataLoader
             ->expects(self::once())
             ->method('find')
@@ -321,7 +375,7 @@ final class AliasGeneratorTest extends TestCase
     /**
      * Test obtaining Image Variation that has been stored already.
      *
-     * @throws \Ibexa\Core\Base\Exceptions\InvalidArgumentType
+     * @throws InvalidArgumentType
      */
     public function testGetVariationAlreadyStored(): void
     {
@@ -421,7 +475,7 @@ final class AliasGeneratorTest extends TestCase
      * Prepare required Imagine-related mocks and assert that the Image Variation is as expected.
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     protected function assertImageVariationIsCorrect(
         string $expectedUrl,

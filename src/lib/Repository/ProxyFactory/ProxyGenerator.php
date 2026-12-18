@@ -21,7 +21,7 @@ use RuntimeException;
  */
 final class ProxyGenerator implements ProxyGeneratorInterface
 {
-    /** @var \ProxyManager\Factory\LazyLoadingValueHolderFactory|null */
+    /** @var LazyLoadingValueHolderFactory|null */
     private $lazyLoadingValueHolderFactory;
 
     /** @var string */
@@ -64,7 +64,7 @@ final class ProxyGenerator implements ProxyGeneratorInterface
                     throw new RuntimeException(sprintf(
                         'Unable to create the Repository Proxy directory "%s": %s',
                         $this->proxyCacheDir,
-                        $error['message']
+                        ($error['message'] ?? '')
                     ));
                 }
             }

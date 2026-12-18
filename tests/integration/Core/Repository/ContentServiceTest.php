@@ -11,13 +11,18 @@ use Exception;
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ContentValidationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException as APIInvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
+use Ibexa\Contracts\Core\Repository\LocationService;
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentCreateStruct;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentMetadataUpdateStruct;
+use Ibexa\Contracts\Core\Repository\Values\Content\DraftList\ContentDraftListItemInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\DraftList\Item\UnauthorizedContentDraftListItem;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
@@ -35,15 +40,17 @@ use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\User;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException as CoreUnauthorizedException;
 use Ibexa\Core\FieldType\Relation\Value as RelationValue;
+use Ibexa\Core\FieldType\TextLine\Value;
 use Ibexa\Core\Repository\Values\Content\ContentUpdateStruct;
 use InvalidArgumentException;
 use ReflectionClass;
+use ReflectionProperty;
 use Symfony\Bridge\PhpUnit\ClockMock;
 
 /**
  * Test case for operations in the ContentService using in memory storage.
  *
- * @see \Ibexa\Contracts\Core\Repository\ContentService
+ * @see ContentService
  *
  * @group content
  */
@@ -64,17 +71,17 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
     private const FORUM_IDENTIFIER = 'forum';
 
-    private const ENG_US = 'eng-US';
-    private const GER_DE = 'ger-DE';
     private const ENG_GB = 'eng-GB';
+    private const GER_DE = 'ger-DE';
+    private const ENG_US = 'eng-US';
 
-    /** @var \Ibexa\Contracts\Core\Repository\PermissionResolver */
+    /** @var PermissionResolver */
     private $permissionResolver;
 
-    /** @var \Ibexa\Contracts\Core\Repository\ContentService */
+    /** @var ContentService */
     private $contentService;
 
-    /** @var \Ibexa\Contracts\Core\Repository\LocationService */
+    /** @var LocationService */
     private $locationService;
 
     public function setUp(): void
@@ -102,7 +109,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentTypeService = $this->getRepository()->getContentTypeService();
         $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
 
         self::assertInstanceOf(ContentCreateStruct::class, $contentCreate);
     }
@@ -110,7 +117,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContent() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
      *
@@ -125,7 +132,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate->setField('name', 'My awesome forum');
 
         $contentCreate->remoteId = 'abcdef0123456789abcdef0123456789';
@@ -179,7 +186,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // Create a new content object:
         $contentCreate = $this->contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            self::ENG_GB
+            self::ENG_US
         );
 
         $contentCreate->setField('name', 'Folder 1');
@@ -197,9 +204,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContent() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
      *
@@ -215,7 +222,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContent() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
      *
@@ -232,7 +239,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 true,
                 1,
                 'abcdef0123456789abcdef0123456789',
-                self::ENG_US,
+                self::ENG_GB,
                 $permissionResolver->getCurrentUserReference()->getUserId(),
                 false,
                 null,
@@ -257,9 +264,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContent() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
      *
@@ -275,7 +282,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContent() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
      *
@@ -290,7 +297,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 'status' => VersionInfo::STATUS_DRAFT,
                 'versionNo' => 1,
                 'creatorId' => $currentUserReference->getUserId(),
-                'initialLanguageCode' => self::ENG_US,
+                'initialLanguageCode' => self::ENG_GB,
             ],
             [
                 'status' => $content->getVersionInfo()->status,
@@ -307,7 +314,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContent() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
      *
@@ -344,7 +351,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentType = $this->getRepository()->getContentTypeService()
             ->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
         $contentCreate->setField('name', 'Sorting Test');
 
         $content = $this->contentService->createContent(
@@ -373,7 +380,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
-        $contentCreate1 = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate1 = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate1->setField('name', 'An awesome Sidelfingen forum');
 
         $contentCreate1->remoteId = 'abcdef0123456789abcdef0123456789';
@@ -382,7 +389,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $draft = $this->contentService->createContent($contentCreate1);
         $this->contentService->publishVersion($draft->versionInfo);
 
-        $contentCreate2 = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
+        $contentCreate2 = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
         $contentCreate2->setField('name', 'An awesome Bielefeld forum');
 
         $contentCreate2->remoteId = 'abcdef0123456789abcdef0123456789';
@@ -405,7 +412,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         // The name field does only accept strings and null as its values
         $contentCreate->setField('name', new \stdClass());
 
@@ -426,7 +433,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
-        $contentCreate1 = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate1 = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate1->setField('name', 'An awesome Sidelfingen folder');
         // Violates string length constraint
         $contentCreate1->setField('short_name', str_repeat('a', 200));
@@ -449,7 +456,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentTypeService = $this->getRepository()->getContentTypeService();
         $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
-        $contentCreate1 = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate1 = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         // Required field "name" is not set
 
         $this->expectException(ContentFieldValidationException::class);
@@ -515,7 +522,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $locationCreate2->sortOrder = Location::SORT_ORDER_DESC;
 
         // Configure new content object
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
 
         $contentCreate->setField('name', 'A awesome Sindelfingen forum');
         $contentCreate->remoteId = 'abcdef0123456789abcdef0123456789';
@@ -562,7 +569,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentInfo
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     public function testLoadContentInfoSetsExpectedContentInfo(ContentInfo $contentInfo)
     {
@@ -577,7 +584,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentInfo
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     public function testLoadContentInfoGetContentType(ContentInfo $contentInfo): void
     {
@@ -592,7 +599,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentInfo
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     public function testLoadContentInfoGetSection(ContentInfo $contentInfo): void
     {
@@ -607,14 +614,14 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentInfo
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     public function testLoadContentInfoGetMainLanguage(ContentInfo $contentInfo): void
     {
         $language = $contentInfo->getMainLanguage();
 
         self::assertInstanceOf(Language::class, $language);
-        self::assertEquals('eng-US', $language->languageCode);
+        self::assertEquals('eng-GB', $language->languageCode);
     }
 
     /**
@@ -622,7 +629,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentInfo
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     public function testLoadContentInfoGetMainLocation(ContentInfo $contentInfo): void
     {
@@ -637,7 +644,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentInfo
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     public function testLoadContentInfoSetsExpectedOwnerProxy(ContentInfo $contentInfo): void
     {
@@ -718,7 +725,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentInfoByRemoteId
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     public function testLoadContentInfoByRemoteIdSetsExpectedContentInfo(ContentInfo $contentInfo)
     {
@@ -735,7 +742,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 'publishedDate' => $this->createDateTime(1033920665),
                 'alwaysAvailable' => 1,
                 'remoteId' => 'faaeb9be3bd98ed09f606fc16d144eca',
-                'mainLanguageCode' => self::ENG_US,
+                'mainLanguageCode' => self::ENG_GB,
                 'mainLocationId' => 45,
             ],
             $contentInfo
@@ -810,14 +817,14 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadVersionInfoById
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo $versionInfo
+     * @param VersionInfo $versionInfo
      */
     public function testLoadVersionInfoByIdSetsExpectedVersionInfo(VersionInfo $versionInfo)
     {
         $this->assertPropertiesCorrect(
             [
                 'names' => [
-                    self::ENG_US => 'Media',
+                    self::ENG_GB => 'Media',
                 ],
                 'contentInfo' => new ContentInfo($this->getExpectedMediaContentInfoProperties()),
                 'id' => 472,
@@ -826,9 +833,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 'creatorId' => 14,
                 'creationDate' => $this->createDateTime(1060695450),
                 'status' => VersionInfo::STATUS_PUBLISHED,
-                'initialLanguageCode' => self::ENG_US,
+                'initialLanguageCode' => self::ENG_GB,
                 'languageCodes' => [
-                    self::ENG_US,
+                    self::ENG_GB,
                 ],
             ],
             $versionInfo
@@ -841,7 +848,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * @depends testLoadVersionInfoById
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo $versionInfo
+     * @param VersionInfo $versionInfo
      */
     public function testLoadVersionInfoByIdGetCreator(VersionInfo $versionInfo): void
     {
@@ -856,26 +863,26 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadVersionInfoById
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo $versionInfo
+     * @param VersionInfo $versionInfo
      */
     public function testLoadVersionInfoByIdGetInitialLanguage(VersionInfo $versionInfo): void
     {
         $initialLanguage = $versionInfo->getInitialLanguage();
 
         self::assertInstanceOf(Language::class, $initialLanguage);
-        self::assertEquals('eng-US', $initialLanguage->languageCode);
+        self::assertEquals('eng-GB', $initialLanguage->languageCode);
     }
 
     /**
      * @depends testLoadVersionInfoById
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo $versionInfo
+     * @param VersionInfo $versionInfo
      */
     public function testLoadVersionInfoByIdGetLanguages(VersionInfo $versionInfo): void
     {
         $actualLanguages = iterator_to_array($versionInfo->getLanguages());
 
-        $expectedLanguages = ['eng-US'];
+        $expectedLanguages = ['eng-GB'];
         foreach ($expectedLanguages as $i => $expectedLanguage) {
             self::assertEquals($expectedLanguage, $actualLanguages[$i]->languageCode);
         }
@@ -995,13 +1002,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
     {
         return [
             ['f5c88a2209584891056f987fd965b0ba', null, null],
-            ['f5c88a2209584891056f987fd965b0ba', [self::ENG_US], null],
+            ['f5c88a2209584891056f987fd965b0ba', [self::ENG_GB], null],
             ['f5c88a2209584891056f987fd965b0ba', null, 1],
-            ['f5c88a2209584891056f987fd965b0ba', [self::ENG_US], 1],
+            ['f5c88a2209584891056f987fd965b0ba', [self::ENG_GB], 1],
             [self::MEDIA_REMOTE_ID, null, null],
-            [self::MEDIA_REMOTE_ID, [self::ENG_US], null],
+            [self::MEDIA_REMOTE_ID, [self::ENG_GB], null],
             [self::MEDIA_REMOTE_ID, null, 1],
-            [self::MEDIA_REMOTE_ID, [self::ENG_US], 1],
+            [self::MEDIA_REMOTE_ID, [self::ENG_GB], 1],
         ];
     }
 
@@ -1016,8 +1023,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
      * @param array|null $languages
      * @param int $versionNo
      */
-    public function testLoadContentByRemoteId($remoteId, $languages, $versionNo)
-    {
+    public function testLoadContentByRemoteId(
+        $remoteId,
+        $languages,
+        $versionNo
+    ) {
         $content = $this->contentService->loadContentByRemoteId($remoteId, $languages, $versionNo);
 
         self::assertInstanceOf(
@@ -1050,7 +1060,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the publishVersion() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::publishVersion()
      *
@@ -1083,7 +1093,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the publishVersion() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::publishVersion()
      *
@@ -1099,7 +1109,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 true,
                 1,
                 'abcdef0123456789abcdef0123456789',
-                self::ENG_US,
+                self::ENG_GB,
                 $userReference->getUserId(),
                 true,
             ],
@@ -1125,7 +1135,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the publishVersion() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::publishVersion()
      *
@@ -1138,7 +1148,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         self::assertEquals(
             [
                 $currentUserReference->getUserId(),
-                self::ENG_US,
+                self::ENG_GB,
                 VersionInfo::STATUS_PUBLISHED,
                 1,
             ],
@@ -1165,7 +1175,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the publishVersion() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::publishVersion()
      *
@@ -1222,8 +1232,8 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testCreateContentWithLocationCreateParameterCreatesExpectedLocation(array $testData)
     {
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content $content */
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Location $location */
+        /** @var Content $content */
+        /** @var Location $location */
         list($content, $location) = $testData;
 
         $parentLocationId = $this->generateId('location', 56);
@@ -1298,7 +1308,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContentDraft() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContentDraft()
      *
@@ -1330,7 +1340,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     {
         $content = $this->createContentVersion1();
 
-        $language = $this->getRepository()->getContentLanguageService()->loadLanguage('eng-GB');
+        $language = $this->getRepository()->getContentLanguageService()->loadLanguage('eng-US');
 
         // Now we create a new draft from the published content
         $draftedContent = $this->contentService->createContentDraft(
@@ -1340,8 +1350,8 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $language
         );
 
-        self::assertEquals('eng-US', $content->versionInfo->initialLanguageCode);
-        self::assertEquals('eng-GB', $draftedContent->versionInfo->initialLanguageCode);
+        self::assertEquals('eng-GB', $content->versionInfo->initialLanguageCode);
+        self::assertEquals('eng-US', $draftedContent->versionInfo->initialLanguageCode);
     }
 
     /**
@@ -1375,7 +1385,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContentDraft() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $draft
+     * @param Content $draft
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContentDraft()
      *
@@ -1398,7 +1408,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContentDraft() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $draft
+     * @param Content $draft
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContentDraft()
      *
@@ -1414,7 +1424,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 $draft->id,
                 true,
                 1,
-                self::ENG_US,
+                self::ENG_GB,
                 $currentUserReference->getUserId(),
                 'abcdef0123456789abcdef0123456789',
                 1,
@@ -1434,7 +1444,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContentDraft() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $draft
+     * @param Content $draft
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContentDraft()
      *
@@ -1448,8 +1458,8 @@ class ContentServiceTest extends BaseContentServiceTestCase
         self::assertEquals(
             [
                 'creatorId' => $currentUserReference->getUserId(),
-                'initialLanguageCode' => self::ENG_US,
-                'languageCodes' => [0 => self::ENG_US],
+                'initialLanguageCode' => self::ENG_GB,
+                'languageCodes' => [0 => self::ENG_GB],
                 'status' => VersionInfo::STATUS_DRAFT,
                 'versionNo' => 2,
             ],
@@ -1469,7 +1479,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContentDraft() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $draft
+     * @param Content $draft
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContentDraft()
      *
@@ -1580,7 +1590,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the updateContent() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContent()
      *
@@ -1611,7 +1621,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the updateContent_WithDifferentUser() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContent()
      *
@@ -1642,7 +1652,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the updateContent() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContent()
      *
@@ -1690,9 +1700,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // Now create an update struct and modify some fields
         $contentUpdateStruct = $this->contentService->newContentUpdateStruct();
         $contentUpdateStruct->setField('name', 'An awesome² story about ezp.');
-        $contentUpdateStruct->setField('name', 'An awesome²³ story about ezp.', self::ENG_GB);
+        $contentUpdateStruct->setField('name', 'An awesome²³ story about ezp.', self::ENG_US);
 
-        $contentUpdateStruct->initialLanguageCode = self::ENG_US;
+        $contentUpdateStruct->initialLanguageCode = self::ENG_GB;
 
         $this->expectException(BadStateException::class);
 
@@ -1717,7 +1727,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // Now create an update struct and modify some fields
         $contentUpdateStruct = $this->contentService->newContentUpdateStruct();
         // The name field does not accept a stdClass object as its input
-        $contentUpdateStruct->setField('name', new \stdClass(), self::ENG_US);
+        $contentUpdateStruct->setField('name', new \stdClass(), self::ENG_GB);
 
         $this->expectException(APIInvalidArgumentException::class);
         // is not accepted
@@ -1743,7 +1753,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentUpdateStruct->setField('name', null);
 
         // Don't set this, then the above call without languageCode will fail
-        $contentUpdateStruct->initialLanguageCode = self::ENG_US;
+        $contentUpdateStruct->initialLanguageCode = self::ENG_GB;
 
         $this->expectException(ContentFieldValidationException::class);
 
@@ -1766,14 +1776,14 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentTypeService = $this->getRepository()->getContentTypeService();
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate->setField('name', 'An awesome Sidelfingen folder');
 
         $draft = $this->contentService->createContent($contentCreate);
 
         $contentUpdate = $this->contentService->newContentUpdateStruct();
         // Violates string length constraint
-        $contentUpdate->setField('short_name', str_repeat('a', 200), self::ENG_US);
+        $contentUpdate->setField('short_name', str_repeat('a', 200), self::ENG_GB);
 
         $this->expectException(ContentFieldValidationException::class);
 
@@ -1794,9 +1804,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
         // Create multilangual content
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
-        $contentCreate->setField('name', 'An awesome Sidelfingen folder', self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate->setField('name', 'An awesome Sidelfingen folder', self::ENG_GB);
+        $contentCreate->setField('name', 'An awesome Sidelfingen folder', self::ENG_US);
 
         $contentDraft = $this->contentService->createContent($contentCreate);
 
@@ -1815,9 +1825,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         );
         $contentTypeService->publishContentTypeDraft($contentTypeDraft);
 
-        // 3. Update only eng-US translation
+        // 3. Update only eng-GB translation
         $contentUpdate = $this->contentService->newContentUpdateStruct();
-        $contentUpdate->setField('name', 'An awesome Sidelfingen folder (updated)', self::ENG_US);
+        $contentUpdate->setField('name', 'An awesome Sidelfingen folder (updated)', self::ENG_GB);
         $contentUpdate->setField('short_name', 'Lorem ipsum dolor');
 
         $this->contentService->updateContent($contentDraft->getVersionInfo(), $contentUpdate);
@@ -1839,22 +1849,22 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentUpdateStruct = $this->contentService->newContentUpdateStruct();
 
         // Don't set this, then the above call without languageCode will fail
-        $contentUpdateStruct->initialLanguageCode = self::ENG_US;
+        $contentUpdateStruct->initialLanguageCode = self::ENG_GB;
 
-        // This will only update the "description" field in the "eng-US" language
+        // This will only update the "description" field in the "eng-GB" language
         $updatedDraft = $this->contentService->updateContent(
             $draft->getVersionInfo(),
             $contentUpdateStruct
         );
 
         foreach ($updatedDraft->getFields() as $field) {
-            if ($field->languageCode === self::ENG_US && $field->fieldDefIdentifier === 'name' && $field->value !== null) {
+            if ($field->languageCode === self::ENG_GB && $field->fieldDefIdentifier === 'name' && $field->value !== null) {
                 // Found field
                 return;
             }
         }
         self::fail(
-            'Field with identifier "name" in language "eng-US" could not be found or has empty value.'
+            'Field with identifier "name" in language "eng-GB" could not be found or has empty value.'
         );
     }
 
@@ -2083,7 +2093,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         }
 
         $metadataUpdate->remoteId = 'aaaabbbbccccddddeeeeffff11112222';
-        $metadataUpdate->mainLanguageCode = self::ENG_GB;
+        $metadataUpdate->mainLanguageCode = self::ENG_US;
         $metadataUpdate->alwaysAvailable = false;
 
         self::assertInstanceOf(
@@ -2095,7 +2105,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the updateContentMetadata() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContentMetadata()
      *
@@ -2112,7 +2122,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $metadataUpdate = $this->contentService->newContentMetadataUpdateStruct();
 
         $metadataUpdate->remoteId = 'aaaabbbbccccddddeeeeffff11112222';
-        $metadataUpdate->mainLanguageCode = self::ENG_GB;
+        $metadataUpdate->mainLanguageCode = self::ENG_US;
         $metadataUpdate->alwaysAvailable = false;
         $metadataUpdate->publishedDate = $this->createDateTime(441759600); // 1984/01/01
         $metadataUpdate->modificationDate = $this->createDateTime(441759600); // 1984/01/01
@@ -2134,7 +2144,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the updateContentMetadata() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContentMetadata()
      *
@@ -2151,7 +2161,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 'sectionId' => $this->generateId('section', 1),
                 'alwaysAvailable' => false,
                 'currentVersionNo' => 1,
-                'mainLanguageCode' => self::ENG_GB,
+                'mainLanguageCode' => self::ENG_US,
                 'modificationDate' => $this->createDateTime(441759600),
                 'ownerId' => $currentUserReference->getUserId(),
                 'published' => true,
@@ -2174,7 +2184,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the updateContentMetadata() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContentMetadata()
      *
@@ -2225,16 +2235,16 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContentMetadata
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testUpdateContentAlwaysAvailable(): void
     {
         $repository = $this->getRepository();
         $contentService = $repository->getContentService();
 
-        $folder = $this->createFolder(['eng-GB' => 'Folder'], 2);
+        $folder = $this->createFolder(['eng-US' => 'Folder'], 2);
 
         $contentMetadataUpdate = $contentService->newContentMetadataUpdateStruct();
         $contentMetadataUpdate->alwaysAvailable = !$folder->contentInfo->alwaysAvailable;
@@ -2250,9 +2260,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContentMetadata
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws ForbiddenException
+     * @throws UnauthorizedException
+     * @throws NotFoundException
      */
     public function testUpdateContentMainTranslation(): void
     {
@@ -2263,7 +2273,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // create a content type which is not always available by default
         $contentType = $this->createSimpleContentType(
             'test_t',
-            self::ENG_GB,
+            self::ENG_US,
             [
                 'name' => 'ibexa_string',
             ],
@@ -2272,7 +2282,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentCreate = $contentService->newContentCreateStruct(
             $contentType,
-            self::ENG_US
+            self::ENG_GB
         );
         $contentCreate->setField('name', 'My content');
         $content = $contentService->publishVersion(
@@ -2285,12 +2295,12 @@ class ContentServiceTest extends BaseContentServiceTestCase
         self::assertFalse($content->contentInfo->alwaysAvailable);
 
         $updateStruct = $contentService->newContentMetadataUpdateStruct();
-        $updateStruct->mainLanguageCode = self::ENG_GB;
+        $updateStruct->mainLanguageCode = self::ENG_US;
 
         $contentService->updateContentMetadata($content->contentInfo, $updateStruct);
 
         $reloadedContent = $contentService->loadContent($content->id);
-        self::assertEquals(self::ENG_GB, $reloadedContent->contentInfo->mainLanguageCode);
+        self::assertEquals(self::ENG_US, $reloadedContent->contentInfo->mainLanguageCode);
 
         // check that other properties remained unchanged
         self::assertStructPropertiesCorrect(
@@ -2436,13 +2446,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $this->contentService->createContentDraft($demoDesignContentInfo);
 
         // Now $contentDrafts should contain two drafted versions
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\DraftList\ContentDraftListItemInterface[] $draftedVersions */
+        /** @var ContentDraftListItemInterface[] $draftedVersions */
         $draftedVersions = iterator_to_array($this->contentService->loadContentDraftList()->getIterator());
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo $draftedVersionInfo0 */
+        /** @var VersionInfo $draftedVersionInfo0 */
         $draftedVersionInfo0 = $draftedVersions[0]->getVersionInfo();
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo $draftedVersionInfo1 */
+        /** @var VersionInfo $draftedVersionInfo1 */
         $draftedVersionInfo1 = $draftedVersions[1]->getVersionInfo();
 
         $actual = [
@@ -2487,13 +2497,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $this->permissionResolver->setCurrentUserReference($oldCurrentUser);
 
         // Now $contentDrafts for the previous current user and the new user
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\DraftList\ContentDraftListItemInterface[] $newCurrentUserDrafts */
+        /** @var ContentDraftListItemInterface[] $newCurrentUserDrafts */
         $newCurrentUserDrafts = iterator_to_array($this->contentService->loadContentDraftList($user)->getIterator());
         $oldCurrentUserDrafts = iterator_to_array($this->contentService->loadContentDraftList()->getIterator());
 
         self::assertSame([], $oldCurrentUserDrafts);
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo $newCurrentUserDraftVersionInfo */
+        /** @var VersionInfo $newCurrentUserDraftVersionInfo */
         $newCurrentUserDraftVersionInfo = $newCurrentUserDrafts[0]->getVersionInfo();
         self::assertEquals(
             [
@@ -2545,8 +2555,8 @@ class ContentServiceTest extends BaseContentServiceTestCase
     {
         $oldUser = $this->permissionResolver->getCurrentUserReference();
 
-        $parentContent = $this->createFolder(['eng-US' => 'parentFolder'], 2);
-        $content = $this->createFolder(['eng-US' => 'parentFolder'], $parentContent->contentInfo->mainLocationId);
+        $parentContent = $this->createFolder(['eng-GB' => 'parentFolder'], 2);
+        $content = $this->createFolder(['eng-GB' => 'parentFolder'], $parentContent->contentInfo->mainLocationId);
 
         // User has limitation to read versions only for `$content`, not for `$parentContent`
         $newUser = $this->createUserWithVersionReadLimitations([$content->contentInfo->mainLocationId]);
@@ -2671,15 +2681,15 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testLoadVersionInfoByIdWithSecondParameterSetsExpectedVersionInfo(array $data)
     {
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo $versionInfo */
+        /** @var VersionInfo $versionInfo */
         $versionInfo = $data['versionInfo'];
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content $draftContent */
+        /** @var Content $draftContent */
         $draftContent = $data['draftContent'];
 
         $this->assertPropertiesCorrect(
             [
                 'names' => [
-                    self::ENG_US => 'An awesome forum',
+                    self::ENG_GB => 'An awesome forum',
                 ],
                 'contentInfo' => new ContentInfo([
                     'id' => $draftContent->contentInfo->id,
@@ -2694,7 +2704,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                     'publishedDate' => $versionInfo->contentInfo->publishedDate,
                     'alwaysAvailable' => 1,
                     'remoteId' => 'abcdef0123456789abcdef0123456789',
-                    'mainLanguageCode' => self::ENG_US,
+                    'mainLanguageCode' => self::ENG_GB,
                     'mainLocationId' => $draftContent->contentInfo->mainLocationId,
                     'status' => ContentInfo::STATUS_PUBLISHED,
                 ]),
@@ -2702,9 +2712,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 'versionNo' => 2,
                 'creatorId' => 14,
                 'status' => 0,
-                'initialLanguageCode' => self::ENG_US,
+                'initialLanguageCode' => self::ENG_GB,
                 'languageCodes' => [
-                    self::ENG_US,
+                    self::ENG_GB,
                 ],
             ],
             $versionInfo
@@ -2727,6 +2737,19 @@ class ContentServiceTest extends BaseContentServiceTestCase
     }
 
     /**
+     * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadVersionInfoById($contentId, $versionNo)
+     */
+    public function testLoadVersionInfoByIdThrowsNotFoundExceptionForVersionZeroWhenCurrentVersionIsCached(): void
+    {
+        $content = $this->createContentVersion1();
+        $this->contentService->loadVersionInfoById($content->id);
+
+        $this->expectException(NotFoundException::class);
+
+        $this->contentService->loadVersionInfoById($content->id, 0);
+    }
+
+    /**
      * Test for the loadContentByVersionInfo() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentByVersionInfo($versionInfo, $languages)
@@ -2741,11 +2764,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
-        $contentCreateStruct = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreateStruct = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
 
         $contentCreateStruct->setField('name', 'Sindelfingen forum²');
 
-        $contentCreateStruct->setField('name', 'Sindelfingen forum²³', self::ENG_GB);
+        $contentCreateStruct->setField('name', 'Sindelfingen forum²³', self::ENG_US);
 
         $contentCreateStruct->remoteId = 'abcdef0123456789abcdef0123456789';
         // $sectionId contains the ID of section 1
@@ -2758,11 +2781,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // Now publish this draft
         $publishedContent = $this->contentService->publishVersion($content->getVersionInfo());
 
-        // Will return a content instance with fields in "eng-US"
+        // Will return a content instance with fields in "eng-GB"
         $reloadedContent = $this->contentService->loadContentByVersionInfo(
             $publishedContent->getVersionInfo(),
             [
-                self::ENG_GB,
+                self::ENG_US,
             ],
             false
         );
@@ -2780,7 +2803,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
         }
         usort(
             $actual,
-            static function ($field1, $field2): int {
+            static function (
+                $field1,
+                $field2
+            ): int {
                 if (0 === ($return = strcasecmp($field1->fieldDefIdentifier, $field2->fieldDefIdentifier))) {
                     return strcasecmp($field1->languageCode, $field2->languageCode);
                 }
@@ -2794,7 +2820,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 [
                     'id' => 0,
                     'value' => true,
-                    'languageCode' => self::ENG_GB,
+                    'languageCode' => self::ENG_US,
                     'fieldDefIdentifier' => 'name',
                 ]
             ),
@@ -2817,11 +2843,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
-        $contentCreateStruct = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreateStruct = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
 
         $contentCreateStruct->setField('name', 'Sindelfingen forum²');
 
-        $contentCreateStruct->setField('name', 'Sindelfingen forum²³', self::ENG_GB);
+        $contentCreateStruct->setField('name', 'Sindelfingen forum²³', self::ENG_US);
 
         $contentCreateStruct->remoteId = 'abcdef0123456789abcdef0123456789';
         // $sectionId contains the ID of section 1
@@ -2834,40 +2860,14 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // Now publish this draft
         $publishedContent = $this->contentService->publishVersion($content->getVersionInfo());
 
-        // Will return a content instance with fields in "eng-US"
-        $reloadedContent = $this->contentService->loadContentByContentInfo(
-            $publishedContent->contentInfo,
-            [
-                self::ENG_US,
-            ],
-            null,
-            false
-        );
-
-        $actual = $this->normalizeFields($reloadedContent->getFields());
-
-        $expected = [
-            new Field(
-                [
-                    'id' => 0,
-                    'value' => true,
-                    'languageCode' => self::ENG_US,
-                    'fieldDefIdentifier' => 'name',
-                    'fieldTypeIdentifier' => 'ibexa_string',
-                ]
-            ),
-        ];
-
-        self::assertEquals($expected, $actual);
-
-        // Will return a content instance with fields in "eng-GB" (versions prior to 6.0.0-beta9 returned "eng-US" also)
+        // Will return a content instance with fields in "eng-GB"
         $reloadedContent = $this->contentService->loadContentByContentInfo(
             $publishedContent->contentInfo,
             [
                 self::ENG_GB,
             ],
             null,
-            true
+            false
         );
 
         $actual = $this->normalizeFields($reloadedContent->getFields());
@@ -2886,7 +2886,33 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         self::assertEquals($expected, $actual);
 
-        // Will return a content instance with fields in main language "eng-US", as "fre-FR" does not exists
+        // Will return a content instance with fields in "eng-US" (versions prior to 6.0.0-beta9 returned "eng-GB" also)
+        $reloadedContent = $this->contentService->loadContentByContentInfo(
+            $publishedContent->contentInfo,
+            [
+                self::ENG_US,
+            ],
+            null,
+            true
+        );
+
+        $actual = $this->normalizeFields($reloadedContent->getFields());
+
+        $expected = [
+            new Field(
+                [
+                    'id' => 0,
+                    'value' => true,
+                    'languageCode' => self::ENG_US,
+                    'fieldDefIdentifier' => 'name',
+                    'fieldTypeIdentifier' => 'ibexa_string',
+                ]
+            ),
+        ];
+
+        self::assertEquals($expected, $actual);
+
+        // Will return a content instance with fields in main language "eng-GB", as "fre-FR" does not exists
         $reloadedContent = $this->contentService->loadContentByContentInfo(
             $publishedContent->contentInfo,
             [
@@ -2903,7 +2929,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 [
                     'id' => 0,
                     'value' => true,
-                    'languageCode' => self::ENG_US,
+                    'languageCode' => self::ENG_GB,
                     'fieldDefIdentifier' => 'name',
                     'fieldTypeIdentifier' => 'ibexa_string',
                 ]
@@ -2973,10 +2999,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
     {
         $draft = $this->createMultipleLanguageDraftVersion1();
 
-        // This draft contains those fields localized with "eng-GB"
-        $draftLocalized = $this->contentService->loadContent($draft->id, [self::ENG_GB], null, false);
+        // This draft contains those fields localized with "eng-US"
+        $draftLocalized = $this->contentService->loadContent($draft->id, [self::ENG_US], null, false);
 
-        $this->assertLocaleFieldsEquals($draftLocalized->getFields(), self::ENG_GB);
+        $this->assertLocaleFieldsEquals($draftLocalized->getFields(), self::ENG_US);
 
         return $draftLocalized;
     }
@@ -2986,7 +3012,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @depends testLoadContentWithPrioritizedLanguages
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $contentDraft
+     * @param Content $contentDraft
      */
     public function testLoadContentWithPrioritizedLanguagesThrowsNotFoundException(Content $contentDraft)
     {
@@ -3008,7 +3034,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentType(
             $content->contentInfo->contentTypeId,
-            [self::ENG_GB]
+            [self::ENG_US]
         );
 
         self::assertEquals($contentType, $content->getContentType());
@@ -3057,6 +3083,19 @@ class ContentServiceTest extends BaseContentServiceTestCase
     }
 
     /**
+     * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContent($contentId, $languages, $versionNo)
+     */
+    public function testLoadContentThrowsNotFoundExceptionForVersionZeroWhenCurrentVersionIsCached(): void
+    {
+        $content = $this->createContentVersion1();
+        $this->contentService->loadContent($content->id);
+
+        $this->expectException(NotFoundException::class);
+
+        $this->contentService->loadContent($content->id, null, 0);
+    }
+
+    /**
      * Test for the loadContentByRemoteId() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadContentByRemoteId($remoteId, $languages)
@@ -3069,15 +3108,15 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $this->contentService->publishVersion($draft->versionInfo);
 
-        // This draft contains those fields localized with "eng-GB"
+        // This draft contains those fields localized with "eng-US"
         $draftLocalized = $this->contentService->loadContentByRemoteId(
             $draft->contentInfo->remoteId,
-            [self::ENG_GB],
+            [self::ENG_US],
             null,
             false
         );
 
-        $this->assertLocaleFieldsEquals($draftLocalized->getFields(), self::ENG_GB);
+        $this->assertLocaleFieldsEquals($draftLocalized->getFields(), self::ENG_US);
     }
 
     /**
@@ -3147,7 +3186,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
             isset($languageCodes[0]) ? $languageCodes[0] : null
         );
         $nameValue = $content->getFieldValue('name');
-        /** @var \Ibexa\Core\FieldType\TextLine\Value $nameValue */
+        /** @var Value $nameValue */
         self::assertEquals($expectedName, $nameValue->text);
         self::assertEquals($expectedName, $content->getVersionInfo()->getName());
         // Also check value on shortcut method on content
@@ -3160,10 +3199,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
     public function getPrioritizedLanguageList()
     {
         return [
-            [[self::ENG_US]],
             [[self::ENG_GB]],
-            [[self::ENG_GB, self::ENG_US]],
+            [[self::ENG_US]],
             [[self::ENG_US, self::ENG_GB]],
+            [[self::ENG_GB, self::ENG_US]],
         ];
     }
 
@@ -3248,7 +3287,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @depends testPublishVersion
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo[]
+     * @return VersionInfo[]
      */
     public function testLoadVersions()
     {
@@ -3274,7 +3313,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadVersions
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo[] $versions
+     * @param VersionInfo[] $versions
      */
     public function testLoadVersionsSetsExpectedVersionInfo(array $versions)
     {
@@ -3285,15 +3324,15 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 'versionNo' => 1,
                 'creatorId' => 14,
                 'status' => VersionInfo::STATUS_ARCHIVED,
-                'initialLanguageCode' => self::ENG_US,
-                'languageCodes' => [self::ENG_US],
+                'initialLanguageCode' => self::ENG_GB,
+                'languageCodes' => [self::ENG_GB],
             ],
             [
                 'versionNo' => 2,
                 'creatorId' => 10,
                 'status' => VersionInfo::STATUS_PUBLISHED,
-                'initialLanguageCode' => self::ENG_US,
-                'languageCodes' => [self::ENG_US, self::ENG_GB],
+                'initialLanguageCode' => self::ENG_GB,
+                'languageCodes' => [self::ENG_GB, self::ENG_US],
             ],
         ];
 
@@ -3399,7 +3438,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $userService = $this->getRepository()->getUserService();
 
         $owner = $this->createUser('new_owner', 'foo', 'bar');
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content $contentVersion2 */
+        /** @var Content $contentVersion2 */
         $contentVersion2 = $this->createContentDraftVersion1(
             $parentLocationId,
             self::FORUM_IDENTIFIER,
@@ -3503,15 +3542,15 @@ class ContentServiceTest extends BaseContentServiceTestCase
     }
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Relation[]
+     * @return Relation[]
      *
      * @covers  \Ibexa\Contracts\Core\Repository\ContentService::addRelation
      *
      * @depends testPublishVersionFromContentDraft
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
+     * @throws BadStateException
      */
     public function testAddRelation(): array
     {
@@ -3536,7 +3575,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the addRelation() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Relation[] $relations
+     * @param Relation[] $relations
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::addRelation()
      *
@@ -3551,7 +3590,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Relation[] $relations
+     * @param Relation[] $relations
      */
     protected function assertExpectedRelations($relations)
     {
@@ -3574,7 +3613,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the addRelation() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Relation[] $relations
+     * @param Relation[] $relations
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::addRelation()
      *
@@ -3588,7 +3627,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContentDraft() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Relation[]
+     * @return Relation[]
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContentDraft
      *
@@ -3617,9 +3656,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContentDraft() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Relation[] $relations
+     * @param Relation[] $relations
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Relation[]
+     * @return Relation[]
      *
      * @depends testCreateContentDraftWithRelations
      */
@@ -3636,7 +3675,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Test for the createContentDraft() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Relation[] $relations
+     * @param Relation[] $relations
      *
      * @depends testCreateContentDraftWithRelationsCreatesRelations
      */
@@ -3673,13 +3712,14 @@ class ContentServiceTest extends BaseContentServiceTestCase
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadRelationList()
      *
      * @depends testAddRelation
-     * @depends loadRelationList
+     * @depends testLoadRelationList
      */
     public function testLoadRelationsSkipsArchivedContent()
     {
         $trashService = $this->getRepository()->getTrashService();
 
-        $draft = $this->createContentDraftVersion1();
+        // trashing location 56 below would purge a draft created under it
+        $draft = $this->createContentDraftVersion1(2);
 
         // Load other content objects
         $media = $this->contentService->loadContentInfoByRemoteId(self::MEDIA_REMOTE_ID);
@@ -3697,14 +3737,16 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $demoDesign
         );
 
-        $demoDesignLocation = $this->locationService->loadLocation($demoDesign->mainLocationId);
+        $demoDesignMainLocationId = $demoDesign->getMainLocationId();
+        self::assertNotNull($demoDesignMainLocationId, 'Expected mainLocationId to be set for this test case.');
+        $demoDesignLocation = $this->locationService->loadLocation($demoDesignMainLocationId);
 
         // Trashing Content's last Location will change its status to archived,
         // in this case relation towards it will not be loaded.
         $trashService->trash($demoDesignLocation);
 
         // Load all items
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\RelationList\RelationListItemInterface[] $items */
+        /** @var RelationListItemInterface[] $items */
         $items = iterator_to_array(
             $this->contentService->loadRelationList($draft->getVersionInfo())->getIterator()
         );
@@ -3734,7 +3776,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::loadRelationList()
      *
      * @depends testAddRelation
-     * @depends loadRelationList
+     * @depends testLoadRelationList
      */
     public function testLoadRelationsSkipsDraftContent()
     {
@@ -3760,7 +3802,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $demoDesign
         );
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\RelationList\RelationListItemInterface[] $items */
+        /** @var RelationListItemInterface[] $items */
         $items = iterator_to_array(
             $this->contentService->loadRelationList($mediaDraft->getVersionInfo())->getIterator()
         );
@@ -3902,10 +3944,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
     {
         $contentWithReverseRelations = $this->createContentWithReverseRelations([
             $this->contentService->createContentDraft(
-                $this->createFolder([self::ENG_GB => 'Foo'], 2)->contentInfo
+                $this->createFolder([self::ENG_US => 'Foo'], 2)->contentInfo
             ),
             $this->contentService->createContentDraft(
-                $this->createFolder([self::ENG_GB => 'Bar'], 2)->contentInfo
+                $this->createFolder([self::ENG_US => 'Bar'], 2)->contentInfo
             ),
         ]);
 
@@ -3951,7 +3993,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     {
         $contentWithReverseRelations = $this->createContentWithReverseRelations([
             $this->contentService->createContentDraft(
-                $this->createFolder([self::ENG_GB => 'Foo'], 2)->contentInfo
+                $this->createFolder([self::ENG_US => 'Foo'], 2)->contentInfo
             ),
         ]);
         $mediaUser = $this->createMediaUserVersion1();
@@ -4012,7 +4054,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         usort(
             $reverseRelations,
-            static function ($rel1, $rel2): int {
+            static function (
+                $rel1,
+                $rel2
+            ): int {
                 return strcasecmp(
                     $rel2->getSourceContentInfo()->remoteId,
                     $rel1->getSourceContentInfo()->remoteId
@@ -4083,7 +4128,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $this->contentService->publishVersion($mediaDraft->getVersionInfo());
         $this->contentService->publishVersion($demoDesignDraft->getVersionInfo());
 
-        $demoDesignLocation = $this->locationService->loadLocation($demoDesignDraft->contentInfo->mainLocationId);
+        $demoDesignLocationId = $demoDesignDraft->getContentInfo()->getMainLocationId();
+        self::assertNotNull($demoDesignLocationId, 'Expected mainLocationId to be set for this test case.');
+        $demoDesignLocation = $this->locationService->loadLocation($demoDesignLocationId);
 
         // Trashing Content's last Location will change its status to archived,
         // in this case relation from it will not be loaded.
@@ -4188,13 +4235,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
     public function testLoadReverseRelationList(): void
     {
         $draft1 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Foo'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Foo'], 2)->contentInfo
         );
         $draft2 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Bar'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Bar'], 2)->contentInfo
         );
         $draft3 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Baz'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Baz'], 2)->contentInfo
         );
 
         $contentWithReverseRelations = $this->createContentWithReverseRelations([
@@ -4228,13 +4275,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
     public function testLoadReverseRelationListWithPagination(): void
     {
         $draft1 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Foo'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Foo'], 2)->contentInfo
         );
         $draft2 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Bar'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Bar'], 2)->contentInfo
         );
         $draft3 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Baz'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Baz'], 2)->contentInfo
         );
 
         $contentWithReverseRelations = $this->createContentWithReverseRelations([
@@ -4271,13 +4318,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $trashService = $this->getRepository()->getTrashService();
 
         $draft1 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Foo'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Foo'], 2)->contentInfo
         );
         $draft2 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Bar'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Bar'], 2)->contentInfo
         );
         $draft3 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Baz'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Baz'], 2)->contentInfo
         );
 
         $contentWithReverseRelations = $this->createContentWithReverseRelations([
@@ -4286,7 +4333,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $draft3,
         ]);
 
-        $locationToTrash = $this->locationService->loadLocation($draft3->contentInfo->mainLocationId);
+        $draft3MainLocationId = $draft3->getContentInfo()->getMainLocationId();
+        self::assertNotNull($draft3MainLocationId, 'Expected mainLocationId to be set for this test case.');
+        $locationToTrash = $this->locationService->loadLocation($draft3MainLocationId);
 
         // Trashing Content's last Location will change its status to archived, in this case relation from it will not be loaded.
         $trashService->trash($locationToTrash);
@@ -4311,7 +4360,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     public function testLoadReverseRelationListSkipsDraftContent()
     {
         $draft1 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Foo'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Foo'], 2)->contentInfo
         );
 
         $contentWithReverseRelations = $this->createContentWithReverseRelations([$draft1]);
@@ -4320,7 +4369,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         // create a relation, but without publishing it
         $draft2 = $this->contentService->createContentDraft(
-            $this->createFolder([self::ENG_GB => 'Bar'], 2)->contentInfo
+            $this->createFolder([self::ENG_US => 'Bar'], 2)->contentInfo
         );
         $this->contentService->addRelation(
             $draft2->getVersionInfo(),
@@ -4457,7 +4506,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
             // Get a content create struct and set mandatory properties
-            $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+            $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
             $contentCreate->setField('name', 'Sindelfingen forum');
 
             $contentCreate->remoteId = 'abcdef0123456789abcdef0123456789';
@@ -4506,7 +4555,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $contentType = $contentTypeService->loadContentTypeByIdentifier(self::FORUM_IDENTIFIER);
 
             // Get a content create struct and set mandatory properties
-            $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+            $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
             $contentCreate->setField('name', 'Sindelfingen forum');
 
             $contentCreate->remoteId = 'abcdef0123456789abcdef0123456789';
@@ -4799,7 +4848,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         // Get an update struct and change the group name
         $contentUpdate = $this->contentService->newContentUpdateStruct();
-        $contentUpdate->setField('name', self::ADMINISTRATORS_USER_GROUP_NAME, self::ENG_US);
+        $contentUpdate->setField('name', self::ADMINISTRATORS_USER_GROUP_NAME, self::ENG_GB);
 
         // Start a transaction
         $repository->beginTransaction();
@@ -4850,7 +4899,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         // Get an update struct and change the group name
         $contentUpdate = $this->contentService->newContentUpdateStruct();
-        $contentUpdate->setField('name', self::ADMINISTRATORS_USER_GROUP_NAME, self::ENG_US);
+        $contentUpdate->setField('name', self::ADMINISTRATORS_USER_GROUP_NAME, self::ENG_GB);
 
         // Start a transaction
         $repository->beginTransaction();
@@ -4874,7 +4923,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         }
 
         // Name is now "Administrators"
-        $name = $this->contentService->loadContent($contentId)->getFieldValue('name', self::ENG_US);
+        $name = $this->contentService->loadContent($contentId)->getFieldValue('name', self::ENG_GB);
 
         self::assertEquals(self::ADMINISTRATORS_USER_GROUP_NAME, $name);
     }
@@ -5069,7 +5118,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @depends testCreateContent
      * @depends testLoadContentInfo
-     * @depends testLoadContentDrafts
+     * @depends testLoadContentDraftList
      */
     public function testDeleteVersionInTransactionWithCommit()
     {
@@ -5287,9 +5336,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // Automatically creates a new URLAlias for the content
         $liveContent = $this->contentService->publishVersion($draft->getVersionInfo());
 
-        $location = $this->locationService->loadLocation(
-            $liveContent->getVersionInfo()->getContentInfo()->mainLocationId
-        );
+        $liveContentInfoMainLocationId = $liveContent->getVersionInfo()->getContentInfo()->getMainLocationId();
+        self::assertNotNull($liveContentInfoMainLocationId, 'Expected mainLocationId to be set for this test case.');
+        $location = $this->locationService->loadLocation($liveContentInfoMainLocationId);
 
         $aliases = $urlAliasService->listLocationAliases($location, false);
 
@@ -5299,7 +5348,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                     'type' => URLAlias::LOCATION,
                     'destination' => $location->id,
                     'path' => '/Design/Plain-site/An-awesome-forum',
-                    'languageCodes' => [self::ENG_US],
+                    'languageCodes' => [self::ENG_GB],
                     'isHistory' => false,
                     'isCustom' => false,
                     'forward' => false,
@@ -5315,9 +5364,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $draft = $this->createUpdatedDraftVersion2();
 
-        $location = $this->locationService->loadLocation(
-            $draft->getVersionInfo()->getContentInfo()->mainLocationId
-        );
+        $draftMainLocationId = $draft->getVersionInfo()->getContentInfo()->getMainLocationId();
+        self::assertNotNull($draftMainLocationId, 'Expected mainLocationId to be set for this test case.');
+        $location = $this->locationService->loadLocation($draftMainLocationId);
 
         // Load and assert URL aliases before publishing updated Content, so that
         // SPI cache is warmed up and cache invalidation is also tested.
@@ -5329,7 +5378,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                     'type' => URLAlias::LOCATION,
                     'destination' => $location->id,
                     'path' => '/Design/Plain-site/An-awesome-forum',
-                    'languageCodes' => [self::ENG_US],
+                    'languageCodes' => [self::ENG_GB],
                     'alwaysAvailable' => true,
                     'isHistory' => false,
                     'isCustom' => false,
@@ -5343,9 +5392,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // and creates new aliases, based on the changes
         $liveContent = $this->contentService->publishVersion($draft->getVersionInfo());
 
-        $location = $this->locationService->loadLocation(
-            $liveContent->getVersionInfo()->getContentInfo()->mainLocationId
-        );
+        $liveContentInfoMainLocationId = $liveContent->getVersionInfo()->getContentInfo()->getMainLocationId();
+        self::assertNotNull($liveContentInfoMainLocationId, 'Expected mainLocationId to be set for this test case.');
+        $location = $this->locationService->loadLocation($liveContentInfoMainLocationId);
 
         $aliases = $urlAliasService->listLocationAliases($location, false);
 
@@ -5355,7 +5404,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                     'type' => URLAlias::LOCATION,
                     'destination' => $location->id,
                     'path' => '/Design/Plain-site/An-awesome-forum2',
-                    'languageCodes' => [self::ENG_US],
+                    'languageCodes' => [self::ENG_GB],
                     'alwaysAvailable' => true,
                     'isHistory' => false,
                     'isCustom' => false,
@@ -5365,7 +5414,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                     'type' => URLAlias::LOCATION,
                     'destination' => $location->id,
                     'path' => '/Design/Plain-site/An-awesome-forum23',
-                    'languageCodes' => [self::ENG_GB],
+                    'languageCodes' => [self::ENG_US],
                     'alwaysAvailable' => true,
                     'isHistory' => false,
                     'isCustom' => false,
@@ -5382,19 +5431,19 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $content = $this->createContentVersion1();
 
+        $contentMainLocationId = $content->getVersionInfo()->getContentInfo()->getMainLocationId();
+        self::assertNotNull($contentMainLocationId, 'Expected mainLocationId to be set for this test case.');
         // Create a custom URL alias
         $urlAliasService->createUrlAlias(
-            $this->locationService->loadLocation(
-                $content->getVersionInfo()->getContentInfo()->mainLocationId
-            ),
+            $this->locationService->loadLocation($contentMainLocationId),
             '/my/fancy/story-about-ibexa-dxp',
-            self::ENG_US
+            self::ENG_GB
         );
 
         $draftVersion2 = $this->contentService->createContentDraft($content->contentInfo);
 
         $contentUpdate = $this->contentService->newContentUpdateStruct();
-        $contentUpdate->initialLanguageCode = self::ENG_US;
+        $contentUpdate->initialLanguageCode = self::ENG_GB;
         $contentUpdate->setField('name', 'Amazing Bielefeld forum');
 
         $draftVersion2 = $this->contentService->updateContent(
@@ -5406,9 +5455,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // the custom one is left untouched
         $liveContent = $this->contentService->publishVersion($draftVersion2->getVersionInfo());
 
-        $location = $this->locationService->loadLocation(
-            $liveContent->getVersionInfo()->getContentInfo()->mainLocationId
-        );
+        $liveContentMainLocationId = $liveContent->getVersionInfo()->getContentInfo()->getMainLocationId();
+        self::assertNotNull($liveContentMainLocationId, 'Expected mainLocationId to be set for this test case.');
+        $location = $this->locationService->loadLocation($liveContentMainLocationId);
 
         $aliases = $urlAliasService->listLocationAliases($location);
 
@@ -5418,7 +5467,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                     'type' => URLAlias::LOCATION,
                     'destination' => $location->id,
                     'path' => '/my/fancy/story-about-ibexa-dxp',
-                    'languageCodes' => [self::ENG_US],
+                    'languageCodes' => [self::ENG_GB],
                     'isHistory' => false,
                     'isCustom' => true,
                     'forward' => false,
@@ -5441,8 +5490,8 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $loadedContent2 = $this->contentService->loadContent($contentVersion2->id, null, 2);
 
         self::assertNotEquals(
-            $loadedContent1->getFieldValue('name', self::ENG_US),
-            $loadedContent2->getFieldValue('name', self::ENG_US)
+            $loadedContent1->getFieldValue('name', self::ENG_GB),
+            $loadedContent2->getFieldValue('name', self::ENG_GB)
         );
     }
 
@@ -5530,9 +5579,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $this->contentService->publishVersion($contentDraft->versionInfo);
         }
 
-        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_GB);
+        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_US);
 
-        $this->assertTranslationDoesNotExist(self::ENG_GB, $content->id);
+        $this->assertTranslationDoesNotExist(self::ENG_US, $content->id);
     }
 
     /**
@@ -5555,17 +5604,17 @@ class ContentServiceTest extends BaseContentServiceTestCase
         );
 
         // sanity check
-        self::assertEquals(self::ENG_US, $content->contentInfo->mainLanguageCode);
-        self::assertEquals(self::ENG_US, $content->versionInfo->initialLanguageCode);
+        self::assertEquals(self::ENG_GB, $content->contentInfo->mainLanguageCode);
+        self::assertEquals(self::ENG_GB, $content->versionInfo->initialLanguageCode);
 
         // update mainLanguageCode so it is different than initialLanguageCode for Version
         $contentMetadataUpdateStruct = $this->contentService->newContentMetadataUpdateStruct();
-        $contentMetadataUpdateStruct->mainLanguageCode = self::ENG_GB;
+        $contentMetadataUpdateStruct->mainLanguageCode = self::ENG_US;
         $content = $this->contentService->updateContentMetadata($publishedContent->contentInfo, $contentMetadataUpdateStruct);
 
-        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_US);
+        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_GB);
 
-        $this->assertTranslationDoesNotExist(self::ENG_US, $content->id);
+        $this->assertTranslationDoesNotExist(self::ENG_GB, $content->id);
     }
 
     /**
@@ -5578,10 +5627,15 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $urlAliasService = $this->getRepository()->getURLAliasService();
 
         $content = $this->createContentVersion2();
-        $mainLocation = $this->locationService->loadLocation($content->contentInfo->mainLocationId);
+        $contentMainLocationId = $content->getContentInfo()->getMainLocationId();
+        self::assertNotNull(
+            $contentMainLocationId,
+            'Expected mainLocationId to be set for this test case.'
+        );
+        $mainLocation = $this->locationService->loadLocation($contentMainLocationId);
 
         // create custom URL alias for Content main Location
-        $urlAliasService->createUrlAlias($mainLocation, '/my-custom-url', self::ENG_GB);
+        $urlAliasService->createUrlAlias($mainLocation, '/my-custom-url', self::ENG_US);
 
         // create secondary Location for Content
         $secondaryLocation = $this->locationService->createLocation(
@@ -5590,20 +5644,20 @@ class ContentServiceTest extends BaseContentServiceTestCase
         );
 
         // create custom URL alias for Content secondary Location
-        $urlAliasService->createUrlAlias($secondaryLocation, '/my-secondary-url', self::ENG_GB);
+        $urlAliasService->createUrlAlias($secondaryLocation, '/my-secondary-url', self::ENG_US);
 
         // delete Translation
-        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_GB);
+        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_US);
 
         foreach ([$mainLocation, $secondaryLocation] as $location) {
             // check auto-generated URL aliases
             foreach ($urlAliasService->listLocationAliases($location, false) as $alias) {
-                self::assertNotContains(self::ENG_GB, $alias->languageCodes);
+                self::assertNotContains(self::ENG_US, $alias->languageCodes);
             }
 
             // check custom URL aliases
             foreach ($urlAliasService->listLocationAliases($location) as $alias) {
-                self::assertNotContains(self::ENG_GB, $alias->languageCodes);
+                self::assertNotContains(self::ENG_US, $alias->languageCodes);
             }
         }
     }
@@ -5634,25 +5688,25 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testDeleteTranslationDeletesSingleTranslationVersions()
     {
-        // content created by the createContentVersion1 method has eng-US translation only.
+        // content created by the createContentVersion1 method has eng-GB translation only.
         $content = $this->createContentVersion1();
 
-        // create new version and add eng-GB translation
+        // create new version and add eng-US translation
         $contentDraft = $this->contentService->createContentDraft($content->contentInfo);
         $contentUpdateStruct = $this->contentService->newContentUpdateStruct();
-        $contentUpdateStruct->setField('name', 'Awesome Board', self::ENG_GB);
+        $contentUpdateStruct->setField('name', 'Awesome Board', self::ENG_US);
         $contentDraft = $this->contentService->updateContent($contentDraft->versionInfo, $contentUpdateStruct);
         $publishedContent = $this->contentService->publishVersion($contentDraft->versionInfo);
 
         // update mainLanguageCode to avoid exception related to that
         $contentMetadataUpdateStruct = $this->contentService->newContentMetadataUpdateStruct();
-        $contentMetadataUpdateStruct->mainLanguageCode = self::ENG_GB;
+        $contentMetadataUpdateStruct->mainLanguageCode = self::ENG_US;
 
         $content = $this->contentService->updateContentMetadata($publishedContent->contentInfo, $contentMetadataUpdateStruct);
 
-        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_US);
+        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_GB);
 
-        $this->assertTranslationDoesNotExist(self::ENG_US, $content->id);
+        $this->assertTranslationDoesNotExist(self::ENG_GB, $content->id);
     }
 
     /**
@@ -5683,7 +5737,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $this->expectException(UnauthorizedException::class);
         $this->expectExceptionMessage('The User does not have the \'remove\' \'content\' permission');
 
-        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_GB);
+        $this->contentService->deleteTranslation($content->contentInfo, self::ENG_US);
     }
 
     /**
@@ -5693,7 +5747,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testDeleteTranslationThrowsInvalidArgumentException()
     {
-        // content created by the createContentVersion1 method has eng-US translation only.
+        // content created by the createContentVersion1 method has eng-GB translation only.
         $content = $this->createContentVersion1();
 
         $this->expectException(APIInvalidArgumentException::class);
@@ -5709,7 +5763,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testDeleteTranslationFromDraft()
     {
-        $languageCode = self::ENG_GB;
+        $languageCode = self::ENG_US;
         $content = $this->createMultipleLanguageContentVersion2();
         $draft = $this->contentService->createContentDraft($content->contentInfo);
         $draft = $this->contentService->deleteTranslationFromDraft($draft->versionInfo, $languageCode);
@@ -5729,10 +5783,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
     {
         return [
             [
-                [self::ENG_US => 'US Name', self::ENG_GB => 'GB Name'],
+                [self::ENG_GB => 'US Name', self::ENG_US => 'GB Name'],
             ],
             [
-                [self::ENG_US => 'Same Name', self::ENG_GB => 'Same Name'],
+                [self::ENG_GB => 'Same Name', self::ENG_US => 'Same Name'],
             ],
         ];
     }
@@ -5746,25 +5800,25 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @param string[] $fieldValues translated field values
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws APIInvalidArgumentException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testDeleteTranslationFromDraftRemovesUrlAliasOnPublishing(array $fieldValues)
     {
         $urlAliasService = $this->getRepository()->getURLAliasService();
 
         // set language code to be removed
-        $languageCode = self::ENG_GB;
+        $languageCode = self::ENG_US;
         $draft = $this->createMultilingualContentDraft(
             'folder',
             2,
-            self::ENG_US,
+            self::ENG_GB,
             [
                 'name' => [
-                    self::ENG_GB => $fieldValues[self::ENG_GB],
                     self::ENG_US => $fieldValues[self::ENG_US],
+                    self::ENG_GB => $fieldValues[self::ENG_GB],
                 ],
             ]
         );
@@ -5780,8 +5834,8 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $locations = $this->locationService->loadLocations($content->contentInfo);
         self::assertCount(2, $locations, 'Sanity check: Expected to find 2 Locations');
         foreach ($locations as $location) {
-            $urlAliasService->createUrlAlias($location, '/us-custom_' . $location->id, self::ENG_US);
-            $urlAliasService->createUrlAlias($location, '/gb-custom_' . $location->id, self::ENG_GB);
+            $urlAliasService->createUrlAlias($location, '/us-custom_' . $location->id, self::ENG_GB);
+            $urlAliasService->createUrlAlias($location, '/gb-custom_' . $location->id, self::ENG_US);
 
             // check default URL aliases
             $aliases = $urlAliasService->listLocationAliases($location, false, $languageCode);
@@ -5820,11 +5874,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $this->createMultilingualContentDraft(
                 'folder',
                 2,
-                self::ENG_US,
+                self::ENG_GB,
                 [
                     'name' => [
-                        self::ENG_GB => 'BritishEnglishContent',
-                        self::ENG_US => 'AmericanEnglishContent',
+                        self::ENG_US => 'BritishEnglishContent',
+                        self::ENG_GB => 'AmericanEnglishContent',
                     ],
                 ]
             )->versionInfo
@@ -5834,11 +5888,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $this->createMultilingualContentDraft(
                 'folder',
                 2,
-                self::ENG_US,
+                self::ENG_GB,
                 [
                     'name' => [
-                        self::ENG_GB => 'AnotherBritishContent',
-                        self::ENG_US => 'AnotherAmericanContent',
+                        self::ENG_US => 'AnotherBritishContent',
+                        self::ENG_GB => 'AnotherAmericanContent',
                     ],
                 ]
             )->versionInfo
@@ -5851,7 +5905,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $draft = $this->contentService->deleteTranslationFromDraft(
             $this->contentService->createContentDraft($content->contentInfo)->versionInfo,
-            self::ENG_GB
+            self::ENG_US
         );
         $content = $this->contentService->publishVersion($draft->versionInfo);
 
@@ -5884,7 +5938,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         // update mainLanguageCode to avoid exception related to trying to delete main Translation
         $contentMetadataUpdateStruct = $this->contentService->newContentMetadataUpdateStruct();
-        $contentMetadataUpdateStruct->mainLanguageCode = self::ENG_GB;
+        $contentMetadataUpdateStruct->mainLanguageCode = self::ENG_US;
         $publishedContent = $this->contentService->updateContentMetadata(
             $publishedContent->contentInfo,
             $contentMetadataUpdateStruct
@@ -5900,7 +5954,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $this->expectExceptionMessage('The provided translation is the only translation in this version');
 
         // attempt to delete Translation
-        $this->contentService->deleteTranslationFromDraft($draft->versionInfo, self::ENG_US);
+        $this->contentService->deleteTranslationFromDraft($draft->versionInfo, self::ENG_GB);
     }
 
     /**
@@ -5910,15 +5964,15 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testDeleteTranslationFromDraftThrowsBadStateExceptionOnMainTranslation()
     {
-        $mainLanguageCode = self::ENG_US;
+        $mainLanguageCode = self::ENG_GB;
         $draft = $this->createMultilingualContentDraft(
             self::FORUM_IDENTIFIER,
             2,
             $mainLanguageCode,
             [
                 'name' => [
-                    self::ENG_US => 'An awesome eng-US forum',
                     self::ENG_GB => 'An awesome eng-GB forum',
+                    self::ENG_US => 'An awesome eng-US forum',
                 ],
             ]
         );
@@ -5936,7 +5990,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testDeleteTranslationFromDraftThrowsBadStateExceptionOnPublishedVersion()
     {
-        $languageCode = self::ENG_US;
+        $languageCode = self::ENG_GB;
         $content = $this->createMultipleLanguageContentVersion2();
         $draft = $this->contentService->createContentDraft($content->contentInfo);
         $publishedContent = $this->contentService->publishVersion($draft->versionInfo);
@@ -5954,7 +6008,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testDeleteTranslationFromDraftThrowsUnauthorizedException()
     {
-        $languageCode = self::ENG_GB;
+        $languageCode = self::ENG_US;
         $content = $this->createMultipleLanguageContentVersion2();
         $draft = $this->contentService->createContentDraft($content->contentInfo);
 
@@ -6030,19 +6084,19 @@ class ContentServiceTest extends BaseContentServiceTestCase
      */
     public function testLoadVersionsAfterDeletingTwoDrafts()
     {
-        $content = $this->createFolder([self::ENG_GB => 'Foo'], 2);
+        $content = $this->createFolder([self::ENG_US => 'Foo'], 2);
 
         // First update and publish
-        $modifiedContent = $this->updateFolder($content, [self::ENG_GB => 'Foo1']);
+        $modifiedContent = $this->updateFolder($content, [self::ENG_US => 'Foo1']);
         $content = $this->contentService->publishVersion($modifiedContent->versionInfo);
 
         // Second update and publish
-        $modifiedContent = $this->updateFolder($content, [self::ENG_GB => 'Foo2']);
+        $modifiedContent = $this->updateFolder($content, [self::ENG_US => 'Foo2']);
         $content = $this->contentService->publishVersion($modifiedContent->versionInfo);
 
         // Create drafts
-        $this->updateFolder($content, [self::ENG_GB => 'Foo3']);
-        $this->updateFolder($content, [self::ENG_GB => 'Foo4']);
+        $this->updateFolder($content, [self::ENG_US => 'Foo3']);
+        $this->updateFolder($content, [self::ENG_US => 'Foo4']);
 
         $versions = iterator_to_array($this->contentService->loadVersions($content->contentInfo));
 
@@ -6097,8 +6151,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
      * @param array $expectedAliasProperties
      * @param array $actualAliases
      */
-    private function assertAliasesCorrect(array $expectedAliasProperties, array $actualAliases)
-    {
+    private function assertAliasesCorrect(
+        array $expectedAliasProperties,
+        array $actualAliases
+    ) {
         foreach ($actualAliases as $actualAlias) {
             if (!isset($expectedAliasProperties[$actualAlias->path])) {
                 self::fail(
@@ -6139,7 +6195,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Asserts that the given fields are equal to the default fields fixture.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field[] $fields
+     * @param Field[] $fields
      */
     private function assertAllFieldsEquals(array $fields)
     {
@@ -6153,11 +6209,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
      * Asserts that the given fields are equal to a language filtered set of the
      * default fields fixture.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field[] $fields
+     * @param Field[] $fields
      * @param string $languageCode
      */
-    private function assertLocaleFieldsEquals(array $fields, $languageCode)
-    {
+    private function assertLocaleFieldsEquals(
+        array $fields,
+        $languageCode
+    ) {
         $actual = $this->normalizeFields($fields);
 
         $expected = [];
@@ -6179,9 +6237,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
      * addition, the field value is removed, since this one depends on the
      * specific FieldType, which is tested in a dedicated integration test.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field[] $fields
+     * @param Field[] $fields
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Field[]
+     * @return Field[]
      */
     private function normalizeFields(array $fields)
     {
@@ -6199,7 +6257,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
         }
         usort(
             $normalized,
-            static function ($field1, $field2): int {
+            static function (
+                $field1,
+                $field2
+            ): int {
                 if (0 === ($return = strcasecmp($field1->fieldDefIdentifier, $field2->fieldDefIdentifier))) {
                     return strcasecmp($field1->languageCode, $field2->languageCode);
                 }
@@ -6214,7 +6275,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Asserts that given Content has default ContentStates.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     private function assertDefaultContentStates(ContentInfo $contentInfo)
     {
@@ -6241,8 +6302,10 @@ class ContentServiceTest extends BaseContentServiceTestCase
      * @param string $languageCode
      * @param int $contentId
      */
-    private function assertTranslationDoesNotExist($languageCode, $contentId)
-    {
+    private function assertTranslationDoesNotExist(
+        $languageCode,
+        $contentId
+    ) {
         $content = $this->contentService->loadContent($contentId);
 
         foreach ($content->fields as $field) {
@@ -6264,7 +6327,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Returns the default fixture of fields used in most tests.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Field[]
+     * @return Field[]
      */
     private function createFieldsFixture()
     {
@@ -6273,7 +6336,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 [
                     'id' => 0,
                     'value' => 'An awesome multi-lang forum²',
-                    'languageCode' => self::ENG_US,
+                    'languageCode' => self::ENG_GB,
                     'fieldDefIdentifier' => 'name',
                     'fieldTypeIdentifier' => 'ibexa_string',
                 ]
@@ -6282,7 +6345,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
                 [
                     'id' => 0,
                     'value' => 'An awesome multi-lang forum²³',
-                    'languageCode' => self::ENG_GB,
+                    'languageCode' => self::ENG_US,
                     'fieldDefIdentifier' => 'name',
                     'fieldTypeIdentifier' => 'ibexa_string',
                 ]
@@ -6309,7 +6372,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
             'publishedDate' => $this->createDateTime(1060695457),
             'alwaysAvailable' => 1,
             'remoteId' => self::MEDIA_REMOTE_ID,
-            'mainLanguageCode' => self::ENG_US,
+            'mainLanguageCode' => self::ENG_GB,
             'mainLocationId' => 43,
             'status' => ContentInfo::STATUS_PUBLISHED,
         ];
@@ -6318,13 +6381,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::hideContent
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ContentValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws ContentFieldValidationException
+     * @throws ContentValidationException
+     * @throws ForbiddenException
+     * @throws APIInvalidArgumentException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testHideContent(): void
     {
@@ -6339,7 +6402,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate->setField('name', 'Folder to hide');
 
         $content = $this->contentService->createContent(
@@ -6364,9 +6427,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::revealContent
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testRevealContent()
     {
@@ -6381,7 +6444,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate->setField('name', 'Folder to hide');
 
         $locationCreateStructs[0]->hidden = true;
@@ -6417,6 +6480,171 @@ class ContentServiceTest extends BaseContentServiceTestCase
     }
 
     /**
+     * @throws APIInvalidArgumentException
+     * @throws BadStateException
+     * @throws ContentFieldValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
+     * @throws ContentValidationException
+     */
+    public function testPublishHiddenDraft(): void
+    {
+        $draft = $this->createFolderDraft();
+        $draftContentInfo = $draft->getContentInfo();
+        $this->contentService->hideContent($draftContentInfo);
+
+        $publishedContent = $this->contentService->publishVersion($draft->getVersionInfo());
+        $contentInfo = $publishedContent->getContentInfo();
+
+        self::assertTrue($contentInfo->isHidden(), 'Content is not hidden');
+
+        $mainLocationId = $contentInfo->getMainLocationId();
+
+        self::assertNotNull(
+            $mainLocationId,
+            'Expected mainLocationId to be set for this test case.'
+        );
+
+        $location = $this->locationService->loadLocation($mainLocationId);
+        self::assertTrue($location->isHidden(), 'Location is visible');
+    }
+
+    /**
+     * @throws APIInvalidArgumentException
+     * @throws BadStateException
+     * @throws ContentFieldValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
+     * @throws ContentValidationException
+     */
+    public function testPublishRevealedDraft(): void
+    {
+        $draft = $this->createFolderDraft();
+        $draftContentInfo = $draft->getContentInfo();
+
+        $this->contentService->hideContent($draftContentInfo);
+        self::assertTrue(
+            $this->contentService
+                ->loadContent($draftContentInfo->getId())
+                ->getContentInfo()
+                ->isHidden()
+        );
+
+        $this->contentService->revealContent($draftContentInfo);
+        self::assertFalse(
+            $this->contentService
+                ->loadContent($draftContentInfo->getId())
+                ->getContentInfo()
+                ->isHidden()
+        );
+
+        $publishedContent = $this->contentService->publishVersion(
+            $draft->getVersionInfo()
+        );
+
+        $contentInfo = $publishedContent->getContentInfo();
+        $mainLocationId = $contentInfo->getMainLocationId();
+
+        self::assertFalse($contentInfo->isHidden(), 'Content is hidden');
+        self::assertNotNull(
+            $mainLocationId,
+            'Expected mainLocationId to be set for this test case.'
+        );
+
+        $location = $this->locationService->loadLocation($mainLocationId);
+
+        self::assertFalse($location->isHidden(), 'Location is hidden');
+    }
+
+    /**
+     * @dataProvider draftVisibilityTransitionsProvider
+     *
+     * @throws APIInvalidArgumentException
+     * @throws BadStateException
+     * @throws ContentFieldValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
+     * @throws ContentValidationException
+     */
+    public function testDraftVisibilityTransitions(
+        bool $initiallyHidden,
+        bool $secondDraftHidden
+    ): void {
+        $draft = $this->createFolderDraft();
+
+        if ($initiallyHidden) {
+            $this->contentService->hideContent($draft->getContentInfo());
+        }
+
+        $publishedContent = $this->contentService->publishVersion($draft->getVersionInfo());
+        $draft2 = $this->contentService->createContentDraft($publishedContent->getContentInfo());
+
+        if ($secondDraftHidden) {
+            $this->contentService->hideContent($draft2->getContentInfo());
+        } else {
+            $this->contentService->revealContent($draft2->getContentInfo());
+        }
+
+        $publishedContent2 = $this->contentService->publishVersion($draft2->getVersionInfo());
+        $contentInfo = $publishedContent2->getContentInfo();
+
+        self::assertSame(
+            $secondDraftHidden,
+            $contentInfo->isHidden(),
+            'Unexpected final hidden state for content.'
+        );
+
+        $mainLocationId = $contentInfo->getMainLocationId();
+
+        self::assertNotNull(
+            $mainLocationId,
+            'Expected mainLocationId to be set.'
+        );
+
+        $location = $this->locationService->loadLocation($mainLocationId);
+
+        self::assertSame(
+            $secondDraftHidden,
+            $location->isHidden(),
+            'Unexpected final hidden state for location.'
+        );
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function draftVisibilityTransitionsProvider(): iterable
+    {
+        yield 'hidden -> hidden' => [true, true];
+        yield 'hidden -> visible' => [true, false];
+        yield 'visible -> hidden' => [false, true];
+        yield 'visible -> visible' => [false, false];
+    }
+
+    /**
+     * @throws APIInvalidArgumentException
+     * @throws BadStateException
+     * @throws ContentFieldValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
+     * @throws ContentValidationException
+     */
+    private function createFolderDraft(): Content
+    {
+        $contentTypeService = $this->getRepository()->getContentTypeService();
+        $locationCreateStructs = $this->locationService->newLocationCreateStruct(2);
+        $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
+
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
+        $contentCreate->setField('name', 'Folder to hide');
+
+        return $this->contentService->createContent(
+            $contentCreate,
+            [$locationCreateStructs]
+        );
+    }
+
+    /**
      * @depends testRevealContent
      */
     public function testRevealContentWithHiddenParent()
@@ -6437,11 +6665,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $this->generateId('location', 2)
         );
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content[] $contents */
+        /** @var Content[] $contents */
         $contents = [];
 
         foreach ($contentNames as $contentName) {
-            $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+            $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
             $contentCreate->setField('name', $contentName);
 
             $content = $this->contentService->createContent($contentCreate, [$parentLocation]);
@@ -6457,7 +6685,13 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $this->contentService->revealContent($contents[2]->contentInfo);
 
         $parentContent = $this->contentService->loadContent($contents[0]->id);
-        $parentLocation = $this->locationService->loadLocation($parentContent->contentInfo->mainLocationId);
+        $parentContentMainLocationId = $parentContent->getContentInfo()->getMainLocationId();
+
+        self::assertNotNull(
+            $parentContentMainLocationId,
+            'Expected mainLocationId to be set for this test case.'
+        );
+        $parentLocation = $this->locationService->loadLocation($parentContentMainLocationId);
         $parentSublocations = $this->locationService->loadLocationList([
             $contents[1]->contentInfo->mainLocationId,
             $contents[2]->contentInfo->mainLocationId,
@@ -6495,11 +6729,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
             $this->generateId('location', 2)
         );
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content[] $contents */
+        /** @var Content[] $contents */
         $contents = [];
 
         foreach ($contentNames as $contentName) {
-            $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+            $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
             $contentCreate->setField('name', $contentName);
 
             $content = $this->contentService->createContent($contentCreate, [$parentLocation]);
@@ -6515,10 +6749,20 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $this->contentService->revealContent($contents[0]->contentInfo);
 
         $directChildContent = $this->contentService->loadContent($contents[1]->id);
-        $directChildLocation = $this->locationService->loadLocation($directChildContent->contentInfo->mainLocationId);
+        $directChildContentMainLocationId = $directChildContent->getContentInfo()->getMainLocationId();
+        self::assertNotNull(
+            $directChildContentMainLocationId,
+            'Expected mainLocationId to be set for this test case.'
+        );
+        $directChildLocation = $this->locationService->loadLocation($directChildContentMainLocationId);
 
         $childContent = $this->contentService->loadContent($contents[2]->id);
-        $childLocation = $this->locationService->loadLocation($childContent->contentInfo->mainLocationId);
+        $childContentMainLocationId = $childContent->getContentInfo()->getMainLocationId();
+        self::assertNotNull(
+            $childContentMainLocationId,
+            'Expected mainLocationId to be set for this test case.'
+        );
+        $childLocation = $this->locationService->loadLocation($childContentMainLocationId);
         $childSublocations = $this->locationService->loadLocationList([
             $contents[3]->contentInfo->mainLocationId,
             $contents[4]->contentInfo->mainLocationId,
@@ -6548,7 +6792,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate->setField('name', 'Parent');
 
         $content = $this->contentService->createContent(
@@ -6566,7 +6810,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $locations = iterator_to_array($this->locationService->loadLocations($publishedContent->contentInfo));
 
-        $childContentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $childContentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $childContentCreate->setField('name', 'Child');
 
         $childContent = $this->contentService->createContent(
@@ -6637,7 +6881,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $updatedContent = $this->contentService->loadContent($deContent->id, null, $deContent->versionInfo->versionNo);
         self::assertEquals(
             [
-                self::ENG_US => 'Folder US',
+                self::ENG_GB => 'Folder US',
                 self::GER_DE => 'Folder GER',
             ],
             $updatedContent->fields['name']
@@ -6646,19 +6890,19 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $gbDraft = $this->contentService->createContentDraft($publishedContent->contentInfo);
 
         $contentUpdateStruct = new ContentUpdateStruct([
-            'initialLanguageCode' => self::ENG_GB,
+            'initialLanguageCode' => self::ENG_US,
             'fields' => $contentDraft->getFields(),
         ]);
 
-        $contentUpdateStruct->setField('name', 'Folder GB', self::ENG_GB);
+        $contentUpdateStruct->setField('name', 'Folder GB', self::ENG_US);
 
         $gbContent = $this->contentService->updateContent($gbDraft->versionInfo, $contentUpdateStruct);
         $this->contentService->publishVersion($gbDraft->versionInfo);
         $updatedContent = $this->contentService->loadContent($gbContent->id, null, $gbContent->versionInfo->versionNo);
         self::assertEquals(
             [
-                self::ENG_US => 'Folder US',
-                self::ENG_GB => 'Folder GB',
+                self::ENG_GB => 'Folder US',
+                self::ENG_US => 'Folder GB',
             ],
             $updatedContent->fields['name']
         );
@@ -6666,9 +6910,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $dePublished = $this->contentService->publishVersion($deDraft->versionInfo);
         self::assertEquals(
             [
-                self::ENG_US => 'Folder US',
+                self::ENG_GB => 'Folder US',
                 self::GER_DE => 'Folder GER',
-                self::ENG_GB => 'Folder GB',
+                self::ENG_US => 'Folder GB',
             ],
             $dePublished->fields['name']
         );
@@ -6680,8 +6924,8 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         // Create content type for testing
         $contentTypeCreateStruct = $contentTypeService->newContentTypeCreateStruct('test_copy_translation');
-        $contentTypeCreateStruct->mainLanguageCode = 'eng-US';
-        $contentTypeCreateStruct->names = ['eng-US' => 'Test content type for Copy Translations'];
+        $contentTypeCreateStruct->mainLanguageCode = 'eng-GB';
+        $contentTypeCreateStruct->names = ['eng-GB' => 'Test content type for Copy Translations'];
         $fieldDefinition = $contentTypeService->newFieldDefinitionCreateStruct('name', 'ibexa_string');
         $fieldDefinition->position = 1;
         $fieldDefinition->isTranslatable = true;
@@ -6717,9 +6961,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
         // Update published version, as copying is only done when there is a diff between published and draft
         $gbDraft = $this->contentService->createContentDraft($publishedContent->contentInfo);
         $contentUpdateStruct = new ContentUpdateStruct([
-            'initialLanguageCode' => self::ENG_US,
+            'initialLanguageCode' => self::ENG_GB,
         ]);
-        $contentUpdateStruct->setField('name', 'Folder US 2', self::ENG_US);
+        $contentUpdateStruct->setField('name', 'Folder US 2', self::ENG_GB);
 
         $gbContent = $this->contentService->updateContent($gbDraft->versionInfo, $contentUpdateStruct);
         $this->contentService->publishVersion($gbContent->versionInfo);
@@ -6733,7 +6977,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentTypeService->addFieldDefinition($contentTypeDraft, $fieldDefinition);
         $contentTypeService->publishContentTypeDraft($contentTypeDraft);
 
-        // Reload previous german draft, it is now in invalid state for both ENG_US and GER_DE
+        // Reload previous german draft, it is now in invalid state for both ENG_GB and GER_DE
         $invalidContentDraft = $this->contentService->loadContent($deContent->id, null, $deContent->versionInfo->versionNo);
         $contentUpdateStruct = new ContentUpdateStruct([
             'initialLanguageCode' => self::GER_DE,
@@ -6748,7 +6992,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         self::assertEquals(
             [
                 self::GER_DE => 'Folder GER',
-                self::ENG_US => 'Folder US 2',
+                self::ENG_GB => 'Folder US 2',
             ],
             $publishedContent->fields['name']
         );
@@ -6756,7 +7000,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         self::assertEquals(
             [
                 self::GER_DE => 'Required field DE',
-                self::ENG_US => 'Required field DE',
+                self::ENG_GB => 'Required field DE',
             ],
             $publishedContent->fields['req_field']
         );
@@ -6767,18 +7011,18 @@ class ContentServiceTest extends BaseContentServiceTestCase
      *
      * @param int $parentLocationId
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Location[] A list of Locations aimed to be parents
+     * @return Location[] A list of Locations aimed to be parents
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     private function createParentLocationsForHideReveal(int $parentLocationId): array
     {
         $parentFoldersLocationsIds = [
-            $this->createFolder([self::ENG_US => 'P1'], $parentLocationId)->contentInfo->mainLocationId,
-            $this->createFolder([self::ENG_US => 'P2'], $parentLocationId)->contentInfo->mainLocationId,
-            $this->createFolder([self::ENG_US => 'P3'], $parentLocationId)->contentInfo->mainLocationId,
+            $this->createFolder([self::ENG_GB => 'P1'], $parentLocationId)->contentInfo->mainLocationId,
+            $this->createFolder([self::ENG_GB => 'P2'], $parentLocationId)->contentInfo->mainLocationId,
+            $this->createFolder([self::ENG_GB => 'P3'], $parentLocationId)->contentInfo->mainLocationId,
         ];
 
         return array_values([...$this->locationService->loadLocationList($parentFoldersLocationsIds)]);
@@ -6787,7 +7031,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * Filter Locations list by hidden only.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location[] $locations
+     * @param Location[] $locations
      *
      * @return array
      */
@@ -6807,7 +7051,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     {
         $publishedContent = $this->createFolder(
             [
-                self::ENG_US => 'Published US',
+                self::ENG_GB => 'Published US',
                 self::GER_DE => 'Published DE',
             ],
             $this->generateId('location', 2)
@@ -6815,9 +7059,9 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         $draft = $this->contentService->createContentDraft($publishedContent->contentInfo);
         $contentUpdateStruct = new ContentUpdateStruct([
-            'initialLanguageCode' => self::ENG_US,
+            'initialLanguageCode' => self::ENG_GB,
         ]);
-        $contentUpdateStruct->setField('name', 'Draft 1 US', self::ENG_US);
+        $contentUpdateStruct->setField('name', 'Draft 1 US', self::ENG_GB);
         $contentUpdateStruct->setField('name', 'Draft 1 DE', self::GER_DE);
 
         $this->contentService->updateContent($draft->versionInfo, $contentUpdateStruct);
@@ -6826,7 +7070,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
 
         self::assertEquals(
             [
-                self::ENG_US => 'Published US',
+                self::ENG_GB => 'Published US',
                 self::GER_DE => 'Draft 1 DE',
             ],
             $content->fields['name']
@@ -6838,7 +7082,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $baseName = 'ȘșțȚdfdf';
         $expectedPath = '/SstTdfdf';
 
-        $this->createFolder([self::ENG_US => $baseName], 2);
+        $this->createFolder([self::ENG_GB => $baseName], 2);
 
         $urlAliasService = $this->getRepository()->getURLAliasService();
         $urlAlias = $urlAliasService->lookup($expectedPath);
@@ -6848,7 +7092,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * @param int $amountOfDrafts
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws UnauthorizedException
      */
     private function createContentDrafts(int $amountOfDrafts): void
     {
@@ -6866,11 +7110,11 @@ class ContentServiceTest extends BaseContentServiceTestCase
     /**
      * @param array $limitationValues
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\User
+     * @return User
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     private function createUserWithVersionReadLimitations(array $limitationValues = []): User
     {
@@ -6890,20 +7134,20 @@ class ContentServiceTest extends BaseContentServiceTestCase
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content[] $drafts
+     * @param Content[] $drafts
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws UnauthorizedException
      *
      * @return object
      */
     private function createContentWithReverseRelations(array $drafts)
     {
         $contentWithReverseRelations = new class() {
-            /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content */
+            /** @var Content */
             public $content;
 
-            /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content[] */
+            /** @var Content[] */
             public $reverseRelations;
         };
         $content = $this->createContentVersion1();
@@ -6911,7 +7155,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentInfo = $versionInfo->getContentInfo();
         $contentWithReverseRelations->content = $content;
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content $draft */
+        /** @var Content $draft */
         foreach ($drafts as $draft) {
             $this->contentService->addRelation(
                 $draft->getVersionInfo(),
@@ -6965,7 +7209,7 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $contentTypeService = $repository->getContentTypeService();
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
-        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_US);
+        $contentCreate = $this->contentService->newContentCreateStruct($contentType, self::ENG_GB);
         $contentCreate->modificationDate = new \DateTime('2025-04-01 14:00:00');
         $contentCreate->setField('name', 'My awesome Folder');
 
@@ -6974,26 +7218,49 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $unPublishedVersionOneContent = $this->contentService->publishVersion($content->getVersionInfo());
 
         $this->contentService->publishVersion(
-            $this->updateFolder($content, [self::ENG_US => 'Updated Name'])->getVersionInfo()
+            $this->updateFolder($content, [self::ENG_GB => 'Updated Name'])->getVersionInfo()
         );
 
         $anonymousUserId = $this->generateId('user', 10);
         $repository->getPermissionResolver()->setCurrentUserReference($repository->getUserService()->loadUser($anonymousUserId));
 
+        // the ContentService instance is shared across the test run, restore the setting afterwards
+        $originalGracePeriod = $this->getGracePeriod();
         $this->setGracePeriod(10);
 
-        //Reset clock, to make sure that upfront operations did not exceed grace period.
-        ClockMock::withClockMock(strtotime('2025-04-01 14:00:02'));
-        $this->contentService->loadContent($unPublishedVersionOneContent->getId(), null, $unPublishedVersionOneContent->getVersionInfo()->versionNo);
+        try {
+            //Reset clock, to make sure that upfront operations did not exceed grace period.
+            ClockMock::withClockMock(strtotime('2025-04-01 14:00:02'));
+            $this->contentService->loadContent($unPublishedVersionOneContent->getId(), null, $unPublishedVersionOneContent->getVersionInfo()->versionNo);
 
-        ClockMock::sleep(20);
-        $this->expectException(CoreUnauthorizedException::class);
-        $this->contentService->loadContent($unPublishedVersionOneContent->getId(), null, $unPublishedVersionOneContent->getVersionInfo()->versionNo);
+            ClockMock::sleep(20);
+            $this->expectException(CoreUnauthorizedException::class);
+            $this->contentService->loadContent($unPublishedVersionOneContent->getId(), null, $unPublishedVersionOneContent->getVersionInfo()->versionNo);
+        } finally {
+            ClockMock::withClockMock(false);
+            $this->setGracePeriod($originalGracePeriod);
+        }
+    }
 
-        ClockMock::withClockMock(false);
+    private function getGracePeriod(): int
+    {
+        return $this->getInnerContentServiceSettingsProperty()->getValue(
+            $this->getInnerContentService()
+        )['grace_period_in_seconds'];
     }
 
     private function setGracePeriod(int $value): void
+    {
+        $innerService = $this->getInnerContentService();
+        $settingsProperty = $this->getInnerContentServiceSettingsProperty();
+
+        $settings = $settingsProperty->getValue($innerService);
+        $settings['grace_period_in_seconds'] = $value;
+
+        $settingsProperty->setValue($innerService, $settings);
+    }
+
+    private function getInnerContentService(): object
     {
         $reflection = new ReflectionClass($this->contentService);
         $serviceProperty = $reflection->getProperty('service');
@@ -7005,15 +7272,15 @@ class ContentServiceTest extends BaseContentServiceTestCase
         $innerServiceProperty = $serviceReflection->getProperty('innerService');
         $innerServiceProperty->setAccessible(true);
 
-        $innerService = $innerServiceProperty->getValue($service);
+        return $innerServiceProperty->getValue($service);
+    }
 
-        $innerServiceReflection = new ReflectionClass($innerService);
+    private function getInnerContentServiceSettingsProperty(): ReflectionProperty
+    {
+        $innerServiceReflection = new ReflectionClass($this->getInnerContentService());
         $settingsProperty = $innerServiceReflection->getProperty('settings');
         $settingsProperty->setAccessible(true);
 
-        $settings = $settingsProperty->getValue($innerService);
-        $settings['grace_period_in_seconds'] = $value;
-
-        $settingsProperty->setValue($innerService, $settings);
+        return $settingsProperty;
     }
 }

@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace Ibexa\Contracts\Core\Test;
 
+use Ibexa\Contracts\Core\Test\Persistence\Fixture;
+use Ibexa\Contracts\Test\Core\IbexaTestCore;
+
 /**
  * @internal
  *
@@ -16,6 +19,8 @@ namespace Ibexa\Contracts\Core\Test;
 interface IbexaTestKernelInterface
 {
     /**
+     * @deprecated 5.0.12 will be removed in 6.0.0. Use {@see IbexaTestCore::getAliasServiceId()} from ibexa/test-core instead.
+     *
      * @return string a service ID that service aliases will be registered as
      */
     public static function getAliasServiceId(string $id): string;
@@ -26,7 +31,7 @@ interface IbexaTestKernelInterface
     public function getSchemaFiles(): iterable;
 
     /**
-     * @return iterable<\Ibexa\Contracts\Core\Test\Persistence\Fixture>
+     * @return iterable<Fixture>
      */
     public function getFixtures(): iterable;
 }

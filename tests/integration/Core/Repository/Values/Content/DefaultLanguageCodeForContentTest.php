@@ -8,21 +8,24 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\Values\Content;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 
 final class DefaultLanguageCodeForContentTest extends BaseTestCase
 {
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testDefaultLanguageCodeForCreatedContentWithoutPrioritizedLanguage(): void
     {
         $names = [
-            'eng-GB' => 'Test GB',
+            'eng-US' => 'Test GB',
             'ger-DE' => 'Test DE',
-            'eng-US' => 'Test US',
+            'eng-GB' => 'Test US',
         ];
         $testFolder = $this->createFolder(
             $names,
@@ -31,20 +34,20 @@ final class DefaultLanguageCodeForContentTest extends BaseTestCase
             false
         );
 
-        self::assertEquals('eng-GB', $testFolder->getDefaultLanguageCode());
+        self::assertEquals('eng-US', $testFolder->getDefaultLanguageCode());
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testDefaultLanguageCodeForCreatedContentWithPrioritizedLanguage(): void
     {
         $names = [
-            'eng-GB' => 'Test GB',
+            'eng-US' => 'Test GB',
             'ger-DE' => 'Test DE',
-            'eng-US' => 'Test US',
+            'eng-GB' => 'Test US',
         ];
 
         $testFolder = $this->createFolder(

@@ -35,10 +35,8 @@ class SelectionIntegrationTest extends SearchMultivaluedBaseIntegrationTestCase
      *
      * If Selection is improved to be able to index + search for string also with LegacySearch, then adapt this too.
      */
-    protected function supportsLikeWildcard($value)
+    protected function supportsLikeWildcard($value): bool
     {
-        parent::supportsLikeWildcard($value);
-
         return false;
     }
 
@@ -165,7 +163,7 @@ class SelectionIntegrationTest extends SearchMultivaluedBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was stored and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertFieldDataLoadedCorrect(Field $field)
     {
@@ -241,7 +239,7 @@ class SelectionIntegrationTest extends SearchMultivaluedBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was copied and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertCopiedFieldDataLoadedCorrectly(Field $field)
     {

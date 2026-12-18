@@ -7,6 +7,7 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository\Regression;
 
+use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\FieldType\Integer\Value;
 use Ibexa\Core\Persistence\Legacy\Exception\TypeNotFound as TypeNotFoundException;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
@@ -23,7 +24,7 @@ class EZP21109IbexaIntegerTest extends BaseTestCase
      */
     protected $classShortName;
 
-    /** @var \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType */
+    /** @var ContentType */
     protected $contentType;
 
     protected function setUp(): void
@@ -53,7 +54,7 @@ class EZP21109IbexaIntegerTest extends BaseTestCase
         $contentService = $repository->getContentService();
         $locationService = $repository->getLocationService();
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($this->contentType, 'eng-GB');
+        $contentCreateStruct = $contentService->newContentCreateStruct($this->contentType, 'eng-US');
         $contentCreateStruct->setField('test', $integerValue);
 
         $location = $locationService->newLocationCreateStruct(2);
@@ -64,7 +65,7 @@ class EZP21109IbexaIntegerTest extends BaseTestCase
 
         $content = $contentService->loadContent($draft->versionInfo->contentInfo->id);
 
-        /** @var \Ibexa\Core\FieldType\Integer\Value $fieldValue */
+        /** @var Value $fieldValue */
         $fieldValue = $content->getFieldValue('test');
 
         self::assertInstanceOf(Value::class, $fieldValue);
@@ -88,7 +89,7 @@ class EZP21109IbexaIntegerTest extends BaseTestCase
     /**
      * Creates a Test ContentType for this test holding an ibexa_integerfield.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType
+     * @return ContentType
      */
     protected function createTestContentType()
     {
@@ -101,9 +102,9 @@ class EZP21109IbexaIntegerTest extends BaseTestCase
 
         $contentType = $contentTypeService->newContentTypeCreateStruct($this->classShortName);
         $contentType->creatorId = $permissionResolver->getCurrentUserReference()->getUserId();
-        $contentType->mainLanguageCode = 'eng-GB';
+        $contentType->mainLanguageCode = 'eng-US';
         $contentType->names = [
-            'eng-GB' => $this->classShortName,
+            'eng-US' => $this->classShortName,
         ];
         $contentType->nameSchema = '<test>';
         $contentType->urlAliasSchema = '<test>';
@@ -113,7 +114,7 @@ class EZP21109IbexaIntegerTest extends BaseTestCase
         // Field: IntegerTest
         $field = $contentTypeService->newFieldDefinitionCreateStruct('test', 'ibexa_integer');
         $field->names = [
-            'eng-GB' => 'Test',
+            'eng-US' => 'Test',
         ];
         $field->position = 10;
         $contentType->addFieldDefinition($field);

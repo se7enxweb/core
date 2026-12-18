@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\Core\Repository\ContentService;
 
 use DateTime;
+use Ibexa\Contracts\Core\Repository\Exceptions\Exception;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionCreateStruct;
 use Ibexa\Core\FieldType\TextLine;
@@ -20,25 +21,25 @@ use Ibexa\Tests\Integration\Core\RepositoryTestCase;
  */
 final class CopyTranslationsFromPublishedVersionTest extends RepositoryTestCase
 {
-    private const ENG_LANGUAGE_CODE = 'eng-GB';
-    private const GER_LANGUAGE_CODE = 'ger-DE';
     private const US_LANGUAGE_CODE = 'eng-US';
+    private const GER_LANGUAGE_CODE = 'ger-DE';
+    private const ENG_LANGUAGE_CODE = 'eng-GB';
     private const CONTENT_TYPE_IDENTIFIER = 'custom';
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     public function testCopyTranslationsFromPublishedVersionCopiesEmptyValues(): void
     {
         $this->createContentType();
 
-        $contentService = self::getContentService();
-        $contentTypeService = self::getContentTypeService();
-        $locationService = self::getLocationService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
+        $locationService = $this->getIbexaTestCore()->getLocationService();
 
-        // Creating and publishing content in eng-GB language
+        // Creating and publishing content in eng-US language
         $contentType = $contentTypeService->loadContentTypeByIdentifier(self::CONTENT_TYPE_IDENTIFIER);
-        $mainLanguageCode = self::ENG_LANGUAGE_CODE;
+        $mainLanguageCode = self::US_LANGUAGE_CODE;
         $contentCreateStruct = $contentService->newContentCreateStruct($contentType, $mainLanguageCode);
         $contentCreateStruct->setField('title', 'Test title');
 
@@ -61,15 +62,15 @@ final class CopyTranslationsFromPublishedVersionTest extends RepositoryTestCase
         $gerContent = $contentService->updateContent($gerDraft->getVersionInfo(), $contentUpdateStruct);
         $contentService->publishVersion($gerContent->getVersionInfo(), [self::GER_LANGUAGE_CODE]);
 
-        // Creating a draft and publishing in eng-US language with empty 'title' field
+        // Creating a draft and publishing in eng-GB language with empty 'title' field
         $contentUpdateStruct = new ContentUpdateStruct([
-            'initialLanguageCode' => self::US_LANGUAGE_CODE,
+            'initialLanguageCode' => self::ENG_LANGUAGE_CODE,
         ]);
         $contentUpdateStruct->setField('title', null);
         $usContent = $contentService->updateContent($usDraft->getVersionInfo(), $contentUpdateStruct);
-        $publishedUsContent = $contentService->publishVersion($usContent->getVersionInfo(), [self::US_LANGUAGE_CODE]);
+        $publishedUsContent = $contentService->publishVersion($usContent->getVersionInfo(), [self::ENG_LANGUAGE_CODE]);
 
-        $usFieldInUsContent = $publishedUsContent->getField('title', self::US_LANGUAGE_CODE);
+        $usFieldInUsContent = $publishedUsContent->getField('title', self::ENG_LANGUAGE_CODE);
         self::assertInstanceOf(Field::class, $usFieldInUsContent);
 
         $usFieldValueInUsContent = $usFieldInUsContent->getValue();
@@ -86,20 +87,20 @@ final class CopyTranslationsFromPublishedVersionTest extends RepositoryTestCase
 
     private function createContentType(): void
     {
-        $permissionResolver = self::getPermissionResolver();
-        $contentTypeService = self::getContentTypeService();
+        $permissionResolver = $this->getIbexaTestCore()->getPermissionResolver();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
 
         $typeCreate = $contentTypeService->newContentTypeCreateStruct(self::CONTENT_TYPE_IDENTIFIER);
 
-        $typeCreate->mainLanguageCode = 'eng-GB';
+        $typeCreate->mainLanguageCode = 'eng-US';
         $typeCreate->remoteId = '1234567890abcdef';
         $typeCreate->urlAliasSchema = '<title>';
         $typeCreate->nameSchema = '<title>';
         $typeCreate->names = [
-            self::ENG_LANGUAGE_CODE => 'Some content type',
+            self::US_LANGUAGE_CODE => 'Some content type',
         ];
         $typeCreate->descriptions = [
-            self::ENG_LANGUAGE_CODE => '',
+            self::US_LANGUAGE_CODE => '',
         ];
         $typeCreate->creatorId = $permissionResolver->getCurrentUserReference()->getUserId();
         $typeCreate->creationDate = new DateTime();
@@ -109,7 +110,7 @@ final class CopyTranslationsFromPublishedVersionTest extends RepositoryTestCase
                 [
                     'fieldTypeIdentifier' => 'ibexa_string',
                     'identifier' => 'title',
-                    'names' => ['eng-GB' => 'Title'],
+                    'names' => ['eng-US' => 'Title'],
                     'isRequired' => false,
                     'isTranslatable' => true,
                 ],

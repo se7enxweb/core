@@ -11,10 +11,13 @@ namespace Ibexa\Tests\Core\MVC\Symfony\SiteAccess;
 use ArrayIterator;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Core\MVC\Symfony\Event\ScopeChangeEvent;
+use Ibexa\Core\MVC\Symfony\MVCEvents;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
 use Ibexa\Core\MVC\Symfony\SiteAccess\Provider\StaticSiteAccessProvider;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessProviderInterface;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessService;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 class SiteAccessServiceTest extends TestCase
@@ -23,16 +26,16 @@ class SiteAccessServiceTest extends TestCase
     private const UNDEFINED_SA_NAME = 'undefined_sa';
     private const SA_GROUP = 'group';
 
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessProviderInterface|\PHPUnit\Framework\MockObject\MockObject */
+    /** @var SiteAccessProviderInterface|MockObject */
     private $provider;
 
-    /** @var \Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface|\PHPUnit\Framework\MockObject\MockObject */
+    /** @var ConfigResolverInterface|MockObject */
     private $configResolver;
 
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess */
+    /** @var SiteAccess */
     private $siteAccess;
 
-    /** @var \ArrayIterator */
+    /** @var ArrayIterator */
     private $availableSiteAccesses;
 
     /** @var array */
@@ -63,6 +66,91 @@ class SiteAccessServiceTest extends TestCase
 
         $service->setSiteAccess(null);
         self::assertNull($service->getCurrent());
+    }
+
+    public function testGetSubscribedEvents(): void
+    {
+        self::assertSame(
+            [
+                MVCEvents::CONFIG_SCOPE_CHANGE => 'onConfigScopeChange',
+                MVCEvents::CONFIG_SCOPE_RESTORE => 'onConfigScopeRestore',
+            ],
+            SiteAccessService::getSubscribedEvents()
+        );
+    }
+
+    public function testOnConfigScopeChangeMakesGetCurrentReflectTheNewSiteAccess(): void
+    {
+        $service = new SiteAccessService(
+            self::createStub(SiteAccessProviderInterface::class),
+            self::createStub(ConfigResolverInterface::class)
+        );
+
+        $baseSiteAccess = new SiteAccess('base');
+        $service->setSiteAccess($baseSiteAccess);
+
+        $previewSiteAccess = new SiteAccess('preview');
+        $service->onConfigScopeChange(new ScopeChangeEvent($previewSiteAccess));
+
+        self::assertSame($previewSiteAccess, $service->getCurrent());
+    }
+
+    public function testOnConfigScopeRestoreBringsBackThePreviousSiteAccess(): void
+    {
+        $service = new SiteAccessService(
+            self::createStub(SiteAccessProviderInterface::class),
+            self::createStub(ConfigResolverInterface::class)
+        );
+
+        $baseSiteAccess = new SiteAccess('base');
+        $service->setSiteAccess($baseSiteAccess);
+
+        $previewSiteAccess = new SiteAccess('preview');
+        $service->onConfigScopeChange(new ScopeChangeEvent($previewSiteAccess));
+        $service->onConfigScopeRestore(new ScopeChangeEvent($baseSiteAccess));
+
+        self::assertSame($baseSiteAccess, $service->getCurrent());
+    }
+
+    public function testOnConfigScopeRestoreNeverDropsTheBaseSiteAccess(): void
+    {
+        $service = new SiteAccessService(
+            self::createStub(SiteAccessProviderInterface::class),
+            self::createStub(ConfigResolverInterface::class)
+        );
+
+        $baseSiteAccess = new SiteAccess('base');
+        $service->setSiteAccess($baseSiteAccess);
+
+        $service->onConfigScopeRestore(new ScopeChangeEvent($baseSiteAccess));
+
+        self::assertSame($baseSiteAccess, $service->getCurrent());
+    }
+
+    public function testNestedConfigScopeChangesAndRestoresRoundTripLikeAStack(): void
+    {
+        $service = new SiteAccessService(
+            self::createStub(SiteAccessProviderInterface::class),
+            self::createStub(ConfigResolverInterface::class)
+        );
+
+        $baseSiteAccess = new SiteAccess('base');
+        $service->setSiteAccess($baseSiteAccess);
+
+        $firstSiteAccess = new SiteAccess('first');
+        $secondSiteAccess = new SiteAccess('second');
+
+        $service->onConfigScopeChange(new ScopeChangeEvent($firstSiteAccess));
+        self::assertSame($firstSiteAccess, $service->getCurrent());
+
+        $service->onConfigScopeChange(new ScopeChangeEvent($secondSiteAccess));
+        self::assertSame($secondSiteAccess, $service->getCurrent());
+
+        $service->onConfigScopeRestore(new ScopeChangeEvent($firstSiteAccess));
+        self::assertSame($firstSiteAccess, $service->getCurrent());
+
+        $service->onConfigScopeRestore(new ScopeChangeEvent($baseSiteAccess));
+        self::assertSame($baseSiteAccess, $service->getCurrent());
     }
 
     public function testGetSiteAccess(): void

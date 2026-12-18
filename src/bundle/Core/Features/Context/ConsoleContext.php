@@ -9,13 +9,13 @@ namespace Ibexa\Bundle\Core\Features\Context;
 
 use Behat\Behat\Context\Context;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
-use PHPUnit\Framework\Assert as Assertion;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
+use Webmozart\Assert\Assert as Assertion;
 
 class ConsoleContext implements Context
 {
-    /** @var \Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface */
+    /** @var ConfigResolverInterface */
     private $configResolver;
 
     /** @var string[] */
@@ -34,7 +34,7 @@ class ConsoleContext implements Context
     private $it = [];
 
     /**
-     * @param \Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface $configResolver
+     * @param ConfigResolverInterface $configResolver
      * @param string[] $siteaccessList
      * @param string $defaultSiteaccess
      */
@@ -70,9 +70,9 @@ class ConsoleContext implements Context
     public function iExpectItToBeExecutedWithTheSiteaccess($siteaccess)
     {
         $actualSiteaccess = trim($this->scriptOutput);
-        Assertion::assertEquals(
-            $siteaccess,
+        Assertion::eq(
             $actualSiteaccess,
+            $siteaccess,
             "The command was expected to be executed with the siteaccess \"$siteaccess\", but was executed with \"$actualSiteaccess\""
         );
     }
@@ -90,8 +90,10 @@ class ConsoleContext implements Context
     /**
      * @Given /^that there is a "([^"]*)" siteaccess$/
      */
-    public function thereIsASiteaccess($expectedSiteaccessName, $default = false)
-    {
+    public function thereIsASiteaccess(
+        $expectedSiteaccessName,
+        $default = false
+    ) {
         $found = false;
 
         $siteaccessList = $this->getConfigResolver()->getParameter('siteaccess.list');
@@ -101,7 +103,7 @@ class ConsoleContext implements Context
             }
         }
 
-        Assertion::assertTrue($found, "No siteaccess named $expectedSiteaccessName was found");
+        Assertion::true($found, "No siteaccess named $expectedSiteaccessName was found");
         $this->it['siteaccess'] = $expectedSiteaccessName;
     }
 
@@ -111,9 +113,9 @@ class ConsoleContext implements Context
     public function thereIsADefaultSiteaccess($expectedSiteaccessName)
     {
         $this->thereIsASiteaccess($expectedSiteaccessName, true);
-        Assertion::assertEquals(
-            $expectedSiteaccessName,
-            $siteaccessList = $this->getConfigResolver()->getParameter('siteaccess.default_siteaccess')
+        Assertion::eq(
+            $this->getConfigResolver()->getParameter('siteaccess.default_siteaccess'),
+            $expectedSiteaccessName
         );
     }
 
@@ -131,8 +133,10 @@ class ConsoleContext implements Context
         $this->it['siteaccess'] = $this->scriptOutput;
     }
 
-    private function iRunTheCommand($command, $siteaccess = null)
-    {
+    private function iRunTheCommand(
+        $command,
+        $siteaccess = null
+    ) {
         $phpFinder = new PhpExecutableFinder();
         if (!$phpPath = $phpFinder->find(false)) {
             throw new \RuntimeException('The php executable could not be found. Add it to your PATH environment variable and try again');
@@ -167,7 +171,7 @@ class ConsoleContext implements Context
     public function thereIsASiteaccessThatIsNotTheDefaultOne()
     {
         $siteaccessName = $this->getNonDefaultSiteaccessName();
-        Assertion::assertNotNull($siteaccessName, 'There is no siteaccess other than the default one');
+        Assertion::notNull($siteaccessName, 'There is no siteaccess other than the default one');
         $this->it['siteaccess'] = $siteaccessName;
     }
 
@@ -176,7 +180,7 @@ class ConsoleContext implements Context
      */
     public function iExpectItToBeExecutedWithIt()
     {
-        Assertion::assertEquals($this->it['siteaccess'], $this->scriptOutput);
+        Assertion::eq($this->scriptOutput, $this->it['siteaccess']);
     }
 
     /**
@@ -197,7 +201,7 @@ class ConsoleContext implements Context
     }
 
     /**
-     * @return \Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface
+     * @return ConfigResolverInterface
      */
     private function getConfigResolver()
     {

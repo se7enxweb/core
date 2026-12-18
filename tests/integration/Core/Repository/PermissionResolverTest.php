@@ -7,10 +7,10 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
-use function array_filter;
 use Ibexa\Contracts\Core\Limitation\Target\Builder\VersionBuilder;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\LimitationValidationException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Repository;
@@ -20,6 +20,8 @@ use Ibexa\Contracts\Core\Repository\Values\User\LookupLimitationResult;
 use Ibexa\Contracts\Core\Repository\Values\User\LookupPolicyLimitations;
 use Ibexa\Contracts\Core\Repository\Values\ValueObject;
 use Ibexa\Core\Repository\Values\User\UserReference;
+
+use function array_filter;
 
 /**
  *  Test case for operations in the PermissionResolver.
@@ -509,7 +511,7 @@ class PermissionResolverTest extends BaseTestCase
 
         $contentService = $repository->getContentService();
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $contentCreateStruct->setField('title', 'My awesome forums');
         $contentCreateStruct->remoteId = 'abcdef0123456789abcdef0123456789';
         $contentCreateStruct->alwaysAvailable = true;
@@ -573,7 +575,7 @@ class PermissionResolverTest extends BaseTestCase
 
         $contentService = $repository->getContentService();
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $contentCreateStruct->setField('name', 'My awesome forum');
         $contentCreateStruct->remoteId = 'abcdef0123456789abcdef0123456789';
         $contentCreateStruct->alwaysAvailable = true;
@@ -634,7 +636,7 @@ class PermissionResolverTest extends BaseTestCase
 
         $contentService = $repository->getContentService();
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $contentCreateStruct->setField('name', 'My multipurpose folder');
         $contentCreateStruct->remoteId = 'abcdef0123456789abcdef0123456789';
         $contentCreateStruct->alwaysAvailable = true;
@@ -699,7 +701,7 @@ class PermissionResolverTest extends BaseTestCase
 
         $contentService = $repository->getContentService();
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $contentCreateStruct->setField('title', 'My awesome forums');
         $contentCreateStruct->remoteId = 'abcdef0123456789abcdef0123456789';
         $contentCreateStruct->alwaysAvailable = true;
@@ -757,7 +759,7 @@ class PermissionResolverTest extends BaseTestCase
 
         $contentService = $repository->getContentService();
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $contentCreateStruct->setField('name', 'My awesome forum');
         $contentCreateStruct->remoteId = 'abcdef0123456789abcdef0123456789';
         $contentCreateStruct->alwaysAvailable = true;
@@ -796,15 +798,15 @@ class PermissionResolverTest extends BaseTestCase
      *
      * @dataProvider getDataForTestCanUserWithLimitations
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\User\Limitation $limitation
+     * @param Limitation $limitation
      * @param string $module
      * @param string $function
-     * @param \Ibexa\Contracts\Core\Repository\Values\ValueObject $object
+     * @param ValueObject $object
      * @param array $targets
      * @param bool $expectedResult expected result of canUser check
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     * @throws BadStateException
+     * @throws InvalidArgumentException
      */
     public function testCanUserWithLimitations(
         Limitation $limitation,
@@ -845,7 +847,7 @@ class PermissionResolverTest extends BaseTestCase
      *
      * @return array
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     public function getDataForTestCanUserWithLimitations()
     {
@@ -855,7 +857,7 @@ class PermissionResolverTest extends BaseTestCase
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $contentCreateStruct->sectionId = 2;
 
         // return data sets, numbered for readability and debugging
@@ -991,11 +993,11 @@ class PermissionResolverTest extends BaseTestCase
      * @depends Ibexa\Tests\Integration\Core\Repository\RepositoryTest::testGetContentService
      * @depends Ibexa\Tests\Integration\Core\Repository\PermissionResolverTest::testHasAccessForCurrentUserYes
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\LimitationValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws InvalidArgumentException
+     * @throws LimitationValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testLookupLimitationsWithLimitations(): void
     {
@@ -1013,7 +1015,7 @@ class PermissionResolverTest extends BaseTestCase
                 ['module' => $module, 'function' => $function, 'limitations' => [new Limitation\SubtreeLimitation(['limitationValues' => ['/1/2/']])]],
                 ['module' => $module, 'function' => $function, 'limitations' => [
                     new Limitation\SectionLimitation(['limitationValues' => [2]]),
-                    new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']]),
+                    new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']]),
                 ]],
                 ['module' => 'content', 'function' => 'edit', 'limitations' => [new Limitation\SectionLimitation(['limitationValues' => [2]])]],
             ]
@@ -1024,23 +1026,22 @@ class PermissionResolverTest extends BaseTestCase
         $roleService->assignRoleToUser($role, $user);
         $permissionResolver->setCurrentUserReference($user);
 
-        $expected = new LookupLimitationResult(
-            true,
-            [],
-            [
-                new LookupPolicyLimitations(
-                    [...$role->getPolicies()][1],
-                    [
-                        new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']]),
-                        new Limitation\SectionLimitation(['limitationValues' => [2]]),
-                    ]
-                ),
-            ]
-        );
+        $result = $permissionResolver->lookupLimitations($module, $function, $this->getContentCreateStruct($repository), []);
 
-        self::assertEquals(
-            $expected,
-            $permissionResolver->lookupLimitations($module, $function, $this->getContentCreateStruct($repository), [])
+        self::assertTrue($result->hasAccess());
+        self::assertSame([], $result->getRoleLimitations());
+        self::assertCount(1, $result->getLookupPolicyLimitations());
+
+        // Order of limitations is not guaranteed by the persistence layer
+        $policy = [...$role->getPolicies()][1];
+        $languageLimitation = new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']]);
+        $sectionLimitation = new Limitation\SectionLimitation(['limitationValues' => [2]]);
+        self::assertThat(
+            $result->getLookupPolicyLimitations()[0],
+            self::logicalOr(
+                self::equalTo(new LookupPolicyLimitations($policy, [$languageLimitation, $sectionLimitation])),
+                self::equalTo(new LookupPolicyLimitations($policy, [$sectionLimitation, $languageLimitation]))
+            )
         );
     }
 
@@ -1053,11 +1054,11 @@ class PermissionResolverTest extends BaseTestCase
      * @depends Ibexa\Tests\Integration\Core\Repository\RepositoryTest::testGetContentService
      * @depends Ibexa\Tests\Integration\Core\Repository\PermissionResolverTest::testHasAccessForCurrentUserYes
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\LimitationValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws InvalidArgumentException
+     * @throws LimitationValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testLookupLimitationsWithFilteredLimitations(): void
     {
@@ -1075,7 +1076,7 @@ class PermissionResolverTest extends BaseTestCase
                 ['module' => $module, 'function' => $function, 'limitations' => [new Limitation\SubtreeLimitation(['limitationValues' => ['/1/2/']])]],
                 ['module' => $module, 'function' => $function, 'limitations' => [
                     new Limitation\SectionLimitation(['limitationValues' => [2]]),
-                    new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']]),
+                    new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']]),
                 ]],
                 ['module' => 'content', 'function' => 'edit', 'limitations' => [new Limitation\SectionLimitation(['limitationValues' => [2]])]],
             ]
@@ -1093,7 +1094,7 @@ class PermissionResolverTest extends BaseTestCase
                 new LookupPolicyLimitations(
                     [...$role->getPolicies()][1],
                     [
-                        1 => new Limitation\SectionLimitation(['limitationValues' => [2]]),
+                        new Limitation\SectionLimitation(['limitationValues' => [2]]),
                     ]
                 ),
             ]
@@ -1109,11 +1110,11 @@ class PermissionResolverTest extends BaseTestCase
      * If the role limitation is set it should be taken into account. In this case, role limitation
      * will pass and ContentTypeLimitation should be returned.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\LimitationValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws InvalidArgumentException
+     * @throws LimitationValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testLookupLimitationsWithRoleLimitationsHasAccess(): void
     {
@@ -1130,7 +1131,7 @@ class PermissionResolverTest extends BaseTestCase
             'role_' . __FUNCTION__,
             [
                 ['module' => $module, 'function' => $function, 'limitations' => [new Limitation\SubtreeLimitation(['limitationValues' => ['/1/2/']])]],
-                ['module' => $module, 'function' => $function, 'limitations' => [new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']])]],
+                ['module' => $module, 'function' => $function, 'limitations' => [new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']])]],
                 ['module' => 'content', 'function' => 'edit', 'limitations' => [new Limitation\SectionLimitation(['limitationValues' => [2]])]],
             ]
         );
@@ -1148,7 +1149,7 @@ class PermissionResolverTest extends BaseTestCase
             [
                 new LookupPolicyLimitations(
                     [...$role->getPolicies()][1],
-                    [new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']])]
+                    [new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']])]
                 ),
             ]
         );
@@ -1166,11 +1167,11 @@ class PermissionResolverTest extends BaseTestCase
      *
      * @see https://issues.ibexa.co/browse/EZP-30728
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\LimitationValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws InvalidArgumentException
+     * @throws LimitationValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testLookupLimitationsWithRoleLimitationsWithoutPolicyLimitationsHasAccess(): void
     {
@@ -1223,11 +1224,11 @@ class PermissionResolverTest extends BaseTestCase
      * If the role limitation is set it should be taken into account. In this case, role limitation
      * will not pass and ContentTypeLimitation should not be returned.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\LimitationValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws InvalidArgumentException
+     * @throws LimitationValidationException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testLookupLimitationsWithRoleLimitationsHasNoAccess(): void
     {
@@ -1244,7 +1245,7 @@ class PermissionResolverTest extends BaseTestCase
             'role_' . __FUNCTION__,
             [
                 ['module' => $module, 'function' => $function, 'limitations' => [new Limitation\SubtreeLimitation(['limitationValues' => ['/1/2/']])]],
-                ['module' => $module, 'function' => $function, 'limitations' => [new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']])]],
+                ['module' => $module, 'function' => $function, 'limitations' => [new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']])]],
                 ['module' => 'content', 'function' => 'edit', 'limitations' => [new Limitation\SectionLimitation(['limitationValues' => [2]])]],
             ]
         );
@@ -1294,7 +1295,7 @@ class PermissionResolverTest extends BaseTestCase
                     'module' => $module,
                     'function' => $function,
                     'limitations' => [
-                        new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']]),
+                        new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']]),
                     ],
                 ],
             ]
@@ -1308,7 +1309,7 @@ class PermissionResolverTest extends BaseTestCase
             $function,
             $location->contentInfo,
             [
-                (new VersionBuilder())->translateToAnyLanguageOf(['eng-GB'])->build(),
+                (new VersionBuilder())->translateToAnyLanguageOf(['eng-US'])->build(),
                 $location,
             ],
             [Limitation::LANGUAGE]
@@ -1323,7 +1324,7 @@ class PermissionResolverTest extends BaseTestCase
             $lookupPolicyLanguageLimitation = new LookupPolicyLimitations(
                 $firstPolicy,
                 [
-                    new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']]),
+                    new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']]),
                 ]
             );
             $lookupPolicyLocationLimitation = new LookupPolicyLimitations(
@@ -1334,7 +1335,7 @@ class PermissionResolverTest extends BaseTestCase
             $lookupPolicyLanguageLimitation = new LookupPolicyLimitations(
                 $actual->lookupPolicyLimitations[1]->policy,
                 [
-                    new Limitation\LanguageLimitation(['limitationValues' => ['eng-GB']]),
+                    new Limitation\LanguageLimitation(['limitationValues' => ['eng-US']]),
                 ]
             );
             $lookupPolicyLocationLimitation = new LookupPolicyLimitations(
@@ -1358,19 +1359,19 @@ class PermissionResolverTest extends BaseTestCase
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Repository $repository
+     * @param Repository $repository
      * @param string $contentTypeIdentifier
      * @param string $mainLanguageCode
      * @param int $sectionId
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\ContentCreateStruct
+     * @return ContentCreateStruct
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     private function getContentCreateStruct(
         Repository $repository,
         string $contentTypeIdentifier = 'folder',
-        string $mainLanguageCode = 'eng-US',
+        string $mainLanguageCode = 'eng-GB',
         int $sectionId = 2
     ): ContentCreateStruct {
         $contentService = $repository->getContentService();

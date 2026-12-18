@@ -8,14 +8,16 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Repository\Permission;
 
-use Exception;
+use Ibexa\Contracts\Core\Repository\PermissionCriterionResolver;
 use Ibexa\Contracts\Core\Repository\PermissionCriterionResolver as APIPermissionCriterionResolver;
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\PermissionResolver as APIPermissionResolver;
 use Ibexa\Contracts\Core\Repository\PermissionService;
 use Ibexa\Contracts\Core\Repository\Repository as RepositoryInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Contracts\Core\Repository\Values\User\LookupLimitationResult;
 use Ibexa\Contracts\Core\Repository\Values\User\UserReference;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Cache implementation of PermissionResolver and PermissionCriterionResolver interface.
@@ -28,7 +30,7 @@ use Ibexa\Contracts\Core\Repository\Values\User\UserReference;
  * The logic here uses a cache TTL of a few seconds, as this is in-memory cache we are not
  * able to know if any other concurrent user might be changing permissions.
  */
-class CachedPermissionService implements PermissionService
+class CachedPermissionService implements PermissionService, ResetInterface
 {
     private APIPermissionResolver $innerPermissionResolver;
 
@@ -49,7 +51,7 @@ class CachedPermissionService implements PermissionService
      *
      * Value is null if not yet set or cleared.
      *
-     * @var bool|\Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface|null
+     * @var bool|CriterionInterface|null
      */
     private $permissionCriterion;
 
@@ -63,8 +65,8 @@ class CachedPermissionService implements PermissionService
     /**
      * CachedPermissionService constructor.
      *
-     * @param \Ibexa\Contracts\Core\Repository\PermissionResolver $innerPermissionResolver
-     * @param \Ibexa\Contracts\Core\Repository\PermissionCriterionResolver $permissionCriterionResolver
+     * @param PermissionResolver $innerPermissionResolver
+     * @param PermissionCriterionResolver $permissionCriterionResolver
      * @param int $cacheTTL By default set to 5 seconds, should be low to avoid to many permission exceptions on long running requests / processes (even if tolerant search service should handle that)
      */
     public function __construct(
@@ -88,13 +90,28 @@ class CachedPermissionService implements PermissionService
         $this->innerPermissionResolver->setCurrentUserReference($userReference);
     }
 
-    public function hasAccess(string $module, string $function, ?UserReference $userReference = null)
+    /**
+     * The inner resolver is reset on its own, as it is a separate kernel.reset service.
+     */
+    public function reset(): void
     {
+        $this->permissionCriterion = null;
+    }
+
+    public function hasAccess(
+        string $module,
+        string $function,
+        ?UserReference $userReference = null
+    ) {
         return $this->innerPermissionResolver->hasAccess($module, $function, $userReference);
     }
 
-    public function canUser(string $module, string $function, object $object, array $targets = []): bool
-    {
+    public function canUser(
+        string $module,
+        string $function,
+        object $object,
+        array $targets = []
+    ): bool {
         return $this->innerPermissionResolver->canUser($module, $function, $object, $targets);
     }
 
@@ -111,8 +128,11 @@ class CachedPermissionService implements PermissionService
         return $this->innerPermissionResolver->lookupLimitations($module, $function, $object, $targets, $limitationsIdentifiers);
     }
 
-    public function getPermissionsCriterion(string $module = 'content', string $function = 'read', ?array $targets = null)
-    {
+    public function getPermissionsCriterion(
+        string $module = 'content',
+        string $function = 'read',
+        ?array $targets = null
+    ) {
         // We only cache content/read lookup as those are the once frequently done, and it's only one we can safely
         // do that won't harm the system if it becomes stale (but user might experience permissions exceptions if it do)
         if ($module !== 'content' || $function !== 'read' || $this->sudoNestingLevel > 0) {
@@ -135,18 +155,16 @@ class CachedPermissionService implements PermissionService
     /**
      * @internal For internal use only, do not depend on this method.
      */
-    public function sudo(callable $callback, RepositoryInterface $outerRepository)
-    {
+    public function sudo(
+        callable $callback,
+        RepositoryInterface $outerRepository
+    ) {
         ++$this->sudoNestingLevel;
         try {
-            $returnValue = $this->innerPermissionResolver->sudo($callback, $outerRepository);
-        } catch (Exception $e) {
+            return $this->innerPermissionResolver->sudo($callback, $outerRepository);
+        } finally {
             --$this->sudoNestingLevel;
-            throw $e;
         }
-        --$this->sudoNestingLevel;
-
-        return $returnValue;
     }
 
     public function getQueryPermissionsCriterion(): CriterionInterface

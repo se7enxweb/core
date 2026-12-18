@@ -14,18 +14,19 @@ use Ibexa\Core\IO\UrlRedecoratorInterface;
 use Ibexa\Core\IO\Values\BinaryFile;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\ImageConverter;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ClockMock;
 
 final class ImageConverterTest extends TestCase
 {
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\ImageConverter */
+    /** @var ImageConverter */
     private $imageConverter;
 
-    /** @var \Ibexa\Core\IO\UrlRedecoratorInterface|\PHPUnit\Framework\MockObject\MockObject */
+    /** @var UrlRedecoratorInterface|MockObject */
     private $urlRedecorator;
 
-    /** @var \Ibexa\Core\IO\IOServiceInterface|\PHPUnit\Framework\MockObject\MockObject */
+    /** @var IOServiceInterface|MockObject */
     private $ioService;
 
     protected function setUp(): void
@@ -42,8 +43,10 @@ final class ImageConverterTest extends TestCase
     /**
      * @dataProvider fieldValueToXmlProvider
      */
-    public function testToStorageValue(FieldValue $fieldValue, string $expectedXml): void
-    {
+    public function testToStorageValue(
+        FieldValue $fieldValue,
+        string $expectedXml
+    ): void {
         ClockMock::register(ImageConverter::class);
         ClockMock::withClockMock(true);
 
@@ -93,16 +96,16 @@ final class ImageConverterTest extends TestCase
                     ],
                 ]),
                 <<< XML
-<?xml version="1.0" encoding="utf-8"?>
-<ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
-    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
-    original_filename="ibexa_fav.png" mime_type="image/png" width="100"
-    height="200" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
-  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
-  <information Height="200" Width="100" IsColor="1"/>
-  <additional_data><attribute key="focalPointX">50</attribute><attribute key="focalPointY">100</attribute><attribute key="author">John Smith</attribute></additional_data>
-</ezimage>
-XML,
+                <?xml version="1.0" encoding="utf-8"?>
+                <ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
+                    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
+                    original_filename="ibexa_fav.png" mime_type="image/png" width="100"
+                    height="200" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
+                  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
+                  <information Height="200" Width="100" IsColor="1"/>
+                  <additional_data><attribute key="focalPointX">50</attribute><attribute key="focalPointY">100</attribute><attribute key="author">John Smith</attribute></additional_data>
+                </ezimage>
+                XML,
             ],
             'without_additional_data_stored' => [
                 new FieldValue([
@@ -118,16 +121,16 @@ XML,
                     ],
                 ]),
                 <<< XML
-<?xml version="1.0" encoding="utf-8"?>
-<ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
-    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
-    original_filename="ibexa_fav.png" mime_type="image/png" width="100"
-    height="200" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
-  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
-  <information Height="200" Width="100" IsColor="1"/>
-  <additional_data/>
-</ezimage>
-XML,
+                <?xml version="1.0" encoding="utf-8"?>
+                <ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
+                    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
+                    original_filename="ibexa_fav.png" mime_type="image/png" width="100"
+                    height="200" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
+                  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
+                  <information Height="200" Width="100" IsColor="1"/>
+                  <additional_data/>
+                </ezimage>
+                XML,
             ],
         ];
     }
@@ -135,8 +138,10 @@ XML,
     /**
      * @dataProvider xmlToFieldValueProvider
      */
-    public function testToFieldValue(string $xml, FieldValue $expectedFieldValue): void
-    {
+    public function testToFieldValue(
+        string $xml,
+        FieldValue $expectedFieldValue
+    ): void {
         ClockMock::register(ImageConverter::class);
         ClockMock::withClockMock(true);
 
@@ -169,21 +174,21 @@ XML,
 
         return [
             'with_additional_data' => [
-<<< XML
-<?xml version="1.0" encoding="utf-8"?>
-<ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
-    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
-    original_filename="ibexa_fav.png" mime_type="image/png" width="100"
-    height="200" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
-  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
-  <information Height="200" Width="100" IsColor="1"/>
-  <additional_data>
-    <attribute key="focalPointX">50</attribute>
-    <attribute key="focalPointY">100</attribute>
-    <attribute key="author">John Smith</attribute>
-  </additional_data>
-</ezimage>
-XML,
+                <<< XML
+                <?xml version="1.0" encoding="utf-8"?>
+                <ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
+                    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
+                    original_filename="ibexa_fav.png" mime_type="image/png" width="100"
+                    height="200" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
+                  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
+                  <information Height="200" Width="100" IsColor="1"/>
+                  <additional_data>
+                    <attribute key="focalPointX">50</attribute>
+                    <attribute key="focalPointY">100</attribute>
+                    <attribute key="author">John Smith</attribute>
+                  </additional_data>
+                </ezimage>
+                XML,
                 new FieldValue([
                     'data' => [
                         'width' => '100',
@@ -201,20 +206,43 @@ XML,
                 ]),
             ],
             'without_additional_data_stored' => [
-<<< XML
-<?xml version="1.0" encoding="utf-8"?>
-<ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
-    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
-    original_filename="ibexa_fav.png" mime_type="image/png" width="100"
-    height="200" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
-  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
-  <information Height="200" Width="100" IsColor="1"/>
-</ezimage>
-XML,
+                <<< XML
+                <?xml version="1.0" encoding="utf-8"?>
+                <ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
+                    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
+                    original_filename="ibexa_fav.png" mime_type="image/png" width="100"
+                    height="200" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
+                  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
+                  <information Height="200" Width="100" IsColor="1"/>
+                </ezimage>
+                XML,
                 new FieldValue([
                     'data' => [
                         'width' => '100',
                         'height' => '200',
+                        'alternativeText' => 'test',
+                        'mime' => 'image/png',
+                        'id' => 1,
+                        'fileName' => 'ibexa_fav.png',
+                        'additionalData' => [],
+                    ],
+                ]),
+            ],
+            'with_empty_width_and_height' => [
+                <<< XML
+                <?xml version="1.0" encoding="utf-8"?>
+                <ezimage serial_number="1" is_valid="1" filename="ibexa_fav.png"
+                    suffix="png" basename="ibexa_fav" dirpath="{$dir}" url="{$pathToImg}"
+                    original_filename="ibexa_fav.png" mime_type="image/png" width=""
+                    height="" alternative_text="test" alias_key="1293033771" timestamp="{timestampToReplace}">
+                  <original attribute_id="1" attribute_version="1" attribute_language="eng-GB"/>
+                  <information Height="" Width="" IsColor="1"/>
+                </ezimage>
+                XML,
+                new FieldValue([
+                    'data' => [
+                        'width' => '',
+                        'height' => '',
                         'alternativeText' => 'test',
                         'mime' => 'image/png',
                         'id' => 1,

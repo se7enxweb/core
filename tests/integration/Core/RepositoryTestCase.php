@@ -8,14 +8,22 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core;
 
+use Doctrine\DBAL\Connection;
+use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ContentValidationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\Exception;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\User\User;
 use Ibexa\Contracts\Core\Repository\Values\User\UserGroup;
-use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
+use Ibexa\Contracts\Test\Core\IbexaKernelTestCase;
 use InvalidArgumentException;
 
 abstract class RepositoryTestCase extends IbexaKernelTestCase
 {
+    use LegacyFieldTypeIdentifierTestTrait;
+
     public const CONTENT_TREE_ROOT_ID = 2;
     public const ADMIN_USER_ID = 14;
 
@@ -24,22 +32,19 @@ abstract class RepositoryTestCase extends IbexaKernelTestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
-
-        self::loadSchema();
-        self::loadFixtures();
-
-        self::setAdministratorUser();
+        $this->getIbexaTestCore()->setAdministratorUser();
     }
 
     /**
      * @param array<string, string> $names
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
-    public function createFolder(array $names, int $parentLocationId = self::CONTENT_TREE_ROOT_ID): Content
-    {
-        $contentService = self::getContentService();
+    public function createFolder(
+        array $names,
+        int $parentLocationId = self::CONTENT_TREE_ROOT_ID
+    ): Content {
+        $contentService = $this->getIbexaTestCore()->getContentService();
         $draft = $this->createFolderDraft($names, $parentLocationId);
 
         return $contentService->publishVersion($draft->getVersionInfo());
@@ -47,14 +52,18 @@ abstract class RepositoryTestCase extends IbexaKernelTestCase
 
     /**
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ContentValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws ContentValidationException
+     * @throws UnauthorizedException
+     * @throws ContentFieldValidationException
+     * @throws NotFoundException
      */
-    final protected function createUser(string $login, string $firstName, string $lastName, ?UserGroup $userGroup = null): User
-    {
-        $userService = self::getUserService();
+    final protected function createUser(
+        string $login,
+        string $firstName,
+        string $lastName,
+        ?UserGroup $userGroup = null
+    ): User {
+        $userService = $this->getIbexaTestCore()->getUserService();
 
         if (null === $userGroup) {
             $userGroup = $userService->loadUserGroupByRemoteId(self::MAIN_USER_GROUP_REMOTE_ID);
@@ -64,7 +73,7 @@ abstract class RepositoryTestCase extends IbexaKernelTestCase
             $login,
             "$login@mail.invalid",
             'secret',
-            'eng-US'
+            'eng-GB'
         );
         $userCreateStruct->enabled = true;
 
@@ -79,17 +88,19 @@ abstract class RepositoryTestCase extends IbexaKernelTestCase
     /**
      * @param array<string, string> $names
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
-    public function createFolderDraft(array $names, int $parentLocationId = self::CONTENT_TREE_ROOT_ID): Content
-    {
+    public function createFolderDraft(
+        array $names,
+        int $parentLocationId = self::CONTENT_TREE_ROOT_ID
+    ): Content {
         if (empty($names)) {
             throw new InvalidArgumentException(__METHOD__ . ' requires $names to be not empty');
         }
 
-        $contentService = self::getContentService();
-        $contentTypeService = self::getContentTypeService();
-        $locationService = self::getLocationService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
+        $locationService = $this->getIbexaTestCore()->getLocationService();
 
         $folderType = $contentTypeService->loadContentTypeByIdentifier(self::CONTENT_TYPE_FOLDER_IDENTIFIER);
         $mainLanguageCode = array_keys($names)[0];
@@ -104,5 +115,10 @@ abstract class RepositoryTestCase extends IbexaKernelTestCase
                 $locationService->newLocationCreateStruct($parentLocationId),
             ]
         );
+    }
+
+    protected function getRawDatabaseConnection(): Connection
+    {
+        return $this->getIbexaTestCore()->getDoctrineConnection();
     }
 }

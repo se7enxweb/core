@@ -8,6 +8,8 @@
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
+use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
+use Ibexa\Contracts\Core\Repository\Values\User\UserGroup;
 
 /**
  * Test case for operations in the UserService using in memory storage.
@@ -102,6 +104,54 @@ class UserServiceAuthorizationTest extends BaseTestCase
     }
 
     /**
+     * Test for the loadSubUserGroups() method.
+     *
+     * @covers \Ibexa\Contracts\Core\Repository\UserService::loadSubUserGroups()
+     *
+     * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testLoadSubUserGroups
+     */
+    public function testLoadSubUserGroupsSkipsSubGroupsUserCannotRead(): void
+    {
+        $repository = $this->getRepository();
+        $userService = $repository->getUserService();
+        $sectionService = $repository->getSectionService();
+
+        $sectionCreateStruct = $sectionService->newSectionCreateStruct();
+        $sectionCreateStruct->identifier = 'restricted_user_groups';
+        $sectionCreateStruct->name = 'Restricted user groups';
+        $restrictedSection = $sectionService->createSection($sectionCreateStruct);
+
+        $parentGroup = $this->createUserGroup('Parent', $userService->loadUserGroup(4));
+        $this->createUserGroup('Readable', $parentGroup);
+        $restrictedGroup = $this->createUserGroup('Restricted', $parentGroup);
+        $sectionService->assignSection($restrictedGroup->contentInfo, $restrictedSection);
+
+        $user = $this->createUserWithPolicies(
+            'users_section_reader',
+            [
+                [
+                    'module' => 'content',
+                    'function' => 'read',
+                    'limitations' => [
+                        new SectionLimitation([
+                            'limitationValues' => [$sectionService->loadSectionByIdentifier('users')->id],
+                        ]),
+                    ],
+                ],
+            ]
+        );
+        $this->refreshSearch($repository);
+        $repository->getPermissionResolver()->setCurrentUserReference($user);
+
+        $subUserGroupNames = [];
+        foreach ($userService->loadSubUserGroups($userService->loadUserGroup($parentGroup->id)) as $subUserGroup) {
+            $subUserGroupNames[] = $subUserGroup->contentInfo->name;
+        }
+
+        self::assertSame(['Readable'], $subUserGroupNames);
+    }
+
+    /**
      * Test for the createUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::createUserGroup()
@@ -128,7 +178,7 @@ class UserServiceAuthorizationTest extends BaseTestCase
         $permissionResolver->setCurrentUserReference($user);
 
         // Instantiate a new group create struct
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
         $userGroupCreate->setField('name', 'Example Group');
 
         // This call will fail with an "UnauthorizedException"
@@ -265,7 +315,7 @@ class UserServiceAuthorizationTest extends BaseTestCase
             'test',
             'test@example.com',
             'password',
-            'eng-GB'
+            'eng-US'
         );
 
         $userCreateStruct->setField('first_name', 'Christian');
@@ -492,7 +542,7 @@ class UserServiceAuthorizationTest extends BaseTestCase
     /**
      * Create a user group fixture in a variable named <b>$userGroup</b>,.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\UserGroup
+     * @return UserGroup
      */
     private function createUserGroupVersion1()
     {
@@ -509,7 +559,7 @@ class UserServiceAuthorizationTest extends BaseTestCase
         $parentUserGroup = $userService->loadUserGroup($mainGroupId);
 
         // Instantiate a new create struct
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
         $userGroupCreate->setField('name', 'Example Group');
 
         // Create the new user group
@@ -520,5 +570,17 @@ class UserServiceAuthorizationTest extends BaseTestCase
         /* END: Inline */
 
         return $userGroup;
+    }
+
+    private function createUserGroup(
+        string $name,
+        UserGroup $parentUserGroup
+    ): UserGroup {
+        $userService = $this->getRepository()->getUserService();
+
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
+        $userGroupCreate->setField('name', $name);
+
+        return $userService->createUserGroup($userGroupCreate, $parentUserGroup);
     }
 }

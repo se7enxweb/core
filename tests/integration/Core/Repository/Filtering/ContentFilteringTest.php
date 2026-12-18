@@ -8,8 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\Filtering;
 
-use function array_map;
-use function count;
+use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentList;
@@ -24,8 +27,11 @@ use Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateCreateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateGroupCreateStruct;
 use Ibexa\Core\FieldType\Keyword;
 use Ibexa\Tests\Core\Repository\Filtering\TestContentProvider;
-use function iterator_to_array;
 use IteratorAggregate;
+
+use function array_map;
+use function count;
+use function iterator_to_array;
 use function sprintf;
 
 /**
@@ -33,15 +39,78 @@ use function sprintf;
  */
 final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
 {
+    private const BOOKMARKED_LOCATION_ID = 52;
+
+    /**
+     * @return iterable<string, array{bool, int, int, int}>
+     */
+    public function isBookmarkedProvider(): iterable
+    {
+        // [isBookmarkedCriterion, initialCount, afterCreateCount, afterDeleteCount]
+        yield 'bookmarked=true' => [true, 0, 1, 0];
+        yield 'bookmarked=false' => [false, 1, 0, 1];
+    }
+
+    /**
+     * @dataProvider isBookmarkedProvider
+     */
+    public function testIsBookmarkedTrueAndFalse(
+        bool $isBookmarked,
+        int $initialCount,
+        int $afterCreateCount,
+        int $afterDeleteCount
+    ): void {
+        $repository = $this->getRepository(false);
+        $locationService = $repository->getLocationService();
+        $contentService = $repository->getContentService();
+        $bookmarkService = $repository->getBookmarkService();
+
+        $bookmarkedLocation = $locationService->loadLocation(self::BOOKMARKED_LOCATION_ID);
+
+        $filter = new Filter();
+        $filter->withCriterion(new Criterion\Location\IsBookmarked($isBookmarked))
+            ->andWithCriterion(new Criterion\LocationId(self::BOOKMARKED_LOCATION_ID));
+
+        self::assertCount(
+            $initialCount,
+            $contentService->find($filter),
+            'Unexpected initial bookmark state for IsBookmarked(' . ($isBookmarked ? 'true' : 'false') . ')'
+        );
+
+        $bookmarkService->createBookmark($bookmarkedLocation);
+
+        $filter = new Filter();
+        $filter->withCriterion(new Criterion\Location\IsBookmarked($isBookmarked))
+            ->andWithCriterion(new Criterion\LocationId(self::BOOKMARKED_LOCATION_ID));
+
+        self::assertCount(
+            $afterCreateCount,
+            $contentService->find($filter),
+            'Unexpected state after creating bookmark for IsBookmarked(' . ($isBookmarked ? 'true' : 'false') . ')'
+        );
+
+        $bookmarkService->deleteBookmark($bookmarkedLocation);
+
+        $filter = new Filter();
+        $filter->withCriterion(new Criterion\Location\IsBookmarked($isBookmarked))
+            ->andWithCriterion(new Criterion\LocationId(self::BOOKMARKED_LOCATION_ID));
+
+        self::assertCount(
+            $afterDeleteCount,
+            $contentService->find($filter),
+            'Unexpected state after deleting bookmark for IsBookmarked(' . ($isBookmarked ? 'true' : 'false') . ')'
+        );
+    }
+
     /**
      * Test that special cases of Location Sort Clauses are working correctly.
      *
      * Content can have multiple Locations, so we need to check if the list of results
      * doesn't contain duplicates.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testFindWithLocationSortClauses(): void
     {
@@ -91,19 +160,19 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
         $contentService = $repository->getContentService();
 
         $shallowParent = $this->createFolder(
-            ['eng-GB' => 'Shallow Parent'],
+            ['eng-US' => 'Shallow Parent'],
             2
         );
         $referenceContent = $this->createFolder(
-            ['eng-GB' => 'Reference folder'],
+            ['eng-US' => 'Reference folder'],
             $shallowParent->getContentInfo()->getMainLocationId()
         );
         $deepParent = $this->createFolder(
-            ['eng-GB' => 'Deep Parent'],
+            ['eng-US' => 'Deep Parent'],
             $referenceContent->getContentInfo()->getMainLocationId()
         );
         $contentWithAdditionalLocation = $this->createFolder(
-            ['eng-GB' => 'Folder with extra location'],
+            ['eng-US' => 'Folder with extra location'],
             $deepParent->getContentInfo()->getMainLocationId()
         );
         $locationService->createLocation(
@@ -158,23 +227,23 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
         $contentService = $repository->getContentService();
 
         $shallowParent = $this->createFolder(
-            ['eng-GB' => 'Complex Root'],
+            ['eng-US' => 'Complex Root'],
             2
         );
         $referenceContent = $this->createFolder(
-            ['eng-GB' => 'Ref folder'],
+            ['eng-US' => 'Ref folder'],
             $shallowParent->getContentInfo()->getMainLocationId()
         );
         $middleContent = $this->createFolder(
-            ['eng-GB' => 'Middle folder'],
+            ['eng-US' => 'Middle folder'],
             $referenceContent->getContentInfo()->getMainLocationId()
         );
         $deepParent = $this->createFolder(
-            ['eng-GB' => 'Deep intermediate'],
+            ['eng-US' => 'Deep intermediate'],
             $middleContent->getContentInfo()->getMainLocationId()
         );
         $contentWithAdditionalLocation = $this->createFolder(
-            ['eng-GB' => 'Folder with randomizing location'],
+            ['eng-US' => 'Folder with randomizing location'],
             $deepParent->getContentInfo()->getMainLocationId()
         );
         $locationService->createLocation(
@@ -229,11 +298,13 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     * @throws InvalidArgumentException
      * @throws \Exception
      */
-    protected function compareWithSearchResults(Filter $filter, IteratorAggregate $filteredContentList): void
-    {
+    protected function compareWithSearchResults(
+        Filter $filter,
+        IteratorAggregate $filteredContentList
+    ): void {
         $query = $this->buildSearchQueryFromFilter($filter);
         $contentListFromSearch = $this->findUsingContentSearch($query);
         self::assertCount($contentListFromSearch->getTotalCount(), $filteredContentList);
@@ -248,7 +319,7 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     * @throws InvalidArgumentException
      */
     protected function findUsingContentSearch(Query $query): ContentList
     {
@@ -298,27 +369,29 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
      *
      * @return int parent Folder Location ID
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
-    private function createMultiplePagesOfContentItems(int $pageSize, int $noOfPages): int
-    {
-        $parentFolder = $this->createFolder(['eng-GB' => 'Parent Folder'], 2);
+    private function createMultiplePagesOfContentItems(
+        int $pageSize,
+        int $noOfPages
+    ): int {
+        $parentFolder = $this->createFolder(['eng-US' => 'Parent Folder'], 2);
         $parentFolderMainLocationId = $parentFolder->getContentInfo()->getMainLocationId();
 
         $noOfItems = $pageSize * $noOfPages;
         for ($itemNo = 1; $itemNo <= $noOfItems; ++$itemNo) {
-            $this->createFolder(['eng-GB' => "Child no #{$itemNo}"], $parentFolderMainLocationId);
+            $this->createFolder(['eng-US' => "Child no #{$itemNo}"], $parentFolderMainLocationId);
         }
 
         return $parentFolderMainLocationId;
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testPagination(): void
     {
@@ -351,9 +424,9 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testFindContentWithExternalStorageFields(): void
     {
@@ -362,7 +435,7 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
         $contentTypeService = $repository->getContentTypeService();
 
         $blogType = $contentTypeService->loadContentTypeByIdentifier('blog');
-        $contentCreate = $contentService->newContentCreateStruct($blogType, 'eng-GB');
+        $contentCreate = $contentService->newContentCreateStruct($blogType, 'eng-US');
         $contentCreate->setField('name', 'British Blog');
         $contentCreate->setField('tags', new Keyword\Value(['British', 'posts']));
         $contentDraft = $contentService->createContent($contentCreate);
@@ -385,9 +458,9 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
      *
      * @param string[] $expectedContentRemoteIds
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testFindContentUsingLocationCriterion(
         callable $filterFactory,
@@ -445,7 +518,7 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
     ): void {
         self::assertCount(count($expectedContentRemoteIds), $list);
         foreach ($list as $content) {
-            /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content $content */
+            /** @var Content $content */
             self::assertContainsEquals(
                 $content->getContentInfo()->remoteId,
                 $expectedContentRemoteIds,
@@ -461,7 +534,7 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
     /**
      * @dataProvider getListOfSupportedSortClauses
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
+     * @throws BadStateException
      */
     public function testFindWithSortClauses(string $sortClauseFQCN): void
     {
@@ -474,7 +547,7 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
      *
      * Note: It should be expanded in the future to check validity of the sorting logic itself
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
+     * @throws BadStateException
      */
     private function performAndAssertSimpleSortClauseQuery(FilteringSortClause $sortClause): void
     {
@@ -499,24 +572,24 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
         // Create additional Object States
         $objectStateGroupStruct = new ObjectStateGroupCreateStruct();
         $objectStateGroupStruct->identifier = 'domain';
-        $objectStateGroupStruct->names = ['eng-GB' => 'Domain'];
-        $objectStateGroupStruct->defaultLanguageCode = 'eng-GB';
+        $objectStateGroupStruct->names = ['eng-US' => 'Domain'];
+        $objectStateGroupStruct->defaultLanguageCode = 'eng-US';
         $objectStateGroup = $objectStateService->createObjectStateGroup($objectStateGroupStruct);
 
         $objectStateCreateStruct = new ObjectStateCreateStruct();
         $objectStateCreateStruct->identifier = 'public';
-        $objectStateCreateStruct->names = ['eng-GB' => 'Public'];
-        $objectStateCreateStruct->defaultLanguageCode = 'eng-GB';
+        $objectStateCreateStruct->names = ['eng-US' => 'Public'];
+        $objectStateCreateStruct->defaultLanguageCode = 'eng-US';
         $objectStateService->createObjectState($objectStateGroup, $objectStateCreateStruct);
 
         $objectStateCreateStruct->identifier = 'private';
-        $objectStateCreateStruct->names = ['eng-GB' => 'Private'];
+        $objectStateCreateStruct->names = ['eng-US' => 'Private'];
         $objectStatePrivate = $objectStateService->createObjectState($objectStateGroup, $objectStateCreateStruct);
 
         // Create a new content object and assign object state "Private" to it:
         $contentCreate = $contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            'eng-GB'
+            'eng-US'
         );
         $contentCreate->setField('name', 'Private Folder');
         $content = $contentService->createContent(
@@ -571,10 +644,12 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
     }
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\ContentList
+     * @return ContentList
      */
-    protected function find(Filter $filter, ?array $contextLanguages = null): iterable
-    {
+    protected function find(
+        Filter $filter,
+        ?array $contextLanguages = null
+    ): iterable {
         $repository = $this->getRepository(false);
         $contentService = $repository->getContentService();
 
@@ -595,8 +670,10 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
         );
     }
 
-    private function loadMainLocation(LocationService $locationService, Content $content): Location
-    {
+    private function loadMainLocation(
+        LocationService $locationService,
+        Content $content
+    ): Location {
         $mainLocationId = $content->getContentInfo()->getMainLocationId();
         self::assertNotNull($mainLocationId);
 

@@ -26,6 +26,14 @@ services:
         tags:
             - { name: kernel.event_subscriber }
 
+    ibexa.siteaccess_restore_listener:
+        class: Ibexa\Core\MVC\Symfony\EventListener\SiteAccessRestoreListener
+        arguments:
+            $requestStack: '@request_stack'
+            $eventDispatcher: '@event_dispatcher'
+        tags:
+            - { name: kernel.event_subscriber }
+
     Ibexa\Core\MVC\Symfony\Routing\Generator:
         class: Ibexa\Core\MVC\Symfony\Routing\Generator
         abstract: true
@@ -90,6 +98,9 @@ services:
             - '@ibexa.config.resolver'
         calls:
             - [setSiteAccess, ['@Ibexa\Core\MVC\Symfony\SiteAccess']]
+        tags:
+            - { name: kernel.event_subscriber }
+            - { name: 'kernel.reset', method: 'reset' }
 
     Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface:
         alias: 'Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessService'
@@ -104,6 +115,8 @@ services:
             - '@ibexa.siteaccess.provider'
             - 'Ibexa\Core\MVC\Symfony\SiteAccess'
             - "%kernel.debug%"
+        tags:
+            - { name: 'kernel.reset', method: 'reset' }
 
     Ibexa\Bundle\Core\EventListener\SiteAccessListener:
         class: Ibexa\Bundle\Core\EventListener\SiteAccessListener

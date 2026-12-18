@@ -99,7 +99,7 @@ abstract class BaseLimitationTestCase extends BaseTestCase
         $wikiPageType = $contentTypeService->loadContentTypeByIdentifier('wiki_page');
 
         // Configure new content object
-        $wikiPageCreate = $contentService->newContentCreateStruct($wikiPageType, 'eng-US');
+        $wikiPageCreate = $contentService->newContentCreateStruct($wikiPageType, 'eng-GB');
         $wikiPageCreate->setField('title', 'An awesome wiki page');
 
         if (null === $remoteId) {
@@ -120,8 +120,10 @@ abstract class BaseLimitationTestCase extends BaseTestCase
         return $wikiPageCreate;
     }
 
-    protected function addPolicyToRole(string $roleIdentifier, PolicyCreateStruct $policyCreateStruct): Role
-    {
+    protected function addPolicyToRole(
+        string $roleIdentifier,
+        PolicyCreateStruct $policyCreateStruct
+    ): Role {
         $roleService = $this->getRepository()->getRoleService();
 
         $role = $roleService->loadRoleByIdentifier($roleIdentifier);

@@ -8,6 +8,13 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ContentValidationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidCriterionArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
@@ -65,7 +72,7 @@ final class SearchServiceContentNameTest extends RepositorySearchTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     * @throws InvalidArgumentException
      */
     public function testCriterionFindAllContentItems(): void
     {
@@ -75,7 +82,7 @@ final class SearchServiceContentNameTest extends RepositorySearchTestCase
 
         self::assertSame(
             self::TOTAL_COUNT,
-            self::getSearchService()->findContent($query)->totalCount
+            $this->getIbexaTestCore()->getSearchService()->findContent($query)->totalCount
         );
     }
 
@@ -84,8 +91,8 @@ final class SearchServiceContentNameTest extends RepositorySearchTestCase
      *
      * @param array<string> $expectedContentItemTitles
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidCriterionArgumentException
+     * @throws InvalidArgumentException
+     * @throws InvalidCriterionArgumentException
      */
     public function testCriterion(
         Criterion $criterion,
@@ -93,7 +100,7 @@ final class SearchServiceContentNameTest extends RepositorySearchTestCase
         array $expectedContentItemTitles,
         int $expectedCount
     ): void {
-        $result = self::getSearchService()->findContent(
+        $result = $this->getIbexaTestCore()->getSearchService()->findContent(
             $this->createQuery($criterion),
             $this->getLanguageFilter($languageCode)
         );
@@ -121,7 +128,7 @@ final class SearchServiceContentNameTest extends RepositorySearchTestCase
 
     /**
      * @return iterable<array{
-     *     \Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion,
+     *     Criterion,
      *     ?string,
      *     array<string>,
      *     int,
@@ -225,21 +232,21 @@ final class SearchServiceContentNameTest extends RepositorySearchTestCase
     /**
      * @param array<string> $translations
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ContentValidationException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws ContentFieldValidationException
+     * @throws ContentValidationException
+     * @throws InvalidArgumentException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     private function createContent(
         string $title,
         string $mainLanguageCode,
         array $translations
     ): Content {
-        $contentService = self::getContentService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
         $createStruct = $contentService->newContentCreateStruct(
             $this->loadContentType('article'),
             $mainLanguageCode
@@ -261,11 +268,11 @@ final class SearchServiceContentNameTest extends RepositorySearchTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     private function loadContentType(string $contentTypeIdentifier): ContentType
     {
-        return self::getContentTypeService()
+        return $this->getIbexaTestCore()->getContentTypeService()
             ->loadContentTypeByIdentifier($contentTypeIdentifier);
     }
 
@@ -275,7 +282,7 @@ final class SearchServiceContentNameTest extends RepositorySearchTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidCriterionArgumentException
+     * @throws InvalidCriterionArgumentException
      */
     private function createQuery(Criterion $criterion): Query
     {

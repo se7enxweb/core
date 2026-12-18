@@ -12,6 +12,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\LanguageLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\OwnerLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
+use Ibexa\Contracts\Core\Repository\Values\User\PolicyDraft;
 
 /**
  * Test case for operations in the LocationService using in memory storage.
@@ -91,7 +92,7 @@ class LocationServiceAuthorizationTest extends BaseTestCase
 
         // Create the new "Dummy" user group
         $userService = $repository->getUserService();
-        $userGroupCreateStruct = $userService->newUserGroupCreateStruct('eng-GB');
+        $userGroupCreateStruct = $userService->newUserGroupCreateStruct('eng-US');
         $userGroupCreateStruct->setField('name', 'Dummy');
         $dummyUserGroup = $userService->createUserGroup($userGroupCreateStruct, $userService->loadUserGroup(4));
 
@@ -477,7 +478,7 @@ class LocationServiceAuthorizationTest extends BaseTestCase
         $roleDraft = $roleService->createRoleDraft($role);
 
         $removePolicy = null;
-        /** @var \Ibexa\Contracts\Core\Repository\Values\User\PolicyDraft $policy */
+        /** @var PolicyDraft $policy */
         foreach ($roleDraft->getPolicies() as $policy) {
             if ('content' != $policy->module || 'remove' != $policy->function) {
                 continue;
@@ -515,7 +516,7 @@ class LocationServiceAuthorizationTest extends BaseTestCase
         // Create and publish Content with Location under $parentLocationId
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
 
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $contentCreateStruct->setField('name', 'My awesome possibly deletable folder');
         $contentCreateStruct->alwaysAvailable = true;
 

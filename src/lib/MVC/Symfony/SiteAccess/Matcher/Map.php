@@ -79,9 +79,9 @@ abstract class Map implements VersatileMatcher
         return $this->key;
     }
 
-    public function match(): string|bool
+    public function match(): string | bool
     {
-        return $this->map[$this->key] ?? false;
+        return $this->map[$this->key ?? ''] ?? false;
     }
 
     public function reverseMatch(string $siteAccessName): ?VersatileMatcher

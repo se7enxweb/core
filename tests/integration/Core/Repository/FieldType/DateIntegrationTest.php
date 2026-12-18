@@ -37,8 +37,6 @@ class DateIntegrationTest extends SearchBaseIntegrationTestCase
      */
     protected function supportsLikeWildcard($value): bool
     {
-        parent::supportsLikeWildcard($value);
-
         return false;
     }
 
@@ -139,7 +137,7 @@ class DateIntegrationTest extends SearchBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was stored and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertFieldDataLoadedCorrect(Field $field)
     {
@@ -184,7 +182,7 @@ class DateIntegrationTest extends SearchBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidUpdateFieldData()}
      * was stored and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertUpdatedFieldDataLoadedCorrect(Field $field)
     {
@@ -213,7 +211,7 @@ class DateIntegrationTest extends SearchBaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was copied and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertCopiedFieldDataLoadedCorrectly(Field $field)
     {

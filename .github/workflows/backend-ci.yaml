@@ -1,11 +1,11 @@
-name: CI
+name: Backend CI
 
 on:
     push:
         branches:
-            - main
             - '[0-9]+.[0-9]+'
     pull_request: ~
+    workflow_dispatch: ~
 
 jobs:
     cs-fix:
@@ -16,24 +16,24 @@ jobs:
                 php:
                     - '8.3'
         steps:
-            -   uses: actions/checkout@v6
+            -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
+                    php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
                     gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
                     satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
                     satis-network-token: ${{ secrets.SATIS_NETWORK_TOKEN }}
 
-            -   uses: ramsey/composer-install@v3
-                with:
-                    dependency-versions: highest
-
             -   name: Run code style check
-                run: composer run-script check-cs -- --format=checkstyle | cs2pr
+                shell: bash
+                run: |
+                    set -euo pipefail
+                    composer run-script check-cs -- --format=checkstyle | cs2pr
 
     tests:
-        name: Unit tests & SQLite integration tests
+        name: Unit tests & SQLite integration tests (${{ matrix.php }}, ${{ matrix.flysystem }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
         runs-on: "ubuntu-24.04"
         timeout-minutes: 15
 
@@ -43,16 +43,30 @@ jobs:
                 php:
                     - '8.3'
                     - '8.4'
+                    - '8.5'
+                    - '8.6'
+                flysystem:
+                    - 'league/flysystem:^3.36'
+                # true = legacy, event-driven SchemaBuilderEvent path; false = the coexisting
+                # Doctrine Migrations path, run once, on the newest PHP.
+                schema_builder_event:
+                    - true
+                include:
+                    -   php: '8.4'
+                        flysystem: 'league/flysystem:^3.36'
+                        schema_builder_event: false
 
         steps:
-            -   uses: actions/checkout@v6
+            -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
+                    php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
                     gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
                     satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
                     satis-network-token: ${{ secrets.SATIS_NETWORK_TOKEN }}
+                    composer-options: "--with ${{ matrix.flysystem }}"
 
             -   name: Setup problem matchers for PHPUnit
                 run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
@@ -65,9 +79,11 @@ jobs:
 
             -   name: Run integration test suite
                 run: composer run-script integration
+                env:
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}
 
     integration-tests-postgres:
-        name: PostgreSQL integration tests
+        name: PostgreSQL integration tests (${{ matrix.php }}, ${{ matrix.image }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
         needs: tests
         services:
             postgres:
@@ -92,15 +108,26 @@ jobs:
                 php:
                     - '8.3'
                     - '8.4'
+                    - '8.5'
+                    - '8.6'
                 image:
                     - 'postgres:14'
                     - 'postgres:18'
+                # true = legacy, event-driven SchemaBuilderEvent path; false = the coexisting
+                # Doctrine Migrations path, run once, on the newest PHP and the oldest PostgreSQL.
+                schema_builder_event:
+                    - true
+                include:
+                    -   php: '8.4'
+                        image: 'postgres:14'
+                        schema_builder_event: false
 
         steps:
-            -   uses: actions/checkout@v6
+            -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
+                    php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
                     gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
                     satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
@@ -115,9 +142,10 @@ jobs:
                     DATABASE_URL: "pgsql://postgres:postgres@localhost:${{ job.services.postgres.ports[5432] }}/testdb?server_version=10"
                     # Required by old repository tests
                     DATABASE: "pgsql://postgres:postgres@localhost:${{ job.services.postgres.ports[5432] }}/testdb"
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}
 
     integration-tests-mysql:
-        name: MySQL integration tests
+        name: MySQL integration tests (${{ matrix.php }}, ${{ matrix.image }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
         needs: tests
         services:
             mysql:
@@ -144,15 +172,26 @@ jobs:
                 php:
                     - '8.3'
                     - '8.4'
+                    - '8.5'
+                    - '8.6'
                 image:
                     - 'mysql:8.0'
                     - 'mysql:8.4'
+                # true = legacy, event-driven SchemaBuilderEvent path; false = the coexisting
+                # Doctrine Migrations path, run once, on the newest PHP and the oldest MySQL.
+                schema_builder_event:
+                    - true
+                include:
+                    -   php: '8.4'
+                        image: 'mysql:8.0'
+                        schema_builder_event: false
 
         steps:
-            -   uses: actions/checkout@v6
+            -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
+                    php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
                     gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
                     satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
@@ -166,6 +205,7 @@ jobs:
                 env:
                     DATABASE_URL: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb"
                     DATABASE: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb"
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}
 
     solr-integration:
         name: "Solr integration tests"
@@ -182,7 +222,9 @@ jobs:
                 options:
                     --memory=60m
             solr:
-                image: ghcr.io/ibexa/core/solr
+                # ghcr.io/ibexa/core/solr has no tags left; the Solr bundle publishes
+                # the configured image per line instead.
+                image: ghcr.io/ibexa/solr:5.0
                 ports:
                     - 8983:8983
                 options: >-
@@ -196,25 +238,26 @@ jobs:
                 php:
                     - '8.3'
                     - '8.4'
+                    - '8.5'
+                    - '8.6'
         steps:
-            -   uses: actions/checkout@v6
+            -   uses: actions/checkout@v4
                 with:
                     fetch-depth: 0
 
-            -   name: Setup PHP Action
-                uses: shivammathur/setup-php@v2
+            -   name: Add solr dependency
+                # main is the 5.1 line, built on the 5.0 Platform; ibexa/solr has no 5.1 line,
+                # and its 5.0 line accepts this package because it replaces ibexa/core.
+                run: composer require --no-update "ibexa/solr:~5.0.x-dev"
+
+            -   name: Install Composer dependencies
+                uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
                     php-version: ${{ matrix.php }}
-                    coverage: none
-
-            -   name: Add solr dependency
-                run: |
-                    VERSION=$(jq -r '.extra | ."branch-alias" | ."dev-main"' < composer.json)
-                    composer require --no-update "ibexa/solr:$VERSION"
-
-            -   uses: ramsey/composer-install@v3
-                with:
-                    dependency-versions: "highest"
+                    gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
+                    gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
+                    satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
+                    satis-network-token: ${{ secrets.SATIS_NETWORK_TOKEN }}
 
             -   name: Run integration test suite
                 run: composer test-integration-solr

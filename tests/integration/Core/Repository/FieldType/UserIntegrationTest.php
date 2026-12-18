@@ -8,6 +8,7 @@
 namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
 
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
+use Doctrine\DBAL\ParameterType;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
@@ -15,6 +16,7 @@ use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\FieldType\User\Type;
 use Ibexa\Core\FieldType\User\Value as UserValue;
+use Ibexa\Core\Persistence\Legacy\User\Gateway as UserGateway;
 use Ibexa\Core\Repository\Values\User\User;
 use Ibexa\Tests\Core\FieldType\DataProvider\UserValidatorConfigurationSchemaProvider;
 
@@ -138,7 +140,7 @@ class UserIntegrationTest extends BaseIntegrationTestCase
     /**
      * Get initial field externals data.
      *
-     * @return \Ibexa\Core\FieldType\User\Value
+     * @return UserValue
      */
     public function getValidCreationFieldData(): UserValue
     {
@@ -166,7 +168,7 @@ class UserIntegrationTest extends BaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was stored and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertFieldDataLoadedCorrect(Field $field)
     {
@@ -206,7 +208,7 @@ class UserIntegrationTest extends BaseIntegrationTestCase
     /**
      * Get update field externals data.
      *
-     * @return \Ibexa\Core\FieldType\User\Value
+     * @return UserValue
      */
     public function getValidUpdateFieldData()
     {
@@ -269,7 +271,7 @@ class UserIntegrationTest extends BaseIntegrationTestCase
      * Asserts that the data provided by {@link getValidCreationFieldData()};
      * was copied and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertCopiedFieldDataLoadedCorrectly(Field $field)
     {
@@ -371,8 +373,10 @@ class UserIntegrationTest extends BaseIntegrationTestCase
      *
      * @param mixed $fieldData
      */
-    protected function createContent($fieldData, $contentType = null)
-    {
+    protected function createContent(
+        $fieldData,
+        $contentType = null
+    ) {
         if ($contentType === null) {
             $contentType = $this->testCreateContentType();
         }
@@ -511,12 +515,53 @@ class UserIntegrationTest extends BaseIntegrationTestCase
         self::assertNull($userFieldDefinition->fieldSettings[Type::PASSWORD_TTL_WARNING_SETTING]);
     }
 
+    public function testDeleteContentRemovesUserAccountStoredUnderLegacyFieldTypeIdentifier(): void
+    {
+        $repository = $this->getRepository();
+        $contentService = $repository->getContentService();
+        $contentTypeService = $repository->getContentTypeService();
+
+        $user = $this->createUserVersion1('legacy-identifier-user');
+        $contentInfo = $user->getContentInfo();
+
+        self::assertTrue($this->userAccountExists($contentInfo->getId()));
+
+        $userFieldDefinition = $this->getUserFieldDefinition(
+            $contentTypeService->loadContentType($contentInfo->contentTypeId)
+        );
+
+        $this->downgradeFieldTypeIdentifierToLegacyAlias(
+            'ezuser',
+            $contentInfo->getId(),
+            $contentInfo->currentVersionNo,
+            $userFieldDefinition->getId()
+        );
+
+        $contentService->deleteContent($contentInfo);
+
+        self::assertFalse($this->userAccountExists($contentInfo->getId()));
+    }
+
+    private function userAccountExists(int $contentId): bool
+    {
+        $connection = $this->getRawDatabaseConnection();
+
+        $query = $connection->createQueryBuilder();
+        $query
+            ->select('COUNT(contentobject_id)')
+            ->from(UserGateway::USER_TABLE)
+            ->where('contentobject_id = :contentobject_id')
+            ->setParameter('contentobject_id', $contentId, ParameterType::INTEGER);
+
+        return (int)$query->executeQuery()->fetchOne() > 0;
+    }
+
     /**
      * Finds ibexa_user field definition in given $contentType or mark test as failed if it doens't exists.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType $contentType
+     * @param ContentType $contentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition
+     * @return FieldDefinition
      */
     private function getUserFieldDefinition(ContentType $contentType): FieldDefinition
     {

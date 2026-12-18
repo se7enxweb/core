@@ -7,12 +7,17 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
 
+use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
 use DOMDocument;
 use DOMElement;
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
 use Ibexa\Core\FieldType\Image\IO\Legacy as LegacyIOService;
 use Ibexa\Core\FieldType\Image\Value as ImageValue;
@@ -192,7 +197,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
      *
      * @return array{
      *     StringLengthValidator: array{
-     *          minStringLength: \stdClass,
+     *          minStringLength: stdClass,
      *     },
      * }
      */
@@ -482,7 +487,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
 
     /**
      * @return array<array{
-     *     \Ibexa\Core\FieldType\Image\Value
+     *     ImageValue
      * }>
      */
     public function providerForTestIsEmptyValue(): array
@@ -494,7 +499,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
 
     /**
      * @return array<array{
-     *     \Ibexa\Core\FieldType\Image\Value
+     *     ImageValue
      * }>
      */
     public function providerForTestIsNotEmptyValue(): array
@@ -522,7 +527,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
 
         $draft = $this->createContent($this->getValidCreationFieldData(), $type);
 
-        /** @var \Ibexa\Core\FieldType\Image\Value $imageFieldValue */
+        /** @var ImageValue $imageFieldValue */
         $imageFieldValue = $draft->getFieldValue('data');
         $initialValueImageUri = $imageFieldValue->uri;
 
@@ -532,7 +537,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
         $updateStruct->setField('data', $imageFieldValue);
         $updatedDraft = $contentService->updateContent($draft->versionInfo, $updateStruct);
 
-        /** @var \Ibexa\Core\FieldType\Image\Value $updatedImageValue */
+        /** @var ImageValue $updatedImageValue */
         $updatedImageValue = $updatedDraft->getFieldValue('data');
 
         self::assertEquals($initialValueImageUri, $updatedImageValue->uri);
@@ -542,9 +547,9 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
     /**
      * @see https://issues.ibexa.co/browse/EZP-23152
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws NotFoundException
+     * @throws ForbiddenException
+     * @throws UnauthorizedException
      */
     public function testThatRemovingDraftDoesntRemovePublishedImages(): void
     {
@@ -589,9 +594,9 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testUpdateImageAltTextOnly(): void
     {
@@ -608,7 +613,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
             [2]
         );
 
-        /** @var \Ibexa\Core\FieldType\Image\Value $imageField */
+        /** @var ImageValue $imageField */
         $imageField = $content->getFieldValue('image');
         $updatedAlternativeText = 'Updated alternative text';
         $imageField->alternativeText = $updatedAlternativeText;
@@ -701,9 +706,9 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testRemovingContentRemovesImages(): void
     {
@@ -741,9 +746,9 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testRemovingDraftRemovesOldImage(): void
     {
@@ -787,33 +792,17 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
 
     /**
      * @throws \Doctrine\DBAL\Driver\Exception
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      * @throws \ErrorException
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
      */
     public function testDeleteImageWithCorruptedName(): void
     {
-        $ioService = $this->getSetupFactory()->getServiceContainer()->get(LegacyIOService::class);
-        $repository = $this->getRepository();
-        $contentService = $repository->getContentService();
+        $ioService = $this->getLegacyIOService();
+        $contentService = $this->getRepository()->getContentService();
 
-        self::assertInstanceOf(IOServiceInterface::class, $ioService);
-
-        $content = $this->publishNewImage(
-            __METHOD__,
-            new ImageValue(
-                [
-                    'inputUri' => __DIR__ . '/_fixtures/image.jpg',
-                    'fileName' => 'image.jpg',
-                    'fileSize' => filesize(__DIR__ . '/_fixtures/image.jpg'),
-                    'alternativeText' => 'Alternative',
-                ]
-            ),
-            [2]
-        );
-
-        $imageFieldDefinition = $content->getContentType()->getFieldDefinition('image');
-        self::assertNotNull($imageFieldDefinition);
+        $content = $this->publishImageFixture(__METHOD__);
+        $imageFieldDefinition = $this->getImageFieldDefinition($content);
 
         // sanity check
         $this->assertImageExists(true, $ioService, $content);
@@ -842,15 +831,40 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
         // Expect no League\Flysystem\CorruptedPathDetected thrown
     }
 
+    public function testDeleteContentRemovesImageStoredUnderLegacyFieldTypeIdentifier(): void
+    {
+        $ioService = $this->getLegacyIOService();
+        $contentService = $this->getRepository()->getContentService();
+
+        $content = $this->publishImageFixture(__METHOD__);
+        $imageFieldDefinition = $this->getImageFieldDefinition($content);
+
+        $this->assertImageExists(true, $ioService, $content);
+
+        $this->downgradeFieldTypeIdentifierToLegacyAlias(
+            'ezimage',
+            $content->getId(),
+            $content->getVersionInfo()->getVersionNo(),
+            $imageFieldDefinition->getId()
+        );
+
+        $contentService->deleteContent($content->getVersionInfo()->getContentInfo());
+
+        $this->assertImageExists(false, $ioService, $content);
+    }
+
     /**
      * @return array<string,mixed>
      *
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      * @throws \ErrorException
      * @throws \Doctrine\DBAL\Driver\Exception
      */
-    private function fetchXML(int $contentId, int $versionNo, int $fieldDefinitionId): array
-    {
+    private function fetchXML(
+        int $contentId,
+        int $versionNo,
+        int $fieldDefinitionId
+    ): array {
         $connection = $this->getRawDatabaseConnection();
 
         $query = $connection->createQueryBuilder();
@@ -889,7 +903,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
     }
 
     /**
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      * @throws \ErrorException
      */
     private function updateXML(
@@ -915,10 +929,49 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
         $query->executeQuery();
     }
 
+    private function getLegacyIOService(): IOServiceInterface
+    {
+        $ioService = $this->getSetupFactory()->getServiceContainer()->get(LegacyIOService::class);
+        self::assertInstanceOf(IOServiceInterface::class, $ioService);
+
+        return $ioService;
+    }
+
+    private function getImageFieldDefinition(Content $content): FieldDefinition
+    {
+        $fieldDefinition = $content->getContentType()->getFieldDefinition('image');
+        self::assertNotNull($fieldDefinition);
+
+        return $fieldDefinition;
+    }
+
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
+     */
+    private function publishImageFixture(string $name): Content
+    {
+        $path = __DIR__ . '/_fixtures/image.jpg';
+
+        return $this->publishNewImage(
+            $name,
+            new ImageValue(
+                [
+                    'inputUri' => $path,
+                    'fileName' => 'image.jpg',
+                    'fileSize' => filesize($path),
+                    'alternativeText' => 'Alternative',
+                ]
+            ),
+            [2]
+        );
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     private function publishNewImage(
         string $name,
@@ -952,12 +1005,14 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws ForbiddenException
+     * @throws UnauthorizedException
+     * @throws NotFoundException
      */
-    private function updateImage(Content $publishedImageContent, ImageValue $newImageValue): Content
-    {
+    private function updateImage(
+        Content $publishedImageContent,
+        ImageValue $newImageValue
+    ): Content {
         $repository = $this->getRepository(false);
         $contentService = $repository->getContentService();
 
@@ -977,12 +1032,15 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
         return $content->getFieldValue('image')->uri;
     }
 
-    private function assertImageExists(bool $expectExists, IOServiceInterface $ioService, Content $content): void
-    {
+    private function assertImageExists(
+        bool $expectExists,
+        IOServiceInterface $ioService,
+        Content $content
+    ): void {
         $imageField = $content->getField('image');
         self::assertNotNull($imageField, 'Image field not found');
 
-        /** @var \Ibexa\Core\FieldType\Image\Value $imageFieldValue */
+        /** @var ImageValue $imageFieldValue */
         $imageFieldValue = $imageField->value;
         self::assertSame($expectExists, $ioService->exists($imageFieldValue->id));
     }

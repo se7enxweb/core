@@ -25,13 +25,13 @@ abstract class AbstractQueryType extends OptionsResolverBasedQueryType
 {
     public const DEFAULT_LIMIT = 25;
 
-    /** @var \Ibexa\Contracts\Core\Repository\Repository */
+    /** @var Repository */
     protected $repository;
 
-    /** @var \Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface */
+    /** @var ConfigResolverInterface */
     protected $configResolver;
 
-    /** @var \Ibexa\Core\QueryType\BuiltIn\SortClausesFactoryInterface */
+    /** @var SortClausesFactoryInterface */
     private $sortClausesFactory;
 
     public function __construct(
@@ -46,24 +46,28 @@ abstract class AbstractQueryType extends OptionsResolverBasedQueryType
 
     protected function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults([
-            'filter' => static function (OptionsResolver $resolver): void {
-                $resolver->setDefaults([
-                    'content_type' => [],
-                    'visible_only' => true,
-                    'siteaccess_aware' => true,
-                ]);
+        $resolver->setOptions('filter', static function (OptionsResolver $resolver): void {
+            $resolver->setDefaults([
+                'content_type' => [],
+                'visible_only' => true,
+                'siteaccess_aware' => true,
+            ]);
 
-                $resolver->setAllowedTypes('content_type', 'array');
-                $resolver->setAllowedTypes('visible_only', 'bool');
-                $resolver->setAllowedTypes('siteaccess_aware', 'bool');
-            },
+            $resolver->setAllowedTypes('content_type', 'array');
+            $resolver->setAllowedTypes('visible_only', 'bool');
+            $resolver->setAllowedTypes('siteaccess_aware', 'bool');
+        });
+
+        $resolver->setDefaults([
             'offset' => 0,
             'limit' => self::DEFAULT_LIMIT,
             'sort' => [],
         ]);
 
-        $resolver->setNormalizer('sort', function (Options $options, $value) {
+        $resolver->setNormalizer('sort', function (
+            Options $options,
+            $value
+        ) {
             if (is_string($value)) {
                 $value = $this->sortClausesFactory->createFromSpecification($value);
             }

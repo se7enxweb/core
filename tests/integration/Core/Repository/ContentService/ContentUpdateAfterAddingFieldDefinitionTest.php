@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\ContentService;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\Exception;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentTypeCreateStruct;
@@ -19,12 +20,12 @@ final class ContentUpdateAfterAddingFieldDefinitionTest extends RepositoryTestCa
     private const string TEXT_LINE_FIELD_TYPE_IDENTIFIER = 'ibexa_string';
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     public function testUpdateFields(): void
     {
-        $contentService = self::getContentService();
-        $contentTypeService = self::getContentTypeService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
 
         // Create a new ContentType
         $fieldDefCreateStruct = $this->createFieldDefinitionStruct('name', 'Name', true);
@@ -39,12 +40,12 @@ final class ContentUpdateAfterAddingFieldDefinitionTest extends RepositoryTestCa
         $contentTypeService->publishContentTypeDraft($contentType);
 
         // Create content, with two translations
-        $content = $this->createNewContent('Some Content', ['eng-US', 'ger-DE']);
+        $content = $this->createNewContent('Some Content', ['eng-GB', 'ger-DE']);
 
-        // Create a draft in language with higher id (later in the $contentLanguageService->loadLanguages() list than 'eng-US')
-        $content = $contentService->loadContent($content->getId(), ['eng-US']);
-        $engUpdateStruct = $this->createUpdateStruct($content, '', ['eng-US']);
-        $engDraft = $this->createContentDraft($content, 'eng-US');
+        // Create a draft in language with higher id (later in the $contentLanguageService->loadLanguages() list than 'eng-GB')
+        $content = $contentService->loadContent($content->getId(), ['eng-GB']);
+        $engUpdateStruct = $this->createUpdateStruct($content, '', ['eng-GB']);
+        $engDraft = $this->createContentDraft($content, 'eng-GB');
         $engDraft = $this->updateContent($engDraft, $engUpdateStruct);
 
         // Create a new non-translatable field
@@ -55,23 +56,26 @@ final class ContentUpdateAfterAddingFieldDefinitionTest extends RepositoryTestCa
 
         $contentTypeService->publishContentTypeDraft($contentTypeDraft);
 
-        // Update eng-US draft
-        $engUpdateStruct->setField('non_trans_field', '', 'eng-US');
+        // Update eng-GB draft
+        $engUpdateStruct->setField('non_trans_field', '', 'eng-GB');
         $this->updateContent($engDraft, $engUpdateStruct);
     }
 
-    private function createFieldDefinitionStruct(string $identifier, string $name, bool $isTranslatable): FieldDefinitionCreateStruct
-    {
-        $contentTypeService = self::getContentTypeService();
+    private function createFieldDefinitionStruct(
+        string $identifier,
+        string $name,
+        bool $isTranslatable
+    ): FieldDefinitionCreateStruct {
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
 
         $fieldDefCreateStruct = $contentTypeService->newFieldDefinitionCreateStruct(
             $identifier,
             self::TEXT_LINE_FIELD_TYPE_IDENTIFIER
         );
 
-        $fieldDefCreateStruct->names = ['eng-US' => $name];
+        $fieldDefCreateStruct->names = ['eng-GB' => $name];
         $fieldDefCreateStruct->descriptions = [
-            'eng-US' => '',
+            'eng-GB' => '',
         ];
         $fieldDefCreateStruct->isTranslatable = $isTranslatable;
 
@@ -80,10 +84,10 @@ final class ContentUpdateAfterAddingFieldDefinitionTest extends RepositoryTestCa
 
     private function createTypeCreateStruct(): ContentTypeCreateStruct
     {
-        $contentTypeService = self::getContentTypeService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
         $typeCreateStruct = $contentTypeService->newContentTypeCreateStruct('multi_lang_drafts');
-        $typeCreateStruct->mainLanguageCode = 'eng-US';
-        $typeCreateStruct->names = ['eng-US' => 'Multi lang drafts'];
+        $typeCreateStruct->mainLanguageCode = 'eng-GB';
+        $typeCreateStruct->names = ['eng-GB' => 'Multi lang drafts'];
 
         return $typeCreateStruct;
     }
@@ -91,13 +95,16 @@ final class ContentUpdateAfterAddingFieldDefinitionTest extends RepositoryTestCa
     /**
      * @param string[] $languages
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
-    protected function createNewContent(string $name, array $languages = ['eng-US'], int $parentLocationId = 2): Content
-    {
-        $contentTypeService = self::getContentTypeService();
-        $contentService = self::getContentService();
-        $locationService = self::getLocationService();
+    protected function createNewContent(
+        string $name,
+        array $languages = ['eng-GB'],
+        int $parentLocationId = 2
+    ): Content {
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
+        $locationService = $this->getIbexaTestCore()->getLocationService();
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('multi_lang_drafts');
         $createStruct = $contentService->newContentCreateStruct($contentType, $languages[0]);
@@ -115,9 +122,12 @@ final class ContentUpdateAfterAddingFieldDefinitionTest extends RepositoryTestCa
     /**
      * @param string[] $languages
      */
-    protected function createUpdateStruct(Content $content, string $translatedName, array $languages): ContentUpdateStruct
-    {
-        $contentService = self::getContentService();
+    protected function createUpdateStruct(
+        Content $content,
+        string $translatedName,
+        array $languages
+    ): ContentUpdateStruct {
+        $contentService = $this->getIbexaTestCore()->getContentService();
 
         $updateStruct = $contentService->newContentUpdateStruct();
         $updateStruct->initialLanguageCode = $languages[0];
@@ -138,22 +148,26 @@ final class ContentUpdateAfterAddingFieldDefinitionTest extends RepositoryTestCa
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
-    protected function createContentDraft(Content $content, string $languageCode): Content
-    {
-        $contentLanguageService = self::getLanguageService();
+    protected function createContentDraft(
+        Content $content,
+        string $languageCode
+    ): Content {
+        $contentLanguageService = $this->getIbexaTestCore()->getLanguageService();
 
         $language = $contentLanguageService->loadLanguage($languageCode);
 
-        return self::getContentService()->createContentDraft($content->contentInfo, null, null, $language);
+        return $this->getIbexaTestCore()->getContentService()->createContentDraft($content->contentInfo, null, null, $language);
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
-    protected function updateContent(Content $draft, ContentUpdateStruct $updateStruct): Content
-    {
-        return self::getContentService()->updateContent($draft->versionInfo, $updateStruct);
+    protected function updateContent(
+        Content $draft,
+        ContentUpdateStruct $updateStruct
+    ): Content {
+        return $this->getIbexaTestCore()->getContentService()->updateContent($draft->versionInfo, $updateStruct);
     }
 }

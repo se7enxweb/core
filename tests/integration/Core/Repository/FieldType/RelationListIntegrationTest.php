@@ -41,8 +41,6 @@ class RelationListIntegrationTest extends SearchMultivaluedBaseIntegrationTestCa
      */
     protected function supportsLikeWildcard($value): bool
     {
-        parent::supportsLikeWildcard($value);
-
         return false;
     }
 
@@ -219,7 +217,7 @@ class RelationListIntegrationTest extends SearchMultivaluedBaseIntegrationTestCa
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was stored and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertFieldDataLoadedCorrect(Field $field)
     {
@@ -284,7 +282,7 @@ class RelationListIntegrationTest extends SearchMultivaluedBaseIntegrationTestCa
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was copied and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertCopiedFieldDataLoadedCorrectly(Field $field): void
     {
@@ -396,5 +394,33 @@ class RelationListIntegrationTest extends SearchMultivaluedBaseIntegrationTestCa
     protected function getValidMultivaluedSearchValuesTwo()
     {
         return [13, 14];
+    }
+
+    public function testDeleteContentClearsRelationListStoredUnderLegacyFieldTypeIdentifier(): void
+    {
+        $repository = $this->getRepository();
+        $contentService = $repository->getContentService();
+
+        $target = $this->createFolder(['eng-US' => 'Relation list target'], 2);
+        $referrer = $contentService->publishVersion(
+            $this->createContent(new RelationListValue([$target->getId()]))->getVersionInfo()
+        );
+
+        $fieldDefinition = $referrer->getContentType()->getFieldDefinition('data');
+        self::assertNotNull($fieldDefinition);
+
+        $this->downgradeFieldTypeIdentifierToLegacyAlias(
+            'ezobjectrelationlist',
+            $referrer->getId(),
+            $referrer->getVersionInfo()->getVersionNo(),
+            $fieldDefinition->getId()
+        );
+
+        $contentService->deleteContent($target->getVersionInfo()->getContentInfo());
+
+        $reloaded = $contentService->loadContent($referrer->getId());
+        $value = $reloaded->getFieldValue('data');
+        self::assertInstanceOf(RelationListValue::class, $value);
+        self::assertSame([], $value->destinationContentIds);
     }
 }

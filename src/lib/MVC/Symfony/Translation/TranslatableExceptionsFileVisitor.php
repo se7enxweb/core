@@ -18,6 +18,8 @@ use JMS\TranslationBundle\Model\MessageCatalogue;
 use JMS\TranslationBundle\Translation\Extractor\FileVisitorInterface;
 use JMS\TranslationBundle\Translation\FileSourceFactory;
 use PhpParser\Node;
+use PhpParser\Node\Arg;
+use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor;
@@ -52,8 +54,10 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
         'forbiddenexception',
     ];
 
-    public function __construct(DocParser $docParser, FileSourceFactory $fileSourceFactory)
-    {
+    public function __construct(
+        DocParser $docParser,
+        FileSourceFactory $fileSourceFactory
+    ) {
         $this->docParser = $docParser;
         $this->fileSourceFactory = $fileSourceFactory;
         $this->traverser = new NodeTraverser();
@@ -68,7 +72,7 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
     public function enterNode(Node $node): null
     {
         if (!$node instanceof Node\Expr\Throw_
-            || !$node->expr instanceof Node\Expr\New_
+            || !$node->expr instanceof New_
             || !$node->expr->class instanceof Node\Name
         ) {
             $this->previousNode = $node;
@@ -77,12 +81,18 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
         }
 
         $exceptionClass = $node->expr->class->getParts()[0];
-        if (!in_array(strtolower($exceptionClass), $this->exceptionsToExtractFrom, true)) {
+        if (
+            !in_array(strtolower($exceptionClass), $this->exceptionsToExtractFrom, true)
+            // no argument, or a first-class callable / partial application placeholder: nothing to extract
+            || !isset($node->expr->args[0])
+            || !$node->expr->args[0] instanceof Arg
+        ) {
             $this->previousNode = $node;
 
             return null;
         }
 
+        $firstArgument = $node->expr->args[0];
         $node = $node->expr;
         $ignore = false;
         $desc = $meaning = null;
@@ -98,12 +108,12 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
             }
         }
 
-        if (!$node->args[0]->value instanceof String_) {
+        if (!$firstArgument->value instanceof String_) {
             if ($ignore) {
                 return null;
             }
 
-            $message = sprintf('Can only extract the translation ID from a scalar string, but got "%s". Refactor your code to make it extractable, or add the doc comment /** @Ignore */ to this code element (in %s on line %d).', get_class($node->args[0]->value), $this->file, $node->args[0]->value->getLine());
+            $message = sprintf('Can only extract the translation ID from a scalar string, but got "%s". Refactor your code to make it extractable, or add the doc comment /** @Ignore */ to this code element (in %s on line %d).', get_class($firstArgument->value), $this->file, $firstArgument->value->getLine());
 
             if (null !== $this->logger) {
                 $this->logger->error($message);
@@ -114,7 +124,7 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
             throw new RuntimeException($message);
         }
 
-        $id = $node->args[0]->value->value;
+        $id = $firstArgument->value->value;
 
         $message = new Message($id, $this->defaultDomain);
         $message->setDesc($desc);
@@ -126,12 +136,15 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
     }
 
     /**
-     * @param \SplFileInfo $file
-     * @param \JMS\TranslationBundle\Model\MessageCatalogue $catalogue
-     * @param array<\PhpParser\Node> $ast
+     * @param SplFileInfo $file
+     * @param MessageCatalogue $catalogue
+     * @param array<Node> $ast
      */
-    public function visitPhpFile(SplFileInfo $file, MessageCatalogue $catalogue, array $ast): void
-    {
+    public function visitPhpFile(
+        SplFileInfo $file,
+        MessageCatalogue $catalogue,
+        array $ast
+    ): void {
         $this->file = $file;
         $this->catalogue = $catalogue;
         $this->traverser->traverse($ast);
@@ -153,30 +166,33 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
     }
 
     /**
-     * @param \SplFileInfo $file
-     * @param \JMS\TranslationBundle\Model\MessageCatalogue $catalogue
+     * @param SplFileInfo $file
+     * @param MessageCatalogue $catalogue
      */
-    public function visitFile(SplFileInfo $file, MessageCatalogue $catalogue): void
-    {
-    }
+    public function visitFile(
+        SplFileInfo $file,
+        MessageCatalogue $catalogue
+    ): void {}
 
     /**
-     * @param \SplFileInfo $file
-     * @param \JMS\TranslationBundle\Model\MessageCatalogue $catalogue
-     * @param \Twig\Node\Node $ast
+     * @param SplFileInfo $file
+     * @param MessageCatalogue $catalogue
+     * @param TwigNode $ast
      */
-    public function visitTwigFile(SplFileInfo $file, MessageCatalogue $catalogue, TwigNode $ast): void
-    {
-    }
+    public function visitTwigFile(
+        SplFileInfo $file,
+        MessageCatalogue $catalogue,
+        TwigNode $ast
+    ): void {}
 
     /**
-     * @param \PhpParser\Node\Expr\New_ $node
+     * @param New_ $node
      */
     private function getDocCommentForNode(Node $node): ?string
     {
         // check if there is a doc comment for the ID argument
         // ->trans(/** @Desc("FOO") */ 'my.id')
-        if (null !== $comment = $node->args[0]->getDocComment()) {
+        if (isset($node->args[0]) && null !== $comment = $node->args[0]->getDocComment()) {
             return $comment->getText();
         }
 

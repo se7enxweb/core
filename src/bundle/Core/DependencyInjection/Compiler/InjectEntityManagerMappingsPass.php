@@ -64,8 +64,10 @@ final class InjectEntityManagerMappingsPass implements CompilerPassInterface
         }
     }
 
-    private function createMetadataDriverDefinition($driverType, $driverPaths): Definition
-    {
+    private function createMetadataDriverDefinition(
+        $driverType,
+        $driverPaths
+    ): Definition {
         $metadataDriver = new Definition("%doctrine.orm.metadata.{$driverType}.class%");
         $arguments = [];
 
@@ -81,8 +83,10 @@ final class InjectEntityManagerMappingsPass implements CompilerPassInterface
         return $metadataDriver;
     }
 
-    private function prepareMappingDriverConfig(array $entityManagerConfig, ContainerBuilder $container): array
-    {
+    private function prepareMappingDriverConfig(
+        array $entityManagerConfig,
+        ContainerBuilder $container
+    ): array {
         $bundles = $container->getParameter('kernel.bundles');
         $driverConfig = [];
         foreach ($entityManagerConfig as $mappingName => $config) {
@@ -148,9 +152,9 @@ final class InjectEntityManagerMappingsPass implements CompilerPassInterface
 
     private function getEntityMapForConfigurationService(array $entityMappings): array
     {
-        return array_combine(
-            array_keys($entityMappings),
-            array_column($entityMappings, 'prefix')
+        return array_map(
+            static fn (array $entityMapping) => $entityMapping['prefix'],
+            $entityMappings
         );
     }
 }

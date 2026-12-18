@@ -13,6 +13,7 @@ use Ibexa\Core\MVC\Symfony\Routing\SimplifiedRequest;
 use Ibexa\Core\MVC\Symfony\SiteAccess\Matcher;
 use Ibexa\Core\MVC\Symfony\SiteAccess\Matcher\HostElement;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Serializer\Exception\ExceptionInterface;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Serializer;
 
@@ -31,7 +32,7 @@ final class HostElementNormalizerTest extends TestCase
     ];
 
     /**
-     * @throws \Symfony\Component\Serializer\Exception\ExceptionInterface
+     * @throws ExceptionInterface
      */
     public function testNormalization(): void
     {
@@ -46,7 +47,7 @@ final class HostElementNormalizerTest extends TestCase
         $matcher = new HostElement(2);
         // Set request and invoke match to initialize HostElement::$hostElements
         $matcher->setRequest(SimplifiedRequest::fromUrl('https://ibexa.dev/foo/bar'));
-        $matcher->match();
+        self::assertSame('dev', $matcher->match());
 
         self::assertEquals(
             self::DATA,
@@ -63,7 +64,7 @@ final class HostElementNormalizerTest extends TestCase
     }
 
     /**
-     * @throws \Symfony\Component\Serializer\Exception\ExceptionInterface
+     * @throws ExceptionInterface
      */
     public function testDenormalization(): void
     {

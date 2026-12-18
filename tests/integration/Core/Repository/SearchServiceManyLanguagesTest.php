@@ -25,7 +25,7 @@ final class SearchServiceManyLanguagesTest extends BaseTestCase
         $searchService = $repository->getSearchService();
 
         // Create 50 languages to trigger maxBooleanClauses (usually 1024)
-        $languages = ['eng-GB'];
+        $languages = ['eng-US'];
         for ($i = 0; $i < 50; ++$i) {
             $code = sprintf('tst-%02d', $i);
             $langCreateStruct = $languageService->newLanguageCreateStruct();
@@ -54,8 +54,8 @@ final class SearchServiceManyLanguagesTest extends BaseTestCase
         try {
             $result = $searchService->findContent($query, $languageSettings);
         } catch (Exception $e) {
-            $this->fail('Search failed with many languages: ' . $e->getMessage());
+            self::fail('Search failed with many languages: ' . $e->getMessage());
         }
-        $this->assertGreaterThan(0, $result->totalCount);
+        self::assertGreaterThan(0, $result->totalCount);
     }
 }

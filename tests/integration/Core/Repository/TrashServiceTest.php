@@ -8,8 +8,10 @@
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use DateTime;
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\URLAliasService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
@@ -657,9 +659,9 @@ class TrashServiceTest extends BaseTrashServiceTestCase
 
     /**
      * @throws \ErrorException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testFindTrashItemsSortedByDateTrashed(): void
     {
@@ -667,8 +669,8 @@ class TrashServiceTest extends BaseTrashServiceTestCase
         $trashService = $repository->getTrashService();
         $locationService = $repository->getLocationService();
 
-        $folder1 = $this->createFolder(['eng-GB' => 'Folder1'], 2);
-        $folder2 = $this->createFolder(['eng-GB' => 'Folder2'], 2);
+        $folder1 = $this->createFolder(['eng-US' => 'Folder1'], 2);
+        $folder2 = $this->createFolder(['eng-US' => 'Folder2'], 2);
 
         $firstTrashedItem = $trashService->trash(
             $locationService->loadLocation($folder1->contentInfo->mainLocationId)
@@ -824,10 +826,10 @@ class TrashServiceTest extends BaseTrashServiceTestCase
         $contentTypeService = $repository->getContentTypeService();
         $trashService = $repository->getTrashService();
 
-        $folder1 = $this->createFolder(['eng-GB' => 'Folder1'], 2);
+        $folder1 = $this->createFolder(['eng-US' => 'Folder1'], 2);
         $folderLocationId = $folder1->contentInfo->mainLocationId;
         $contentType = $contentTypeService->loadContentTypeByIdentifier('forum');
-        $newContent = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $newContent = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $newContent->setField('name', 'Media');
         $draftContent = $contentService->createContent($newContent, [new LocationCreateStruct(['parentLocationId' => $folderLocationId])]);
         $published = $contentService->publishVersion($draftContent->versionInfo);
@@ -1017,9 +1019,9 @@ class TrashServiceTest extends BaseTrashServiceTestCase
         $trashService = $repository->getTrashService();
         $locationService = $repository->getLocationService();
 
-        $folder1 = $this->createFolder(['eng-GB' => 'Folder1'], 2);
-        $folder2 = $this->createFolder(['eng-GB' => 'Folder2'], $folder1->contentInfo->getMainLocationId());
-        $folder3 = $this->createFolder(['eng-GB' => 'Folder2'], $folder2->contentInfo->getMainLocationId());
+        $folder1 = $this->createFolder(['eng-US' => 'Folder1'], 2);
+        $folder2 = $this->createFolder(['eng-US' => 'Folder2'], $folder1->contentInfo->getMainLocationId());
+        $folder3 = $this->createFolder(['eng-US' => 'Folder2'], $folder2->contentInfo->getMainLocationId());
 
         $folderLocation = $locationService->loadLocation($folder1->contentInfo->getMainLocationId());
 
@@ -1029,8 +1031,8 @@ class TrashServiceTest extends BaseTrashServiceTestCase
         self::assertSame(
             [
                 $folderLocation->id => $folder1->id,
-                $folder2->contentInfo->getMainLocationId() => $folder2->id,
-                $folder3->contentInfo->getMainLocationId() => $folder3->id,
+                $folder2->contentInfo->getMainLocationId() ?? '' => $folder2->id,
+                $folder3->contentInfo->getMainLocationId() ?? '' => $folder3->id,
             ],
             $removedLocationContentMap,
         );
@@ -1249,19 +1251,21 @@ class TrashServiceTest extends BaseTrashServiceTestCase
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Repository $repository
+     * @param Repository $repository
      * @param int $parentLocationId
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
-    protected function createNewContentInPlaceTrashedOne(Repository $repository, $parentLocationId)
-    {
+    protected function createNewContentInPlaceTrashedOne(
+        Repository $repository,
+        $parentLocationId
+    ) {
         $contentService = $repository->getContentService();
         $locationService = $repository->getLocationService();
         $contentTypeService = $repository->getContentTypeService();
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('forum');
-        $newContent = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $newContent = $contentService->newContentCreateStruct($contentType, 'eng-GB');
         $newContent->setField('name', 'Media');
 
         $location = $locationService->newLocationCreateStruct($parentLocationId);
@@ -1274,8 +1278,10 @@ class TrashServiceTest extends BaseTrashServiceTestCase
     /**
      * @param string $urlPath Url alias path
      */
-    private function assertAliasNotExists(URLAliasService $urlAliasService, $urlPath)
-    {
+    private function assertAliasNotExists(
+        URLAliasService $urlAliasService,
+        $urlPath
+    ) {
         try {
             $this->getRepository()->getURLAliasService()->lookup($urlPath);
             self::fail(sprintf('Alias [%s] should not exist', $urlPath));
@@ -1291,10 +1297,13 @@ class TrashServiceTest extends BaseTrashServiceTestCase
      * @param int $contentId
      * @param int $parentLocationId
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\TrashItem
+     * @return APITrashItem
      */
-    private function getTrashItemDouble(int $trashId, int $contentId = 44, int $parentLocationId = 2): APITrashItem
-    {
+    private function getTrashItemDouble(
+        int $trashId,
+        int $contentId = 44,
+        int $parentLocationId = 2
+    ): APITrashItem {
         return new TrashItem([
             'id' => $trashId,
             'parentLocationId' => $parentLocationId,
@@ -1310,7 +1319,7 @@ class TrashServiceTest extends BaseTrashServiceTestCase
         $locationService = $repository->getLocationService();
         $currentUser = $permissionResolver->getCurrentUserReference();
 
-        $folderContent = $this->createFolder(['eng-GB' => 'Folder'], 2);
+        $folderContent = $this->createFolder(['eng-US' => 'Folder'], 2);
 
         $newCreator = $this->createUserWithPolicies(
             'test_user',

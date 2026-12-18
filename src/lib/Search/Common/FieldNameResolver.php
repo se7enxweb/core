@@ -7,11 +7,13 @@
 
 namespace Ibexa\Core\Search\Common;
 
+use Ibexa\Contracts\Core\FieldType\Indexable;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CustomFieldInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Search\FieldType;
 use RuntimeException;
 
 /**
@@ -23,30 +25,30 @@ class FieldNameResolver
     /**
      * Field registry.
      *
-     * @var \Ibexa\Core\Search\Common\FieldRegistry
+     * @var FieldRegistry
      */
     protected $fieldRegistry;
 
     /**
      * Content type handler.
      *
-     * @var \Ibexa\Contracts\Core\Persistence\Content\Type\Handler
+     * @var ContentTypeHandler
      */
     protected $contentTypeHandler;
 
     /**
      * Field name generator.
      *
-     * @var \Ibexa\Core\Search\Common\FieldNameGenerator
+     * @var FieldNameGenerator
      */
     protected $nameGenerator;
 
     /**
      * Create from search field registry, content type handler and field name generator.
      *
-     * @param \Ibexa\Core\Search\Common\FieldRegistry $fieldRegistry
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Type\Handler $contentTypeHandler
-     * @param \Ibexa\Core\Search\Common\FieldNameGenerator $nameGenerator
+     * @param FieldRegistry $fieldRegistry
+     * @param ContentTypeHandler $contentTypeHandler
+     * @param FieldNameGenerator $nameGenerator
      */
     public function __construct(
         FieldRegistry $fieldRegistry,
@@ -91,14 +93,14 @@ class FieldNameResolver
      * $name specific field type and field from its Indexable implementation
      * can be targeted.
      *
-     * @see \Ibexa\Contracts\Core\Repository\Values\Content\Query\CustomFieldInterface
-     * @see \Ibexa\Contracts\Core\FieldType\Indexable
+     * @see CustomFieldInterface
+     * @see Indexable
      *
      * @param string $fieldDefinitionIdentifier
      * @param string|null $fieldTypeIdentifier
      * @param string|null $name
      *
-     * @return array<string, \Ibexa\Contracts\Core\Search\FieldType>
+     * @return array<string, FieldType|null>
      */
     public function getFieldTypes(
         CriterionInterface $criterion,
@@ -134,6 +136,9 @@ class FieldNameResolver
 
             $fieldNames = array_keys($fieldNameWithSearchType);
             $fieldName = reset($fieldNames);
+            if ($fieldName === false) {
+                continue;
+            }
 
             $fieldTypeNameMap[$fieldName] = $fieldNameWithSearchType[$fieldName];
         }
@@ -151,10 +156,10 @@ class FieldNameResolver
      *
      * Will return null if no sortable field is found.
      *
-     * @see \Ibexa\Contracts\Core\Repository\Values\Content\Query\CustomFieldInterface
-     * @see \Ibexa\Contracts\Core\FieldType\Indexable
+     * @see CustomFieldInterface
+     * @see Indexable
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause $sortClause
+     * @param SortClause $sortClause
      * @param string $contentTypeIdentifier
      * @param string $fieldDefinitionIdentifier
      * @param string|null $name
@@ -183,20 +188,25 @@ class FieldNameResolver
             true
         ));
 
-        return reset($fieldName);
+        $resolvedFieldName = reset($fieldName);
+        if ($resolvedFieldName === false) {
+            return null;
+        }
+
+        return $resolvedFieldName;
     }
 
     /**
      * Returns index field name for the given parameters.
      *
-     * @param object $criterionOrSortClause
+     * @param object|null $criterionOrSortClause
      * @param string $contentTypeIdentifier
      * @param string $fieldDefinitionIdentifier
      * @param string $fieldTypeIdentifier
-     * @param string $name
+     * @param string|null $name
      * @param bool $isSortField
      *
-     * @return string
+     * @return array<string, FieldType|null>
      */
     public function getIndexFieldName(
         $criterionOrSortClause,
@@ -281,6 +291,11 @@ class FieldNameResolver
             )
         );
 
-        return reset($fieldName);
+        $resolvedFieldName = reset($fieldName);
+        if ($resolvedFieldName === false) {
+            return null;
+        }
+
+        return $resolvedFieldName;
     }
 }

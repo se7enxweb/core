@@ -18,7 +18,7 @@ class Location extends MultipleValued
     /**
      * Checks if a Location object matches.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location $location
+     * @param APILocation $location
      *
      * @return bool
      */
@@ -30,13 +30,13 @@ class Location extends MultipleValued
     /**
      * Checks if a ContentInfo object matches.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      *
      * @return bool
      */
     public function matchContentInfo(ContentInfo $contentInfo): bool
     {
-        return isset($this->values[$contentInfo->mainLocationId]);
+        return $contentInfo->mainLocationId !== null && isset($this->values[$contentInfo->mainLocationId]);
     }
 
     public function match(View $view): bool

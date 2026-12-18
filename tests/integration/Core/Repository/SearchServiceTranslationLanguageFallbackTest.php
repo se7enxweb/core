@@ -8,11 +8,15 @@
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use DateTime;
+use Ibexa\Contracts\Core\Repository\Repository;
+use Ibexa\Contracts\Core\Repository\Values\Content\Content;
+use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\LocationQuery;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchHit;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Tests\Solr\SetupFactory\LegacySetupFactory as LegacySolrSetupFactory;
 use RuntimeException;
 
@@ -37,7 +41,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
     public const SETUP_CLOUD = 'cloud';
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType
+     * @return ContentType
      */
     protected function createTestContentType()
     {
@@ -45,13 +49,13 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
         $contentTypeService = $repository->getContentTypeService();
 
         $createStruct = $contentTypeService->newContentTypeCreateStruct('test-type');
-        $createStruct->mainLanguageCode = 'eng-GB';
-        $createStruct->names = ['eng-GB' => 'Test type'];
+        $createStruct->mainLanguageCode = 'eng-US';
+        $createStruct->names = ['eng-US' => 'Test type'];
         $createStruct->creatorId = 14;
         $createStruct->creationDate = new DateTime();
 
         $fieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('search_field', 'ibexa_integer');
-        $fieldCreate->names = ['eng-GB' => 'Search field'];
+        $fieldCreate->names = ['eng-US' => 'Search field'];
         $fieldCreate->fieldGroup = 'main';
         $fieldCreate->position = 1;
         $fieldCreate->isTranslatable = true;
@@ -60,7 +64,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
         $createStruct->addFieldDefinition($fieldCreate);
 
         $fieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('sort_field', 'ibexa_integer');
-        $fieldCreate->names = ['eng-GB' => 'Sort field'];
+        $fieldCreate->names = ['eng-US' => 'Sort field'];
         $fieldCreate->fieldGroup = 'main';
         $fieldCreate->position = 2;
         $fieldCreate->isTranslatable = false;
@@ -77,7 +81,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType $contentType
+     * @param ContentType $contentType
      * @param array $searchValuesMap
      * @param string $mainLanguageCode
      * @param bool $alwaysAvailable
@@ -148,11 +152,11 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 1 => $this->createContent(
                     $contentType,
                     [
-                        'eng-GB' => 1,
+                        'eng-US' => 1,
                         'ger-DE' => 2,
                         'por-PT' => 3,
                     ],
-                    'eng-GB',
+                    'eng-US',
                     false,
                     1,
                     $parentLocationIds
@@ -160,7 +164,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 2 => $this->createContent(
                     $contentType,
                     [
-                        //"eng-GB" => ,
+                        //"eng-US" => ,
                         'ger-DE' => 1,
                         'por-PT' => 2,
                     ],
@@ -172,7 +176,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 3 => $this->createContent(
                     $contentType,
                     [
-                        //"eng-GB" => ,
+                        //"eng-US" => ,
                         //"ger-DE" => ,
                         'por-PT' => 1,
                     ],
@@ -200,7 +204,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             0 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                         'ger-DE',
                         'por-PT',
                     ],
@@ -209,7 +213,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -242,7 +246,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             1 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                         'por-PT',
                         'ger-DE',
                     ],
@@ -251,7 +255,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -285,7 +289,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'ger-DE',
-                        'eng-GB',
+                        'eng-US',
                         'por-PT',
                     ],
                     'useAlwaysAvailable' => false,
@@ -328,7 +332,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                     'languages' => [
                         'ger-DE',
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => false,
                 ],
@@ -369,7 +373,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                         'ger-DE',
                     ],
                     'useAlwaysAvailable' => false,
@@ -411,7 +415,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                         'ger-DE',
                     ],
                     'useAlwaysAvailable' => false,
@@ -452,7 +456,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             6 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                         'ger-DE',
                     ],
                     'useAlwaysAvailable' => false,
@@ -460,7 +464,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -484,7 +488,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'ger-DE',
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => false,
                 ],
@@ -514,7 +518,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             8 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                         'por-PT',
                     ],
                     'useAlwaysAvailable' => false,
@@ -522,7 +526,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -556,7 +560,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => false,
                 ],
@@ -638,7 +642,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => false,
                 ],
@@ -678,14 +682,14 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             12 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => false,
                 ],
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -768,7 +772,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             15 => [
                 [
                     'languages' => [
-                        'eng-US',
+                        'eng-GB',
                     ],
                     'useAlwaysAvailable' => false,
                 ],
@@ -777,7 +781,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             16 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                         'ger-DE',
                         'por-PT',
                     ],
@@ -786,7 +790,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -819,7 +823,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             17 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                         'por-PT',
                         'ger-DE',
                     ],
@@ -828,7 +832,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -862,7 +866,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'ger-DE',
-                        'eng-GB',
+                        'eng-US',
                         'por-PT',
                     ],
                     'useAlwaysAvailable' => true,
@@ -905,7 +909,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                     'languages' => [
                         'ger-DE',
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => true,
                 ],
@@ -946,7 +950,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                         'ger-DE',
                     ],
                     'useAlwaysAvailable' => true,
@@ -988,7 +992,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                         'ger-DE',
                     ],
                     'useAlwaysAvailable' => true,
@@ -1029,7 +1033,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             22 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                         'ger-DE',
                     ],
                     'useAlwaysAvailable' => true,
@@ -1037,7 +1041,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -1061,7 +1065,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'ger-DE',
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => true,
                 ],
@@ -1091,7 +1095,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             24 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                         'por-PT',
                     ],
                     'useAlwaysAvailable' => true,
@@ -1099,7 +1103,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -1133,7 +1137,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => true,
                 ],
@@ -1215,7 +1219,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 [
                     'languages' => [
                         'por-PT',
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => true,
                 ],
@@ -1255,14 +1259,14 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             28 => [
                 [
                     'languages' => [
-                        'eng-GB',
+                        'eng-US',
                     ],
                     'useAlwaysAvailable' => true,
                 ],
                 [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -1355,7 +1359,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             31 => [
                 [
                     'languages' => [
-                        'eng-US',
+                        'eng-GB',
                     ],
                     'useAlwaysAvailable' => true,
                 ],
@@ -1380,7 +1384,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                 $mainLanguages = [
                     [
                         1,
-                        'eng-GB',
+                        'eng-US',
                         [
                             self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                             self::SETUP_SHARED => 'localhost:8983/solr/core0',
@@ -1446,7 +1450,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             38 => [
                 [
                     'languages' => [
-                        'eng-US',
+                        'eng-GB',
                     ],
                     'useAlwaysAvailable' => false,
                 ],
@@ -1455,7 +1459,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             39 => [
                 [
                     'languages' => [
-                        'eng-US',
+                        'eng-GB',
                     ],
                     'useAlwaysAvailable' => true,
                 ],
@@ -1483,7 +1487,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                     [
                         [
                             'languages' => [
-                                'eng-GB',
+                                'eng-US',
                                 'ger-DE',
                             ],
                             'useAlwaysAvailable' => true,
@@ -1492,7 +1496,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                         [
                             [
                                 1,
-                                'eng-GB',
+                                'eng-US',
                                 [
                                     self::SETUP_DEDICATED => 'localhost:8983/solr/core0',
                                     self::SETUP_SHARED => 'localhost:8983/solr/core3',
@@ -1580,7 +1584,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
                         [
                             'languages' => [
                                 'ger-DE',
-                                'eng-GB',
+                                'eng-US',
                             ],
                             'useAlwaysAvailable' => true,
                             'excludeTranslationsFromAlwaysAvailable' => false,
@@ -1730,7 +1734,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
         array $contentDataList,
         array $context
     ) {
-        /** @var \Ibexa\Contracts\Core\Repository\Repository $repository */
+        /** @var Repository $repository */
         list($repository, $data) = $context;
 
         $queryProperties = [
@@ -1752,7 +1756,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             list($contentNo, $translationLanguageCode, $indexMap) = $contentData;
             list($index, $contentNo) = $this->getIndexesToMatchData($contentData, $index, $contentNo);
 
-            /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Content $content */
+            /** @var Content $content */
             $content = $searchResult->searchHits[$index]->valueObject;
 
             self::assertEquals(
@@ -1781,7 +1785,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
         array $contentDataList,
         array $context
     ) {
-        /** @var \Ibexa\Contracts\Core\Repository\Repository $repository */
+        /** @var Repository $repository */
         list($repository, $data) = $context;
 
         $queryProperties = [
@@ -1808,7 +1812,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             list($contentNo, $translationLanguageCode, $indexMap) = $contentData;
             list($index, $contentNo) = $this->getIndexesToMatchData($contentData, $index, $contentNo);
 
-            /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Location $location */
+            /** @var Location $location */
             $location = $searchResult->searchHits[$index]->valueObject;
 
             self::assertEquals(
@@ -1837,7 +1841,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
         array $contentDataList,
         array $context
     ) {
-        /** @var \Ibexa\Contracts\Core\Repository\Repository $repository */
+        /** @var Repository $repository */
         list($repository, $data) = $context;
 
         $queryProperties = [
@@ -1860,7 +1864,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             list($contentNo, $translationLanguageCode, $indexMap) = $contentData;
             list($index, $contentNo) = $this->getIndexesToMatchData($contentData, $index, $contentNo);
 
-            /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Location $location */
+            /** @var Location $location */
             $location = $searchResult->searchHits[$index]->valueObject;
 
             self::assertEquals(
@@ -1879,7 +1883,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
             list($index, $contentNo) = $this->getIndexesToMatchData($contentData, $index, $contentNo);
 
             $realIndex = $index + count($contentDataList);
-            /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Location $location */
+            /** @var Location $location */
             $location = $searchResult->searchHits[$realIndex]->valueObject;
 
             self::assertEquals(
@@ -1896,10 +1900,12 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
 
     /**
      * @phpstan-param TIndexMap $indexMap
-     * @phpstan-param \Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchHit<TSearchHitValueObject> $searchHit
+     * @phpstan-param SearchHit<TSearchHitValueObject> $searchHit
      */
-    private function assertIndexName(array $indexMap, SearchHit $searchHit): void
-    {
+    private function assertIndexName(
+        array $indexMap,
+        SearchHit $searchHit
+    ): void {
         if (!$this->isSolrInMaxVersion('9.3.0')) {
             // In Solr 9.3.0 and later, the shard parameter is not used anymore.
             return;
@@ -1910,7 +1916,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTestCase
         if ($indexName === null) {
             self::assertNull($searchHit->index);
         } else {
-            self::assertRegExp('~^' . $indexName . '$~', (string)$searchHit->index);
+            self::assertMatchesRegularExpression('~^' . $indexName . '$~', (string)$searchHit->index);
         }
     }
 

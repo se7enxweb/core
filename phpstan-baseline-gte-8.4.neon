@@ -77,3 +77,4 @@ parameters:
 			identifier: unset.possiblyHookedProperty
 			count: 3
 			path: tests/lib/Repository/SiteAccessAware/AbstractServiceTestCase.php
+

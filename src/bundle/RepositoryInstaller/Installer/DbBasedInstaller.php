@@ -8,15 +8,19 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
 class DbBasedInstaller
 {
-    /** @var \Doctrine\DBAL\Connection */
+    /** @var Connection */
     protected $db;
 
-    /** @var \Symfony\Component\Console\Output\OutputInterface */
+    /** @var OutputInterface */
     protected $output;
 
     /** @var string */
@@ -30,7 +34,7 @@ class DbBasedInstaller
     }
 
     /**
-     * @param \Symfony\Component\Console\Output\OutputInterface $output
+     * @param OutputInterface $output
      */
     public function setOutput($output)
     {
@@ -43,8 +47,10 @@ class DbBasedInstaller
      * @param string $source
      * @param string $target
      */
-    protected function copyConfigurationFile($source, $target)
-    {
+    protected function copyConfigurationFile(
+        $source,
+        $target
+    ) {
         $fs = new Filesystem();
         $fs->copy($source, $target, true);
 
@@ -61,7 +67,7 @@ class DbBasedInstaller
      */
     protected function resetPostgreSqlSequences(): void
     {
-        if (!$this->db->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+        if (!$this->db->getDatabasePlatform() instanceof PostgreSQLPlatform) {
             return;
         }
 
@@ -113,16 +119,16 @@ class DbBasedInstaller
      * @return string absolute existing file path
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      *
      * @since 6.13
      */
     final protected function getKernelSQLFileForDBMS($relativeFilePath)
     {
         $platform = $this->db->getDatabasePlatform();
-        if ($platform instanceof \Doctrine\DBAL\Platforms\SqlitePlatform) {
+        if ($platform instanceof SqlitePlatform) {
             $databasePlatform = 'sqlite';
-        } elseif ($platform instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+        } elseif ($platform instanceof PostgreSQLPlatform) {
             $databasePlatform = 'postgresql';
         } else {
             $databasePlatform = 'mysql';

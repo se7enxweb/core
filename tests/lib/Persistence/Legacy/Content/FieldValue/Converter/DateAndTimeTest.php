@@ -27,10 +27,10 @@ use SimpleXMLElement;
  */
 class DateAndTimeTest extends TestCase
 {
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\DateAndTimeConverter */
+    /** @var DateAndTimeConverter */
     protected $converter;
 
-    /** @var \DateTime */
+    /** @var DateTime */
     protected $date;
 
     protected function setUp(): void
@@ -49,7 +49,7 @@ class DateAndTimeTest extends TestCase
         $value = new FieldValue();
         $value->data = [
             'timestamp' => $this->date->getTimestamp(),
-            'rfc850' => $this->date->format(\DateTime::RFC850),
+            'rfc850' => $this->date->format(DateTime::RFC850),
         ];
         $value->sortKey = $this->date->getTimestamp();
         $storageFieldValue = new StorageFieldValue();
@@ -82,6 +82,38 @@ class DateAndTimeTest extends TestCase
         );
         self::assertSame($storageFieldValue->dataInt, $fieldValue->data['timestamp']);
         self::assertSame($storageFieldValue->sortKeyInt, $fieldValue->sortKey);
+    }
+
+    /**
+     * @return mixed[]
+     */
+    public function providerForTestToStorageValueMissingData(): array
+    {
+        return [
+            [['current_time' => 1048633200, 'rfc850' => 'Thu, 01 Jan 2003 00:00:00 GMT']],
+            [null],
+        ];
+    }
+
+    /**
+     * @group fieldType
+     * @group dateTime
+     *
+     * @dataProvider providerForTestToStorageValueMissingData
+     *
+     * @param mixed[]|null $data
+     */
+    public function testToStorageValueNoTimestampKey(?array $data): void
+    {
+        $value = new FieldValue();
+        $value->data = $data;
+        $value->sortKey = $this->date->getTimestamp();
+        $storageFieldValue = new StorageFieldValue();
+
+        $this->converter->toStorageValue($value, $storageFieldValue);
+        self::assertNull($storageFieldValue->dataInt);
+        self::assertSame($value->sortKey, $storageFieldValue->sortKeyInt);
+        self::assertSame('', $storageFieldValue->sortKeyString);
     }
 
     /**
@@ -318,7 +350,7 @@ class DateAndTimeTest extends TestCase
     /**
      * Generates XML string from $dateInterval.
      *
-     * @param \DateInterval $dateInterval
+     * @param DateInterval $dateInterval
      *
      * @return string
      */

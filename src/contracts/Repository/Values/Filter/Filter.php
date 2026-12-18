@@ -9,8 +9,11 @@ declare(strict_types=1);
 namespace Ibexa\Contracts\Core\Repository\Values\Filter;
 
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalAnd;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalOr;
 use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+
 use function sprintf;
 
 /**
@@ -18,10 +21,10 @@ use function sprintf;
  */
 final class Filter
 {
-    /** @var \Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion|null */
+    /** @var FilteringCriterion|null */
     private $criterion;
 
-    /** @var \Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause[] */
+    /** @var FilteringSortClause[] */
     private $sortClauses = [];
 
     /** @var int */
@@ -37,8 +40,10 @@ final class Filter
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException for invalid Sort Clause
      */
-    public function __construct(?FilteringCriterion $criterion = null, array $sortClauses = [])
-    {
+    public function __construct(
+        ?FilteringCriterion $criterion = null,
+        array $sortClauses = []
+    ) {
         $this->criterion = $criterion;
         foreach ($sortClauses as $idx => $sortClause) {
             if (!$sortClause instanceof FilteringSortClause) {
@@ -59,6 +64,8 @@ final class Filter
 
     /**
      * Reset Filter so it can be built from scratch.
+     *
+     * @phpstan-impure
      */
     public function reset(): self
     {
@@ -81,8 +88,10 @@ final class Filter
      * @see reset
      * @see andWithCriterion
      * @see orWithCriterion
-     * @see \Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalOr
-     * @see \Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalAnd
+     * @see LogicalOr
+     * @see LogicalAnd
+     *
+     * @phpstan-impure
      */
     public function withCriterion(FilteringCriterion $criterion): self
     {
@@ -102,16 +111,18 @@ final class Filter
 
     /**
      * @see withCriterion
+     *
+     * @phpstan-impure
      */
     public function andWithCriterion(FilteringCriterion $criterion): self
     {
         if (null === $this->criterion) {
             // for better DX allow operation on uninitialized Criterion by setting it as-is
             $this->criterion = $criterion;
-        } elseif ($this->criterion instanceof Criterion\LogicalAnd) {
+        } elseif ($this->criterion instanceof LogicalAnd) {
             $this->criterion->criteria[] = $criterion;
         } else {
-            $this->criterion = new Criterion\LogicalAnd([$this->criterion, $criterion]);
+            $this->criterion = new LogicalAnd([$this->criterion, $criterion]);
         }
 
         return $this;
@@ -119,21 +130,26 @@ final class Filter
 
     /**
      * @see withCriterion
+     *
+     * @phpstan-impure
      */
     public function orWithCriterion(FilteringCriterion $criterion): self
     {
         if (null === $this->criterion) {
             // for better DX allow operation on uninitialized Criterion by setting it as-is
             $this->criterion = $criterion;
-        } elseif ($this->criterion instanceof Criterion\LogicalOr) {
+        } elseif ($this->criterion instanceof LogicalOr) {
             $this->criterion->criteria[] = $criterion;
         } else {
-            $this->criterion = new Criterion\LogicalOr([$this->criterion, $criterion]);
+            $this->criterion = new LogicalOr([$this->criterion, $criterion]);
         }
 
         return $this;
     }
 
+    /**
+     * @phpstan-impure
+     */
     public function withSortClause(FilteringSortClause $sortClause): self
     {
         $this->sortClauses[] = $sortClause;
@@ -141,6 +157,9 @@ final class Filter
         return $this;
     }
 
+    /**
+     * @phpstan-impure
+     */
     public function withOffset(int $offset): self
     {
         $this->offset = $offset;
@@ -148,6 +167,9 @@ final class Filter
         return $this;
     }
 
+    /**
+     * @phpstan-impure
+     */
     public function withLimit(int $limit): self
     {
         $this->limit = $limit;
@@ -162,9 +184,13 @@ final class Filter
      * @param int $limit >=0, use 0 for no limit.
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     *
+     * @phpstan-impure
      */
-    public function sliceBy(int $limit, int $offset): self
-    {
+    public function sliceBy(
+        int $limit,
+        int $offset
+    ): self {
         if ($limit < 0) {
             throw new InvalidArgumentException(
                 '$limit',
@@ -191,7 +217,7 @@ final class Filter
     }
 
     /**
-     * @return \Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause[]
+     * @return FilteringSortClause[]
      */
     public function getSortClauses(): array
     {

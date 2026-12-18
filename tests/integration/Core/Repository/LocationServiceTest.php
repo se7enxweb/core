@@ -7,10 +7,14 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Exception;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\URLAliasService as URLAliasServiceInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentCreateStruct;
@@ -24,6 +28,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchHit;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLAlias;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
+use Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway;
 use Ibexa\Core\Repository\Values\Content\ContentUpdateStruct;
 
@@ -39,7 +44,7 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Test for the newLocationCreateStruct() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\LocationCreateStruct
+     * @return LocationCreateStruct
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::newLocationCreateStruct()
      */
@@ -68,7 +73,7 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Test for the newLocationCreateStruct() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\LocationCreateStruct $locationCreate
+     * @param LocationCreateStruct $locationCreate
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::newLocationCreateStruct()
      *
@@ -454,7 +459,7 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Test for the loadLocation() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Location
+     * @return Location
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::loadLocation
      *
@@ -506,7 +511,7 @@ class LocationServiceTest extends BaseTestCase
             ->loadLocation(
                 $this->generateId('location', 1),
                 [
-                    'eng-GB',
+                    'eng-US',
                     'ger-DE',
                 ]
             );
@@ -561,7 +566,7 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Test for the loadLocation() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location $location
+     * @param Location $location
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::loadLocation()
      *
@@ -632,7 +637,7 @@ class LocationServiceTest extends BaseTestCase
         self::assertEquals(4, $content->contentInfo->id);
 
         self::assertEquals($content->getVersionInfo()->getName(), 'Brukere');
-        self::assertEquals($content->getVersionInfo()->getName('eng-US'), 'Users');
+        self::assertEquals($content->getVersionInfo()->getName('eng-GB'), 'Users');
     }
 
     /**
@@ -882,7 +887,10 @@ class LocationServiceTest extends BaseTestCase
 
         usort(
             $locations,
-            static function ($a, $b): int {
+            static function (
+                $a,
+                $b
+            ): int {
                 return strcmp($a->id, $b->id);
             }
         );
@@ -901,7 +909,7 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Test for the loadLocations() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Location[]
+     * @return Location[]
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::loadLocations($contentInfo, $rootLocation)
      *
@@ -949,7 +957,7 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Test for the loadLocations() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location[] $locations
+     * @param Location[] $locations
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::loadLocations()
      *
@@ -985,7 +993,7 @@ class LocationServiceTest extends BaseTestCase
 
         // Create new content, which is not published
         $folderType = $contentTypeService->loadContentTypeByIdentifier('folder');
-        $contentCreate = $contentService->newContentCreateStruct($folderType, 'eng-US');
+        $contentCreate = $contentService->newContentCreateStruct($folderType, 'eng-GB');
         $contentCreate->setField('name', 'New Folder');
         $content = $contentService->createContent($contentCreate);
 
@@ -1018,7 +1026,7 @@ class LocationServiceTest extends BaseTestCase
 
         // Create new content, which is not published
         $folderType = $contentTypeService->loadContentTypeByIdentifier('folder');
-        $contentCreate = $contentService->newContentCreateStruct($folderType, 'eng-US');
+        $contentCreate = $contentService->newContentCreateStruct($folderType, 'eng-GB');
         $contentCreate->setField('name', 'New Folder');
         $content = $contentService->createContent($contentCreate);
 
@@ -1086,7 +1094,7 @@ class LocationServiceTest extends BaseTestCase
 
         // Create new content
         $folderType = $contentTypeService->loadContentTypeByIdentifier('folder');
-        $contentCreate = $contentService->newContentCreateStruct($folderType, 'eng-US');
+        $contentCreate = $contentService->newContentCreateStruct($folderType, 'eng-GB');
         $contentCreate->setField('name', 'New Folder');
         $contentDraft = $contentService->createContent($contentCreate, $locationCreateStructs);
 
@@ -1107,7 +1115,7 @@ class LocationServiceTest extends BaseTestCase
      *
      * @depends testLoadParentLocationsForDraftContent
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $contentDraft
+     * @param Content $contentDraft
      */
     public function testLoadParentLocationsForDraftContentThrowsBadStateException(Content $contentDraft)
     {
@@ -1151,7 +1159,7 @@ class LocationServiceTest extends BaseTestCase
         // $locationId is the ID of an existing location
         $locationService = $this->getRepository()->getLocationService();
         $location = $locationService->loadLocation($this->generateId('location', 5));
-        $this->assertSame(
+        self::assertSame(
             2,
             $locationService->getLocationChildCount(
                 $location,
@@ -1220,7 +1228,7 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Test for the loadLocationChildren() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\LocationList $locations
+     * @param LocationList $locations
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::loadLocationChildren
      *
@@ -1348,7 +1356,7 @@ class LocationServiceTest extends BaseTestCase
         $rootLocation = $locationService->loadLocation(1);
         $createStruct = $contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            'eng-GB'
+            'eng-US'
         );
         $createStruct->setField('name', 'Parent folder');
         $content = $contentService->publishVersion(
@@ -1365,7 +1373,7 @@ class LocationServiceTest extends BaseTestCase
             $rootLocation = $locationService->loadLocation($content->contentInfo->mainLocationId);
             $createStruct = $contentService->newContentCreateStruct(
                 $contentTypeService->loadContentTypeByIdentifier('folder'),
-                'eng-GB'
+                'eng-US'
             );
             $createStruct->setField('name', $contentName);
 
@@ -1722,9 +1730,9 @@ class LocationServiceTest extends BaseTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::swapLocation
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testSwapLocationForContentWithCustomUrlAliases(): void
     {
@@ -1733,14 +1741,14 @@ class LocationServiceTest extends BaseTestCase
         $urlAliasService = $repository->getURLAliasService();
         $this->createLanguage('pol-PL', 'Polski');
 
-        $folder1 = $this->createFolder(['eng-GB' => 'Folder1', 'pol-PL' => 'Folder1'], 2);
-        $folder2 = $this->createFolder(['eng-GB' => 'Folder2'], 2);
+        $folder1 = $this->createFolder(['eng-US' => 'Folder1', 'pol-PL' => 'Folder1'], 2);
+        $folder2 = $this->createFolder(['eng-US' => 'Folder2'], 2);
         $location1 = $locationService->loadLocation($folder1->contentInfo->mainLocationId);
         $location2 = $locationService->loadLocation($folder2->contentInfo->mainLocationId);
 
-        $urlAlias = $urlAliasService->createUrlAlias($location1, '/custom-location1', 'eng-GB', false, true);
+        $urlAlias = $urlAliasService->createUrlAlias($location1, '/custom-location1', 'eng-US', false, true);
         $urlAliasService->createUrlAlias($location1, '/custom-location1', 'pol-PL', false, true);
-        $urlAliasService->createUrlAlias($location2, '/custom-location2', 'eng-GB', false, true);
+        $urlAliasService->createUrlAlias($location2, '/custom-location2', 'eng-US', false, true);
         $location1UrlAliases = iterator_to_array($urlAliasService->listLocationAliases($location1));
         $location2UrlAliases = iterator_to_array($urlAliasService->listLocationAliases($location2));
 
@@ -1757,7 +1765,7 @@ class LocationServiceTest extends BaseTestCase
         self::assertEquals($folder2->id, $location1->contentInfo->id);
         self::assertNotEquals($location1UrlAliases, $location1UrlAliasesAfterSwap);
         self::assertEquals($location2UrlAliases, $location2UrlAliasesAfterSwap);
-        self::assertEquals(['eng-GB'], $location1UrlAliasesAfterSwap[$keyUrlAlias]->languageCodes);
+        self::assertEquals(['eng-US'], $location1UrlAliasesAfterSwap[$keyUrlAlias]->languageCodes);
     }
 
     /**
@@ -1767,9 +1775,9 @@ class LocationServiceTest extends BaseTestCase
      *
      * @see https://issues.ibexa.co/browse/EZP-28663
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      *
      * @return int[]
      */
@@ -1779,9 +1787,9 @@ class LocationServiceTest extends BaseTestCase
         $locationService = $repository->getLocationService();
         $contentService = $repository->getContentService();
 
-        $folder1 = $this->createFolder(['eng-GB' => 'Folder1'], 2);
-        $folder2 = $this->createFolder(['eng-GB' => 'Folder2'], 2);
-        $folder3 = $this->createFolder(['eng-GB' => 'Folder3'], 2);
+        $folder1 = $this->createFolder(['eng-US' => 'Folder1'], 2);
+        $folder2 = $this->createFolder(['eng-US' => 'Folder2'], 2);
+        $folder3 = $this->createFolder(['eng-US' => 'Folder3'], 2);
 
         $primaryLocation = $folder1->getVersionInfo()->getContentInfo()->getMainLocation();
         $parentLocation = $folder2->getVersionInfo()->getContentInfo()->getMainLocation();
@@ -1831,13 +1839,15 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Compare Ids of expected and loaded Locations for the given Content.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location[] $expectedLocations
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Location[] $expectedLocations
+     * @param Content $content
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
+     * @throws BadStateException
      */
-    private function assertContentHasExpectedLocations(array $expectedLocations, Content $content): void
-    {
+    private function assertContentHasExpectedLocations(
+        array $expectedLocations,
+        Content $content
+    ): void {
         $repository = $this->getRepository(false);
         $locationService = $repository->getLocationService();
 
@@ -1872,9 +1882,9 @@ class LocationServiceTest extends BaseTestCase
     /**
      * @depends testSwapLocationForMainAndSecondaryLocation
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content[] $contentItems Content items created by testSwapLocationForSecondaryLocation
+     * @param Content[] $contentItems Content items created by testSwapLocationForSecondaryLocation
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     * @throws InvalidArgumentException
      */
     public function testSwapLocationDoesNotCorruptSearchResults(array $contentItems)
     {
@@ -1921,20 +1931,20 @@ class LocationServiceTest extends BaseTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::swapLocation
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws InvalidArgumentException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testSwapLocationForSecondaryLocations(): void
     {
         $repository = $this->getRepository();
         $locationService = $repository->getLocationService();
 
-        $folder1 = $this->createFolder(['eng-GB' => 'Folder1'], 2);
-        $folder2 = $this->createFolder(['eng-GB' => 'Folder2'], 2);
-        $parentFolder1 = $this->createFolder(['eng-GB' => 'Parent1'], 2);
-        $parentFolder2 = $this->createFolder(['eng-GB' => 'Parent2'], 2);
+        $folder1 = $this->createFolder(['eng-US' => 'Folder1'], 2);
+        $folder2 = $this->createFolder(['eng-US' => 'Folder2'], 2);
+        $parentFolder1 = $this->createFolder(['eng-US' => 'Parent1'], 2);
+        $parentFolder2 = $this->createFolder(['eng-US' => 'Parent2'], 2);
 
         $parentLocation1 = $parentFolder1->getVersionInfo()->getContentInfo()->getMainLocation();
         $parentLocation2 = $parentFolder2->getVersionInfo()->getContentInfo()->getMainLocation();
@@ -2023,6 +2033,7 @@ class LocationServiceTest extends BaseTestCase
 
         $mediaLocationId = $this->generateId('location', 43);
         $demoDesignLocationId = $this->generateId('location', 56);
+        $contactUsLocationId = $this->generateId('location', 60);
 
         /* BEGIN: Use Case */
         $locationService = $repository->getLocationService();
@@ -2030,6 +2041,7 @@ class LocationServiceTest extends BaseTestCase
 
         $mediaLocation = $locationService->loadLocation($mediaLocationId);
         $demoDesignLocation = $locationService->loadLocation($demoDesignLocationId);
+        $contactUsLocation = $locationService->loadLocation($contactUsLocationId);
 
         // Bookmark locations
         $bookmarkService->createBookmark($mediaLocation);
@@ -2038,13 +2050,13 @@ class LocationServiceTest extends BaseTestCase
         $beforeSwap = $bookmarkService->loadBookmarks();
 
         // Swaps the content referred to by the locations
-        $locationService->swapLocation($mediaLocation, $demoDesignLocation);
+        $locationService->swapLocation($demoDesignLocation, $contactUsLocation);
 
         $afterSwap = $bookmarkService->loadBookmarks();
         /* END: Use Case */
 
-        self::assertEquals($beforeSwap->items[0]->id, $afterSwap->items[1]->id);
-        self::assertEquals($beforeSwap->items[1]->id, $afterSwap->items[0]->id);
+        self::assertEquals($contactUsLocationId, $afterSwap->items[0]->getId());
+        self::assertEquals($beforeSwap->items[1]->getId(), $afterSwap->items[1]->getId());
     }
 
     /**
@@ -2095,10 +2107,13 @@ class LocationServiceTest extends BaseTestCase
      * Assert that $expectedValues are set in the subtree starting at $location.
      *
      * @param array $expectedValues
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location $location
+     * @param Location $location
      */
-    protected function assertSubtreeProperties(array $expectedValues, Location $location, $stopId = null)
-    {
+    protected function assertSubtreeProperties(
+        array $expectedValues,
+        Location $location,
+        $stopId = null
+    ) {
         $repository = $this->getRepository();
         $locationService = $repository->getLocationService();
 
@@ -2347,7 +2362,7 @@ class LocationServiceTest extends BaseTestCase
         // prepare Content object
         $createStruct = $contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            'eng-GB'
+            'eng-US'
         );
         $createStruct->setField('name', 'Test folder');
 
@@ -2403,6 +2418,26 @@ class LocationServiceTest extends BaseTestCase
         foreach ($bookmarkService->loadBookmarks(0, 9999) as $bookmarkedLocation) {
             self::assertNotEquals($childLocation->id, $bookmarkedLocation->id);
         }
+
+        // The assertion above only proves the bookmark is not *listed* but loadBookmarks()
+        // Check the row itself to actually cover the cleanup.
+        $connection = $this->getRawDatabaseConnection();
+        $query = $connection->createQueryBuilder();
+        $query
+            ->select('COUNT(' . DoctrineDatabase::COLUMN_ID . ')')
+            ->from(DoctrineDatabase::TABLE_BOOKMARKS)
+            ->where(
+                $query->expr()->eq(
+                    DoctrineDatabase::COLUMN_LOCATION_ID,
+                    $query->createNamedParameter($childLocation->getId(), ParameterType::INTEGER)
+                )
+            );
+
+        self::assertSame(
+            0,
+            (int)$query->executeQuery()->fetchOne(),
+            'Bookmark row of a deleted Location should have been removed'
+        );
     }
 
     /**
@@ -2416,8 +2451,8 @@ class LocationServiceTest extends BaseTestCase
         $locationService = $repository->getLocationService();
         $urlAliasService = $repository->getURLAliasService();
 
-        $originalFolder = $this->createFolder(['eng-GB' => 'Original folder'], 2);
-        $newFolder = $this->createFolder(['eng-GB' => 'New folder'], 2);
+        $originalFolder = $this->createFolder(['eng-US' => 'Original folder'], 2);
+        $newFolder = $this->createFolder(['eng-US' => 'New folder'], 2);
         $originalFolderLocationId = $originalFolder->contentInfo->mainLocationId;
 
         $forum = $contentService->publishVersion(
@@ -2438,7 +2473,7 @@ class LocationServiceTest extends BaseTestCase
         $urlAliasService->createUrlAlias(
             $forumMainLocation,
             $customRelativeAliasPath,
-            'eng-GB',
+            'eng-US',
             true,
             true
         );
@@ -2598,7 +2633,7 @@ class LocationServiceTest extends BaseTestCase
 
         // creating additional content under translated folder
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
-        $contentCreate = $contentService->newContentCreateStruct($contentType, 'eng-GB');
+        $contentCreate = $contentService->newContentCreateStruct($contentType, 'eng-US');
         $contentCreate->setField('name', 'My folder');
         $content = $contentService->createContent(
             $contentCreate,
@@ -2626,7 +2661,7 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Asserts that given Content has default ContentStates.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      */
     private function assertDefaultContentStates(ContentInfo $contentInfo)
     {
@@ -3297,9 +3332,9 @@ class LocationServiceTest extends BaseTestCase
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::moveSubtree
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testMoveInvisibleSubtree()
     {
@@ -3308,8 +3343,8 @@ class LocationServiceTest extends BaseTestCase
 
         $rootLocationId = 2;
 
-        $folder = $this->createFolder(['eng-GB' => 'Folder'], $rootLocationId);
-        $child = $this->createFolder(['eng-GB' => 'Child'], $folder->contentInfo->mainLocationId);
+        $folder = $this->createFolder(['eng-US' => 'Folder'], $rootLocationId);
+        $child = $this->createFolder(['eng-US' => 'Child'], $folder->contentInfo->mainLocationId);
         $locationService->hideLocation(
             $locationService->loadLocation($folder->contentInfo->mainLocationId)
         );
@@ -3319,7 +3354,7 @@ class LocationServiceTest extends BaseTestCase
         self::assertTrue($childLocation->invisible);
         self::assertEquals($folder->contentInfo->mainLocationId, $childLocation->parentLocationId);
 
-        $destination = $this->createFolder(['eng-GB' => 'Destination'], $rootLocationId);
+        $destination = $this->createFolder(['eng-US' => 'Destination'], $rootLocationId);
         $destinationLocation = $locationService->loadLocation(
             $destination->contentInfo->mainLocationId
         );
@@ -3378,26 +3413,26 @@ class LocationServiceTest extends BaseTestCase
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::moveSubtree
      *
      * @throws \ErrorException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testMoveSubtreeUpdatesPathIdentificationString(): void
     {
         $repository = $this->getRepository();
         $locationService = $repository->getLocationService();
 
-        $topNode = $this->createFolder(['eng-US' => 'top_node'], 2);
+        $topNode = $this->createFolder(['eng-GB' => 'top_node'], 2);
 
         $newParentLocation = $locationService->loadLocation(
             $this
-                ->createFolder(['eng-US' => 'Parent'], $topNode->contentInfo->mainLocationId)
+                ->createFolder(['eng-GB' => 'Parent'], $topNode->contentInfo->mainLocationId)
                 ->contentInfo
                 ->mainLocationId
         );
         $location = $locationService->loadLocation(
             $this
-                ->createFolder(['eng-US' => 'Move Me'], $topNode->contentInfo->mainLocationId)
+                ->createFolder(['eng-GB' => 'Move Me'], $topNode->contentInfo->mainLocationId)
                 ->contentInfo
                 ->mainLocationId
         );
@@ -3406,7 +3441,7 @@ class LocationServiceTest extends BaseTestCase
 
         // path location string is not present on API level, so we need to query database
         $serviceContainer = $this->getSetupFactory()->getServiceContainer();
-        /** @var \Doctrine\DBAL\Connection $connection */
+        /** @var Connection $connection */
         $connection = $serviceContainer->get('ibexa.persistence.connection');
         $query = $connection->createQueryBuilder();
         $query
@@ -3495,7 +3530,7 @@ class LocationServiceTest extends BaseTestCase
 
         $sourceLocationId = $this->createFolder(
             [
-                'eng-GB' => 'SourceParentFolder',
+                'eng-US' => 'SourceParentFolder',
             ],
             2
         )->getVersionInfo()->getContentInfo()->mainLocationId;
@@ -3619,15 +3654,15 @@ class LocationServiceTest extends BaseTestCase
         $repository = $this->getRepository();
         $locationService = $repository->getLocationService();
 
-        $folder = $this->createFolder(['eng-GB' => 'Parent Folder'], 2);
+        $folder = $this->createFolder(['eng-US' => 'Parent Folder'], 2);
         $location = $folder->getVersionInfo()->getContentInfo()->getMainLocation();
         self::assertNotNull($location);
 
         // phpstan-ignore-next-line
         self::assertSame(1, $locationService->getSubtreeSize($location));
 
-        $this->createFolder(['eng-GB' => 'Child 1'], $location->id);
-        $this->createFolder(['eng-GB' => 'Child 2'], $location->id);
+        $this->createFolder(['eng-US' => 'Child 1'], $location->id);
+        $this->createFolder(['eng-US' => 'Child 2'], $location->id);
 
         self::assertSame(3, $locationService->getSubtreeSize($location));
 
@@ -3678,13 +3713,15 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Loads properties from all locations in the $location's subtree.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location $location
+     * @param Location $location
      * @param array $properties
      *
      * @return array
      */
-    private function loadSubtreeProperties(Location $location, array $properties = [])
-    {
+    private function loadSubtreeProperties(
+        Location $location,
+        array $properties = []
+    ) {
         $locationService = $this->getRepository()->getLocationService();
 
         foreach ($locationService->loadLocationChildren($location)->locations as $childLocation) {
@@ -3699,13 +3736,15 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Loads assertable properties from the given location.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Location $location
+     * @param Location $location
      * @param mixed[] $overwrite
      *
      * @return array
      */
-    private function loadLocationProperties(Location $location, array $overwrite = [])
-    {
+    private function loadLocationProperties(
+        Location $location,
+        array $overwrite = []
+    ) {
         return array_merge(
             [
                 'id' => $location->id,
@@ -3726,11 +3765,13 @@ class LocationServiceTest extends BaseTestCase
     /**
      * Assert generated aliases to expected alias return.
      *
-     * @param \Ibexa\Contracts\Core\Repository\URLAliasService $urlAliasService
+     * @param URLAliasServiceInterface $urlAliasService
      * @param array $expectedAliases
      */
-    protected function assertGeneratedAliases($urlAliasService, array $expectedAliases)
-    {
+    protected function assertGeneratedAliases(
+        $urlAliasService,
+        array $expectedAliases
+    ) {
         foreach ($expectedAliases as $expectedAlias) {
             $urlAlias = $urlAliasService->lookup($expectedAlias);
             $this->assertPropertiesCorrect(['type' => 0], $urlAlias);
@@ -3738,16 +3779,18 @@ class LocationServiceTest extends BaseTestCase
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\URLAliasService $urlAliasService
+     * @param URLAliasServiceInterface $urlAliasService
      * @param array $expectedSubItemAliases
      */
-    private function assertAliasesBeforeCopy($urlAliasService, array $expectedSubItemAliases)
-    {
+    private function assertAliasesBeforeCopy(
+        $urlAliasService,
+        array $expectedSubItemAliases
+    ) {
         foreach ($expectedSubItemAliases as $aliasUrl) {
             try {
                 $urlAliasService->lookup($aliasUrl);
                 self::fail('We didn\'t expect to find alias, but it was found');
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 self::assertTrue(true); // OK - alias was not found
             }
         }
@@ -3759,10 +3802,12 @@ class LocationServiceTest extends BaseTestCase
      * @param string $contentName
      * @param int $parentLocationId
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content published Content
+     * @return Content published Content
      */
-    private function publishContentWithParentLocation($contentName, $parentLocationId)
-    {
+    private function publishContentWithParentLocation(
+        $contentName,
+        $parentLocationId
+    ) {
         $repository = $this->getRepository(false);
         $locationService = $repository->getLocationService();
 
@@ -3771,7 +3816,7 @@ class LocationServiceTest extends BaseTestCase
 
         $contentCreateStruct = $contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            'eng-US'
+            'eng-GB'
         );
         $contentCreateStruct->setField('name', $contentName);
         $contentDraft = $contentService->createContent(
@@ -3785,7 +3830,7 @@ class LocationServiceTest extends BaseTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     private function createForumStruct(string $name): ContentCreateStruct
     {
@@ -3795,7 +3840,7 @@ class LocationServiceTest extends BaseTestCase
             ->loadContentTypeByIdentifier('forum');
 
         $forum = $repository->getContentService()
-            ->newContentCreateStruct($contentTypeForum, 'eng-GB');
+            ->newContentCreateStruct($contentTypeForum, 'eng-US');
 
         $forum->setField('name', $name);
 
