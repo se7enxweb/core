@@ -26,43 +26,33 @@ use function iterator_to_array;
 #[Group('repository')]
 final class LegacyContentFilteringTest extends RepositoryTestCase
 {
+    /**
+     * The two folders are at different depths, and the deeper one is created first, so the
+     * expected order comes from the sort clause alone and not from the order of creation.
+     * Rows with equal sort values have no defined order (MariaDB and MySQL differ there).
+     */
     public function testLegacyLocationSortClause(): void
     {
         $parentFolder = $this->createFolderWithRemoteId('legacy-parent', 'Legacy Parent');
-        $folder1 = $this->createFolderWithRemoteId(
-            'legacy-folder-1',
-            'Legacy Folder 1',
+        $deepFolder = $this->createFolderWithRemoteId(
+            'legacy-folder-deep',
+            'Legacy Folder Deep',
             (int)$parentFolder->getContentInfo()->getMainLocationId()
         );
-        $folder2 = $this->createFolderWithRemoteId(
-            'legacy-folder-2',
-            'Legacy Folder 2',
-            (int)$parentFolder->getContentInfo()->getMainLocationId()
-        );
+        $shallowFolder = $this->createFolderWithRemoteId('legacy-folder-shallow', 'Legacy Folder Shallow');
 
-        $filter = (new Filter())
-            ->withCriterion(
-                new Criterion\ParentLocationId((int)$parentFolder->getContentInfo()->getMainLocationId())
-            )
-            ->andWithCriterion(
-                new Criterion\ContentTypeIdentifier('folder')
-            )
-            ->withSortClause(new LegacyLocationSortClause(Query::SORT_ASC));
+        $locationIds = [
+            (int)$deepFolder->getContentInfo()->getMainLocationId(),
+            (int)$shallowFolder->getContentInfo()->getMainLocationId(),
+        ];
 
-        $contentService = $this->getIbexaTestCore()->getContentService();
-        $list = $contentService->find($filter, []);
-
-        self::assertCount(2, $list);
-        $remoteIds = array_map(
-            static fn ($content): string => $content->getContentInfo()->remoteId,
-            iterator_to_array($list)
+        self::assertSame(
+            ['legacy-folder-shallow', 'legacy-folder-deep'],
+            $this->findRemoteIdsSortedByDepth($locationIds, Query::SORT_ASC)
         );
         self::assertSame(
-            [
-                $folder1->getContentInfo()->remoteId,
-                $folder2->getContentInfo()->remoteId,
-            ],
-            $remoteIds
+            ['legacy-folder-deep', 'legacy-folder-shallow'],
+            $this->findRemoteIdsSortedByDepth($locationIds, Query::SORT_DESC)
         );
     }
 
@@ -94,5 +84,28 @@ final class LegacyContentFilteringTest extends RepositoryTestCase
         );
 
         return $contentService->publishVersion($draft->versionInfo);
+    }
+
+    /**
+     * @param int[] $locationIds
+     *
+     * @return string[]
+     */
+    private function findRemoteIdsSortedByDepth(
+        array $locationIds,
+        string $direction
+    ): array {
+        $filter = (new Filter())
+            ->withCriterion(new Criterion\LocationId($locationIds))
+            ->andWithCriterion(new Criterion\ContentTypeIdentifier('folder'))
+            ->withSortClause(new LegacyLocationSortClause($direction));
+
+        $list = $this->getIbexaTestCore()->getContentService()->find($filter, []);
+        self::assertCount(2, $list);
+
+        return array_map(
+            static fn ($content): string => $content->getContentInfo()->remoteId,
+            iterator_to_array($list)
+        );
     }
 }
