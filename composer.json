@@ -81,9 +81,9 @@
         "symfony/phpunit-bridge": "^5.4",
         "symfony/proxy-manager-bridge": "^5.3",
         "symfony/runtime": "^5.3.0",
-        "phpstan/phpstan": "2.1.22",
-        "phpstan/phpstan-symfony": "~2.0.7",
-        "phpstan/phpstan-phpunit": "~2.0.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-symfony": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.0",
         "se7enxweb/twig": "~3.11.5 || ~3.19.2",
         "composer/pcre": "<3.4"
     },
