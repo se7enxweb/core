@@ -8,6 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\ContentService;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\Exception;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\LimitationValidationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Section;
@@ -21,19 +26,19 @@ use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 final class UpdateContentTest extends RepositoryTestCase
 {
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     public function testUpdateContentHavingPrivateRelation(): void
     {
-        $sectionService = self::getSectionService();
-        $contentService = self::getContentService();
-        $permissionResolver = self::getPermissionResolver();
+        $sectionService = $this->getIbexaTestCore()->getSectionService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
+        $permissionResolver = $this->getIbexaTestCore()->getPermissionResolver();
 
         $this->addRelationFieldToFolderContentType();
 
         $privateSection = $this->createPrivateSection();
 
-        $folderPrivate = $this->createFolder(['eng-GB' => 'Private Folder'], 2);
+        $folderPrivate = $this->createFolder(['eng-US' => 'Private Folder'], 2);
         $sectionService->assignSection($folderPrivate->getContentInfo(), $privateSection);
 
         // Create folder with relation to 'Private Folder'
@@ -46,7 +51,7 @@ final class UpdateContentTest extends RepositoryTestCase
         $folder = $this->publishVersionWithoutChanges($folder->getContentInfo());
 
         // Read relations & check if count($relations) is unchanged
-        self::setAdministratorUser();
+        $this->getIbexaTestCore()->setAdministratorUser();
         $relations = $contentService->loadRelations($folder->getVersionInfo());
         if ($relations instanceof \Traversable) {
             $relations = iterator_to_array($relations);
@@ -55,11 +60,11 @@ final class UpdateContentTest extends RepositoryTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     private function addRelationFieldToFolderContentType(): void
     {
-        $contentTypeService = self::getContentTypeService();
+        $contentTypeService = $this->getIbexaTestCore()->getContentTypeService();
         $folderType = $contentTypeService->loadContentTypeByIdentifier('folder');
         $folderTypeDraft = $contentTypeService->createContentTypeDraft($folderType);
 
@@ -67,18 +72,18 @@ final class UpdateContentTest extends RepositoryTestCase
             'relations',
             'ezobjectrelationlist'
         );
-        $relationsFieldCreateStruct->names = ['eng-GB' => 'Relations'];
+        $relationsFieldCreateStruct->names = ['eng-US' => 'Relations'];
         $contentTypeService->addFieldDefinition($folderTypeDraft, $relationsFieldCreateStruct);
         $contentTypeService->publishContentTypeDraft($folderTypeDraft);
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws InvalidArgumentException
+     * @throws UnauthorizedException
      */
     private function createPrivateSection(): Section
     {
-        $sectionService = self::getSectionService();
+        $sectionService = $this->getIbexaTestCore()->getSectionService();
 
         $sectionCreateStruct = $sectionService->newSectionCreateStruct();
         $sectionCreateStruct->identifier = 'private';
@@ -90,13 +95,13 @@ final class UpdateContentTest extends RepositoryTestCase
     /**
      * @param int[] $relationListTarget
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     private function createFolderWithRelations(array $relationListTarget): Content
     {
-        $contentService = self::getContentService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
 
-        $folder = $this->createFolder(['eng-GB' => 'Folder with private relation'], 2);
+        $folder = $this->createFolder(['eng-US' => 'Folder with private relation'], 2);
         $folderDraft = $contentService->createContentDraft($folder->getContentInfo());
         $folderUpdateStruct = $contentService->newContentUpdateStruct();
         $folderUpdateStruct->setField('relations', $relationListTarget);
@@ -107,15 +112,15 @@ final class UpdateContentTest extends RepositoryTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\LimitationValidationException
+     * @throws NotFoundException
+     * @throws InvalidArgumentException
+     * @throws UnauthorizedException
+     * @throws LimitationValidationException
      */
     private function assignToUserRoleWithStandardSectionLimitation(User $user): void
     {
-        $sectionService = self::getSectionService();
-        $roleService = self::getRoleService();
+        $sectionService = $this->getIbexaTestCore()->getSectionService();
+        $roleService = $this->getIbexaTestCore()->getRoleService();
 
         $roleCreateStruct = $roleService->newRoleCreateStruct('limited_access');
         $roleCreateStruct->addPolicy($roleService->newPolicyCreateStruct('*', '*'));
@@ -132,7 +137,7 @@ final class UpdateContentTest extends RepositoryTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     private function createUserWithNoAccessToPrivateSection(): User
     {
@@ -143,11 +148,11 @@ final class UpdateContentTest extends RepositoryTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     private function publishVersionWithoutChanges(ContentInfo $contentInfo): Content
     {
-        $contentService = self::getContentService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
 
         $folderDraft = $contentService->createContentDraft($contentInfo);
         $folderUpdateStruct = $contentService->newContentUpdateStruct();

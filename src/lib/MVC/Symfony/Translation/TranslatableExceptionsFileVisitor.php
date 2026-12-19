@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\MVC\Symfony\Translation;
 
 use Doctrine\Common\Annotations\DocParser;
@@ -18,6 +19,7 @@ use JMS\TranslationBundle\Translation\Extractor\FileVisitorInterface;
 use JMS\TranslationBundle\Translation\FileSourceFactory;
 use PhpParser\Comment\Doc;
 use PhpParser\Node;
+use PhpParser\Node\Arg;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor;
@@ -29,25 +31,25 @@ use Twig\Node\Node as TwigNode;
  */
 class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVisitorInterface, NodeVisitor
 {
-    /** @var \JMS\TranslationBundle\Translation\FileSourceFactory */
+    /** @var FileSourceFactory */
     private $fileSourceFactory;
 
-    /** @var \PhpParser\NodeTraverser */
+    /** @var NodeTraverser */
     private $traverser;
 
-    /** @var \JMS\TranslationBundle\Model\MessageCatalogue */
+    /** @var MessageCatalogue */
     private $catalogue;
 
     /** @var \SplFileInfo */
     private $file;
 
-    /** @var \Doctrine\Common\Annotations\DocParser */
+    /** @var DocParser */
     private $docParser;
 
-    /** @var \Psr\Log\LoggerInterface */
+    /** @var LoggerInterface */
     private $logger;
 
-    /** @var \PhpParser\Node */
+    /** @var Node */
     private $previousNode;
 
     /** @var string */
@@ -66,11 +68,13 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
     /**
      * DefaultPhpFileExtractor constructor.
      *
-     * @param \Doctrine\Common\Annotations\DocParser $docParser
-     * @param \JMS\TranslationBundle\Translation\FileSourceFactory $fileSourceFactory
+     * @param DocParser $docParser
+     * @param FileSourceFactory $fileSourceFactory
      */
-    public function __construct(DocParser $docParser, FileSourceFactory $fileSourceFactory)
-    {
+    public function __construct(
+        DocParser $docParser,
+        FileSourceFactory $fileSourceFactory
+    ) {
         $this->docParser = $docParser;
         $this->fileSourceFactory = $fileSourceFactory;
         $this->traverser = new NodeTraverser();
@@ -78,7 +82,7 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
     }
 
     /**
-     * @param \Psr\Log\LoggerInterface $logger
+     * @param LoggerInterface $logger
      */
     public function setLogger(LoggerInterface $logger)
     {
@@ -86,7 +90,7 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
     }
 
     /**
-     * @param \PhpParser\Node $node
+     * @param Node $node
      */
     public function enterNode(Node $node)
     {
@@ -94,16 +98,22 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
             || !$node->expr instanceof Node\Expr\New_) {
             $this->previousNode = $node;
 
-            return;
+            return null;
         }
 
         $exceptionClass = $node->expr->class->parts[0];
-        if (!in_array(strtolower($exceptionClass), array_map('strtolower', $this->exceptionsToExtractFrom))) {
+        if (
+            !in_array(strtolower($exceptionClass), array_map('strtolower', $this->exceptionsToExtractFrom))
+            // no argument, or a first-class callable / partial application placeholder: nothing to extract
+            || !isset($node->expr->args[0])
+            || !$node->expr->args[0] instanceof Arg
+        ) {
             $this->previousNode = $node;
 
-            return;
+            return null;
         }
 
+        $firstArgument = $node->expr->args[0];
         $node = $node->expr;
         $ignore = false;
         $desc = $meaning = null;
@@ -122,23 +132,23 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
             }
         }
 
-        if (!$node->args[0]->value instanceof String_) {
+        if (!$firstArgument->value instanceof String_) {
             if ($ignore) {
-                return;
+                return null;
             }
 
-            $message = sprintf('Can only extract the translation ID from a scalar string, but got "%s". Refactor your code to make it extractable, or add the doc comment /** @Ignore */ to this code element (in %s on line %d).', get_class($node->args[0]->value), $this->file, $node->args[0]->value->getLine());
+            $message = sprintf('Can only extract the translation ID from a scalar string, but got "%s". Refactor your code to make it extractable, or add the doc comment /** @Ignore */ to this code element (in %s on line %d).', get_class($firstArgument->value), $this->file, $firstArgument->value->getLine());
 
             if ($this->logger) {
                 $this->logger->error($message);
 
-                return;
+                return null;
             }
 
             throw new RuntimeException($message);
         }
 
-        $id = $node->args[0]->value->value;
+        $id = $firstArgument->value->value;
 
         $message = new Message($id, $this->defaultDomain);
         $message->setDesc($desc);
@@ -149,11 +159,14 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
 
     /**
      * @param \SplFileInfo $file
-     * @param \JMS\TranslationBundle\Model\MessageCatalogue $catalogue
+     * @param MessageCatalogue $catalogue
      * @param array $ast
      */
-    public function visitPhpFile(\SplFileInfo $file, MessageCatalogue $catalogue, array $ast)
-    {
+    public function visitPhpFile(
+        \SplFileInfo $file,
+        MessageCatalogue $catalogue,
+        array $ast
+    ) {
         $this->file = $file;
         $this->catalogue = $catalogue;
         $this->traverser->traverse($ast);
@@ -162,43 +175,40 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
     /**
      * @param array $nodes
      */
-    public function beforeTraverse(array $nodes)
-    {
-    }
+    public function beforeTraverse(array $nodes) {}
 
     /**
-     * @param \PhpParser\Node $node
+     * @param Node $node
      */
-    public function leaveNode(Node $node)
-    {
-    }
+    public function leaveNode(Node $node) {}
 
     /**
      * @param array $nodes
      */
-    public function afterTraverse(array $nodes)
-    {
-    }
+    public function afterTraverse(array $nodes) {}
 
     /**
      * @param \SplFileInfo $file
-     * @param \JMS\TranslationBundle\Model\MessageCatalogue $catalogue
+     * @param MessageCatalogue $catalogue
      */
-    public function visitFile(\SplFileInfo $file, MessageCatalogue $catalogue)
-    {
-    }
+    public function visitFile(
+        \SplFileInfo $file,
+        MessageCatalogue $catalogue
+    ) {}
 
     /**
      * @param \SplFileInfo $file
-     * @param \JMS\TranslationBundle\Model\MessageCatalogue $catalogue
-     * @param \Twig\Node\Node $ast
+     * @param MessageCatalogue $catalogue
+     * @param TwigNode $ast
      */
-    public function visitTwigFile(\SplFileInfo $file, MessageCatalogue $catalogue, TwigNode $ast)
-    {
-    }
+    public function visitTwigFile(
+        \SplFileInfo $file,
+        MessageCatalogue $catalogue,
+        TwigNode $ast
+    ) {}
 
     /**
-     * @param \PhpParser\Node $node
+     * @param Node $node
      *
      * @return string|null
      */
@@ -206,7 +216,7 @@ class TranslatableExceptionsFileVisitor implements LoggerAwareInterface, FileVis
     {
         // check if there is a doc comment for the ID argument
         // ->trans(/** @Desc("FOO") */ 'my.id')
-        if (null !== $comment = $node->args[0]->getDocComment()) {
+        if (isset($node->args[0]) && null !== $comment = $node->args[0]->getDocComment()) {
             return $comment->getText();
         }
 

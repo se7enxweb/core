@@ -4,10 +4,12 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Bundle\Core\EventListener;
 
 use Exception;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
@@ -16,6 +18,7 @@ use JMS\TranslationBundle\Annotation\Ignore;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -25,7 +28,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class ExceptionListener implements EventSubscriberInterface
 {
-    /** @var \Symfony\Contracts\Translation\TranslatorInterface */
+    /** @var TranslatorInterface */
     private $translator;
 
     public function __construct(TranslatorInterface $translator)
@@ -50,6 +53,8 @@ class ExceptionListener implements EventSubscriberInterface
             $event->setThrowable(new AccessDeniedException($this->getTranslatedMessage($exception), $exception));
         } elseif ($exception instanceof BadStateException || $exception instanceof InvalidArgumentException) {
             $event->setThrowable(new BadRequestHttpException($this->getTranslatedMessage($exception), $exception));
+        } elseif ($exception instanceof ForbiddenException) {
+            $event->setThrowable(new AccessDeniedHttpException($this->getTranslatedMessage($exception), $exception));
         } elseif ($exception instanceof Translatable) {
             $event->setThrowable(
                 new HttpException(
@@ -64,7 +69,7 @@ class ExceptionListener implements EventSubscriberInterface
     /**
      * Translates the exception message if it is translatable.
      *
-     * @param \Exception $exception
+     * @param Exception $exception
      *
      * @return string
      */

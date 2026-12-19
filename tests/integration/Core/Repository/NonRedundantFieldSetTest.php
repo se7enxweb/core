@@ -4,9 +4,11 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
+use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo;
 
 /**
@@ -16,6 +18,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo;
  * These tests depends on TextLine field type being functional.
  *
  * @covers \Ibexa\Contracts\Core\Repository\ContentService
+ *
  * @group content
  */
 class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
@@ -26,17 +29,18 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Default values are stored.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testCreateContentDefaultValues()
     {
-        $mainLanguageCode = 'eng-US';
+        $mainLanguageCode = 'eng-GB';
         $fieldValues = [
-            'field1' => ['eng-US' => 'new value 1'],
-            'field3' => ['eng-US' => 'new value 3'],
+            'field1' => ['eng-GB' => 'new value 1'],
+            'field3' => ['eng-GB' => 'new value 3'],
         ];
 
         $content = $this->createTestContent($mainLanguageCode, $fieldValues);
@@ -50,21 +54,22 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the createContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends testCreateContentDefaultValues
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testCreateContentDefaultValuesFields(Content $content)
     {
         $this->assertCount(1, $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
         $this->assertCount(4, $content->getFields());
 
-        // eng-US
-        $this->assertEquals('new value 1', $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals('default value 2', $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals('new value 3', $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('default value 4', $content->getFieldValue('field4', 'eng-US'));
+        // eng-GB
+        $this->assertEquals('new value 1', $content->getFieldValue('field1', 'eng-GB'));
+        $this->assertEquals('default value 2', $content->getFieldValue('field2', 'eng-GB'));
+        $this->assertEquals('new value 3', $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('default value 4', $content->getFieldValue('field4', 'eng-GB'));
     }
 
     /**
@@ -73,17 +78,18 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Creating fields with empty values, no values being passed to storage.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testCreateContentEmptyValues()
     {
-        $mainLanguageCode = 'eng-US';
+        $mainLanguageCode = 'eng-GB';
         $fieldValues = [
-            'field2' => ['eng-US' => null],
-            'field4' => ['eng-US' => null],
+            'field2' => ['eng-GB' => null],
+            'field4' => ['eng-GB' => null],
         ];
 
         $content = $this->createTestContent($mainLanguageCode, $fieldValues);
@@ -97,24 +103,25 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the createContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends testCreateContentEmptyValues
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testCreateContentEmptyValuesFields(Content $content)
     {
         $emptyValue = $this->getRepository()->getFieldTypeService()->getFieldType('ezstring')->getEmptyValue();
 
         $this->assertCount(1, $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
         $this->assertCount(4, $content->getFields());
 
-        // eng-US
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
-        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field4', 'eng-US'));
+        // eng-GB
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field4', 'eng-GB'));
     }
 
     /**
@@ -124,17 +131,18 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Case where additional language is not stored.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testCreateContentEmptyValuesTranslationNotStored()
     {
-        $mainLanguageCode = 'eng-US';
+        $mainLanguageCode = 'eng-GB';
         $fieldValues = [
-            'field2' => ['eng-US' => null],
-            'field4' => ['eng-US' => null, 'ger-DE' => null],
+            'field2' => ['eng-GB' => null],
+            'field4' => ['eng-GB' => null, 'ger-DE' => null],
         ];
 
         $content = $this->createTestContent($mainLanguageCode, $fieldValues);
@@ -148,24 +156,25 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the createContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends testCreateContentEmptyValuesTranslationNotStored
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testCreateContentEmptyValuesTranslationNotStoredFields(Content $content)
     {
         $emptyValue = $this->getRepository()->getFieldTypeService()->getFieldType('ezstring')->getEmptyValue();
 
         $this->assertCount(1, $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
         $this->assertCount(4, $content->getFields());
 
-        // eng-US
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
-        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field4', 'eng-US'));
+        // eng-GB
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field4', 'eng-GB'));
 
         // ger-DE is not stored!
         $this->assertNotContains('ger-DE', $content->versionInfo->languageCodes);
@@ -177,17 +186,18 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Creating with two languages, main language is always stored (even with all values being empty).
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testCreateContentTwoLanguagesMainTranslationStored()
     {
-        $mainLanguageCode = 'eng-US';
+        $mainLanguageCode = 'eng-GB';
         $fieldValues = [
-            'field2' => ['eng-US' => null],
-            'field4' => ['eng-US' => null, 'ger-DE' => 'new ger-DE value 4'],
+            'field2' => ['eng-GB' => null],
+            'field4' => ['eng-GB' => null, 'ger-DE' => 'new ger-DE value 4'],
         ];
 
         $content = $this->createTestContent($mainLanguageCode, $fieldValues);
@@ -201,9 +211,10 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the createContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends testCreateContentTwoLanguagesMainTranslationStored
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testCreateContentTwoLanguagesMainTranslationStoredFields(Content $content)
     {
@@ -211,15 +222,15 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
 
         $this->assertCount(2, $content->versionInfo->languageCodes);
         $this->assertContains('ger-DE', $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
         $this->assertCount(8, $content->getFields());
 
-        // eng-US
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
-        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field4', 'eng-US'));
+        // eng-GB
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field4', 'eng-GB'));
 
         // ger-DE
         $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'ger-DE'));
@@ -235,14 +246,15 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * for it being passed to the storage. Second language will not be stored.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testCreateContentTwoLanguagesSecondTranslationNotStored()
     {
-        $mainLanguageCode = 'eng-US';
+        $mainLanguageCode = 'eng-GB';
         $fieldValues = [
             'field4' => ['ger-DE' => null],
         ];
@@ -258,23 +270,24 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the createContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends testCreateContentTwoLanguagesSecondTranslationNotStored
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testCreateContentTwoLanguagesSecondTranslationNotStoredFields(Content $content)
     {
         $emptyValue = $this->getRepository()->getFieldTypeService()->getFieldType('ezstring')->getEmptyValue();
 
         $this->assertCount(1, $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
         $this->assertCount(4, $content->getFields());
 
-        // eng-US
-        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals('default value 2', $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('default value 4', $content->getFieldValue('field4', 'eng-US'));
+        // eng-GB
+        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-GB'));
+        $this->assertEquals('default value 2', $content->getFieldValue('field2', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('default value 4', $content->getFieldValue('field4', 'eng-GB'));
 
         // ger-DE is not stored!
         $this->assertNotContains('ger-DE', $content->versionInfo->languageCodes);
@@ -286,14 +299,15 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Creating with no fields in struct, using only default values.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testCreateContentDefaultValuesNoStructFields()
     {
-        $mainLanguageCode = 'eng-US';
+        $mainLanguageCode = 'eng-GB';
         $fieldValues = [];
 
         $content = $this->createTestContent($mainLanguageCode, $fieldValues);
@@ -307,23 +321,24 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the createContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends testCreateContentDefaultValuesNoStructFields
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testCreateContentDefaultValuesNoStructFieldsFields(Content $content)
     {
         $emptyValue = $this->getRepository()->getFieldTypeService()->getFieldType('ezstring')->getEmptyValue();
 
         $this->assertCount(1, $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
         $this->assertCount(4, $content->getFields());
 
-        // eng-US
-        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals('default value 2', $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('default value 4', $content->getFieldValue('field4', 'eng-US'));
+        // eng-GB
+        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-GB'));
+        $this->assertEquals('default value 2', $content->getFieldValue('field2', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('default value 4', $content->getFieldValue('field4', 'eng-GB'));
     }
 
     /**
@@ -332,14 +347,15 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Creating in two languages with no given field values for main language.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testCreateContentTwoLanguagesNoValuesForMainLanguage()
     {
-        $mainLanguageCode = 'eng-US';
+        $mainLanguageCode = 'eng-GB';
         $fieldValues = [
             'field4' => ['ger-DE' => 'new value 4'],
         ];
@@ -355,9 +371,10 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the createContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends testCreateContentTwoLanguagesNoValuesForMainLanguage
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testCreateContentTwoLanguagesNoValuesForMainLanguageFields(Content $content)
     {
@@ -365,14 +382,14 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
 
         $this->assertCount(2, $content->versionInfo->languageCodes);
         $this->assertContains('ger-DE', $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
         $this->assertCount(8, $content->getFields());
 
-        // eng-US
-        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals('default value 2', $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('default value 4', $content->getFieldValue('field4', 'eng-US'));
+        // eng-GB
+        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-GB'));
+        $this->assertEquals('default value 2', $content->getFieldValue('field2', 'eng-GB'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('default value 4', $content->getFieldValue('field4', 'eng-GB'));
 
         // ger-DE
         $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'ger-DE'));
@@ -385,9 +402,10 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the createContentDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContentDraft()
+     *
      * @depends testCreateContentTwoLanguagesMainTranslationStoredFields
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content[]
+     * @return Content[]
      */
     public function testCreateContentDraft()
     {
@@ -408,7 +426,7 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      *
      * @depends testCreateContentDraft
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content[] $data
+     * @param Content[] $data
      */
     public function testCreateContentDraftFields(array $data)
     {
@@ -417,21 +435,21 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
         $this->assertEquals(VersionInfo::STATUS_DRAFT, $content->versionInfo->status);
         $this->assertEquals(2, $content->versionInfo->versionNo);
         $this->assertCount(2, $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertCount(8, $content->getFields());
-
-        // eng-US
-        $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-US'));
 
         // eng-GB
         $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-GB'));
         $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-GB'));
-        $this->assertEquals('value 3 eng-GB', $content->getFieldValue('field3', 'eng-GB'));
-        $this->assertEquals('value 4 eng-GB', $content->getFieldValue('field4', 'eng-GB'));
+        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-GB'));
+
+        // eng-US
+        $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-US'));
+        $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-US'));
+        $this->assertEquals('value 3 eng-US', $content->getFieldValue('field3', 'eng-US'));
+        $this->assertEquals('value 4 eng-US', $content->getFieldValue('field4', 'eng-US'));
     }
 
     /**
@@ -440,7 +458,7 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * @depends testCreateContentDraft
      * @depends testCreateContentDraftFields
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content[] $data
+     * @param Content[] $data
      */
     public function testCreateContentDraftFieldsRetainsIds(array $data)
     {
@@ -456,10 +474,11 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      *  - value for new language is not empty
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testUpdateContentWithNewLanguage()
     {
@@ -478,9 +497,10 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the updateContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContent()
+     *
      * @depends testUpdateContentWithNewLanguage
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testUpdateContentWithNewLanguageFields(Content $content)
     {
@@ -488,21 +508,21 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
 
         $this->assertCount(3, $content->versionInfo->languageCodes);
         $this->assertContains('ger-DE', $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertCount(12, $content->getFields());
-
-        // eng-US
-        $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-US'));
 
         // eng-GB
         $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-GB'));
         $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-GB'));
-        $this->assertEquals('value 3 eng-GB', $content->getFieldValue('field3', 'eng-GB'));
-        $this->assertEquals('value 4 eng-GB', $content->getFieldValue('field4', 'eng-GB'));
+        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-GB'));
+
+        // eng-US
+        $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-US'));
+        $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-US'));
+        $this->assertEquals('value 3 eng-US', $content->getFieldValue('field3', 'eng-US'));
+        $this->assertEquals('value 4 eng-US', $content->getFieldValue('field4', 'eng-US'));
 
         // ger-DE
         $this->assertEquals('value 1', $content->getFieldValue('field1', 'ger-DE'));
@@ -522,16 +542,17 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      *  - existing language value not changed
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testUpdateContentWithNewLanguageVariant()
     {
         $initialLanguageCode = 'ger-DE';
         $fieldValues = [
-            'field1' => ['eng-US' => null],
+            'field1' => ['eng-GB' => null],
             'field4' => ['ger-DE' => 'new value 4'],
         ];
 
@@ -545,9 +566,10 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the updateContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContent()
+     *
      * @depends testUpdateContentWithNewLanguageVariant
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testUpdateContentWithNewLanguageVariantFields(Content $content)
     {
@@ -555,21 +577,21 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
 
         $this->assertCount(3, $content->versionInfo->languageCodes);
         $this->assertContains('ger-DE', $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertCount(12, $content->getFields());
-
-        // eng-US
-        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-US'));
 
         // eng-GB
         $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-GB'));
         $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-GB'));
-        $this->assertEquals('value 3 eng-GB', $content->getFieldValue('field3', 'eng-GB'));
-        $this->assertEquals('value 4 eng-GB', $content->getFieldValue('field4', 'eng-GB'));
+        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-GB'));
+
+        // eng-US
+        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
+        $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-US'));
+        $this->assertEquals('value 3 eng-US', $content->getFieldValue('field3', 'eng-US'));
+        $this->assertEquals('value 4 eng-US', $content->getFieldValue('field4', 'eng-US'));
 
         // ger-DE
         $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'ger-DE'));
@@ -584,10 +606,11 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Updating with with new language and no field values given in the update struct.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testUpdateContentWithNewLanguageNoValues()
     {
@@ -604,9 +627,10 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the updateContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContent()
+     *
      * @depends testUpdateContentWithNewLanguageNoValues
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testUpdateContentWithNewLanguageNoValuesFields(Content $content)
     {
@@ -614,21 +638,21 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
 
         $this->assertCount(3, $content->versionInfo->languageCodes);
         $this->assertContains('ger-DE', $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertCount(12, $content->getFields());
-
-        // eng-US
-        $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-US'));
 
         // eng-GB
         $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-GB'));
         $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-GB'));
-        $this->assertEquals('value 3 eng-GB', $content->getFieldValue('field3', 'eng-GB'));
-        $this->assertEquals('value 4 eng-GB', $content->getFieldValue('field4', 'eng-GB'));
+        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-GB'));
+
+        // eng-US
+        $this->assertEquals('value 1', $content->getFieldValue('field1', 'eng-US'));
+        $this->assertEquals('value 2', $content->getFieldValue('field2', 'eng-US'));
+        $this->assertEquals('value 3 eng-US', $content->getFieldValue('field3', 'eng-US'));
+        $this->assertEquals('value 4 eng-US', $content->getFieldValue('field4', 'eng-US'));
 
         // ger-DE
         $this->assertEquals('value 1', $content->getFieldValue('field1', 'ger-DE'));
@@ -644,17 +668,18 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * for non-main language.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testUpdateContentUpdatingNonTranslatableFieldUpdatesFieldCopy()
     {
-        $initialLanguageCode = 'eng-US';
+        $initialLanguageCode = 'eng-GB';
         $fieldValues = [
-            'field1' => ['eng-US' => 'new value 1'],
-            'field2' => ['eng-US' => null],
+            'field1' => ['eng-GB' => 'new value 1'],
+            'field2' => ['eng-GB' => null],
         ];
 
         $content = $this->updateTestContent($initialLanguageCode, $fieldValues);
@@ -667,30 +692,31 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the updateContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContent()
+     *
      * @depends testUpdateContentUpdatingNonTranslatableFieldUpdatesFieldCopy
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testUpdateContentUpdatingNonTranslatableFieldUpdatesFieldCopyFields(Content $content)
     {
         $emptyValue = $this->getRepository()->getFieldTypeService()->getFieldType('ezstring')->getEmptyValue();
 
         $this->assertCount(2, $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertCount(8, $content->getFields());
-
-        // eng-US
-        $this->assertEquals('new value 1', $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-US'));
 
         // eng-GB
         $this->assertEquals('new value 1', $content->getFieldValue('field1', 'eng-GB'));
         $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-GB'));
-        $this->assertEquals('value 3 eng-GB', $content->getFieldValue('field3', 'eng-GB'));
-        $this->assertEquals('value 4 eng-GB', $content->getFieldValue('field4', 'eng-GB'));
+        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-GB'));
+
+        // eng-US
+        $this->assertEquals('new value 1', $content->getFieldValue('field1', 'eng-US'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-US'));
+        $this->assertEquals('value 3 eng-US', $content->getFieldValue('field3', 'eng-US'));
+        $this->assertEquals('value 4 eng-US', $content->getFieldValue('field4', 'eng-US'));
     }
 
     /**
@@ -699,17 +725,18 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Updating with two languages, initial language is always stored (even with all values being empty).
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::createContent()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testCreateContent
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     public function testUpdateContentWithTwoLanguagesInitialLanguageTranslationNotCreated()
     {
         $initialLanguageCode = 'ger-DE';
         $fieldValues = [
-            'field1' => ['eng-US' => null],
-            'field2' => ['eng-US' => null],
+            'field1' => ['eng-GB' => null],
+            'field2' => ['eng-GB' => null],
             'field4' => ['ger-DE' => null],
         ];
 
@@ -723,9 +750,10 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
      * Test for the updateContent() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentService::updateContent()
+     *
      * @depends testUpdateContentWithTwoLanguagesInitialLanguageTranslationNotCreated
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content $content
+     * @param Content $content
      */
     public function testUpdateContentWithTwoLanguagesInitialLanguageTranslationNotCreatedFields(Content $content)
     {
@@ -733,21 +761,21 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
 
         $this->assertCount(3, $content->versionInfo->languageCodes);
         $this->assertContains('ger-DE', $content->versionInfo->languageCodes);
-        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertContains('eng-GB', $content->versionInfo->languageCodes);
+        $this->assertContains('eng-US', $content->versionInfo->languageCodes);
         $this->assertCount(12, $content->getFields());
-
-        // eng-US
-        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
-        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-US'));
-        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-US'));
-        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-US'));
 
         // eng-GB
         $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-GB'));
         $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-GB'));
-        $this->assertEquals('value 3 eng-GB', $content->getFieldValue('field3', 'eng-GB'));
-        $this->assertEquals('value 4 eng-GB', $content->getFieldValue('field4', 'eng-GB'));
+        $this->assertEquals('value 3', $content->getFieldValue('field3', 'eng-GB'));
+        $this->assertEquals('value 4', $content->getFieldValue('field4', 'eng-GB'));
+
+        // eng-US
+        $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'eng-US'));
+        $this->assertEquals($emptyValue, $content->getFieldValue('field2', 'eng-US'));
+        $this->assertEquals('value 3 eng-US', $content->getFieldValue('field3', 'eng-US'));
+        $this->assertEquals('value 4 eng-US', $content->getFieldValue('field4', 'eng-US'));
 
         // ger-DE
         $this->assertEquals($emptyValue, $content->getFieldValue('field1', 'ger-DE'));
@@ -756,8 +784,10 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
         $this->assertEquals($emptyValue, $content->getFieldValue('field4', 'ger-DE'));
     }
 
-    protected function assertFieldIds(Content $content1, Content $content2)
-    {
+    protected function assertFieldIds(
+        Content $content1,
+        Content $content2
+    ) {
         $fields1 = $this->mapFields($content1->getFields());
         $fields2 = $this->mapFields($content2->getFields());
 
@@ -772,7 +802,7 @@ class NonRedundantFieldSetTest extends BaseNonRedundantFieldSetTest
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field[] $fields
+     * @param Field[] $fields
      *
      * @return array
      */

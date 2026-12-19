@@ -4,15 +4,19 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Persistence\Cache;
 
 use Ibexa\Contracts\Core\Persistence\Content\Location;
 use Ibexa\Contracts\Core\Persistence\Content\Location\Trash\Handler as TrashHandler;
 use Ibexa\Contracts\Core\Persistence\Content\Location\Trashed;
 use Ibexa\Contracts\Core\Persistence\Content\Relation;
+use Ibexa\Contracts\Core\Persistence\User\Handler as PersistenceUserHandler;
+use Ibexa\Contracts\Core\Persistence\User\RoleAssignment;
 use Ibexa\Contracts\Core\Repository\Values\Content\Trash\TrashItemDeleteResult;
 use Ibexa\Core\Persistence\Cache\ContentHandler;
 use Ibexa\Core\Persistence\Cache\LocationHandler;
+use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * Test case for Persistence\Cache\SectionHandler.
@@ -56,36 +60,11 @@ class TrashHandlerTest extends AbstractCacheHandlerTest
         $originalLocationId = 6;
         $targetLocationId = 2;
         $contentId = 42;
-
-        $tags = [
-            'c-' . $contentId,
-            'lp-' . $originalLocationId,
-        ];
-
-        $handlerMethodName = $this->getHandlerMethodName();
+        $roleId = 1;
 
         $this->loggerMock->expects($this->once())->method('logCall');
 
-        $innerHandler = $this->createMock($this->getHandlerClassName());
-        $contentHandlerMock = $this->createMock(ContentHandler::class);
-        $locationHandlerMock = $this->createMock(LocationHandler::class);
-
-        $locationHandlerMock
-            ->method('load')
-            ->willReturn(new Location(['id' => $originalLocationId, 'contentId' => $contentId]));
-
-        $this->persistenceHandlerMock
-            ->method('contentHandler')
-            ->willReturn($contentHandlerMock);
-
-        $this->persistenceHandlerMock
-            ->method('locationHandler')
-            ->willReturn($locationHandlerMock);
-
-        $this->persistenceHandlerMock
-            ->expects($this->once())
-            ->method($handlerMethodName)
-            ->willReturn($innerHandler);
+        $innerHandler = $this->setUpRoleAssignmentInvalidation($originalLocationId, $contentId, $roleId);
 
         $innerHandler
             ->expects($this->once())
@@ -93,24 +72,7 @@ class TrashHandlerTest extends AbstractCacheHandlerTest
             ->with($originalLocationId, $targetLocationId)
             ->willReturn(null);
 
-        $this->cacheIdentifierGeneratorMock
-            ->expects($this->exactly(2))
-            ->method('generateTag')
-            ->withConsecutive(
-                ['content', [$contentId], false],
-                ['location_path', [$originalLocationId], false]
-            )
-            ->willReturnOnConsecutiveCalls(
-                'c-' . $contentId,
-                'lp-' . $originalLocationId
-            );
-
-        $this->cacheMock
-            ->expects($this->once())
-            ->method('invalidateTags')
-            ->with($tags);
-
-        $handler = $this->persistenceCacheHandler->$handlerMethodName();
+        $handler = $this->persistenceCacheHandler->{$this->getHandlerMethodName()}();
         $handler->recover($originalLocationId, $targetLocationId);
     }
 
@@ -118,23 +80,49 @@ class TrashHandlerTest extends AbstractCacheHandlerTest
     {
         $locationId = 6;
         $contentId = 42;
+        $roleId = 1;
 
+        $this->loggerMock->expects($this->once())->method('logCall');
+
+        $innerHandler = $this->setUpRoleAssignmentInvalidation($locationId, $contentId, $roleId);
+
+        $innerHandler
+            ->expects($this->once())
+            ->method('trashSubtree')
+            ->with($locationId)
+            ->willReturn(null);
+
+        $handler = $this->persistenceCacheHandler->{$this->getHandlerMethodName()}();
+        $handler->trashSubtree($locationId);
+    }
+
+    /**
+     * @return MockObject
+     */
+    private function setUpRoleAssignmentInvalidation(
+        int $locationId,
+        int $contentId,
+        int $roleId
+    ): object {
         $tags = [
             'c-' . $contentId,
             'lp-' . $locationId,
+            'rarl-' . $roleId,
         ];
-
-        $handlerMethodName = $this->getHandlerMethodName();
-
-        $this->loggerMock->expects($this->once())->method('logCall');
 
         $innerHandler = $this->createMock($this->getHandlerClassName());
         $contentHandlerMock = $this->createMock(ContentHandler::class);
         $locationHandlerMock = $this->createMock(LocationHandler::class);
+        $userHandlerMock = $this->createMock(PersistenceUserHandler::class);
 
         $locationHandlerMock
             ->method('load')
             ->willReturn(new Location(['id' => $locationId, 'contentId' => $contentId]));
+
+        $userHandlerMock
+            ->method('loadRoleAssignmentsByGroupId')
+            ->with($contentId)
+            ->willReturn([new RoleAssignment(['roleId' => $roleId, 'contentId' => $contentId])]);
 
         $this->persistenceHandlerMock
             ->method('contentHandler')
@@ -145,32 +133,34 @@ class TrashHandlerTest extends AbstractCacheHandlerTest
             ->willReturn($locationHandlerMock);
 
         $this->persistenceHandlerMock
+            ->method('userHandler')
+            ->willReturn($userHandlerMock);
+
+        $this->persistenceHandlerMock
             ->expects($this->once())
-            ->method($handlerMethodName)
+            ->method($this->getHandlerMethodName())
             ->willReturn($innerHandler);
 
-        $innerHandler
-            ->expects($this->once())
-            ->method('trashSubtree')
-            ->with($locationId)
-            ->willReturn(null);
-
         $this->cacheIdentifierGeneratorMock
-            ->expects($this->exactly(2))
+            ->expects($this->exactly(3))
             ->method('generateTag')
             ->withConsecutive(
+                ['role_assignment_role_list', [$roleId], false],
                 ['content', [$contentId], false],
                 ['location_path', [$locationId], false]
             )
-            ->willReturnOnConsecutiveCalls(...$tags);
+            ->willReturnOnConsecutiveCalls(
+                'rarl-' . $roleId,
+                'c-' . $contentId,
+                'lp-' . $locationId
+            );
 
         $this->cacheMock
             ->expects($this->once())
             ->method('invalidateTags')
             ->with($tags);
 
-        $handler = $this->persistenceCacheHandler->$handlerMethodName();
-        $handler->trashSubtree($locationId);
+        return $innerHandler;
     }
 
     public function testDeleteTrashItem()
@@ -237,7 +227,7 @@ class TrashHandlerTest extends AbstractCacheHandlerTest
             ->method('invalidateTags')
             ->with($tags);
 
-        /** @var \Ibexa\Contracts\Core\Persistence\Content\Location\Trash\Handler $handler */
+        /** @var TrashHandler $handler */
         $handler = $this->persistenceCacheHandler->$handlerMethodName();
         $handler->deleteTrashItem($trashedId);
     }
@@ -301,7 +291,7 @@ class TrashHandlerTest extends AbstractCacheHandlerTest
             ->method('invalidateTags')
             ->with($tags);
 
-        /** @var \Ibexa\Contracts\Core\Persistence\Content\Location\Trash\Handler $handler */
+        /** @var TrashHandler $handler */
         $handler = $this->persistenceCacheHandler->$handlerMethodName();
         $handler->emptyTrash();
     }

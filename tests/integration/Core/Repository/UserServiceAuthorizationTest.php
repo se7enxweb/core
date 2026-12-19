@@ -4,14 +4,18 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
+use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
+use Ibexa\Contracts\Core\Repository\Values\User\UserGroup;
 
 /**
  * Test case for operations in the UserService using in memory storage.
  *
  * @covers \Ibexa\Contracts\Core\Repository\UserService
+ *
  * @group integration
  * @group authorization
  */
@@ -21,6 +25,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the loadUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::loadUserGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testLoadUserGroup
      */
     public function testLoadUserGroupThrowsUnauthorizedException()
@@ -48,6 +53,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the loadUserGroupByRemoteId() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::loadUserGroupByRemoteId()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testLoadUserGroupByRemoteId
      */
     public function testLoadUserGroupByRemoteIdThrowsUnauthorizedException(): void
@@ -73,6 +79,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the loadSubUserGroups() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::loadSubUserGroups()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testLoadSubUserGroups
      */
     public function testLoadSubUserGroupsThrowsUnauthorizedException()
@@ -97,9 +104,58 @@ class UserServiceAuthorizationTest extends BaseTest
     }
 
     /**
+     * Test for the loadSubUserGroups() method.
+     *
+     * @covers \Ibexa\Contracts\Core\Repository\UserService::loadSubUserGroups()
+     *
+     * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testLoadSubUserGroups
+     */
+    public function testLoadSubUserGroupsSkipsSubGroupsUserCannotRead(): void
+    {
+        $repository = $this->getRepository();
+        $userService = $repository->getUserService();
+        $sectionService = $repository->getSectionService();
+
+        $sectionCreateStruct = $sectionService->newSectionCreateStruct();
+        $sectionCreateStruct->identifier = 'restricted_user_groups';
+        $sectionCreateStruct->name = 'Restricted user groups';
+        $restrictedSection = $sectionService->createSection($sectionCreateStruct);
+
+        $parentGroup = $this->createUserGroup('Parent', $userService->loadUserGroup(4));
+        $this->createUserGroup('Readable', $parentGroup);
+        $restrictedGroup = $this->createUserGroup('Restricted', $parentGroup);
+        $sectionService->assignSection($restrictedGroup->contentInfo, $restrictedSection);
+
+        $user = $this->createUserWithPolicies(
+            'users_section_reader',
+            [
+                [
+                    'module' => 'content',
+                    'function' => 'read',
+                    'limitations' => [
+                        new SectionLimitation([
+                            'limitationValues' => [$sectionService->loadSectionByIdentifier('users')->id],
+                        ]),
+                    ],
+                ],
+            ]
+        );
+        $this->refreshSearch($repository);
+        $repository->getPermissionResolver()->setCurrentUserReference($user);
+
+        $subUserGroupNames = [];
+        foreach ($userService->loadSubUserGroups($userService->loadUserGroup($parentGroup->id)) as $subUserGroup) {
+            $subUserGroupNames[] = $subUserGroup->contentInfo->name;
+        }
+
+        self::assertSame(['Readable'], $subUserGroupNames);
+    }
+
+    /**
      * Test for the createUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::createUserGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testCreateUserGroup
      */
     public function testCreateUserGroupThrowsUnauthorizedException()
@@ -122,7 +178,7 @@ class UserServiceAuthorizationTest extends BaseTest
         $permissionResolver->setCurrentUserReference($user);
 
         // Instantiate a new group create struct
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
         $userGroupCreate->setField('name', 'Example Group');
 
         // This call will fail with an "UnauthorizedException"
@@ -134,6 +190,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the deleteUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::deleteUserGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testDeleteUserGroup
      */
     public function testDeleteUserGroupThrowsUnauthorizedException()
@@ -161,6 +218,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the moveUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::moveUserGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testMoveUserGroup
      */
     public function testMoveUserGroupThrowsUnauthorizedException()
@@ -195,6 +253,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the updateUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::updateUserGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testUpdateUserGroup
      */
     public function testUpdateUserGroupThrowsUnauthorizedException()
@@ -232,6 +291,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the createUser() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::createUser()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testCreateUser
      */
     public function testCreateUserThrowsUnauthorizedException()
@@ -255,7 +315,7 @@ class UserServiceAuthorizationTest extends BaseTest
             'test',
             'test@example.com',
             'password',
-            'eng-GB'
+            'eng-US'
         );
 
         $userCreateStruct->setField('first_name', 'Christian');
@@ -275,6 +335,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the deleteUser() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::deleteUser()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testDeleteUser
      */
     public function testDeleteUserThrowsUnauthorizedException()
@@ -353,6 +414,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the assignUserToUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::assignUserToUserGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testAssignUserToUserGroup
      */
     public function testAssignUserToUserGroupThrowsUnauthorizedException()
@@ -385,6 +447,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the unAssignUssrFromUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::unAssignUssrFromUserGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testUnAssignUserFromUserGroup
      */
     public function testUnAssignUserFromUserGroupThrowsUnauthorizedException()
@@ -425,6 +488,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the loadUserGroupsOfUser() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::loadUserGroupsOfUser()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testLoadUserGroupsOfUser
      */
     public function testLoadUserGroupsOfUserThrowsUnauthorizedException()
@@ -451,6 +515,7 @@ class UserServiceAuthorizationTest extends BaseTest
      * Test for the loadUsersOfUserGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\UserService::loadUsersOfUserGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testLoadUsersOfUserGroup
      */
     public function testLoadUsersOfUserGroupThrowsUnauthorizedException()
@@ -477,7 +542,7 @@ class UserServiceAuthorizationTest extends BaseTest
     /**
      * Create a user group fixture in a variable named <b>$userGroup</b>,.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\User\UserGroup
+     * @return UserGroup
      */
     private function createUserGroupVersion1()
     {
@@ -494,7 +559,7 @@ class UserServiceAuthorizationTest extends BaseTest
         $parentUserGroup = $userService->loadUserGroup($mainGroupId);
 
         // Instantiate a new create struct
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
         $userGroupCreate->setField('name', 'Example Group');
 
         // Create the new user group
@@ -505,6 +570,18 @@ class UserServiceAuthorizationTest extends BaseTest
         /* END: Inline */
 
         return $userGroup;
+    }
+
+    private function createUserGroup(
+        string $name,
+        UserGroup $parentUserGroup
+    ): UserGroup {
+        $userService = $this->getRepository()->getUserService();
+
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
+        $userGroupCreate->setField('name', $name);
+
+        return $userService->createUserGroup($userGroupCreate, $parentUserGroup);
     }
 }
 

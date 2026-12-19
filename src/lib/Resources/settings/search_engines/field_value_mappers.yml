@@ -62,6 +62,7 @@ services:
             - { name: ibexa.search.common.field_value.mapper, maps: Ibexa\Contracts\Core\Search\FieldType\PriceField }
 
     Ibexa\Core\Search\Common\FieldValueMapper\StringMapper:
+        autoconfigure: true
         class: Ibexa\Core\Search\Common\FieldValueMapper\StringMapper
         tags:
             - { name: ibexa.search.common.field_value.mapper, maps: Ibexa\Contracts\Core\Search\FieldType\StringField }
@@ -73,3 +74,7 @@ services:
     Ibexa\Core\Search\Common\FieldValueMapper\MultipleRemoteIdentifierMapper:
         tags:
             - { name: ibexa.search.common.field_value.mapper, maps: Ibexa\Contracts\Core\Search\FieldType\MultipleRemoteIdentifierField }
+
+    Ibexa\Core\Search\Common\FieldValueMapper\EmbeddingMapper:
+        tags:
+            - { name: ibexa.search.common.field_value.mapper, maps: Ibexa\Contracts\Core\Search\FieldType\EmbeddingField }

@@ -8,12 +8,10 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content\Doctrine;
 
-use function array_filter;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DBALException;
 use Doctrine\DBAL\FetchMode;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
-use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Persistence\Filter\CriterionVisitor;
 use Ibexa\Contracts\Core\Persistence\Filter\Doctrine\FilteringQueryBuilder;
 use Ibexa\Contracts\Core\Persistence\Filter\SortClauseVisitor;
@@ -22,9 +20,10 @@ use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Gateway;
-use function iterator_to_array;
-use function sprintf;
 use Traversable;
+
+use function array_filter;
+use function iterator_to_array;
 
 /**
  * @internal for internal use by Legacy Storage
@@ -59,13 +58,13 @@ final class DoctrineGateway implements Gateway
         'content_main_location_id' => 'main_location.main_node_id',
     ];
 
-    /** @var \Doctrine\DBAL\Connection */
+    /** @var Connection */
     private $connection;
 
-    /** @var \Ibexa\Contracts\Core\Persistence\Filter\CriterionVisitor */
+    /** @var CriterionVisitor */
     private $criterionVisitor;
 
-    /** @var \Ibexa\Contracts\Core\Persistence\Filter\SortClauseVisitor */
+    /** @var SortClauseVisitor */
     private $sortClauseVisitor;
 
     public function __construct(
@@ -110,14 +109,12 @@ final class DoctrineGateway implements Gateway
         $names = $this->bulkFetchVersionNames(clone $query);
         $fieldValues = $this->bulkFetchFieldValues(clone $query);
 
-        // wrap query to avoid duplicate entries for multiple Locations
-        $wrappedQuery = $this->wrapMainQuery($query);
-        $wrappedQuery->setFirstResult($offset);
+        $query->setFirstResult($offset);
         if ($limit > 0) {
-            $wrappedQuery->setMaxResults($limit);
+            $query->setMaxResults($limit);
         }
 
-        $resultStatement = $wrappedQuery->execute();
+        $resultStatement = $query->execute();
         while (false !== ($row = $resultStatement->fetch(FetchMode::ASSOCIATIVE))) {
             $contentId = (int)$row['content_id'];
             $versionNo = (int)$row['content_version_no'];
@@ -171,8 +168,11 @@ final class DoctrineGateway implements Gateway
      *
      * Process data fetched by {@see bulkFetchVersionNames}
      */
-    private function extractVersionNames(array $names, int $contentId, int $versionNo): array
-    {
+    private function extractVersionNames(
+        array $names,
+        int $contentId,
+        int $versionNo
+    ): array {
         $rawVersionNames = $this->extractVersionData($names, $contentId, $versionNo);
 
         $names = [];
@@ -183,16 +183,22 @@ final class DoctrineGateway implements Gateway
         return $names;
     }
 
-    private function extractFieldValues(array $fieldValues, int $contentId, int $versionNo): array
-    {
+    private function extractFieldValues(
+        array $fieldValues,
+        int $contentId,
+        int $versionNo
+    ): array {
         return $this->extractVersionData($fieldValues, $contentId, $versionNo);
     }
 
     /**
      * Extract Version-specific data from bulk-loaded rows.
      */
-    private function extractVersionData(array $rows, int $contentId, int $versionNo): array
-    {
+    private function extractVersionData(
+        array $rows,
+        int $contentId,
+        int $versionNo
+    ): array {
         return array_filter(
             $rows,
             static function (array $row) use ($contentId, $versionNo) {
@@ -273,21 +279,6 @@ final class DoctrineGateway implements Gateway
         foreach (self::COLUMN_MAP as $columnAlias => $columnName) {
             yield "{$columnName} AS {$columnAlias}";
         }
-    }
-
-    /**
-     * Wrap query to avoid duplicate entries for multiple Locations.
-     */
-    private function wrapMainQuery(FilteringQueryBuilder $query): QueryBuilder
-    {
-        $wrappedQuery = $this->connection->createQueryBuilder();
-        $wrappedQuery
-            ->select(array_keys(self::COLUMN_MAP))
-            ->distinct()
-            ->from(sprintf('(%s)', $query->getSQL()), 'wrapped')
-            ->setParameters($query->getParameters(), $query->getParameterTypes());
-
-        return $wrappedQuery;
     }
 }
 

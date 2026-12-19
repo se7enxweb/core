@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\Filter\SortClauseQueryBuilder\Content;
 
 use Ibexa\Contracts\Core\Persistence\Filter\Doctrine\FilteringQueryBuilder;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\ContentId;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause;
 use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder;
@@ -24,8 +25,8 @@ class IdSortClauseQueryBuilder implements SortClauseQueryBuilder
         FilteringQueryBuilder $queryBuilder,
         FilteringSortClause $sortClause
     ): void {
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause $sortClause */
-        $queryBuilder->addOrderBy('content.id', $sortClause->direction);
+        /** @var SortClause $sortClause */
+        $queryBuilder->addOrderBy('content_id', $sortClause->direction);
     }
 }
 

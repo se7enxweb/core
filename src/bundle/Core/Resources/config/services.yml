@@ -1,5 +1,6 @@
 imports:
     - { resource: commands.yml }
+    - { resource: embeddings.yaml }
 
 parameters:
     ibexa.site_access.default.name: default
@@ -13,7 +14,7 @@ services:
     # Siteaccess is injected in the container at runtime
     Ibexa\Core\MVC\Symfony\SiteAccess:
         class: Ibexa\Core\MVC\Symfony\SiteAccess
-        arguments: ['%ibexa.site_access.default.name%', 'uninitialized']
+        arguments: ['%ibexa.site_access.default.name%', !php/const Ibexa\Core\MVC\Symfony\SiteAccess::MATCHING_TYPE_UNINITIALIZED]
 
     Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigResolver\DefaultScopeConfigResolver:
         arguments:
@@ -35,6 +36,7 @@ services:
         lazy: true
         tags:
             - { name: ibexa.site.config.resolver, priority: 50 }
+            - { name: kernel.reset, method: reset }
 
     Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigResolver\StaticSiteAccessConfigResolver:
         arguments:
@@ -46,6 +48,7 @@ services:
         lazy: true
         tags:
             - { name: ibexa.site.config.resolver, priority: 100 }
+            - { name: kernel.reset, method: reset }
 
     Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigResolver\GlobalScopeConfigResolver:
         arguments:
@@ -119,6 +122,7 @@ services:
             $controllerChecker: '@Ibexa\Core\MVC\Symfony\View\CustomLocationControllerChecker'
             $debugMode: '%kernel.debug%'
             $logger: '@logger'
+            $eventDispatcher: '@event_dispatcher'
         tags:
             - { name: controller.service_arguments }
 
@@ -318,8 +322,6 @@ services:
             $cache: '@ibexa.cache_pool'
 
     Ibexa\Bundle\Core\EventSubscriber\TrustedHeaderClientIpEventSubscriber:
-        arguments:
-            $trustedHeaderName: '%ibexa.trusted_header_client_ip_name%'
         tags:
             - {name: kernel.event_subscriber}
 
@@ -373,9 +375,11 @@ services:
             - { name: console.command }
 
     ibexa.doctrine.orm.entity_manager:
-        class: Doctrine\ORM\EntityManager
-        lazy: true
-        factory: ['@ibexa.doctrine.orm.entity_manager_factory', 'getEntityManager']
+        class: Ibexa\Core\Persistence\Doctrine\SiteAccessAwareEntityManager
+        arguments:
+            $entityManagerFactory: '@ibexa.doctrine.orm.entity_manager_factory'
+        tags:
+            - { name: 'kernel.reset', method: 'reset' }
 
     ibexa.doctrine.orm.entity_manager_factory:
         class: Ibexa\Bundle\Core\Entity\EntityManagerFactory

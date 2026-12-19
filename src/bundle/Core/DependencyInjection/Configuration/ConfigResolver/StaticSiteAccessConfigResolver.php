@@ -11,10 +11,12 @@ namespace Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigResolver;
 use Ibexa\Core\MVC\Exception\ParameterNotFoundException;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
 use Ibexa\Core\MVC\Symfony\SiteAccess\Provider\StaticSiteAccessProvider;
+use LogicException;
 use Symfony\Component\DependencyInjection\ContainerAwareTrait;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * @property-read \Symfony\Component\DependencyInjection\ContainerInterface $container
+ * @property-read ContainerInterface $container
  *
  * @internal
  */
@@ -22,15 +24,29 @@ class StaticSiteAccessConfigResolver extends SiteAccessConfigResolver
 {
     use ContainerAwareTrait;
 
-    protected function resolverHasParameter(SiteAccess $siteAccess, string $paramName, string $namespace): bool
-    {
+    protected function resolverHasParameter(
+        SiteAccess $siteAccess,
+        string $paramName,
+        string $namespace
+    ): bool {
+        if ($this->container === null) {
+            throw new LogicException('Container is not set.');
+        }
+
         return $this->container->hasParameter(
             $this->resolveScopeRelativeParamName($paramName, $namespace, $siteAccess->name)
         );
     }
 
-    protected function getParameterFromResolver(SiteAccess $siteAccess, string $paramName, string $namespace)
-    {
+    protected function getParameterFromResolver(
+        SiteAccess $siteAccess,
+        string $paramName,
+        string $namespace
+    ) {
+        if ($this->container === null) {
+            throw new LogicException('Container is not set.');
+        }
+
         $scopeRelativeParamName = $this->getScopeRelativeParamName($paramName, $namespace, $siteAccess->name);
         if ($this->container->hasParameter($scopeRelativeParamName)) {
             return $this->container->getParameter($scopeRelativeParamName);

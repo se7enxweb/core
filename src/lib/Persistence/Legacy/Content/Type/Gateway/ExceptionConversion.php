@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group\UpdateStruct as GroupUpdateStruct;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway;
@@ -26,14 +27,14 @@ final class ExceptionConversion extends Gateway
     /**
      * The wrapped gateway.
      *
-     * @var \Ibexa\Core\Persistence\Legacy\Content\Type\Gateway
+     * @var Gateway
      */
     private $innerGateway;
 
     /**
      * Create a new exception conversion gateway around $innerGateway.
      *
-     * @param \Ibexa\Core\Persistence\Legacy\Content\Type\Gateway $innerGateway
+     * @param Gateway $innerGateway
      */
     public function __construct(Gateway $innerGateway)
     {
@@ -58,6 +59,15 @@ final class ExceptionConversion extends Gateway
         }
     }
 
+    public function countTypes(?ContentTypeQuery $query = null): int
+    {
+        try {
+            return $this->innerGateway->countTypes($query);
+        } catch (DBALException | PDOException $e) {
+            throw DatabaseException::wrap($e);
+        }
+    }
+
     public function countTypesInGroup(int $groupId): int
     {
         try {
@@ -67,8 +77,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function countGroupsForType(int $typeId, int $status): int
-    {
+    public function countGroupsForType(
+        int $typeId,
+        int $status
+    ): int {
         try {
             return $this->innerGateway->countGroupsForType($typeId, $status);
         } catch (DBALException | PDOException $e) {
@@ -112,8 +124,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function loadTypesDataForGroup(int $groupId, int $status): array
-    {
+    public function loadTypesDataForGroup(
+        int $groupId,
+        int $status
+    ): array {
         try {
             return $this->innerGateway->loadTypesDataForGroup($groupId, $status);
         } catch (DBALException | PDOException $e) {
@@ -121,8 +135,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function insertType(Type $type, ?int $typeId = null): int
-    {
+    public function insertType(
+        Type $type,
+        ?int $typeId = null
+    ): int {
         try {
             return $this->innerGateway->insertType($type, $typeId);
         } catch (DBALException | PDOException $e) {
@@ -130,8 +146,11 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function insertGroupAssignment(int $groupId, int $typeId, int $status): void
-    {
+    public function insertGroupAssignment(
+        int $groupId,
+        int $typeId,
+        int $status
+    ): void {
         try {
             $this->innerGateway->insertGroupAssignment($groupId, $typeId, $status);
         } catch (DBALException | PDOException $e) {
@@ -139,8 +158,11 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function deleteGroupAssignment(int $groupId, int $typeId, int $status): void
-    {
+    public function deleteGroupAssignment(
+        int $groupId,
+        int $typeId,
+        int $status
+    ): void {
         try {
             $this->innerGateway->deleteGroupAssignment($groupId, $typeId, $status);
         } catch (DBALException | PDOException $e) {
@@ -148,8 +170,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function loadFieldDefinition(int $id, int $status): array
-    {
+    public function loadFieldDefinition(
+        int $id,
+        int $status
+    ): array {
         try {
             return $this->innerGateway->loadFieldDefinition($id, $status);
         } catch (DBALException | PDOException $e) {
@@ -200,8 +224,11 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function updateType(int $typeId, int $status, Type $type): void
-    {
+    public function updateType(
+        int $typeId,
+        int $status,
+        Type $type
+    ): void {
         try {
             $this->innerGateway->updateType($typeId, $status, $type);
         } catch (DBALException | PDOException $e) {
@@ -218,8 +245,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function loadTypeData(int $typeId, int $status): array
-    {
+    public function loadTypeData(
+        int $typeId,
+        int $status
+    ): array {
         try {
             return $this->innerGateway->loadTypeData($typeId, $status);
         } catch (DBALException | PDOException $e) {
@@ -227,8 +256,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function loadTypeDataByIdentifier(string $identifier, int $status): array
-    {
+    public function loadTypeDataByIdentifier(
+        string $identifier,
+        int $status
+    ): array {
         try {
             return $this->innerGateway->loadTypeDataByIdentifier($identifier, $status);
         } catch (DBALException | PDOException $e) {
@@ -236,8 +267,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function loadTypeDataByRemoteId(string $remoteId, int $status): array
-    {
+    public function loadTypeDataByRemoteId(
+        string $remoteId,
+        int $status
+    ): array {
         try {
             return $this->innerGateway->loadTypeDataByRemoteId($remoteId, $status);
         } catch (DBALException | PDOException $e) {
@@ -263,8 +296,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function delete(int $typeId, int $status): void
-    {
+    public function delete(
+        int $typeId,
+        int $status
+    ): void {
         try {
             $this->innerGateway->delete($typeId, $status);
         } catch (DBALException | PDOException $e) {
@@ -272,8 +307,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function deleteFieldDefinitionsForType(int $typeId, int $status): void
-    {
+    public function deleteFieldDefinitionsForType(
+        int $typeId,
+        int $status
+    ): void {
         try {
             $this->innerGateway->deleteFieldDefinitionsForType($typeId, $status);
         } catch (DBALException | PDOException $e) {
@@ -281,8 +318,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function deleteType(int $typeId, int $status): void
-    {
+    public function deleteType(
+        int $typeId,
+        int $status
+    ): void {
         try {
             $this->innerGateway->deleteType($typeId, $status);
         } catch (DBALException | PDOException $e) {
@@ -290,8 +329,10 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function deleteGroupAssignmentsForType(int $typeId, int $status): void
-    {
+    public function deleteGroupAssignmentsForType(
+        int $typeId,
+        int $status
+    ): void {
         try {
             $this->innerGateway->deleteGroupAssignmentsForType($typeId, $status);
         } catch (DBALException | PDOException $e) {
@@ -299,8 +340,11 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function publishTypeAndFields(int $typeId, int $sourceStatus, int $targetStatus): void
-    {
+    public function publishTypeAndFields(
+        int $typeId,
+        int $sourceStatus,
+        int $targetStatus
+    ): void {
         try {
             $this->innerGateway->publishTypeAndFields($typeId, $sourceStatus, $targetStatus);
         } catch (DBALException | PDOException $e) {
@@ -333,10 +377,23 @@ final class ExceptionConversion extends Gateway
         }
     }
 
-    public function removeByUserAndVersion(int $userId, int $version): void
-    {
+    public function removeByUserAndVersion(
+        int $userId,
+        int $version
+    ): void {
         try {
             $this->innerGateway->removeByUserAndVersion($userId, $version);
+        } catch (DBALException | PDOException $e) {
+            throw DatabaseException::wrap($e);
+        }
+    }
+
+    public function findContentTypes(
+        ?ContentTypeQuery $query = null,
+        array $prioritizedLanguages = []
+    ): array {
+        try {
+            return $this->innerGateway->findContentTypes($query, $prioritizedLanguages);
         } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
         }

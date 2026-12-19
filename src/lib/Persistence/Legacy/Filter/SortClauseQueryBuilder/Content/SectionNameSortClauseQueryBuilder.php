@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\Filter\SortClauseQueryBuilder\Content;
 
 use Ibexa\Contracts\Core\Persistence\Filter\Doctrine\FilteringQueryBuilder;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\SectionName;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause;
 use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder;
@@ -25,8 +26,9 @@ class SectionNameSortClauseQueryBuilder implements SortClauseQueryBuilder
         FilteringQueryBuilder $queryBuilder,
         FilteringSortClause $sortClause
     ): void {
+        $sortAlias = 'ibexa_filter_sort_section_name';
         $queryBuilder
-            ->addSelect('section.name')
+            ->addSelect(sprintf('section.name AS %s', $sortAlias))
             ->joinOnce(
                 'content',
                 SectionGateway::CONTENT_SECTION_TABLE,
@@ -34,8 +36,8 @@ class SectionNameSortClauseQueryBuilder implements SortClauseQueryBuilder
                 'content.section_id = section.id'
             );
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause $sortClause */
-        $queryBuilder->addOrderBy('section.name', $sortClause->direction);
+        /** @var SortClause $sortClause */
+        $queryBuilder->addOrderBy($sortAlias, $sortClause->direction);
     }
 }
 

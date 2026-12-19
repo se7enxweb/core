@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
@@ -20,6 +21,7 @@ use Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateUpdateStruct;
  * Test case for operations in the ObjectStateService using in memory storage.
  *
  * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService
+ *
  * @group object-state
  */
 class ObjectStateServiceTest extends BaseTest
@@ -59,8 +61,7 @@ class ObjectStateServiceTest extends BaseTest
     /**
      * testNewObjectStateGroupCreateStructValues.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateGroupCreateStruct $objectStateGroupCreate
-     *
+     * @param ObjectStateGroupCreateStruct $objectStateGroupCreate
      *
      * @depends testNewObjectStateGroupCreateStruct
      */
@@ -104,8 +105,7 @@ class ObjectStateServiceTest extends BaseTest
     /**
      * testNewObjectStateGroupUpdateStructValues.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateGroupUpdateStruct $objectStateGroupUpdate
-     *
+     * @param ObjectStateGroupUpdateStruct $objectStateGroupUpdate
      *
      * @depends testNewObjectStateGroupUpdateStruct
      */
@@ -151,8 +151,7 @@ class ObjectStateServiceTest extends BaseTest
     /**
      * testNewObjectStateCreateStructValues.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateCreateStruct $objectStateCreate
-     *
+     * @param ObjectStateCreateStruct $objectStateCreate
      *
      * @depends testNewObjectStateCreateStruct
      */
@@ -197,8 +196,7 @@ class ObjectStateServiceTest extends BaseTest
     /**
      * testNewObjectStateUpdateStructValues.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateUpdateStruct $objectStateUpdate
-     *
+     * @param ObjectStateUpdateStruct $objectStateUpdate
      *
      * @depends testNewObjectStateUpdateStruct
      */
@@ -220,6 +218,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::createObjectStateGroup()
+     *
      * @depends testNewObjectStateGroupCreateStructValues
      */
     public function testCreateObjectStateGroup()
@@ -232,13 +231,13 @@ class ObjectStateServiceTest extends BaseTest
         $objectStateGroupCreate = $objectStateService->newObjectStateGroupCreateStruct(
             'publishing'
         );
-        $objectStateGroupCreate->defaultLanguageCode = 'eng-US';
+        $objectStateGroupCreate->defaultLanguageCode = 'eng-GB';
         $objectStateGroupCreate->names = [
-            'eng-US' => 'Publishing',
+            'eng-GB' => 'Publishing',
             'ger-DE' => 'Sindelfingen',
         ];
         $objectStateGroupCreate->descriptions = [
-            'eng-US' => 'Put something online',
+            'eng-GB' => 'Put something online',
             'ger-DE' => 'Put something ton Sindelfingen.',
         ];
 
@@ -258,8 +257,7 @@ class ObjectStateServiceTest extends BaseTest
     /**
      * testCreateObjectStateGroupStructValues.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateGroup $createdObjectStateGroup
-     *
+     * @param ObjectStateGroup $createdObjectStateGroup
      *
      * @depends testCreateObjectStateGroup
      */
@@ -268,14 +266,14 @@ class ObjectStateServiceTest extends BaseTest
         $this->assertPropertiesCorrect(
             [
                 'identifier' => 'publishing',
-                'mainLanguageCode' => 'eng-US',
-                'languageCodes' => ['eng-US', 'ger-DE'],
+                'mainLanguageCode' => 'eng-GB',
+                'languageCodes' => ['eng-GB', 'ger-DE'],
                 'names' => [
-                    'eng-US' => 'Publishing',
+                    'eng-GB' => 'Publishing',
                     'ger-DE' => 'Sindelfingen',
                 ],
                 'descriptions' => [
-                    'eng-US' => 'Put something online',
+                    'eng-GB' => 'Put something online',
                     'ger-DE' => 'Put something ton Sindelfingen.',
                 ],
             ],
@@ -289,6 +287,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::createObjectStateGroup()
+     *
      * @depends testCreateObjectStateGroup
      */
     public function testCreateObjectStateGroupThrowsInvalidArgumentException()
@@ -303,14 +302,14 @@ class ObjectStateServiceTest extends BaseTest
             // 'ez_lock' is already existing identifier
             'ez_lock'
         );
-        $objectStateGroupCreate->defaultLanguageCode = 'eng-US';
+        $objectStateGroupCreate->defaultLanguageCode = 'eng-GB';
         $objectStateGroupCreate->names = [
-            'eng-US' => 'Publishing',
-            'eng-GB' => 'Sindelfingen',
+            'eng-GB' => 'Publishing',
+            'eng-US' => 'Sindelfingen',
         ];
         $objectStateGroupCreate->descriptions = [
-            'eng-US' => 'Put something online',
-            'eng-GB' => 'Put something ton Sindelfingen.',
+            'eng-GB' => 'Put something online',
+            'eng-US' => 'Put something ton Sindelfingen.',
         ];
 
         // This call will fail because group with 'ez_lock' identifier already exists
@@ -348,10 +347,10 @@ class ObjectStateServiceTest extends BaseTest
             [
                 'id' => 2,
                 'identifier' => 'ez_lock',
-                'mainLanguageCode' => 'eng-US',
-                'languageCodes' => ['eng-US'],
-                'names' => ['eng-US' => 'Lock'],
-                'descriptions' => ['eng-US' => ''],
+                'mainLanguageCode' => 'eng-GB',
+                'languageCodes' => ['eng-GB'],
+                'names' => ['eng-GB' => 'Lock'],
+                'descriptions' => ['eng-GB' => ''],
             ],
             $loadedObjectStateGroup
         );
@@ -362,6 +361,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::loadObjectStateGroup()
+     *
      * @depends testLoadObjectStateGroup
      */
     public function testLoadObjectStateGroupThrowsNotFoundException()
@@ -405,10 +405,10 @@ class ObjectStateServiceTest extends BaseTest
             [
                 'id' => 2,
                 'identifier' => 'ez_lock',
-                'mainLanguageCode' => 'eng-US',
-                'languageCodes' => ['eng-US'],
-                'names' => ['eng-US' => 'Lock'],
-                'descriptions' => ['eng-US' => ''],
+                'mainLanguageCode' => 'eng-GB',
+                'languageCodes' => ['eng-GB'],
+                'names' => ['eng-GB' => 'Lock'],
+                'descriptions' => ['eng-GB' => ''],
             ],
             $loadedObjectStateGroup
         );
@@ -439,6 +439,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::loadObjectStateGroups()
+     *
      * @depends testLoadObjectStateGroup
      */
     public function testLoadObjectStateGroups()
@@ -467,7 +468,7 @@ class ObjectStateServiceTest extends BaseTest
      * Creates a set of object state groups and returns an array of all
      * existing group identifiers after creation.
      *
-     * @return bool[]
+     * @return ObjectStateGroup[]
      */
     protected function createObjectStateGroups()
     {
@@ -484,13 +485,13 @@ class ObjectStateServiceTest extends BaseTest
 
         $groupCreateStruct = $objectStateService->newObjectStateGroupCreateStruct('dummy');
 
-        $groupCreateStruct->defaultLanguageCode = 'eng-US';
+        $groupCreateStruct->defaultLanguageCode = 'eng-GB';
         $groupCreateStruct->names = [
-            'eng-US' => 'Foo',
+            'eng-GB' => 'Foo',
             'ger-DE' => 'GerFoo',
         ];
         $groupCreateStruct->descriptions = [
-            'eng-US' => 'Foo Bar',
+            'eng-GB' => 'Foo Bar',
             'ger-DE' => 'GerBar',
         ];
 
@@ -509,8 +510,11 @@ class ObjectStateServiceTest extends BaseTest
      * @param array $loadedObjects
      * @param string $class
      */
-    protected function assertObjectsLoadedByIdentifiers(array $expectedIdentifiers, array $loadedObjects, $class)
-    {
+    protected function assertObjectsLoadedByIdentifiers(
+        array $expectedIdentifiers,
+        array $loadedObjects,
+        $class
+    ) {
         foreach ($loadedObjects as $loadedObject) {
             if (!isset($expectedIdentifiers[$loadedObject->identifier])) {
                 $this->fail(
@@ -540,6 +544,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::loadObjectStateGroups($offset)
+     *
      * @depends testLoadObjectStateGroups
      */
     public function testLoadObjectStateGroupsWithOffset()
@@ -592,6 +597,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::loadObjectStateGroups($offset, $limit)
+     *
      * @depends testLoadObjectStateGroupsWithOffset
      */
     public function testLoadObjectStateGroupsWithOffsetAndLimit()
@@ -623,6 +629,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::loadObjectStates()
+     *
      * @depends testLoadObjectStateGroup
      */
     public function testLoadObjectStates()
@@ -657,6 +664,7 @@ class ObjectStateServiceTest extends BaseTest
      * Test for the updateObjectStateGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::updateObjectStateGroup
+     *
      * @depends testLoadObjectStateGroup
      */
     public function testUpdateObjectStateGroup()
@@ -713,6 +721,7 @@ class ObjectStateServiceTest extends BaseTest
      * Test service method for partially updating object state group.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::updateObjectStateGroup
+     *
      * @depends testLoadObjectStateGroup
      */
     public function testUpdateObjectStateGroupChosenFieldsOnly()
@@ -721,8 +730,8 @@ class ObjectStateServiceTest extends BaseTest
         $objectStateService = $repository->getObjectStateService();
 
         $groupUpdateStruct = $objectStateService->newObjectStateGroupUpdateStruct();
-        $groupUpdateStruct->defaultLanguageCode = 'eng-GB';
-        $groupUpdateStruct->names = ['eng-GB' => 'Test'];
+        $groupUpdateStruct->defaultLanguageCode = 'eng-US';
+        $groupUpdateStruct->names = ['eng-US' => 'Test'];
 
         $group = $objectStateService->loadObjectStateGroup(2);
 
@@ -737,13 +746,13 @@ class ObjectStateServiceTest extends BaseTest
             [
                 'id' => 2,
                 'identifier' => 'ez_lock',
-                'mainLanguageCode' => 'eng-GB',
-                'languageCodes' => ['eng-GB'],
-                'names' => ['eng-GB' => 'Test'],
-                // descriptions array should have an empty value for eng-GB
+                'mainLanguageCode' => 'eng-US',
+                'languageCodes' => ['eng-US'],
+                'names' => ['eng-US' => 'Test'],
+                // descriptions array should have an empty value for eng-US
                 // without the original descriptions
                 // since the descriptions were not in the update struct and we're changing default language
-                'descriptions' => ['eng-GB' => ''],
+                'descriptions' => ['eng-US' => ''],
             ],
             $updatedGroup
         );
@@ -754,6 +763,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::updateObjectStateGroup()
+     *
      * @depends testUpdateObjectStateGroup
      */
     public function testUpdateObjectStateGroupThrowsInvalidArgumentException()
@@ -768,14 +778,14 @@ class ObjectStateServiceTest extends BaseTest
         $objectStateGroupCreate = $objectStateService->newObjectStateGroupCreateStruct(
             'publishing'
         );
-        $objectStateGroupCreate->defaultLanguageCode = 'eng-US';
+        $objectStateGroupCreate->defaultLanguageCode = 'eng-GB';
         $objectStateGroupCreate->names = [
-            'eng-US' => 'Publishing',
-            'eng-GB' => 'Sindelfingen',
+            'eng-GB' => 'Publishing',
+            'eng-US' => 'Sindelfingen',
         ];
         $objectStateGroupCreate->descriptions = [
-            'eng-US' => 'Put something online',
-            'eng-GB' => 'Put something ton Sindelfingen.',
+            'eng-GB' => 'Put something online',
+            'eng-US' => 'Put something ton Sindelfingen.',
         ];
 
         $createdObjectStateGroup = $objectStateService->createObjectStateGroup(
@@ -805,7 +815,6 @@ class ObjectStateServiceTest extends BaseTest
      *
      * @param array $testData
      *
-     *
      * @depends testUpdateObjectStateGroup
      */
     public function testUpdateObjectStateGroupStructValues(array $testData)
@@ -831,6 +840,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::createObjectState()
+     *
      * @depends testLoadObjectStateGroup
      * @depends testNewObjectStateCreateStruct
      */
@@ -853,13 +863,13 @@ class ObjectStateServiceTest extends BaseTest
             'locked_and_unlocked'
         );
         $objectStateCreateStruct->priority = 23;
-        $objectStateCreateStruct->defaultLanguageCode = 'eng-US';
+        $objectStateCreateStruct->defaultLanguageCode = 'eng-GB';
         $objectStateCreateStruct->names = [
-            'eng-US' => 'Locked and Unlocked',
+            'eng-GB' => 'Locked and Unlocked',
             'ger-DE' => 'geschlossen und ungeschlossen',
         ];
         $objectStateCreateStruct->descriptions = [
-            'eng-US' => 'A state between locked and unlocked.',
+            'eng-GB' => 'A state between locked and unlocked.',
             'ger-DE' => 'ein Zustand zwischen geschlossen und ungeschlossen.',
         ];
 
@@ -893,17 +903,17 @@ class ObjectStateServiceTest extends BaseTest
         $objectStateService = $repository->getObjectStateService();
 
         $groupCreateStruct = $objectStateService->newObjectStateGroupCreateStruct('test');
-        $groupCreateStruct->defaultLanguageCode = 'eng-GB';
-        $groupCreateStruct->names = ['eng-GB' => 'Test'];
-        $groupCreateStruct->descriptions = ['eng-GB' => 'Test description'];
+        $groupCreateStruct->defaultLanguageCode = 'eng-US';
+        $groupCreateStruct->names = ['eng-US' => 'Test'];
+        $groupCreateStruct->descriptions = ['eng-US' => 'Test description'];
 
         $createdGroup = $objectStateService->createObjectStateGroup($groupCreateStruct);
 
         $stateCreateStruct = $objectStateService->newObjectStateCreateStruct('test');
         $stateCreateStruct->priority = 2;
-        $stateCreateStruct->defaultLanguageCode = 'eng-GB';
-        $stateCreateStruct->names = ['eng-GB' => 'Test'];
-        $stateCreateStruct->descriptions = ['eng-GB' => 'Test description'];
+        $stateCreateStruct->defaultLanguageCode = 'eng-US';
+        $stateCreateStruct->names = ['eng-US' => 'Test'];
+        $stateCreateStruct->descriptions = ['eng-US' => 'Test description'];
 
         $createdState = $objectStateService->createObjectState(
             $createdGroup,
@@ -920,10 +930,10 @@ class ObjectStateServiceTest extends BaseTest
             [
                 'identifier' => 'test',
                 'priority' => 0,
-                'mainLanguageCode' => 'eng-GB',
-                'languageCodes' => ['eng-GB'],
-                'names' => ['eng-GB' => 'Test'],
-                'descriptions' => ['eng-GB' => 'Test description'],
+                'mainLanguageCode' => 'eng-US',
+                'languageCodes' => ['eng-US'],
+                'names' => ['eng-US' => 'Test'],
+                'descriptions' => ['eng-US' => 'Test description'],
             ],
             $createdState
         );
@@ -943,6 +953,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::createObjectState()
+     *
      * @depends testLoadObjectStateGroup
      * @depends testCreateObjectState
      */
@@ -966,12 +977,12 @@ class ObjectStateServiceTest extends BaseTest
             'not_locked'
         );
         $objectStateCreateStruct->priority = 23;
-        $objectStateCreateStruct->defaultLanguageCode = 'eng-US';
+        $objectStateCreateStruct->defaultLanguageCode = 'eng-GB';
         $objectStateCreateStruct->names = [
-            'eng-US' => 'Locked and Unlocked',
+            'eng-GB' => 'Locked and Unlocked',
         ];
         $objectStateCreateStruct->descriptions = [
-            'eng-US' => 'A state between locked and unlocked.',
+            'eng-GB' => 'A state between locked and unlocked.',
         ];
 
         // This call will fail because object state with
@@ -986,7 +997,6 @@ class ObjectStateServiceTest extends BaseTest
      * testCreateObjectStateStructValues.
      *
      * @param array $testData
-     *
      *
      * @depends testCreateObjectState
      */
@@ -1016,6 +1026,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::loadObjectState()
+     *
      * @depends testLoadObjectStateGroup
      */
     public function testLoadObjectState()
@@ -1068,7 +1079,7 @@ class ObjectStateServiceTest extends BaseTest
                 'id' => 2,
                 'identifier' => self::EXISTING_OBJECT_STATE_IDENTIFIER,
                 'priority' => 1,
-                'languageCodes' => ['eng-US'],
+                'languageCodes' => ['eng-GB'],
             ],
             $loadedObjectState
         );
@@ -1105,8 +1116,7 @@ class ObjectStateServiceTest extends BaseTest
     /**
      * testLoadObjectStateStructValues.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectState $loadedObjectState
-     *
+     * @param ObjectState $loadedObjectState
      *
      * @depends testLoadObjectState
      */
@@ -1117,15 +1127,15 @@ class ObjectStateServiceTest extends BaseTest
                 'id' => 2,
                 'identifier' => 'locked',
                 'priority' => 1,
-                'mainLanguageCode' => 'eng-US',
-                'languageCodes' => [0 => 'eng-US'],
+                'mainLanguageCode' => 'eng-GB',
+                'languageCodes' => [0 => 'eng-GB'],
                 'prioritizedLanguages' => [
-                    0 => 'eng-US',
-                    1 => 'eng-GB',
+                    0 => 'eng-GB',
+                    1 => 'eng-US',
                     2 => 'ger-DE',
                 ],
-                'names' => ['eng-US' => 'Locked'],
-                'descriptions' => ['eng-US' => ''],
+                'names' => ['eng-GB' => 'Locked'],
+                'descriptions' => ['eng-GB' => ''],
             ],
             $loadedObjectState
         );
@@ -1141,6 +1151,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::loadObjectState()
+     *
      * @depends testLoadObjectState
      */
     public function testLoadObjectStateThrowsNotFoundException()
@@ -1170,12 +1181,12 @@ class ObjectStateServiceTest extends BaseTest
     {
         return [
             [[], null],
-            [['eng-GB'], null],
-            [['eng-US'], 'eng-US'],
+            [['eng-US'], null],
+            [['eng-GB'], 'eng-GB'],
             [['ger-DE'], 'ger-DE'],
-            [['eng-US', 'ger-DE'], 'eng-US'],
-            [['ger-DE', 'eng-US'], 'ger-DE'],
-            [['eng-GB', 'ger-DE', 'eng-US'], 'ger-DE'],
+            [['eng-GB', 'ger-DE'], 'eng-GB'],
+            [['ger-DE', 'eng-GB'], 'ger-DE'],
+            [['eng-US', 'ger-DE', 'eng-GB'], 'ger-DE'],
         ];
     }
 
@@ -1272,9 +1283,9 @@ class ObjectStateServiceTest extends BaseTest
         $objectStateService = $repository->getObjectStateService();
 
         $objectStateData = $this->testCreateObjectState();
-        /** @see \Ibexa\Tests\Integration\Core\Repository\ObjectStateServiceTest::testCreateObjectState */
+        /** @see ObjectStateServiceTest::testCreateObjectState */
         $objectState = $objectStateData[2];
-        /** @var \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectState $objectState */
+        /** @var ObjectState $objectState */
         $loadedObjectState = $objectStateService->loadObjectState($objectState->id, $prioritizedLanguages);
 
         if ($expectedLanguageCode === null) {
@@ -1300,8 +1311,10 @@ class ObjectStateServiceTest extends BaseTest
      * @param string[] $languageCodes
      * @param string|null $expectedLanguageCode
      */
-    public function testLoadObjectStatesWithPrioritizedLanguagesList($languageCodes, $expectedLanguageCode)
-    {
+    public function testLoadObjectStatesWithPrioritizedLanguagesList(
+        $languageCodes,
+        $expectedLanguageCode
+    ) {
         $repository = $this->getRepository();
         $objectStateService = $repository->getObjectStateService();
 
@@ -1310,11 +1323,11 @@ class ObjectStateServiceTest extends BaseTest
             $objectStateGroup,
             'state_1',
             [
-                'eng-US' => 'One',
+                'eng-GB' => 'One',
                 'ger-DE' => 'ein',
             ],
             [
-                'eng-US' => 'State one',
+                'eng-GB' => 'State one',
                 'ger-DE' => 'ein Zustand',
             ]
         );
@@ -1322,11 +1335,11 @@ class ObjectStateServiceTest extends BaseTest
             $objectStateGroup,
             'state_2',
             [
-                'eng-US' => 'Two',
+                'eng-GB' => 'Two',
                 'ger-DE' => 'zwei',
             ],
             [
-                'eng-US' => 'State two',
+                'eng-GB' => 'State two',
                 'ger-DE' => 'zwei Zustand',
             ]
         );
@@ -1351,6 +1364,7 @@ class ObjectStateServiceTest extends BaseTest
      * Test for the updateObjectState() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::updateObjectState
+     *
      * @depends testLoadObjectState
      */
     public function testUpdateObjectState()
@@ -1373,11 +1387,11 @@ class ObjectStateServiceTest extends BaseTest
         $updateStateStruct->identifier = 'somehow_locked';
         $updateStateStruct->defaultLanguageCode = 'ger-DE';
         $updateStateStruct->names = [
-            'eng-US' => 'Somehow locked',
+            'eng-GB' => 'Somehow locked',
             'ger-DE' => 'Irgendwie gelockt',
         ];
         $updateStateStruct->descriptions = [
-            'eng-US' => 'The object is somehow locked',
+            'eng-GB' => 'The object is somehow locked',
             'ger-DE' => 'Sindelfingen',
         ];
 
@@ -1406,6 +1420,7 @@ class ObjectStateServiceTest extends BaseTest
      * Test service method for partially updating object state.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::updateObjectState
+     *
      * @depends testLoadObjectState
      */
     public function testUpdateObjectStateChosenFieldsOnly()
@@ -1415,7 +1430,7 @@ class ObjectStateServiceTest extends BaseTest
 
         $stateUpdateStruct = $objectStateService->newObjectStateUpdateStruct();
         $stateUpdateStruct->identifier = 'test';
-        $stateUpdateStruct->names = ['eng-US' => 'Test'];
+        $stateUpdateStruct->names = ['eng-GB' => 'Test'];
 
         $state = $objectStateService->loadObjectState(1);
 
@@ -1431,11 +1446,11 @@ class ObjectStateServiceTest extends BaseTest
                 'id' => 1,
                 'identifier' => 'test',
                 'priority' => 0,
-                'mainLanguageCode' => 'eng-US',
-                'languageCodes' => ['eng-US'],
-                'names' => ['eng-US' => 'Test'],
-                // Original value of empty description for eng-US should be kept
-                'descriptions' => ['eng-US' => ''],
+                'mainLanguageCode' => 'eng-GB',
+                'languageCodes' => ['eng-GB'],
+                'names' => ['eng-GB' => 'Test'],
+                // Original value of empty description for eng-GB should be kept
+                'descriptions' => ['eng-GB' => ''],
             ],
             $updatedState
         );
@@ -1453,6 +1468,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::updateObjectState()
+     *
      * @depends testUpdateObjectState
      */
     public function testUpdateObjectStateThrowsInvalidArgumentException()
@@ -1474,11 +1490,11 @@ class ObjectStateServiceTest extends BaseTest
         $updateStateStruct->identifier = 'not_locked';
         $updateStateStruct->defaultLanguageCode = 'ger-DE';
         $updateStateStruct->names = [
-            'eng-US' => 'Somehow locked',
+            'eng-GB' => 'Somehow locked',
             'ger-DE' => 'Irgendwie gelockt',
         ];
         $updateStateStruct->descriptions = [
-            'eng-US' => 'The object is somehow locked',
+            'eng-GB' => 'The object is somehow locked',
             'ger-DE' => 'Sindelfingen',
         ];
 
@@ -1494,7 +1510,6 @@ class ObjectStateServiceTest extends BaseTest
      * testUpdateObjectStateStructValues.
      *
      * @param array $testData
-     *
      *
      * @depends testUpdateObjectState
      */
@@ -1513,7 +1528,7 @@ class ObjectStateServiceTest extends BaseTest
                 'identifier' => $updateStateStruct->identifier,
                 'priority' => $loadedObjectState->priority,
                 'mainLanguageCode' => $updateStateStruct->defaultLanguageCode,
-                'languageCodes' => ['eng-US', 'ger-DE'],
+                'languageCodes' => ['eng-GB', 'ger-DE'],
                 'names' => $updateStateStruct->names,
                 'descriptions' => $updateStateStruct->descriptions,
             ],
@@ -1534,6 +1549,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::setPriorityOfObjectState
+     *
      * @depends testLoadObjectState
      */
     public function testSetPriorityOfObjectState()
@@ -1573,6 +1589,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::getContentState()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadContentInfo
      * @depends testLoadObjectState
      */
@@ -1633,8 +1650,8 @@ class ObjectStateServiceTest extends BaseTest
             'sindelfingen'
         );
         $objectStateCreateStruct->priority = 1;
-        $objectStateCreateStruct->defaultLanguageCode = 'eng-US';
-        $objectStateCreateStruct->names = ['eng-US' => 'Sindelfingen'];
+        $objectStateCreateStruct->defaultLanguageCode = 'eng-GB';
+        $objectStateCreateStruct->names = ['eng-GB' => 'Sindelfingen'];
 
         $createdState = $objectStateService->createObjectState(
             $customGroup,
@@ -1669,8 +1686,8 @@ class ObjectStateServiceTest extends BaseTest
             $initialObjectState
         );
         $this->assertEquals('sindelfingen', $initialObjectState->identifier);
-        $this->assertEquals(['eng-US' => 'Sindelfingen'], $initialObjectState->names);
-        $this->assertEquals('eng-US', $initialObjectState->defaultLanguageCode);
+        $this->assertEquals(['eng-GB' => 'Sindelfingen'], $initialObjectState->names);
+        $this->assertEquals('eng-GB', $initialObjectState->defaultLanguageCode);
     }
 
     /**
@@ -1678,6 +1695,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::setContentState()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentServiceTest::testLoadContentInfo
      * @depends testLoadObjectState
      */
@@ -1723,6 +1741,7 @@ class ObjectStateServiceTest extends BaseTest
      * Test for the setContentState() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::setContentState
+     *
      * @depends testSetContentState
      */
     public function testSetContentStateThrowsInvalidArgumentException()
@@ -1767,6 +1786,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::getContentCount()
+     *
      * @depends testLoadObjectState
      */
     public function testGetContentCount()
@@ -1791,6 +1811,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::deleteObjectState()
+     *
      * @depends testLoadObjectState
      */
     public function testDeleteObjectState()
@@ -1824,6 +1845,7 @@ class ObjectStateServiceTest extends BaseTest
      *
      *
      * @covers \Ibexa\Contracts\Core\Repository\ObjectStateService::deleteObjectStateGroup()
+     *
      * @depends testLoadObjectStateGroup
      */
     public function testDeleteObjectStateGroup()
@@ -1873,12 +1895,12 @@ class ObjectStateServiceTest extends BaseTest
     /**
      * Create Object State within the given Object State Group.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectStateGroup $objectStateGroup
+     * @param ObjectStateGroup $objectStateGroup
      * @param string $identifier
      * @param array $names multi-language names
      * @param array $descriptions multi-language descriptions
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\ObjectState\ObjectState
+     * @return ObjectState
      */
     private function createObjectState(
         ObjectStateGroup $objectStateGroup,

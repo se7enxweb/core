@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
@@ -14,6 +15,7 @@ class URLAliasServiceAuthorizationTest extends BaseTest
      * Test for the createUrlAlias() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\URLAliasService::createUrlAlias()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\URLAliasServiceTest::testCreateUrlAlias
      */
     public function testCreateUrlAliasThrowsUnauthorizedException()
@@ -32,14 +34,14 @@ class URLAliasServiceAuthorizationTest extends BaseTest
         $urlAliasService = $repository->getURLAliasService();
         $locationService = $repository->getLocationService();
 
-        $content = $this->createFolder(['eng-GB' => 'Foo'], $parentLocationId);
+        $content = $this->createFolder(['eng-US' => 'Foo'], $parentLocationId);
         $location = $locationService->loadLocation($content->contentInfo->mainLocationId);
 
         $anonymousUser = $userService->loadUser($anonymousUserId);
         $repository->getPermissionResolver()->setCurrentUserReference($anonymousUser);
 
         $this->expectException(UnauthorizedException::class);
-        $urlAliasService->createUrlAlias($location, '/Home/My-New-Site', 'eng-US');
+        $urlAliasService->createUrlAlias($location, '/Home/My-New-Site', 'eng-GB');
         /* END: Use Case */
     }
 
@@ -47,6 +49,7 @@ class URLAliasServiceAuthorizationTest extends BaseTest
      * Test for the createGlobalUrlAlias() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\URLAliasService::createGlobalUrlAlias()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\URLAliasServiceTest::testCreateGlobalUrlAlias
      */
     public function testCreateGlobalUrlAliasThrowsUnauthorizedException()
@@ -66,7 +69,7 @@ class URLAliasServiceAuthorizationTest extends BaseTest
         $repository->getPermissionResolver()->setCurrentUserReference($anonymousUser);
 
         // This call will fail with an UnauthorizedException
-        $urlAliasService->createGlobalUrlAlias('module:content/search?SearchText=Ibexa', '/Home/My-New-Site', 'eng-US');
+        $urlAliasService->createGlobalUrlAlias('module:content/search?SearchText=Ibexa', '/Home/My-New-Site', 'eng-GB');
         /* END: Use Case */
     }
 
@@ -74,6 +77,7 @@ class URLAliasServiceAuthorizationTest extends BaseTest
      * Test for the removeAliases() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\URLAliasService::removeAliases()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\URLAliasServiceTest::testRemoveAliases
      */
     public function testRemoveAliasesThrowsUnauthorizedException()

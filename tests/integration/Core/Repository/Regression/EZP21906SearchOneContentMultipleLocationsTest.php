@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository\Regression;
 
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
@@ -29,7 +30,7 @@ class EZP21906SearchOneContentMultipleLocationsTest extends BaseTest
         // We first need to create "containers" since only one location of a content can exist at a time under the same parent.
         $contentCreateStruct1 = $contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            'eng-GB'
+            'eng-US'
         );
         $contentCreateStruct1->setField('name', 'EZP-21906-1');
         $draft1 = $contentService->createContent(
@@ -41,7 +42,7 @@ class EZP21906SearchOneContentMultipleLocationsTest extends BaseTest
 
         $contentCreateStruct2 = $contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            'eng-GB'
+            'eng-US'
         );
         $contentCreateStruct2->setField('name', 'EZP-21906-2');
         $draft2 = $contentService->createContent(
@@ -63,8 +64,10 @@ class EZP21906SearchOneContentMultipleLocationsTest extends BaseTest
     /**
      * @dataProvider searchContentQueryProvider
      */
-    public function testSearchContentMultipleLocations(Query $query, $expectedResultCount)
-    {
+    public function testSearchContentMultipleLocations(
+        Query $query,
+        $expectedResultCount
+    ) {
         $result = $this->getRepository()->getSearchService()->findContent($query);
         $this->assertSame($expectedResultCount, $result->totalCount);
         $this->assertSame($expectedResultCount, count($result->searchHits));

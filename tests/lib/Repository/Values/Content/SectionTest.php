@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Repository\Values\Content;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\PropertyNotFoundException;
@@ -45,6 +46,7 @@ class SectionTest extends TestCase
         $this->expectException(PropertyNotFoundException::class);
 
         $section = new Section();
+        /** @phpstan-ignore-next-line property.notFound */
         $value = $section->notDefined;
         self::fail('Succeeded getting non existing property');
     }
@@ -71,6 +73,7 @@ class SectionTest extends TestCase
     public function testIsPropertySet()
     {
         $section = new Section();
+        /** @phpstan-ignore property.notFound */
         $value = isset($section->notDefined);
         self::assertFalse($value);
 

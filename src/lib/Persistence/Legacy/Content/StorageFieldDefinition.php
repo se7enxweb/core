@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\Persistence\Legacy\Content;
 
 use Ibexa\Contracts\Core\Persistence\ValueObject;
@@ -41,28 +42,28 @@ class StorageFieldDefinition extends ValueObject
     /**
      * Data int 1.
      *
-     * @var int
+     * @var int|null
      */
     public $dataInt1;
 
     /**
      * Data int 2.
      *
-     * @var int
+     * @var int|null
      */
     public $dataInt2;
 
     /**
      * Data int 3.
      *
-     * @var int
+     * @var int|null
      */
     public $dataInt3;
 
     /**
      * Data int 4.
      *
-     * @var int
+     * @var int|null
      */
     public $dataInt4;
 
@@ -111,7 +112,7 @@ class StorageFieldDefinition extends ValueObject
     /**
      * Associative array with language codes keys.
      *
-     * @var \Ibexa\Core\Persistence\Legacy\Content\MultilingualStorageFieldDefinition[]
+     * @var MultilingualStorageFieldDefinition[]
      */
     public $multilingualData = [];
 }
