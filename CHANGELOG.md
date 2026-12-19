@@ -5,6 +5,15 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: `exponential:reindex --processes=auto` (the default, and what
+  `exponential:install` runs) reindexes in one process when the legacy search
+  engine writes the index into an SQLite database. The parallel child
+  processes all waited for the write lock of the one database file: the 290
+  items of the media demo took over two minutes, some children failed with
+  "There is already an active transaction", and in the Exponential Platform
+  Nexus project the reindex ran past the installer's 300 second limit, so
+  `exponential:install exponential-media` failed on SQLite. An explicit
+  `--processes` value is kept.
 - Updated: `exponential-media` empties and checks the tables a project hides
   from Doctrine with `doctrine.dbal.schema_filter`. The Exponential Platform
   Nexus project hides `nglayouts_*`, so the installer did not see the

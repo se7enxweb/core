@@ -8,6 +8,8 @@
 namespace Ibexa\Bundle\Core\Command;
 
 use DateTime;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Ibexa\Bundle\Core\Command\Indexer\ContentIdListGeneratorStrategyInterface;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Location\Handler;
@@ -15,6 +17,7 @@ use Ibexa\Contracts\Core\Search\Content\IndexerGateway;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Search\Common\IncrementalIndexer;
 use Ibexa\Core\Search\Common\Indexer;
+use Ibexa\Core\Search\Legacy\Content\Indexer as LegacySearchIndexer;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -81,7 +84,8 @@ class ReindexCommand extends Command
         string $projectDir,
         ContentIdListGeneratorStrategyInterface $contentIdListGeneratorStrategy,
         private readonly RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
-        ?string $phpPath = null
+        ?string $phpPath = null,
+        private readonly ?Connection $connection = null
     ) {
         $this->gateway = $gateway;
         $this->searchIndexer = $searchIndexer;
@@ -284,7 +288,7 @@ class ReindexCommand extends Command
 
         $iterations = ceil($count / $iterationCount);
         $processes = $input->getOption('processes');
-        $processCount = $processes === 'auto' ? $this->getNumberOfCPUCores() - 1 : (int) $processes;
+        $processCount = $processes === 'auto' ? $this->getAutoProcessCount() : (int) $processes;
         $processCount = min($iterations, $processCount);
         $processMessage = $processCount > 1 ? "using $processCount parallel child processes" : 'using a single (current) process';
 
@@ -490,6 +494,27 @@ class ReindexCommand extends Command
     /**
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
      */
+    /**
+     * Number of child processes for --processes=auto: the number of CPU cores - 1.
+     *
+     * One process when the legacy search engine writes the index into an SQLite database. Every
+     * child process writes to the same database file, which takes one writer at a time, so the
+     * children spend their time waiting for each other's write lock (the media demo's 290 items
+     * took over two minutes with three children, and more than the installer's 300 second limit
+     * in a larger project, against seconds in one process). An explicit --processes is kept.
+     */
+    private function getAutoProcessCount(): int
+    {
+        if ($this->connection !== null
+            && $this->searchIndexer instanceof LegacySearchIndexer
+            && $this->connection->getDatabasePlatform() instanceof SQLitePlatform
+        ) {
+            return 1;
+        }
+
+        return $this->getNumberOfCPUCores() - 1;
+    }
+
     private function getSearchEngineAlias(): string
     {
         if ($this->searchIndexer instanceof IncrementalIndexer) {
