@@ -8,6 +8,7 @@
 namespace Ibexa\Bundle\RepositoryInstaller;
 
 use Ibexa\Bundle\DoctrineSchema\DoctrineSchemaBundle;
+use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler\RegisterExponentialMediaInstallerTypePass;
 use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler\RegisterSchemaBuilderEventSchemaProviderPass;
 use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler\RemoveTaggedMigrationsRunnerPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -33,5 +34,6 @@ class IbexaRepositoryInstallerBundle extends Bundle
         parent::build($container);
         $container->addCompilerPass(new RegisterSchemaBuilderEventSchemaProviderPass());
         $container->addCompilerPass(new RemoveTaggedMigrationsRunnerPass());
+        $container->addCompilerPass(new RegisterExponentialMediaInstallerTypePass());
     }
 }
