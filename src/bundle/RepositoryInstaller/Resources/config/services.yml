@@ -42,8 +42,16 @@ services:
         tags:
             - { name: ibexa.installer, type: exponential-oss }
 
-    # "exponential-media" is the "netgen-media" installer of the site installer bundle under the
-    # Exponential name, see RegisterExponentialMediaInstallerTypePass.
+    Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller:
+        autowire: true
+        parent: Ibexa\Bundle\RepositoryInstaller\Installer\DbBasedInstaller
+        arguments:
+            $taggedMigrationsRunner: '@?Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner'
+        calls:
+            - [setProjectDir, ['%kernel.project_dir%']]
+            - [setStoragePath, ['public/var/site/storage']]
+        tags:
+            - { name: ibexa.installer, type: exponential-media }
 
     Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand:
         arguments:

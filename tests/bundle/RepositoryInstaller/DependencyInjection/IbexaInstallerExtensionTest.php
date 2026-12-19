@@ -13,6 +13,7 @@ use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\IbexaRepositoryInstallerExtension;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
 use Ibexa\Bundle\RepositoryInstaller\Installer\DbBasedInstaller;
+use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller;
 use Ibexa\Contracts\Test\Core\Bootstrapper\HookInterface;
 use Matthias\SymfonyDependencyInjectionTest\PhpUnit\AbstractExtensionTestCase;
@@ -46,6 +47,25 @@ class IbexaInstallerExtensionTest extends AbstractExtensionTestCase
             ExponentialOssInstaller::class,
             'ibexa.installer',
             ['type' => 'exponential-oss']
+        );
+    }
+
+    public function testLoadLoadsTaggedExponentialMediaInstaller(): void
+    {
+        $this->load();
+        $this->assertContainerBuilderHasServiceDefinitionWithParent(
+            ExponentialMediaInstaller::class,
+            DbBasedInstaller::class
+        );
+        $this->assertContainerBuilderHasServiceDefinitionWithTag(
+            ExponentialMediaInstaller::class,
+            'ibexa.installer',
+            ['type' => 'exponential-media']
+        );
+        $this->assertContainerBuilderHasServiceDefinitionWithMethodCall(
+            ExponentialMediaInstaller::class,
+            'setProjectDir',
+            ['%kernel.project_dir%']
         );
     }
 

@@ -9,7 +9,6 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
-use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler\RegisterExponentialMediaInstallerTypePass;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
@@ -224,12 +223,6 @@ final class InstallPlatformCommand extends Command
                 "Unknown install type '$type', available options in currently installed Ibexa package: " .
                 implode(', ', array_keys($this->installers->getProvidedServices()))
             );
-            if ($type === RegisterExponentialMediaInstallerTypePass::MEDIA_TYPE) {
-                $output->writeln(
-                    "The '$type' install type is the media site installer of se7enxweb/site-installer-bundle " .
-                    '(netgen-media) under the Exponential name; require that bundle and netgen/media-site-data to use it.'
-                );
-            }
             exit(self::EXIT_UNKNOWN_INSTALL_TYPE);
         }
 
