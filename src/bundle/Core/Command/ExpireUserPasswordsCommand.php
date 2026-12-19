@@ -27,8 +27,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
 #[AsCommand(
-    name: 'ibexa:user:expire-password',
-    description: 'Expire passwords for selected users.'
+    name: 'exponential:user:expire-password',
+    description: 'Expire passwords for selected users.',
+    aliases: ['ibexa:user:expire-password']
 )]
 final class ExpireUserPasswordsCommand extends Command
 {

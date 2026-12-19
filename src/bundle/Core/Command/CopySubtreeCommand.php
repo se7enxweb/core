@@ -30,8 +30,9 @@ use Symfony\Component\Console\Question\ConfirmationQuestion;
  * Console command for deep copying subtree from one location to another.
  */
 #[AsCommand(
-    name: 'ibexa:copy-subtree',
-    description: 'Copies a subtree from one Location to another'
+    name: 'exponential:copy-subtree',
+    description: 'Copies a subtree from one Location to another',
+    aliases: ['ibexa:copy-subtree']
 )]
 class CopySubtreeCommand extends Command
 {
