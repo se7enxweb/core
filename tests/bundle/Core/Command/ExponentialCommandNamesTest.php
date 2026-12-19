@@ -64,8 +64,11 @@ final class ExponentialCommandNamesTest extends TestCase
         $attributes = (new \ReflectionClass($class))->getAttributes(AsCommand::class);
         self::assertCount(1, $attributes);
 
-        $asCommand = $attributes[0]->newInstance();
-        self::assertSame($name, $asCommand->name);
-        self::assertSame($aliases, $asCommand->aliases);
+        // AsCommand folds the aliases into its name as "name|alias|alias", which is what the
+        // console reads to register the command under every one of them.
+        self::assertSame(
+            [$name, ...$aliases],
+            explode('|', $attributes[0]->newInstance()->name)
+        );
     }
 }
