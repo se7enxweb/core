@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: `exponential-oss` creates the tables of the Exponential legacy kernel
+  when the project has `ezpublish_legacy`, as `exponential-media` does and as
+  the 5.1 line did. In 6.0.0.2 the legacy kernel of an Exponential Platform
+  Legacy project found tables such as `ezdiscountrule` missing.
 - Updated: The install data lets the Anonymous role log in to every siteaccess
   (its user/login policy no longer carries the SiteAccess limitation of "site")
   and gives it shop/buy, as on the 5.1 line. In 6.0.0.2 the Exponential legacy
