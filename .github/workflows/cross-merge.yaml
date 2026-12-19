@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   call:
+    if: github.repository_owner == 'ibexa'
     uses: se7enxweb/gh-workflows/.github/workflows/cross-merge.yml@main
     secrets:
       robot-token: ${{ secrets.SE7ENX_ROBOT_PAT }}
