@@ -18,6 +18,10 @@ framework:
         enabled: true
     assets:
         enabled: true
+    translator:
+        enabled: true
+    http_client:
+        enabled: true
     csrf_protection:
         enabled: true
     session:
