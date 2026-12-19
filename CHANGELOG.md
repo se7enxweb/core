@@ -5,6 +5,11 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: The install data lets the Anonymous role log in to every siteaccess
+  (its user/login policy no longer carries the SiteAccess limitation of "site")
+  and gives it shop/buy, as on the 5.1 line. In 6.0.0.2 the Exponential legacy
+  kernel sent anonymous visitors of `legacy_site` and `legacy_admin` to the
+  login page after `exponential:install exponential-oss`.
 - Updated: The console commands are named `exponential:` (`exponential:install`,
   `exponential:reindex` and the rest), as on the 5.1 line. Every `ibexa:` name
   stays registered as an alias, so projects and scripts that call the upstream
