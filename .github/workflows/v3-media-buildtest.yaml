@@ -86,7 +86,7 @@ jobs:
                   printf 'APP_ENV=prod\nAPP_DEBUG=0\nDATABASE_URL="sqlite:///%%kernel.project_dir%%/var/build.db"\n' > .env.local
                   # Without plugins, so Flex registers no bundle: the installer only reads their files.
                   composer require --no-plugins --no-scripts --no-progress -W 'se7enxweb/layouts-core:dev-master' 'netgen/media-site-data:^4.0' 2>&1 | tail -n 40
-                  composer show se7enxweb/layouts-core netgen/media-site-data | grep -E '^(name|versions)'
+                  for p in se7enxweb/layouts-core netgen/media-site-data; do composer show "$p" | grep -E '^(name|versions)'; done
                   ls vendor/se7enxweb/layouts-core/resources/data vendor/se7enxweb/layouts-core/tests/_fixtures/schema
                   ls vendor/netgen/media-site-data/netgen-media/storage | head
                   rm .env.local
