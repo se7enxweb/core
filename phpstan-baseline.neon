@@ -1255,12 +1255,6 @@ parameters:
 			path: src/bundle/Core/DependencyInjection/IbexaCoreExtension.php
 
 		-
-			message: '#^Binary operation "\." between array\|bool\|float\|int\|string\|null and ''/vendor/ibexa/i18n…'' results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: src/bundle/Core/DependencyInjection/IbexaCoreExtension.php
-
-		-
 			message: '#^Binary operation "\." between array\|bool\|float\|int\|string\|null and non\-falsy\-string results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
@@ -7243,7 +7237,7 @@ parameters:
 			path: src/lib/FieldType/ValueSerializer/SymfonySerializerAdapter.php
 
 		-
-			message: '#^Method Ibexa\\Core\\FieldType\\ValueSerializer\\SymfonySerializerAdapter\:\:normalize\(\) should return array\|null but returns array\<mixed\>\|ArrayObject\<\(int\|string\), mixed\>\|bool\|float\|int\|string\|null\.$#'
+			message: '#^Method Ibexa\\Core\\FieldType\\ValueSerializer\\SymfonySerializerAdapter\:\:normalize\(\) should return array\|null but returns array(\<mixed\>)?\|ArrayObject(\<\(int\|string\), mixed\>)?\|bool\|float\|int\|string\|null\.$#'
 			identifier: return.type
 			count: 1
 			path: src/lib/FieldType/ValueSerializer/SymfonySerializerAdapter.php

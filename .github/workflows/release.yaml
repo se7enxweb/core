@@ -27,6 +27,7 @@ permissions:
 
 jobs:
   create_release_for_tag:
+    if: github.repository_owner == 'ibexa'
     uses: se7enxweb/gh-workflows/.github/workflows/release_bundle.yml@main
     with:
       tag: ${{ inputs.tag || github.ref_name }}

@@ -18,13 +18,19 @@ jobs:
         steps:
             -   uses: actions/checkout@v4
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   name: Setup PHP
+                uses: shivammathur/setup-php@v2
                 with:
                     php-version: ${{ matrix.php }}
-                    gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
-                    gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
-                    satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
-                    satis-network-token: ${{ secrets.SATIS_NETWORK_TOKEN }}
+                    coverage: none
+                    extensions: pdo_sqlite, gd
+                    ini-values: memory_limit=-1
+                    tools: composer:v2, cs2pr
+
+            -   name: Composer update (default security blocking)
+                run: |
+                    export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+                    composer update --no-progress --no-interaction
 
             -   name: Run code style check
                 shell: bash
@@ -59,14 +65,19 @@ jobs:
         steps:
             -   uses: actions/checkout@v4
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   name: Setup PHP
+                uses: shivammathur/setup-php@v2
                 with:
                     php-version: ${{ matrix.php }}
-                    gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
-                    gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
-                    satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
-                    satis-network-token: ${{ secrets.SATIS_NETWORK_TOKEN }}
-                    composer-options: "--with ${{ matrix.flysystem }}"
+                    coverage: none
+                    extensions: pdo_sqlite, gd
+                    ini-values: memory_limit=-1
+                    tools: composer:v2, cs2pr
+
+            -   name: Composer update (default security blocking)
+                run: |
+                    export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+                    composer update --no-progress --no-interaction --with ${{ matrix.flysystem }}
 
             -   name: Setup problem matchers for PHPUnit
                 run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
@@ -125,13 +136,19 @@ jobs:
         steps:
             -   uses: actions/checkout@v4
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   name: Setup PHP
+                uses: shivammathur/setup-php@v2
                 with:
                     php-version: ${{ matrix.php }}
-                    gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
-                    gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
-                    satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
-                    satis-network-token: ${{ secrets.SATIS_NETWORK_TOKEN }}
+                    coverage: none
+                    extensions: pdo_sqlite, gd
+                    ini-values: memory_limit=-1
+                    tools: composer:v2, cs2pr
+
+            -   name: Composer update (default security blocking)
+                run: |
+                    export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+                    composer update --no-progress --no-interaction
 
             -   name: Setup problem matchers for PHPUnit
                 run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
@@ -189,13 +206,19 @@ jobs:
         steps:
             -   uses: actions/checkout@v4
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   name: Setup PHP
+                uses: shivammathur/setup-php@v2
                 with:
                     php-version: ${{ matrix.php }}
-                    gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
-                    gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
-                    satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
-                    satis-network-token: ${{ secrets.SATIS_NETWORK_TOKEN }}
+                    coverage: none
+                    extensions: pdo_sqlite, gd
+                    ini-values: memory_limit=-1
+                    tools: composer:v2, cs2pr
+
+            -   name: Composer update (default security blocking)
+                run: |
+                    export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+                    composer update --no-progress --no-interaction
 
             -   name: Setup problem matchers for PHPUnit
                 run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
@@ -246,18 +269,23 @@ jobs:
                     fetch-depth: 0
 
             -   name: Add solr dependency
-                # main is the 5.1 line, built on the 5.0 Platform; ibexa/solr has no 5.1 line,
+                # main is the 5.1 line, built on the 5.0 Platform; se7enxweb/solr has no 5.1 line,
                 # and its 5.0 line accepts this package because it replaces ibexa/core.
-                run: composer require --no-update "ibexa/solr:~5.0.x-dev"
+                run: composer require --no-update "se7enxweb/solr:^5.0.11.1"
 
-            -   name: Install Composer dependencies
-                uses: ibexa/gh-workflows/actions/composer-install@main
+            -   name: Setup PHP
+                uses: shivammathur/setup-php@v2
                 with:
                     php-version: ${{ matrix.php }}
-                    gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
-                    gh-client-secret: ${{ secrets.AUTOMATION_CLIENT_SECRET }}
-                    satis-network-key: ${{ secrets.SATIS_NETWORK_KEY }}
-                    satis-network-token: ${{ secrets.SATIS_NETWORK_TOKEN }}
+                    coverage: none
+                    extensions: pdo_sqlite, gd
+                    ini-values: memory_limit=-1
+                    tools: composer:v2, cs2pr
+
+            -   name: Composer update (default security blocking)
+                run: |
+                    export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+                    composer update --no-progress --no-interaction
 
             -   name: Run integration test suite
                 run: composer test-integration-solr

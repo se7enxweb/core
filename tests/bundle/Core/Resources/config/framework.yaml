@@ -4,6 +4,18 @@ parameters:
 
 framework:
     test: true
+    # Enabled explicitly: with 7x Synergy (a full-stack framework package, like symfony/symfony)
+    # FrameworkBundle no longer enables these on its own.
+    validation:
+        enabled: true
+        enable_attributes: true
+    serializer:
+        enabled: true
+        enable_attributes: true
+    property_access:
+        enabled: true
+    csrf_protection:
+        enabled: true
     session:
         storage_factory_id: session.storage.factory.mock_file
     cache:

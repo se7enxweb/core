@@ -10,7 +10,7 @@
         "php-64bit": "For support of more than 30 languages, a 64bit php installation on all involved prod/dev machines is required"
     },
     "require": {
-        "php": " >=8.3",
+        "php": ">=8.3 <8.8",
         "ext-PDO": "*",
         "ext-SPL": "*",
         "ext-ctype": "*",
@@ -31,9 +31,6 @@
         "friendsofphp/proxy-manager-lts": "^1.0",
         "friendsofsymfony/http-cache-bundle": "^3.0",
         "friendsofsymfony/jsrouting-bundle": "^3.5",
-        "ibexa/doctrine-migrations": "~5.0.x-dev",
-        "ibexa/doctrine-schema": "~5.0.x-dev",
-        "ibexa/jms-translation-bundle": "^2.6.1",
         "league/flysystem": "^3.35.3",
         "league/flysystem-local": "^3.0",
         "league/flysystem-memory": "^3.0",
@@ -43,29 +40,13 @@
         "oneup/flysystem-bundle": "^4.4.2",
         "pagerfanta/pagerfanta": "^3.6.2",
         "psr/event-dispatcher": "^1.0",
+        "se7enxweb/doctrine-migrations": "^5.0.11.1",
+        "se7enxweb/doctrine-schema": "^5.0.11.1",
+        "se7enxweb/jms-translation-bundle": "^2.6.2.1",
+        "se7enxweb/synergy": "~7.4.29",
         "symfony-cmf/routing": "^3.0",
-        "symfony/cache": "^7.4",
-        "symfony/console": "^7.4",
-        "symfony/dependency-injection": "^7.4",
-        "symfony/event-dispatcher": "^7.4",
-        "symfony/expression-language": "^7.4",
-        "symfony/framework-bundle": "^7.4",
-        "symfony/http-client": "^7.4",
-        "symfony/http-foundation": "^7.4",
-        "symfony/http-kernel": "^7.4",
-        "symfony/mime": "^7.4",
-        "symfony/options-resolver": "^7.4 || ^8.0",
         "symfony/polyfill-php80": "^1.27",
-        "symfony/process": "^7.4",
-        "symfony/security-bundle": "^7.4",
-        "symfony/security-core": "^7.4",
-        "symfony/security-http": "^7.4",
-        "symfony/serializer": "^7.4",
         "symfony/templating": "^6.4.0",
-        "symfony/translation": "^7.4",
-        "symfony/validator": "^7.4",
-        "symfony/var-dumper": "^7.4",
-        "symfony/yaml": "^7.4",
         "twig/extra-bundle": "^3.0",
         "twig/twig": ">=3.0 <3.16 || ^3.19.0"
     },
@@ -75,9 +56,6 @@
         "dama/doctrine-test-bundle": "^8.0",
         "doctrine/doctrine-migrations-bundle": "^3.2",
         "friends-of-behat/mink-extension": "^2.4",
-        "ibexa/code-style": "~2.3.1",
-        "ibexa/rector": "~5.0.x-dev",
-        "ibexa/test-core": "~5.0.x-dev",
         "jenner/simple_fork": "^1.2",
         "league/flysystem-memory": "^2.0.6 || ^3.0",
         "matthiasnoback/symfony-dependency-injection-test": "^5.0",
@@ -85,7 +63,9 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-symfony": "^2.0",
         "phpunit/phpunit": "^9.6",
-        "symfony/asset": "^7.4",
+        "se7enxweb/code-style": "^2.3.1.1",
+        "se7enxweb/rector": "^5.0.11.1",
+        "se7enxweb/test-core": "^5.0.11.1",
         "symfony/phpunit-bridge": "^7.4",
         "symfony/runtime": "^7.4",
         "webmozart/assert": "^2.3"
@@ -164,5 +144,7 @@
         "branch-alias": {
             "dev-main": "5.1.x-dev"
         }
-    }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
 }

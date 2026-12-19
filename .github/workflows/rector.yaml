@@ -8,6 +8,7 @@ on:
 
 jobs:
     rector:
+        if: github.repository_owner == 'ibexa'
         name: Run rector
         uses: ibexa/gh-workflows/.github/workflows/rector.yml@main
         with:

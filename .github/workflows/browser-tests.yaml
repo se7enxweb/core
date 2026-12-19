@@ -16,6 +16,7 @@ permissions:
 
 jobs:
     core-behat:
+        if: github.repository_owner == 'ibexa'
         name: "Kernel browser tests"
         uses: se7enxweb/gh-workflows/.github/workflows/browser-tests.yml@main
         with:
