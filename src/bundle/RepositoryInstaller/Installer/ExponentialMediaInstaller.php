@@ -34,7 +34,10 @@ use Symfony\Component\Finder\Finder;
  * then replaces the core bootstrap data with the media site demo data,
  * data/<platform>/media_data.sql. Those files are kept per platform in this package: the MySQL
  * file is the source, the SQLite and PostgreSQL files are generated from it by
- * data/convert_media_data_sql.py. The demo images and files are copied from the storage directory
+ * data/convert_media_data_sql.py. The demo data carries the Exponential Layouts root rule group
+ * (and its nglayouts_rule_group_data row), which Layouts itself creates in its Doctrine migration
+ * Version010300: the installer creates the Layouts tables from the schema files and runs none of
+ * those migrations. The demo images and files are copied from the storage directory
  * of netgen/media-site-data.
  *
  * Running the install again on a database that has the demo gives the state of a fresh install.
