@@ -17,7 +17,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * The demo data the exponential-media install type loads (data/<platform>/media_data.sql) must
  * carry the Exponential Layouts root rule group. Layouts creates it in its Doctrine migration
- * Version010300, which the installer does not run, and the layouts resolver loads it by its UUID
+ * Version010300, which the installer does not run. The layouts-core MySQL and PostgreSQL schema
+ * files insert it too, its SQLite schema does not. The layouts resolver loads it by its UUID
  * before it matches a single rule: without it every page fails with "Could not find rule group
  * with identifier 00000000-0000-0000-0000-000000000000".
  *
