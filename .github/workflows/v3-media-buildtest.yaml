@@ -211,8 +211,10 @@ jobs:
                   php bin/console debug:config doctrine dbal | grep -i 'schema_filter'
                   php bin/console doctrine:database:drop --force --if-exists
                   for run in 3 4; do
+                      # Run 4 reindexes inside the installer, as Nexus does: a child process with a 300 second limit.
+                      indexing=--skip-indexing; [ "$run" = 4 ] && indexing=
                       echo "::group::exponential:install exponential-media with the Nexus schema filter, run $run"
-                      php bin/console exponential:install exponential-media --no-interaction --skip-indexing 2>&1 | tail -n 60
+                      php bin/console exponential:install exponential-media --no-interaction $indexing 2>&1 | tail -n 60
                       echo "::endgroup::"
                       fail=0
                       for check in "ibexa_content 290" "nglayouts_block 345" "nglayouts_layout 21" "eztags 31"; do
@@ -225,10 +227,19 @@ jobs:
                   done
                   rm config/packages/zz_nexus_schema_filter.yaml
                   php bin/console cache:clear
-            - name: Reindex (information only; the media field types need the media site bundles)
+            # The legacy search engine writes the index into the repository database. On SQLite the
+            # parallel child processes of --processes=auto used to wait for each other's write lock:
+            # over two minutes for the 290 demo items, against seconds on MariaDB and PostgreSQL.
+            - name: Reindex (within 60 seconds, on every database)
               working-directory: project
-              continue-on-error: true
-              run: php bin/console exponential:reindex --no-interaction 2>&1 | tail -n 20
+              run: |
+                  set -o pipefail
+                  start=$(date +%s)
+                  timeout 300 php bin/console exponential:reindex --no-interaction 2>&1 | tee var/reindex.log | tail -n 20
+                  elapsed=$(( $(date +%s) - start )); echo "Reindex took ${elapsed} s"
+                  grep -q 'Finished re-indexing' var/reindex.log || { echo "::error::reindex did not finish"; exit 1; }
+                  if grep -q 'already an active transaction' var/reindex.log; then echo "::error::reindex child process failed: already an active transaction"; exit 1; fi
+                  [ "$elapsed" -lt 60 ] || { echo "::error::reindex took ${elapsed} s"; exit 1; }
             - name: Start the web server
               working-directory: project
               run: |
