@@ -21,8 +21,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Stopwatch\Stopwatch;
 
 #[AsCommand(
-    name: 'ibexa:content:remove-duplicate-fields',
-    description: 'Removes duplicate fields created as a result of faulty IBX-5388 performance fix.'
+    name: 'exponential:content:remove-duplicate-fields',
+    description: 'Removes duplicate fields created as a result of faulty IBX-5388 performance fix.',
+    aliases: ['ibexa:content:remove-duplicate-fields']
 )]
 final class VirtualFieldDuplicateFixCommand extends Command
 {

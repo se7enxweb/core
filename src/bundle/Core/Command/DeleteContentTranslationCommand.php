@@ -26,8 +26,9 @@ use Throwable;
  * Console Command which deletes a given Translation from all the Versions of a given Content Item.
  */
 #[AsCommand(
-    name: 'ibexa:delete-content-translation',
-    description: 'Deletes a translation from all versions of a Content item'
+    name: 'exponential:delete-content-translation',
+    description: 'Deletes a translation from all versions of a Content item',
+    aliases: ['ibexa:delete-content-translation']
 )]
 class DeleteContentTranslationCommand extends Command
 {

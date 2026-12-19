@@ -27,11 +27,12 @@ use Symfony\Component\Process\Process;
 
 #[AsCommand(
     name: self::NAME,
-    description: 'Updates ibexa_date and ibexa_datetime timestamps to UTC'
+    description: 'Updates ibexa_date and ibexa_datetime timestamps to UTC',
+    aliases: ['ibexa:timestamps:to-utc']
 )]
 class UpdateTimestampsToUTCCommand extends Command
 {
-    private const NAME = 'ibexa:timestamps:to-utc';
+    private const NAME = 'exponential:timestamps:to-utc';
 
     public const MAX_TIMESTAMP_VALUE = 2147483647;
 
