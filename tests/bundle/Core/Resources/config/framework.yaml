@@ -14,6 +14,10 @@ framework:
         enable_attributes: true
     property_access:
         enabled: true
+    form:
+        enabled: true
+    assets:
+        enabled: true
     csrf_protection:
         enabled: true
     session:
