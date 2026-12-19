@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\Core;
 
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\AllowFragmentControllersPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\BinaryContentDownloadPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ChainConfigResolverPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ChainRoutingPass;
@@ -85,6 +86,7 @@ final class IbexaCoreBundle extends Bundle
         // (priority 0), which collects the "doctrine.event_listener" tags this pass adds.
         $container->addCompilerPass(new InjectEntityManagerMappingsPass(), priority: 1);
         $container->addCompilerPass(new SessionConfigurationPass());
+        $container->addCompilerPass(new AllowFragmentControllersPass());
 
         // Storage passes
         $container->addCompilerPass(new ExternalStorageRegistryPass());
