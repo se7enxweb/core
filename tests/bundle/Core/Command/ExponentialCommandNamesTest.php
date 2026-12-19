@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright Copyright (C) Exponential Platform Contributors. All rights reserved.
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
 declare(strict_types=1);
@@ -59,8 +59,11 @@ final class ExponentialCommandNamesTest extends TestCase
      * @param list<string> $aliases
      */
     #[DataProvider('provideCommands')]
-    public function testCommandIsNamedExponentialWithItsIbexaNameAsAlias(string $class, string $name, array $aliases): void
-    {
+    public function testCommandIsNamedExponentialWithItsIbexaNameAsAlias(
+        string $class,
+        string $name,
+        array $aliases
+    ): void {
         $attributes = (new \ReflectionClass($class))->getAttributes(AsCommand::class);
         self::assertCount(1, $attributes);
 

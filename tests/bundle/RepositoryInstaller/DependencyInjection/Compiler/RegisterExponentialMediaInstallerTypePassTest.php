@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright Copyright (C) Exponential Platform Contributors. All rights reserved.
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
 declare(strict_types=1);
@@ -74,8 +74,10 @@ final class RegisterExponentialMediaInstallerTypePassTest extends TestCase
         $container->addCompilerPass(new RegisterExponentialMediaInstallerTypePass());
         $container->compile();
 
-        /** @var ServiceLocator<object> $locator */
-        $locator = $container->get('locator_holder')[0];
+        $holder = $container->get('locator_holder');
+        self::assertInstanceOf(\ArrayObject::class, $holder);
+        $locator = $holder[0];
+        self::assertInstanceOf(ServiceLocator::class, $locator);
 
         self::assertTrue($locator->has('netgen-media'));
         self::assertTrue($locator->has('exponential-media'));
