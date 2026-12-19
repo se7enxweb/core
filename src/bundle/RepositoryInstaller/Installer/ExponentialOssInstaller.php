@@ -11,10 +11,21 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 /**
  * Installer for the Exponential Platform OSS installation type.
  *
- * Extends CoreInstaller to provide the "exponential-oss" install type
- * while sharing identical schema and data import logic.
+ * The core schema and data of CoreInstaller ("ibexa-oss"), plus the tables of the Exponential
+ * legacy kernel when the project has one (ezpublish_legacy), so the legacy siteaccesses of an
+ * Exponential Platform Legacy project work after the install, as on the 5.1 line.
  *
  * Usage:
  *   bin/console exponential:install exponential-oss
  */
-class ExponentialOssInstaller extends CoreInstaller {}
+class ExponentialOssInstaller extends CoreInstaller
+{
+    use LegacySchemaImportTrait;
+
+    public function importSchema(): void
+    {
+        parent::importSchema();
+
+        $this->importLegacySchema();
+    }
+}

@@ -39,6 +39,8 @@ services:
         parent: Ibexa\Bundle\RepositoryInstaller\Installer\DbBasedInstaller
         arguments:
             $taggedMigrationsRunner: '@?Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner'
+        calls:
+            - [setProjectDir, ['%kernel.project_dir%']]
         tags:
             - { name: ibexa.installer, type: exponential-oss }
 

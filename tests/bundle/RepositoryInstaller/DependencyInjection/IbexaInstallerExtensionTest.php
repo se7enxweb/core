@@ -48,6 +48,11 @@ class IbexaInstallerExtensionTest extends AbstractExtensionTestCase
             'ibexa.installer',
             ['type' => 'exponential-oss']
         );
+        $this->assertContainerBuilderHasServiceDefinitionWithMethodCall(
+            ExponentialOssInstaller::class,
+            'setProjectDir',
+            ['%kernel.project_dir%']
+        );
     }
 
     public function testLoadLoadsTaggedExponentialMediaInstaller(): void
