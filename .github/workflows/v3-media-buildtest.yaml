@@ -1,0 +1,219 @@
+name: Exponential Platform DXP v3.0 media demo install test
+
+# Builds a project from the Exponential 6.x packages (se7enxweb forks of the
+# 6.0 line), resolved once for PHP 8.4, then installs it on SQLite, MariaDB
+# and PostgreSQL, serves it with PHP's built-in server and checks the front
+# page, the admin login page and an administrator sign-in on PHP 8.4, 8.5 and 8.6.
+#
+# This variant installs the media site demo with `exponential:install exponential-media`
+# (core schema from the Doctrine Migrations, Exponential Layouts schema from layouts-core,
+# media demo data per platform) and checks that the demo is in the database, twice in a row.
+
+on:
+    push:
+        branches: ['ci/v3-media-buildtest']
+    workflow_dispatch:
+        inputs:
+            branch:
+                description: 'Branch of the package forks to build from'
+                default: '6.x'
+
+permissions:
+    contents: read
+
+env:
+    COMPOSER_NO_INTERACTION: 1
+    COMPOSER_MEMORY_LIMIT: -1
+    PKG_BRANCH: ${{ github.event.inputs.branch || '6.x' }}
+
+jobs:
+    resolve:
+        name: Resolve and install the packages (PHP 8.4 platform)
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  path: buildtest
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  coverage: none
+                  extensions: gd, intl, xsl, pdo_sqlite, sqlite3, pdo_mysql, pdo_pgsql, curl, mbstring, zip, sodium
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+            - name: Clone the package forks
+              run: |
+                  mkdir packages
+                  for r in $(python3 buildtest/tools/make_project.py --list); do
+                      git clone -q --depth 1 -b "$PKG_BRANCH" "https://github.com/se7enxweb/$r.git" "packages/$r" 2>/dev/null || git clone -q --depth 1 -b 6.x "https://github.com/se7enxweb/$r.git" "packages/$r"
+                      echo "$r $(git -C packages/$r rev-parse --short HEAD) $(jq -r '.name+" php "+(.require.php // "-")' packages/$r/composer.json)"
+                  done
+            - name: Write the project and the recipe endpoint
+              run: |
+                  python3 buildtest/tools/make_project.py project endpoint "$PKG_BRANCH"
+                  nohup php -S 127.0.0.1:8099 -t endpoint > endpoint.log 2>&1 &
+                  sleep 1; curl -sf http://127.0.0.1:8099/index.json >/dev/null && echo endpoint up
+            - name: Composer authentication
+              run: composer config -g github-oauth.github.com "${{ github.token }}"
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+            - run: corepack enable && yarn --version
+            - name: Composer update (recipes and their scripts, assets, encore)
+              working-directory: project
+              run: |
+                  set -o pipefail
+                  mkdir -p src config public
+                  printf 'APP_ENV=prod\nAPP_DEBUG=0\nDATABASE_URL="sqlite:///%%kernel.project_dir%%/var/build.db"\n' > .env.local
+                  composer update --no-progress --prefer-dist 2>&1 | tail -n 80
+                  composer show | grep -E '^(se7enxweb|ibexa|symfony/framework-bundle|symfony/http-kernel|doctrine/dbal|twig/twig)\b' || true
+                  ls config/packages | head -60
+                  ls -l ../project/vendor/ibexa | head -40
+                  rm .env.local
+            - name: Production asset builds (yarn build, yarn ibexa:build)
+              working-directory: project
+              run: |
+                  set -o pipefail
+                  printf 'APP_ENV=prod\nAPP_DEBUG=0\nDATABASE_URL="sqlite:///%%kernel.project_dir%%/var/build.db"\n' > .env.local
+                  yarn build 2>&1 | tail -n 60
+                  yarn ibexa:build 2>&1 | tail -n 60
+                  rm .env.local
+            - name: Media demo packages (Exponential Layouts schema, demo storage)
+              working-directory: project
+              run: |
+                  set -o pipefail
+                  printf 'APP_ENV=prod\nAPP_DEBUG=0\nDATABASE_URL="sqlite:///%%kernel.project_dir%%/var/build.db"\n' > .env.local
+                  # Without plugins, so Flex registers no bundle: the installer only reads their files.
+                  composer require --no-plugins --no-scripts --no-progress -W 'se7enxweb/layouts-core:dev-master' 'netgen/media-site-data:^4.0' 2>&1 | tail -n 40
+                  composer show se7enxweb/layouts-core netgen/media-site-data | grep -E '^(name|versions)'
+                  ls vendor/se7enxweb/layouts-core/resources/data vendor/se7enxweb/layouts-core/tests/_fixtures/schema
+                  ls vendor/netgen/media-site-data/netgen-media/storage | head
+                  rm .env.local
+            - name: Packages that keep PHP 8.3 out (measurement)
+              working-directory: project
+              run: |
+                  composer why-not php 8.3.0 2>/dev/null | awk '{print $1, $3, $4}' | sort -u > ../why-not-83.txt || true
+                  echo "SUMMARY packages requiring PHP >= 8.4: $(wc -l < ../why-not-83.txt), of which symfony/*: $(grep -c '^symfony/' ../why-not-83.txt)"
+                  grep -v '^symfony/' ../why-not-83.txt || true
+            - name: Pack the project
+              run: tar -czf project.tgz project packages endpoint
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: project
+                  path: project.tgz
+                  retention-days: 3
+
+    install:
+        name: PHP ${{ matrix.php }}, ${{ matrix.database }}
+        needs: resolve
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.4', '8.5', '8.6']
+                database: [sqlite, mariadb, postgresql]
+        steps:
+            - uses: actions/download-artifact@v4
+              with:
+                  name: project
+            - run: tar -xzf project.tgz
+            - uses: actions/checkout@v4
+              with:
+                  repository: se7enxweb/gh-workflows
+                  ref: main
+                  path: .gh-workflows
+                  sparse-checkout: actions/exponential-browser-tests
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: gd, intl, xsl, pdo_sqlite, sqlite3, pdo_mysql, pdo_pgsql, curl, mbstring, zip, sodium
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+            - run: corepack enable && yarn --version && php -v | head -1
+            - name: Start the database
+              run: |
+                  case "${{ matrix.database }}" in
+                  mariadb)
+                      docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=exponential mariadb:11.4 \
+                          --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+                      for i in $(seq 1 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 2; done ;;
+                  postgresql)
+                      docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=root -e POSTGRES_DB=exponential postgres:17
+                      for i in $(seq 1 60); do docker exec db pg_isready -U postgres >/dev/null 2>&1 && break; sleep 2; done ;;
+                  esac
+            - name: Configure the environment
+              working-directory: project
+              run: |
+                  case "${{ matrix.database }}" in
+                  mariadb) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=mariadb-11.4.0&charset=utf8mb4' ;;
+                  postgresql) url='postgresql://postgres:root@127.0.0.1:5432/exponential?serverVersion=17&charset=utf8' ;;
+                  *) url='sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db' ;;
+                  esac
+                  {
+                      echo "APP_ENV=prod"; echo "APP_DEBUG=0"; echo "APP_SECRET=$(openssl rand -hex 32)"
+                      echo "DATABASE_URL=\"${url}\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"
+                  } > .env.local
+            - name: Autoloader and assets
+              working-directory: project
+              run: |
+                  composer dump-autoload --optimize
+                  php bin/console assets:install public
+            - name: Install the media demo (twice, the second run on top of the first)
+              working-directory: project
+              run: |
+                  set -o pipefail
+                  for run in 1 2; do
+                      echo "::group::exponential:install exponential-media, run $run"
+                      php bin/console exponential:install exponential-media --no-interaction --skip-indexing 2>&1 | tail -n 60
+                      echo "::endgroup::"
+                      fail=0
+                      for check in "ibexa_content 290" "ibexa_content_tree 291" "nglayouts_block 345" "nglayouts_layout 21" "eztags 31" "ibexa_user 2"; do
+                          set -- $check
+                          out=$(php bin/console dbal:run-sql "SELECT COUNT(*) AS row_count FROM $1")
+                          if echo "$out" | grep -qE "(^|[^0-9])$2([^0-9]|$)"; then echo "run $run: $1 has $2 rows"; else echo "::error::run $run: $1 does not have $2 rows"; echo "$out"; fail=1; fi
+                      done
+                      [ "$fail" = 0 ] || exit 1
+                      test -f public/var/site/storage/images/.gitkeep -o -d public/var/site/storage/images && echo "run $run: demo storage present"
+                  done
+            - name: Reindex (information only; the media field types need the media site bundles)
+              working-directory: project
+              continue-on-error: true
+              run: php bin/console exponential:reindex --no-interaction 2>&1 | tail -n 20
+            - name: Start the web server
+              working-directory: project
+              run: |
+                  php bin/console cache:clear
+                  nohup php -S 127.0.0.1:8000 -t public "$GITHUB_WORKSPACE/.gh-workflows/actions/exponential-browser-tests/router.php" > var/php-server.log 2>&1 &
+                  for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8000/ && break; sleep 2; done
+            - name: HTTP checks (front page, admin login)
+              working-directory: project
+              run: |
+                  base=http://127.0.0.1:8000; fail=0
+                  code=$(curl -s -o var/front.html -w '%{http_code}' "$base/"); echo "Front page: HTTP $code"
+                  [ "$code" = 200 ] || echo "::warning::front page answered HTTP $code (the media content types need the media site bundles)"
+                  code=$(curl -s -o var/login.html -w '%{http_code}' "$base/admin/login"); echo "Admin login page: HTTP $code"
+                  [ "$code" = 200 ] || { echo "::error::admin login page answered HTTP $code"; fail=1; }
+                  grep -q 'name="_username"' var/login.html || { echo "::error::no login form"; fail=1; }
+                  exit $fail
+            - name: Install Chromium
+              working-directory: .gh-workflows/actions/exponential-browser-tests
+              run: |
+                  npm init -y >/dev/null
+                  npm install --no-audit --no-fund playwright@1.48.2
+                  npx playwright install --with-deps chromium
+            - name: Administrator sign-in (Chromium)
+              working-directory: .gh-workflows/actions/exponential-browser-tests
+              run: node smoke.mjs http://127.0.0.1:8000 /admin/login admin publish "$GITHUB_WORKSPACE/screenshots"
+            - name: Logs on failure
+              if: failure()
+              run: |
+                  head -c 3000 project/var/login.html 2>/dev/null || true
+                  head -c 3000 project/var/front.html 2>/dev/null || true
+                  tail -n 100 project/var/php-server.log 2>/dev/null || true
+                  tail -n 200 project/var/log/*.log 2>/dev/null || true
