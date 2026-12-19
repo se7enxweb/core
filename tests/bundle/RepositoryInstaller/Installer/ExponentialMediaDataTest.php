@@ -47,8 +47,10 @@ final class ExponentialMediaDataTest extends TestCase
     }
 
     #[DataProvider('providePlatforms')]
-    public function testRootRuleGroupIsInsertedBeforeTheRules(string $platform, string $dataValues): void
-    {
+    public function testRootRuleGroupIsInsertedBeforeTheRules(
+        string $platform,
+        string $dataValues
+    ): void {
         $lines = $this->getLines($platform);
 
         $groupLine = $this->findFirstInsert($lines, 'nglayouts_rule_group');
@@ -146,8 +148,11 @@ final class ExponentialMediaDataTest extends TestCase
     /**
      * @return array<mixed>
      */
-    private function fetchAll(PDO $db, string $query, int $mode): array
-    {
+    private function fetchAll(
+        PDO $db,
+        string $query,
+        int $mode
+    ): array {
         $statement = $db->query($query);
         self::assertNotFalse($statement);
 
@@ -170,8 +175,10 @@ final class ExponentialMediaDataTest extends TestCase
      *
      * @return array<int, string> the INSERT statements into $table, keyed by line index
      */
-    private function findInserts(array $lines, string $table): array
-    {
+    private function findInserts(
+        array $lines,
+        string $table
+    ): array {
         return array_filter(
             $lines,
             static fn (string $line): bool => (bool) preg_match('/^INSERT INTO [`"]' . $table . '[`"] /', $line)
@@ -181,8 +188,10 @@ final class ExponentialMediaDataTest extends TestCase
     /**
      * @param list<string> $lines
      */
-    private function findFirstInsert(array $lines, string $table): ?int
-    {
+    private function findFirstInsert(
+        array $lines,
+        string $table
+    ): ?int {
         return array_key_first($this->findInserts($lines, $table));
     }
 }
