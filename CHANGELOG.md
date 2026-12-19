@@ -5,6 +5,14 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: The content view controllers are allowed as fragment controllers
+  under Symfony 8. `render(controller('ibexa_content::embedAction'))` and the
+  other content view fragments (embeds and relations in content_fields.html.twig)
+  failed with "Callable ... is not allowed as a controller", because Symfony 8
+  accepts only AbstractController and #[AsController] classes there. Core
+  registers `Ibexa\Core\MVC\Symfony\Controller\Controller` (and so every
+  subclass), QueryController and QueryRenderController with
+  `ControllerResolver::allowControllers()`.
 - Updated: `exponential-media` installs the Exponential Layouts root rule group
   (uuid `00000000-0000-0000-0000-000000000000`, id 1) and its
   `nglayouts_rule_group_data` row with the demo data, as the Layouts migration
