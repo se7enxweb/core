@@ -7,7 +7,8 @@ name: Exponential Platform DXP v3.0 media demo install test
 #
 # This variant installs the media site demo with `exponential:install exponential-media`
 # (core schema from the Doctrine Migrations, Exponential Layouts schema from layouts-core,
-# media demo data per platform) and checks that the demo is in the database, twice in a row.
+# media demo data per platform) and checks that the demo is in the database, twice in a row,
+# with the Exponential Layouts root rule group and the front page rules the layouts resolver reads.
 
 on:
     push:
@@ -97,7 +98,7 @@ jobs:
                   echo "SUMMARY packages requiring PHP >= 8.4: $(wc -l < ../why-not-83.txt), of which symfony/*: $(grep -c '^symfony/' ../why-not-83.txt)"
                   grep -v '^symfony/' ../why-not-83.txt || true
             - name: Pack the project
-              run: tar -czf project.tgz project packages endpoint
+              run: tar -czf project.tgz project packages endpoint buildtest/tools
             - uses: actions/upload-artifact@v4
               with:
                   name: project
@@ -180,6 +181,7 @@ jobs:
                       done
                       [ "$fail" = 0 ] || exit 1
                       test -f public/var/site/storage/images/.gitkeep -o -d public/var/site/storage/images && echo "run $run: demo storage present"
+                      bash ../buildtest/tools/check_layouts_resolver.sh "run $run" || exit 1
                   done
             - name: Reindex (information only; the media field types need the media site bundles)
               working-directory: project
