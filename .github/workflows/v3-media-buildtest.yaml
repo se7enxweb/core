@@ -209,7 +209,8 @@ jobs:
                   cat config/packages/zz_nexus_schema_filter.yaml
                   php bin/console cache:clear
                   php bin/console debug:config doctrine dbal | grep -i 'schema_filter'
-                  php bin/console doctrine:database:drop --force --if-exists
+                  # A fresh database. DBAL 4 cannot drop an SQLite database, so its file is removed.
+                  if [ "${{ matrix.database }}" = sqlite ]; then rm -f var/data_prod.db; else php bin/console doctrine:database:drop --force --if-exists; fi
                   for run in 3 4; do
                       # Run 4 reindexes inside the installer, as Nexus does: a child process with a 300 second limit.
                       indexing=--skip-indexing; [ "$run" = 4 ] && indexing=
