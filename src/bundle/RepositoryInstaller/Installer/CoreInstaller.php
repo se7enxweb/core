@@ -25,8 +25,8 @@ use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaOnlyDependencyFactory;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
-use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Ibexa\Contracts\DoctrineSchema\Event\SchemaBuilderEvent;
+use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use RuntimeException;
 use Symfony\Component\Console\Helper\ProgressBar;
 
@@ -439,8 +439,10 @@ class CoreInstaller extends DbBasedInstaller implements Installer
      *
      * @param string $table lower-case name of the existing table
      */
-    private function addMissingLegacyColumnsOnServerPlatform(string $query, string $table): void
-    {
+    private function addMissingLegacyColumnsOnServerPlatform(
+        string $query,
+        string $table
+    ): void {
         if (!\preg_match('/^(CREATE TABLE IF NOT EXISTS\s+)([`"]?)(\w+)\2(?=\s*\()/i', $query, $match)) {
             return;
         }
@@ -678,17 +680,20 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     {
         $sql = \file_get_contents($file);
         if ($sql === false) {
-            throw new \RuntimeException(\sprintf('Could not read %s', $file));
+            throw new RuntimeException(\sprintf('Could not read %s', $file));
         }
 
         return $sql;
     }
 
-    private function replacePattern(string $pattern, string $replacement, string $subject): string
-    {
+    private function replacePattern(
+        string $pattern,
+        string $replacement,
+        string $subject
+    ): string {
         $result = \preg_replace($pattern, $replacement, $subject);
         if ($result === null) {
-            throw new \RuntimeException(\sprintf('Could not apply %s: PCRE error %d', $pattern, \preg_last_error()));
+            throw new RuntimeException(\sprintf('Could not apply %s: PCRE error %d', $pattern, \preg_last_error()));
         }
 
         return $result;
@@ -701,7 +706,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     {
         $queries = \preg_split('(;\s*$)m', $sql);
         if ($queries === false) {
-            throw new \RuntimeException(\sprintf('Could not split the SQL into statements: PCRE error %d', \preg_last_error()));
+            throw new RuntimeException(\sprintf('Could not split the SQL into statements: PCRE error %d', \preg_last_error()));
         }
 
         return \array_filter($queries);

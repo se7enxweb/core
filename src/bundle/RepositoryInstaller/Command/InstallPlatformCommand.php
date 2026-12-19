@@ -8,6 +8,7 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\Core\ApiLoader\RepositoryConfigurationProvider;
 use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
@@ -136,7 +137,7 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
     private function checkCreateDatabase(OutputInterface $output): void
     {
         // SQLite auto-creates the file on first connection; getListDatabasesSQL is unsupported.
-        if ($this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\SqlitePlatform) {
+        if ($this->connection->getDatabasePlatform() instanceof SqlitePlatform) {
             $dbFile = $this->connection->getDatabase();
             $output->writeln(sprintf('SQLite: ensuring database file directory exists for <comment>%s</comment>', $dbFile));
             $dir = dirname($dbFile);
@@ -295,7 +296,7 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
      */
     private function importNgLayoutsSchema(OutputInterface $output): void
     {
-        if (!$this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\SqlitePlatform) {
+        if (!$this->connection->getDatabasePlatform() instanceof SqlitePlatform) {
             return;
         }
 

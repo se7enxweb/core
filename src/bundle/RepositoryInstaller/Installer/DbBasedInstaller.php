@@ -9,6 +9,8 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DBALException;
+use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
+use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Filesystem;
@@ -92,9 +94,9 @@ class DbBasedInstaller
     final protected function getKernelSQLFileForDBMS($relativeFilePath)
     {
         $platform = $this->db->getDatabasePlatform();
-        if ($platform instanceof \Doctrine\DBAL\Platforms\SqlitePlatform) {
+        if ($platform instanceof SqlitePlatform) {
             $databasePlatform = 'sqlite';
-        } elseif ($platform instanceof \Doctrine\DBAL\Platforms\PostgreSqlPlatform) {
+        } elseif ($platform instanceof PostgreSqlPlatform) {
             $databasePlatform = 'postgresql';
         } else {
             $databasePlatform = 'mysql';
