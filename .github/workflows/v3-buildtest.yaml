@@ -42,7 +42,7 @@ jobs:
               run: |
                   mkdir packages
                   for r in $(python3 buildtest/tools/make_project.py --list); do
-                      git clone -q --depth 1 -b "$PKG_BRANCH" "https://github.com/se7enxweb/$r.git" "packages/$r"
+                      git clone -q --depth 1 -b "$PKG_BRANCH" "https://github.com/se7enxweb/$r.git" "packages/$r" 2>/dev/null || git clone -q --depth 1 -b 6.x "https://github.com/se7enxweb/$r.git" "packages/$r"
                       echo "$r $(git -C packages/$r rev-parse --short HEAD) $(jq -r '.name+" php "+(.require.php // "-")' packages/$r/composer.json)"
                   done
             - name: Write the project and the recipe endpoint
@@ -65,6 +65,15 @@ jobs:
                   composer update --no-progress --prefer-dist 2>&1 | tail -n 80
                   composer show | grep -E '^(se7enxweb|ibexa|symfony/framework-bundle|symfony/http-kernel|doctrine/dbal|twig/twig)\b' || true
                   ls config/packages | head -60
+                  ls -l ../project/vendor/ibexa | head -40
+                  rm .env.local
+            - name: Production asset builds (yarn build, yarn ibexa:build)
+              working-directory: project
+              run: |
+                  set -o pipefail
+                  printf 'APP_ENV=prod\nAPP_DEBUG=0\nDATABASE_URL="sqlite:///%%kernel.project_dir%%/var/build.db"\n' > .env.local
+                  yarn build 2>&1 | tail -n 60
+                  yarn ibexa:build 2>&1 | tail -n 60
                   rm .env.local
             - name: Packages that keep PHP 8.3 out (measurement)
               working-directory: project
