@@ -9,6 +9,8 @@ name: Exponential Platform DXP v3.0 media demo install test
 # (core schema from the Doctrine Migrations, Exponential Layouts schema from layouts-core,
 # media demo data per platform) and checks that the demo is in the database, twice in a row,
 # with the Exponential Layouts root rule group and the front page rules the layouts resolver reads.
+# It then installs it twice more the way the Exponential Platform Nexus project does: with the
+# Exponential Layouts tables hidden from Doctrine by a schema filter, on a fresh database.
 
 on:
     push:
@@ -183,6 +185,46 @@ jobs:
                       test -f public/var/site/storage/images/.gitkeep -o -d public/var/site/storage/images && echo "run $run: demo storage present"
                       bash ../buildtest/tools/check_layouts_resolver.sh "run $run" || exit 1
                   done
+            # The Exponential Platform Nexus project hides the Exponential Layouts tables from Doctrine
+            # (doctrine.dbal.schema_filter ~^(?!nglayouts_)~), and the layouts-core MySQL and PostgreSQL
+            # schema files insert the root rule group. 6.0.0.3 then inserted the root rule group twice on
+            # MySQL/MariaDB and PostgreSQL ("Duplicate entry '1-1'"). This step installs the demo that way,
+            # on a fresh database and again on top of it. On SQLite the layouts-core schema is given the
+            # same two rows first, as a layouts-core version that inserts them there too would have.
+            - name: Install the media demo as the Nexus project does (Layouts tables filtered out of Doctrine)
+              working-directory: project
+              run: |
+                  set -o pipefail
+                  schema=vendor/se7enxweb/layouts-core/tests/_fixtures/schema/schema.sqlite.sql
+                  if [ "${{ matrix.database }}" = sqlite ] && ! grep -qi 'INSERT INTO .nglayouts_rule_group' "$schema"; then
+                      printf '\nINSERT INTO nglayouts_rule_group VALUES (1, 1, %s, 0, %s, NULL, %s, %s);\nINSERT INTO nglayouts_rule_group_data VALUES (1, 1, 0);\n' \
+                          "'00000000-0000-0000-0000-000000000000'" "'/1/'" "'Root'" "''" >> "$schema"
+                      echo "SQLite layouts-core schema now inserts the root rule group:"; tail -n 3 "$schema"
+                  fi
+                  if grep -qs '^ *connections:' config/packages/doctrine.yaml; then
+                      printf 'doctrine:\n    dbal:\n        connections:\n            default:\n                schema_filter: %s\n' "'~^(?!nglayouts_)~'" > config/packages/zz_nexus_schema_filter.yaml
+                  else
+                      printf 'doctrine:\n    dbal:\n        schema_filter: %s\n' "'~^(?!nglayouts_)~'" > config/packages/zz_nexus_schema_filter.yaml
+                  fi
+                  cat config/packages/zz_nexus_schema_filter.yaml
+                  php bin/console cache:clear
+                  php bin/console debug:config doctrine dbal | grep -i 'schema_filter'
+                  php bin/console doctrine:database:drop --force --if-exists
+                  for run in 3 4; do
+                      echo "::group::exponential:install exponential-media with the Nexus schema filter, run $run"
+                      php bin/console exponential:install exponential-media --no-interaction --skip-indexing 2>&1 | tail -n 60
+                      echo "::endgroup::"
+                      fail=0
+                      for check in "ibexa_content 290" "nglayouts_block 345" "nglayouts_layout 21" "eztags 31"; do
+                          set -- $check
+                          out=$(php bin/console dbal:run-sql "SELECT COUNT(*) AS row_count FROM $1")
+                          if echo "$out" | grep -qE "(^|[^0-9])$2([^0-9]|$)"; then echo "run $run: $1 has $2 rows"; else echo "::error::run $run: $1 does not have $2 rows"; echo "$out"; fail=1; fi
+                      done
+                      [ "$fail" = 0 ] || exit 1
+                      bash ../buildtest/tools/check_layouts_resolver.sh "run $run (Nexus schema filter)" || exit 1
+                  done
+                  rm config/packages/zz_nexus_schema_filter.yaml
+                  php bin/console cache:clear
             - name: Reindex (information only; the media field types need the media site bundles)
               working-directory: project
               continue-on-error: true
