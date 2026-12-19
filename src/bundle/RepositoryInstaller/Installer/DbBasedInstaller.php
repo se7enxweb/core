@@ -72,6 +72,39 @@ class DbBasedInstaller
         }
     }
 
+    /**
+     * Lower-case names of every table in the database.
+     *
+     * The schema assets filter of the connection is switched off while the tables are listed. A
+     * project may hide tables from Doctrine with it (doctrine.dbal.schema_filter; the Exponential
+     * Platform Nexus project hides nglayouts_*, which Exponential Layouts manages with its own
+     * migrations), and the schema manager then reports those tables as missing. An installer has
+     * to see every table it creates, drops or empties, whatever the project filters.
+     *
+     * @return list<string>
+     */
+    protected function listAllTableNames(): array
+    {
+        $configuration = $this->db->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(static fn (): bool => true);
+
+        try {
+            return array_values(array_map('strtolower', $this->db->createSchemaManager()->listTableNames()));
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
+    }
+
+    /**
+     * Whether the table exists, whatever the schema assets filter of the connection hides
+     * ({@see listAllTableNames()}).
+     */
+    protected function tableExists(string $table): bool
+    {
+        return in_array(strtolower($table), $this->listAllTableNames(), true);
+    }
+
     protected function getDBMSDataDirectoryName(): string
     {
         $platform = $this->db->getDatabasePlatform();

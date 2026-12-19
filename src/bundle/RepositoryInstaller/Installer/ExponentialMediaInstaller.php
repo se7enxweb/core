@@ -174,9 +174,8 @@ class ExponentialMediaInstaller extends CoreInstaller
         );
 
         $platform = $this->db->getDatabasePlatform();
-        $schemaManager = $this->db->createSchemaManager();
         foreach (array_unique($matches[1]) as $table) {
-            if ($schemaManager->tablesExist([$table])) {
+            if ($this->tableExists($table)) {
                 $this->db->executeStatement('DROP TABLE ' . $platform->quoteIdentifier($table));
             }
         }
@@ -196,15 +195,20 @@ class ExponentialMediaInstaller extends CoreInstaller
      * Deletes every row of the given tables that exist, with the foreign key checks of the
      * database out of the way (the data file inserts in an order that satisfies them again).
      *
+     * Tables the project hides from Doctrine with a schema assets filter are emptied too: the
+     * Exponential Platform Nexus project hides nglayouts_*, and the root rule group the
+     * layouts-core MySQL and PostgreSQL schema files insert would otherwise still be there when
+     * the demo data inserts it.
+     *
      * @param list<string> $tables
      */
     private function emptyTables(array $tables): void
     {
         $platform = $this->db->getDatabasePlatform();
-        $schemaManager = $this->db->createSchemaManager();
+        $allTables = $this->listAllTableNames();
         $existing = array_values(array_filter(
             array_unique($tables),
-            static fn (string $table): bool => $schemaManager->tablesExist([$table])
+            static fn (string $table): bool => in_array(strtolower($table), $allTables, true)
         ));
 
         if ($existing === []) {
@@ -277,7 +281,7 @@ class ExponentialMediaInstaller extends CoreInstaller
      */
     private function importLayoutsSchema(): void
     {
-        if ($this->db->createSchemaManager()->tablesExist(['nglayouts_layout'])) {
+        if ($this->tableExists('nglayouts_layout')) {
             $this->output->writeln('<comment>Exponential Layouts tables exist already, not created again.</comment>');
 
             return;

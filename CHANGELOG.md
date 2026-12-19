@@ -5,6 +5,17 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: `exponential-media` empties and checks the tables a project hides
+  from Doctrine with `doctrine.dbal.schema_filter`. The Exponential Platform
+  Nexus project hides `nglayouts_*`, so the installer did not see the
+  Exponential Layouts tables: it left the root rule group the layouts-core
+  MySQL and PostgreSQL schema files insert in place, and the demo data
+  inserted it again. 6.0.0.3 failed there with "Duplicate entry '1-1' for key
+  'PRIMARY'" on MySQL/MariaDB and "duplicate key value violates unique
+  constraint nglayouts_rule_group_pkey" on PostgreSQL. Every database now ends
+  up with exactly one root rule group, whether the layouts-core schema inserts
+  it or not, and a second install on top of the first is a fresh install
+  again with the filter set.
 - Updated: The content view controllers are allowed as fragment controllers
   under Symfony 8. `render(controller('ibexa_content::embedAction'))` and the
   other content view fragments (embeds and relations in content_fields.html.twig)
