@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Persistence\Legacy\User\Role;
 
 use Ibexa\Contracts\Core\Persistence\User\Policy;
@@ -136,14 +137,17 @@ class LimitationConverterTest extends TestCase
         ];
         $converter->toSPI($policy);
 
-        $this->assertArrayHasKey(Limitation::STATE, $policy->limitations);
+        $limitations = $policy->limitations;
+        $this->assertIsArray($limitations);
+        $this->assertArrayHasKey(Limitation::STATE, $limitations);
 
         // Don't expect backend to return sorted result, so lets sort values before testing
-        sort($policy->limitations[Limitation::STATE], SORT_NUMERIC);
+        $stateLimitationValues = $limitations[Limitation::STATE];
+        sort($stateLimitationValues, SORT_NUMERIC);
 
         $this->assertEquals(
             [1, 2, 5],
-            $policy->limitations[Limitation::STATE],
+            $stateLimitationValues,
             'Expected State limitation to be transformed into StateGroup_ limitations'
         );
     }

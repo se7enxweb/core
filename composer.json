@@ -39,6 +39,7 @@
         "symfony/validator": "^5.3.0",
         "symfony/var-dumper": "^5.3.0",
         "ibexa/doctrine-schema": "~4.6.0@dev",
+        "ibexa/doctrine-migrations": "~4.6.x-dev",
         "symfony-cmf/routing": "^2.3",
         "guzzlehttp/guzzle": "^7.15.2",
         "php-http/guzzle7-adapter": "^1.0",
@@ -47,10 +48,11 @@
         "doctrine/dbal": "^2.13.0",
         "doctrine/orm": "^2.7",
         "doctrine/doctrine-bundle": "^2.0",
+        "doctrine/persistence": "^2.0 || ^3.0",
         "liip/imagine-bundle": "^2.3",
         "oneup/flysystem-bundle": "^4.4.2",
         "se7enxweb/flysystem": "^2.5.1",
-        "league/flysystem-memory": "^2.0.6",
+        "league/mime-type-detection": "^1.0",
         "friendsofsymfony/http-cache-bundle": "^2.8",
         "sensio/framework-extra-bundle": "^6.1",
         "jms/translation-bundle": "^1.5",
@@ -65,11 +67,16 @@
     },
     "require-dev": {
         "behat/behat": "^3.6.1",
+        "composer-runtime-api": "^2.0",
+        "dama/doctrine-test-bundle": "^6.7",
+        "doctrine/doctrine-migrations-bundle": "^3.2",
         "jenner/simple_fork": "^1.2",
         "friends-of-behat/mink-extension": "^2.4",
         "ibexa/ci-scripts": "^0.2@dev",
-        "ibexa/code-style": "^1.0",
-        "phpunit/phpunit": "^8.2",
+        "ibexa/code-style": "~2.3.1",
+        "ibexa/test-core": "~4.6.x-dev",
+        "league/flysystem-memory": "^2.0.6 || ^3.0",
+        "phpunit/phpunit": "^9.6",
         "matthiasnoback/symfony-dependency-injection-test": "^4.1",
         "symfony/phpunit-bridge": "^5.4",
         "symfony/proxy-manager-bridge": "^5.3",
@@ -85,8 +92,10 @@
         "symfony/dependency-injection": "5.3.7",
         "symfony/security-core": "5.3.0",
         "doctrine/dbal": "2.7.0",
+        "doctrine/orm": "2.20.7",
         "ezsystems/ezpublish-legacy": "*",
-        "phpunit/phpunit": "8.4.0"
+        "phpunit/phpunit": "8.4.0",
+        "twig/twig": "3.29.0"
     },
     "replace": {
         "ibexa/core": "*",
@@ -214,7 +223,8 @@
         "phpstan": "phpstan analyse",
         "integration": [
             "Composer\\Config::disableProcessTimeout",
-            "phpunit -c phpunit-integration-legacy.xml"
+            "phpunit -c phpunit-integration-legacy.xml",
+            "phpunit -c phpunit-integration.xml"
         ],
         "test-integration-solr": "phpunit -c phpunit-integration-legacy-solr.xml",
         "test": [

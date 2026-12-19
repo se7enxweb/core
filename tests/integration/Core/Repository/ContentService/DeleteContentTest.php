@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\ContentService;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\Exception;
+use Ibexa\Contracts\Core\Repository\TrashService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 use PHPUnit\Framework\Assert;
@@ -18,11 +20,11 @@ use PHPUnit\Framework\Assert;
 final class DeleteContentTest extends RepositoryTestCase
 {
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     public function testDeleteContentDeletesChildrenDrafts(): void
     {
-        $contentService = self::getContentService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
 
         [$folder, $draft1, $draft2, $draft3, $draftSecondDepth] = $this->prepareContentStructure();
 
@@ -39,19 +41,19 @@ final class DeleteContentTest extends RepositoryTestCase
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\Exception
+     * @throws Exception
      */
     public function testTrashLocationDeletesChildrenDrafts(): void
     {
-        $trashService = self::getTrashService();
-        $contentService = self::getContentService();
+        $trashService = $this->getIbexaTestCore()->getServiceByClassName(TrashService::class);
+        $contentService = $this->getIbexaTestCore()->getContentService();
 
         [$folder, $draft1, $draft2, $draft3, $draftSecondDepth] = $this->prepareContentStructure();
 
         $folderMainLocationId = $folder->getVersionInfo()->getContentInfo()->getMainLocationId();
         Assert::assertIsNumeric($folderMainLocationId);
 
-        $locationToTrash = self::getLocationService()->loadLocation($folderMainLocationId);
+        $locationToTrash = $this->getIbexaTestCore()->getLocationService()->loadLocation($folderMainLocationId);
 
         $trashService->trash($locationToTrash);
 
@@ -70,19 +72,19 @@ final class DeleteContentTest extends RepositoryTestCase
      */
     private function prepareContentStructure(): array
     {
-        $folder = $this->createFolder(['eng-GB' => 'Folder'], 2);
+        $folder = $this->createFolder(['eng-US' => 'Folder'], 2);
         $folderMainLocationId = $folder->getVersionInfo()->getContentInfo()->getMainLocationId();
         Assert::assertIsNumeric($folderMainLocationId);
 
         $childFolder = $this->createFolder(
-            ['eng-GB' => 'Child folder'],
+            ['eng-US' => 'Child folder'],
             $folderMainLocationId,
         );
         $childFolderMainLocationId = $childFolder->getVersionInfo()->getContentInfo()->getMainLocationId();
         Assert::assertIsNumeric($childFolderMainLocationId);
 
         $secondDepthChildFolder = $this->createFolder(
-            ['eng-GB' => 'Second depth folder'],
+            ['eng-US' => 'Second depth folder'],
             $childFolderMainLocationId,
         );
         $secondDepthChildFolderLocationId = $secondDepthChildFolder
@@ -92,11 +94,11 @@ final class DeleteContentTest extends RepositoryTestCase
         ;
         Assert::assertIsNumeric($secondDepthChildFolderLocationId);
 
-        $draft1 = $this->createFolderDraft(['eng-GB' => 'Folder draft 1'], $folderMainLocationId);
-        $draft2 = $this->createFolderDraft(['eng-GB' => 'Folder draft 2'], $childFolderMainLocationId);
-        $draft3 = $this->createFolderDraft(['eng-GB' => 'Folder draft 3'], $childFolderMainLocationId);
+        $draft1 = $this->createFolderDraft(['eng-US' => 'Folder draft 1'], $folderMainLocationId);
+        $draft2 = $this->createFolderDraft(['eng-US' => 'Folder draft 2'], $childFolderMainLocationId);
+        $draft3 = $this->createFolderDraft(['eng-US' => 'Folder draft 3'], $childFolderMainLocationId);
         $draftSecondDepth = $this->createFolderDraft(
-            ['eng-GB' => 'Folder draft 4'],
+            ['eng-US' => 'Folder draft 4'],
             $secondDepthChildFolderLocationId,
         );
 

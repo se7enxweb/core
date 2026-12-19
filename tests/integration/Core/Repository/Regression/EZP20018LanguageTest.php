@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository\Regression;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
@@ -39,7 +40,7 @@ class EZP20018LanguageTest extends BaseTest
 
         // Translate "Image" Folder name to por-PT
         $objUpdateStruct = $contentService->newContentUpdateStruct();
-        $objUpdateStruct->initialLanguageCode = 'eng-US';
+        $objUpdateStruct->initialLanguageCode = 'eng-GB';
         $objUpdateStruct->setField('name', 'Imagens', 'por-PT');
 
         // @todo Also test always available flag?
@@ -93,7 +94,7 @@ class EZP20018LanguageTest extends BaseTest
     public function testSearchOnStandardLanguageGivesManyResult()
     {
         $query = new Query();
-        $query->filter = new LanguageCode(['eng-US'], false);
+        $query->filter = new LanguageCode(['eng-GB'], false);
         $query->limit = 50;
         $results = $this->getRepository()->getSearchService()->findContent($query);
 
@@ -107,7 +108,7 @@ class EZP20018LanguageTest extends BaseTest
     public function testSearchOnNotUsedInstalledLanguageGivesNoResult()
     {
         $query = new Query();
-        $query->filter = new LanguageCode(['eng-GB'], false);
+        $query->filter = new LanguageCode(['eng-US'], false);
         $results = $this->getRepository()->getSearchService()->findContent($query);
 
         $this->assertEquals(2, $results->totalCount);

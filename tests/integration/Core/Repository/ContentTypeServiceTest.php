@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Exception;
@@ -11,8 +12,10 @@ use Ibexa\Contracts\Core\FieldType\ValidationError;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentTypeFieldDefinitionValidationException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentTypeValidationException;
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
@@ -34,6 +37,7 @@ use Ibexa\Core\FieldType\TextLine\Value as TextLineValue;
  * Test case for operations in the ContentTypeService using in memory storage.
  *
  * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService
+ *
  * @group integration
  * @group content-type
  */
@@ -43,6 +47,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the newContentTypeGroupCreateStruct() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::newContentTypeGroupCreateStruct()
+     *
      * @group user
      */
     public function testNewContentTypeGroupCreateStruct()
@@ -69,6 +74,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the newContentTypeGroupCreateStruct() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::newContentTypeGroupCreateStruct()
+     *
      * @depends testNewContentTypeGroupCreateStruct
      */
     public function testNewContentTypeGroupCreateStructValues($createStruct)
@@ -90,7 +96,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeGroup()
+     *
      * @depends testNewContentTypeGroupCreateStruct
+     *
      * @group user
      */
     public function testCreateContentTypeGroup()
@@ -108,8 +116,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $groupCreate->creationDate = $this->createDateTime();
         /* @todo uncomment when support for multilingual names and descriptions is added
         $groupCreate->mainLanguageCode = 'ger-DE';
-        $groupCreate->names = array( 'eng-GB' => 'A name.' );
-        $groupCreate->descriptions = array( 'eng-GB' => 'A description.' );
+        $groupCreate->names = array( 'eng-US' => 'A name.' );
+        $groupCreate->descriptions = array( 'eng-US' => 'A description.' );
         */
 
         $groupCreate->isSystem = true;
@@ -133,6 +141,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeGroup()
+     *
      * @depends testCreateContentTypeGroup
      */
     public function testCreateContentTypeGroupStructValues(array $data)
@@ -165,6 +174,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeGroup()
+     *
      * @depends testCreateContentTypeGroupStructValues
      */
     public function testCreateContentTypeGroupStructLanguageDependentValues(array $data)
@@ -185,6 +195,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeGroup
+     *
      * @depends testCreateContentTypeGroup
      */
     public function testCreateContentTypeGroupThrowsInvalidArgumentException()
@@ -210,7 +221,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeGroup()
+     *
      * @depends testCreateContentTypeGroup
+     *
      * @group user
      */
     public function testLoadContentTypeGroup()
@@ -254,6 +267,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeGroup()
+     *
      * @depends testLoadContentTypeGroup
      */
     public function testLoadContentTypeGroupStructValues(ContentTypeGroup $group)
@@ -290,6 +304,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeGroupByIdentifier() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeGroupByIdentifier()
+     *
      * @group user
      * @group field-type
      */
@@ -317,6 +332,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeGroupByIdentifier() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeGroupByIdentifier()
+     *
      * @depends testLoadContentTypeGroupByIdentifier
      */
     public function testLoadContentTypeGroupByIdentifierStructValues(ContentTypeGroup $group)
@@ -334,6 +350,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeGroupByIdentifier() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeGroupByIdentifier()
+     *
      * @depends testLoadContentTypeGroupByIdentifier
      */
     public function testLoadContentTypeGroupByIdentifierThrowsNotFoundException()
@@ -356,6 +373,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeGroups() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeGroups()
+     *
      * @depends testCreateContentTypeGroup
      */
     public function testLoadContentTypeGroups()
@@ -394,6 +412,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeGroups() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeGroups()
+     *
      * @depends testLoadContentTypeGroups
      */
     public function testLoadContentTypeGroupsIdentifiers($groups)
@@ -447,6 +466,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeGroup()
+     *
      * @depends testCreateContentTypeGroup
      */
     public function testUpdateContentTypeGroup()
@@ -466,15 +486,15 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $groupUpdate->modificationDate = $this->createDateTime();
         $groupUpdate->isSystem = true;
         /* @todo uncomment when support for multilingual names and descriptions is added
-        $groupUpdate->mainLanguageCode = 'eng-GB';
+        $groupUpdate->mainLanguageCode = 'eng-US';
 
         $groupUpdate->names = array(
-            'eng-GB' => 'A name',
             'eng-US' => 'A name',
+            'eng-GB' => 'A name',
         );
         $groupUpdate->descriptions = array(
-            'eng-GB' => 'A description',
             'eng-US' => 'A description',
+            'eng-GB' => 'A description',
         );
         */
 
@@ -499,6 +519,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeGroup()
+     *
      * @depends testUpdateContentTypeGroup
      */
     public function testUpdateContentTypeGroupStructValues(array $data)
@@ -521,6 +542,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeGroup()
+     *
      * @depends testUpdateContentTypeGroupStructValues
      */
     public function testUpdateContentTypeGroupStructLanguageDependentValues(array $data)
@@ -545,6 +567,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeGroup
+     *
      * @depends testUpdateContentTypeGroup
      */
     public function testUpdateContentTypeGroupThrowsInvalidArgumentException()
@@ -573,6 +596,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the deleteContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentTypeGroup
+     *
      * @depends testLoadContentTypeGroup
      */
     public function testDeleteContentTypeGroup()
@@ -614,9 +638,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $group = $contentTypeService->loadContentTypeGroupByIdentifier('new-group');
         for ($i = 0; $i < 3; ++$i) {
             $contentTypeCreateStruct = $contentTypeService->newContentTypeCreateStruct('content_type_draft_' . $i);
-            $contentTypeCreateStruct->mainLanguageCode = 'eng-GB';
+            $contentTypeCreateStruct->mainLanguageCode = 'eng-US';
             $contentTypeCreateStruct->names = [
-                'eng-GB' => 'content_type_draft_' . $i,
+                'eng-US' => 'content_type_draft_' . $i,
             ];
 
             $contentTypeService->createContentType($contentTypeCreateStruct, [$group]);
@@ -634,6 +658,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the newContentTypeCreateStruct() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::newContentTypeCreateStruct()
+     *
      * @group user
      * @group field-type
      */
@@ -661,6 +686,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the newContentTypeCreateStruct() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::newContentTypeCreateStruct()
+     *
      * @depends testNewContentTypeCreateStruct
      */
     public function testNewContentTypeCreateStructValues($createStruct)
@@ -689,6 +715,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the newFieldDefinitionCreateStruct() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::newFieldDefinitionCreateStruct()
+     *
      * @group user
      * @group field-type
      */
@@ -714,6 +741,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the newFieldDefinitionCreateStruct() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::newFieldDefinitionCreateStruct()
+     *
      * @depends testNewFieldDefinitionCreateStruct
      */
     public function testNewFieldDefinitionCreateStructValues($createStruct)
@@ -742,6 +770,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the deleteContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentTypeGroup()
+     *
      * @depends testDeleteContentTypeGroup
      */
     public function testDeleteContentTypeGroupThrowsInvalidArgumentException()
@@ -764,9 +793,11 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType()
+     *
      * @depends testNewContentTypeCreateStruct
      * @depends testNewFieldDefinitionCreateStruct
      * @depends testLoadContentTypeGroupByIdentifier
+     *
      * @group user
      * @group field-type
      */
@@ -779,16 +810,16 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $permissionResolver = $repository->getPermissionResolver();
 
         $typeCreate = $contentTypeService->newContentTypeCreateStruct('blog-post');
-        $typeCreate->mainLanguageCode = 'eng-GB';
+        $typeCreate->mainLanguageCode = 'eng-US';
         $typeCreate->remoteId = '384b94a1bd6bc06826410e284dd9684887bf56fc';
         $typeCreate->urlAliasSchema = 'url|scheme';
         $typeCreate->nameSchema = 'name|scheme';
         $typeCreate->names = [
-            'eng-GB' => 'Blog post',
+            'eng-US' => 'Blog post',
             'ger-DE' => 'Blog-Eintrag',
         ];
         $typeCreate->descriptions = [
-            'eng-GB' => 'A blog post',
+            'eng-US' => 'A blog post',
             'ger-DE' => 'Ein Blog-Eintrag',
         ];
         $typeCreate->creatorId = $this->generateId('user', $permissionResolver->getCurrentUserReference()->getUserId());
@@ -796,11 +827,11 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         $titleFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('title', 'ezstring');
         $titleFieldCreate->names = [
-            'eng-GB' => 'Title',
+            'eng-US' => 'Title',
             'ger-DE' => 'Titel',
         ];
         $titleFieldCreate->descriptions = [
-            'eng-GB' => 'Title of the blog post',
+            'eng-US' => 'Title of the blog post',
             'ger-DE' => 'Titel des Blog-Eintrages',
         ];
         $titleFieldCreate->fieldGroup = 'blog-content';
@@ -822,11 +853,11 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         $bodyFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('body', 'ezstring');
         $bodyFieldCreate->names = [
-            'eng-GB' => 'Body',
+            'eng-US' => 'Body',
             'ger-DE' => 'Textkörper',
         ];
         $bodyFieldCreate->descriptions = [
-            'eng-GB' => 'Body of the blog post',
+            'eng-US' => 'Body of the blog post',
             'ger-DE' => 'Textkörper des Blog-Eintrages',
         ];
         $bodyFieldCreate->fieldGroup = 'blog-content';
@@ -873,6 +904,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentType() method struct values.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType
+     *
      * @depends testCreateContentType
      *
      * @param array $data
@@ -927,8 +959,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * $expectedDefinitionCreates have been correctly created in
      * $actualDefinitions.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionCreateStruct[] $expectedDefinitionCreates
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition[] $actualDefinitions
+     * @param FieldDefinitionCreateStruct[] $expectedDefinitionCreates
+     * @param FieldDefinition[] $actualDefinitions
      */
     protected function assertFieldDefinitionsCorrect(
         array $expectedDefinitionCreates,
@@ -940,7 +972,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
             'Count of field definition creates did not match count of field definitions.'
         );
 
-        $sorter = static function ($a, $b) {
+        $sorter = static function (
+            $a,
+            $b
+        ) {
             return strcmp($a->identifier, $b->identifier);
         };
 
@@ -976,12 +1011,17 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * Asserts that two sets of ContentTypeGroups are equal.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentTypeGroup[] $expectedGroups
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentTypeGroup[] $actualGroups
+     * @param ContentTypeGroup[] $expectedGroups
+     * @param ContentTypeGroup[] $actualGroups
      */
-    protected function assertContentTypeGroupsCorrect($expectedGroups, $actualGroups)
-    {
-        $sorter = static function ($a, $b) {
+    protected function assertContentTypeGroupsCorrect(
+        $expectedGroups,
+        $actualGroups
+    ) {
+        $sorter = static function (
+            $a,
+            $b
+        ) {
             return strcmp($a->id, $b->id);
         };
 
@@ -1008,6 +1048,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType()
+     *
      * @depends testCreateContentType
      */
     public function testCreateContentTypeThrowsInvalidArgumentExceptionDuplicateIdentifier()
@@ -1021,8 +1062,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $contentTypeService = $repository->getContentTypeService();
 
         $typeCreate = $contentTypeService->newContentTypeCreateStruct('folder');
-        $typeCreate->mainLanguageCode = 'eng-GB';
-        $typeCreate->names = ['eng-GB' => 'Article'];
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Article'];
 
         $firstFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('title', 'ezstring');
         $typeCreate->addFieldDefinition($firstFieldCreate);
@@ -1042,6 +1083,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * remoteId.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType()
+     *
      * @depends testCreateContentType
      */
     public function testCreateContentTypeThrowsInvalidArgumentExceptionDuplicateRemoteId()
@@ -1056,8 +1098,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         $typeCreate = $contentTypeService->newContentTypeCreateStruct('news-article');
         $typeCreate->remoteId = 'a3d405b81be900468eb153d774f4f0d2';
-        $typeCreate->mainLanguageCode = 'eng-GB';
-        $typeCreate->names = ['eng-GB' => 'Article'];
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Article'];
 
         $firstFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('title', 'ezstring');
         $typeCreate->addFieldDefinition($firstFieldCreate);
@@ -1076,6 +1118,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentType() method creating content with duplicate field identifiers.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType
+     *
      * @depends testCreateContentType
      */
     public function testCreateContentTypeThrowsInvalidArgumentExceptionDuplicateFieldIdentifier()
@@ -1089,8 +1132,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $contentTypeService = $repository->getContentTypeService();
 
         $typeCreate = $contentTypeService->newContentTypeCreateStruct('blog-post');
-        $typeCreate->mainLanguageCode = 'eng-GB';
-        $typeCreate->names = ['eng-GB' => 'Blog post'];
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Blog post'];
 
         $firstFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('title', 'ezstring');
         $typeCreate->addFieldDefinition($firstFieldCreate);
@@ -1113,6 +1156,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * existing identifier.
      *
      * @depends testCreateContentType
+     *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType
      */
     public function testCreateContentTypeThrowsInvalidArgumentExceptionDuplicateContentTypeIdentifier()
@@ -1131,9 +1175,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $typeCreateStruct->remoteId = 'other-remote-id';
         $typeCreateStruct->creatorId = $repository->getPermissionResolver()->getCurrentUserReference()->getUserId();
         $typeCreateStruct->creationDate = new \DateTime();
-        $typeCreateStruct->mainLanguageCode = 'eng-US';
-        $typeCreateStruct->names = ['eng-US' => 'A name.'];
-        $typeCreateStruct->descriptions = ['eng-US' => 'A description.'];
+        $typeCreateStruct->mainLanguageCode = 'eng-GB';
+        $typeCreateStruct->names = ['eng-GB' => 'A name.'];
+        $typeCreateStruct->descriptions = ['eng-GB' => 'A description.'];
 
         $fieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('test', 'eztext');
         $typeCreateStruct->addFieldDefinition($fieldCreate);
@@ -1151,6 +1195,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType()
+     *
      * @depends testCreateContentType
      */
     public function testCreateContentTypeThrowsContentTypeFieldDefinitionValidationException()
@@ -1161,8 +1206,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $contentTypeService = $repository->getContentTypeService();
 
         $typeCreate = $contentTypeService->newContentTypeCreateStruct('blog-post');
-        $typeCreate->mainLanguageCode = 'eng-GB';
-        $typeCreate->names = ['eng-GB' => 'Blog post'];
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Blog post'];
 
         $fieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('temperature', 'ezinteger');
         $fieldCreate->isSearchable = true;
@@ -1209,6 +1254,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method called with no groups.
      *
      * @depends testCreateContentType
+     *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeGroup
      */
     public function testCreateContentTypeThrowsInvalidArgumentExceptionGroupsEmpty()
@@ -1223,8 +1269,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $contentTypeCreateStruct = $contentTypeService->newContentTypeCreateStruct(
             'new-type'
         );
-        $contentTypeCreateStruct->mainLanguageCode = 'eng-GB';
-        $contentTypeCreateStruct->names = ['eng-GB' => 'Test type'];
+        $contentTypeCreateStruct->mainLanguageCode = 'eng-US';
+        $contentTypeCreateStruct->names = ['eng-US' => 'Test type'];
 
         // Thrown an exception because array of content type groups is empty
         $contentTypeService->createContentType($contentTypeCreateStruct, []);
@@ -1257,6 +1303,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the newContentTypeUpdateStruct() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::newContentTypeUpdateStruct()
+     *
      * @depends testNewContentTypeUpdateStruct
      */
     public function testNewContentTypeUpdateStructValues($typeUpdate)
@@ -1273,6 +1320,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeDraft()
+     *
      * @depends testCreateContentType
      */
     public function testLoadContentTypeDraft()
@@ -1298,6 +1346,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeDraft()
+     *
      * @depends testLoadContentTypeDraft
      */
     public function testLoadContentTypeDraftThrowsNotFoundException()
@@ -1378,16 +1427,16 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $typeUpdate->urlAliasSchema = 'url@alias|scheme';
         $typeUpdate->nameSchema = '@name@scheme@';
         $typeUpdate->isContainer = true;
-        $typeUpdate->mainLanguageCode = 'eng-US';
+        $typeUpdate->mainLanguageCode = 'eng-GB';
         $typeUpdate->defaultAlwaysAvailable = false;
         $typeUpdate->modifierId = $modifierId;
         $typeUpdate->modificationDate = $this->createDateTime();
         $typeUpdate->names = [
-            'eng-GB' => 'News article',
+            'eng-US' => 'News article',
             'ger-DE' => 'Nachrichten-Artikel',
         ];
         $typeUpdate->descriptions = [
-            'eng-GB' => 'A news article',
+            'eng-US' => 'A news article',
             'ger-DE' => 'Ein Nachrichten-Artikel',
         ];
 
@@ -1414,6 +1463,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeDraft()
+     *
      * @depends testUpdateContentTypeDraft
      */
     public function testUpdateContentTypeDraftStructValues($data)
@@ -1457,9 +1507,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeDraft
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testUpdateContentTypeDraftWithNewTranslation()
     {
@@ -1472,23 +1522,23 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $contentType = $contentTypeService->loadContentType($contentTypeDraft->id);
         // sanity check
         self::assertEquals(
-            ['eng-US', 'ger-DE'],
+            ['eng-GB', 'ger-DE'],
             array_keys($contentType->getNames())
         );
 
         $contentTypeDraft = $contentTypeService->createContentTypeDraft($contentType);
         $updateStruct = $contentTypeService->newContentTypeUpdateStruct();
         $updateStruct->names = [
-            'eng-GB' => 'BrE blog post',
+            'eng-US' => 'BrE blog post',
         ];
         $contentTypeService->updateContentTypeDraft($contentTypeDraft, $updateStruct);
         $contentTypeService->publishContentTypeDraft($contentTypeDraft);
 
         self::assertEquals(
             [
-                'eng-US' => 'Blog post',
+                'eng-GB' => 'Blog post',
                 'ger-DE' => 'Blog-Eintrag',
-                'eng-GB' => 'BrE blog post',
+                'eng-US' => 'BrE blog post',
             ],
             $contentTypeService->loadContentType($contentType->id)->getNames()
         );
@@ -1498,6 +1548,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeDraft()
+     *
      * @depends testUpdateContentTypeDraft
      */
     public function testUpdateContentTypeDraftThrowsInvalidArgumentExceptionDuplicateIdentifier()
@@ -1522,6 +1573,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeDraft()
+     *
      * @depends testUpdateContentTypeDraft
      */
     public function testUpdateContentTypeDraftThrowsInvalidArgumentExceptionDuplicateRemoteId()
@@ -1546,6 +1598,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeDraft() method.
      *
      * @depends testUpdateContentTypeDraft
+     *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeDraft
      */
     public function testUpdateContentTypeDraftThrowsInvalidArgumentExceptionNoDraftForAuthenticatedUser()
@@ -1584,6 +1637,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * @return array
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends testCreateContentType
      */
     public function testAddFieldDefinition()
@@ -1596,11 +1650,11 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         $fieldDefCreate = $contentTypeService->newFieldDefinitionCreateStruct('tags', 'ezstring');
         $fieldDefCreate->names = [
-            'eng-GB' => 'Tags',
+            'eng-US' => 'Tags',
             'ger-DE' => 'Schlagworte',
         ];
         $fieldDefCreate->descriptions = [
-            'eng-GB' => 'Tags of the blog post',
+            'eng-US' => 'Tags of the blog post',
             'ger-DE' => 'Schlagworte des Blog-Eintrages',
         ];
         $fieldDefCreate->fieldGroup = 'blog-meta';
@@ -1638,6 +1692,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the addFieldDefinition() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends testAddFieldDefinition
      */
     public function testAddFieldDefinitionStructValues(array $data)
@@ -1665,6 +1720,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the addFieldDefinition() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends testAddFieldDefinition
      */
     public function testAddFieldDefinitionThrowsInvalidArgumentExceptionDuplicateFieldIdentifier()
@@ -1691,6 +1747,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * times to the same ContentType.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends testAddFieldDefinition
      */
     public function testAddFieldDefinitionThrowsContentTypeFieldDefinitionValidationException()
@@ -1750,6 +1807,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * times to the same ContentType.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends testAddFieldDefinition
      */
     public function testAddFieldDefinitionThrowsBadStateExceptionNonRepeatableField()
@@ -1766,10 +1824,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         $fieldDefCreate = $contentTypeService->newFieldDefinitionCreateStruct('second_user_account', 'ezuser');
         $fieldDefCreate->names = [
-            'eng-GB' => 'Second user account',
+            'eng-US' => 'Second user account',
         ];
         $fieldDefCreate->descriptions = [
-            'eng-GB' => 'Second user account for the ContentType',
+            'eng-US' => 'Second user account for the ContentType',
         ];
         $fieldDefCreate->fieldGroup = 'users';
         $fieldDefCreate->position = 1;
@@ -1803,8 +1861,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         /* BEGIN: Use Case */
         $contentTypeService = $repository->getContentTypeService();
         $contentTypeCreateStruct = $contentTypeService->newContentTypeCreateStruct('this_is_new');
-        $contentTypeCreateStruct->names = ['eng-GB' => 'This is new'];
-        $contentTypeCreateStruct->mainLanguageCode = 'eng-GB';
+        $contentTypeCreateStruct->names = ['eng-US' => 'This is new'];
+        $contentTypeCreateStruct->mainLanguageCode = 'eng-US';
 
         // create first field definition
         $firstFieldDefinition = $contentTypeService->newFieldDefinitionCreateStruct(
@@ -1812,7 +1870,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
             'ezuser'
         );
         $firstFieldDefinition->names = [
-            'eng-GB' => 'First user account',
+            'eng-US' => 'First user account',
         ];
         $firstFieldDefinition->position = 1;
 
@@ -1824,7 +1882,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
             'ezuser'
         );
         $secondFieldDefinition->names = [
-            'eng-GB' => 'Second user account',
+            'eng-US' => 'Second user account',
         ];
         $secondFieldDefinition->position = 2;
 
@@ -1845,6 +1903,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * already has Content instances.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends testAddFieldDefinition
      */
     public function testAddFieldDefinitionThrowsBadStateExceptionContentInstances()
@@ -1861,10 +1920,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         $fieldDefCreate = $contentTypeService->newFieldDefinitionCreateStruct('user_account', 'ezuser');
         $fieldDefCreate->names = [
-            'eng-GB' => 'User account',
+            'eng-US' => 'User account',
         ];
         $fieldDefCreate->descriptions = [
-            'eng-GB' => 'User account field definition for ContentType that has Content instances',
+            'eng-US' => 'User account field definition for ContentType that has Content instances',
         ];
         $fieldDefCreate->fieldGroup = 'users';
         $fieldDefCreate->position = 1;
@@ -1886,6 +1945,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * @return array
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeFieldDefinition()
+     *
      * @depends testCreateContentType
      */
     public function testRemoveFieldDefinition()
@@ -1920,6 +1980,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * @param array $data
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeFieldDefinition()
+     *
      * @depends testRemoveFieldDefinition
      */
     public function testRemoveFieldDefinitionRemoved(array $data)
@@ -1943,6 +2004,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the removeFieldDefinition() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeFieldDefinition()
+     *
      * @depends testRemoveFieldDefinition
      */
     public function testRemoveFieldDefinitionThrowsInvalidArgumentException()
@@ -1969,6 +2031,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test removeFieldDefinition() method for field in a different draft throws an exception.
      *
      * @depends testRemoveFieldDefinition
+     *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeFieldDefinition
      */
     public function testRemoveFieldDefinitionThrowsInvalidArgumentExceptionOnWrongDraft()
@@ -1991,6 +2054,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the removeFieldDefinition() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeFieldDefinition()
+     *
      * @depends testRemoveFieldDefinition
      */
     public function testRemoveFieldDefinitionRemovesFieldFromContent()
@@ -2058,9 +2122,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * Test for the removeFieldDefinition() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content[] $data
+     * @param Content[] $data
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeFieldDefinition
+     *
      * @depends testRemoveFieldDefinitionRemovesFieldFromContent
      */
     public function testRemoveFieldDefinitionRemovesFieldFromContentRemoved($data)
@@ -2089,6 +2154,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the addFieldDefinition() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends testAddFieldDefinition
      */
     public function testAddFieldDefinitionAddsFieldToContent()
@@ -2115,10 +2181,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         $fieldDefinitionCreateStruct = $contentTypeService->newFieldDefinitionCreateStruct('byline', 'ezstring');
         $fieldDefinitionCreateStruct->names = [
-            'eng-US' => 'Byline',
+            'eng-GB' => 'Byline',
         ];
         $fieldDefinitionCreateStruct->descriptions = [
-            'eng-US' => 'Byline of the blog post',
+            'eng-GB' => 'Byline of the blog post',
         ];
         $fieldDefinitionCreateStruct->fieldGroup = 'blog-meta';
         $fieldDefinitionCreateStruct->position = 1;
@@ -2177,9 +2243,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * Test for the addFieldDefinition() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Content[] $data
+     * @param Content[] $data
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends testAddFieldDefinitionAddsFieldToContent
      */
     public function testAddFieldDefinitionAddsFieldToContentAdded(array $data)
@@ -2240,9 +2307,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the newFieldDefinitionUpdateStruct() method.
      *
      * @depends testNewFieldDefinitionUpdateStruct
+     *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::newContentTypeUpdateStruct
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionUpdateStruct $fieldDefinitionUpdateStruct
+     * @param FieldDefinitionUpdateStruct $fieldDefinitionUpdateStruct
      */
     public function testNewFieldDefinitionUpdateStructValues($fieldDefinitionUpdateStruct)
     {
@@ -2260,6 +2328,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * @return array
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateFieldDefinition()
+     *
      * @depends testLoadContentTypeDraft
      */
     public function testUpdateFieldDefinition()
@@ -2275,11 +2344,11 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $bodyUpdateStruct = $contentTypeService->newFieldDefinitionUpdateStruct();
         $bodyUpdateStruct->identifier = 'blog-body';
         $bodyUpdateStruct->names = [
-            'eng-GB' => 'Blog post body',
+            'eng-US' => 'Blog post body',
             'ger-DE' => 'Blog-Eintrags-Textkörper',
         ];
         $bodyUpdateStruct->descriptions = [
-            'eng-GB' => 'Blog post body of the blog post',
+            'eng-US' => 'Blog post body of the blog post',
             'ger-DE' => 'Blog-Eintrags-Textkörper des Blog-Eintrages',
         ];
         $bodyUpdateStruct->fieldGroup = 'updated-blog-content';
@@ -2327,17 +2396,17 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $bodyField = $contentTypeDraft->getFieldDefinition('body');
 
         self::assertEquals(
-            ['eng-US', 'ger-DE'],
+            ['eng-GB', 'ger-DE'],
             array_keys($bodyField->getNames())
         );
 
         $bodyUpdateStruct = $contentTypeService->newFieldDefinitionUpdateStruct();
         $bodyUpdateStruct->identifier = 'blog-body';
         $bodyUpdateStruct->names = [
-            'eng-GB' => 'New blog post body',
+            'eng-US' => 'New blog post body',
         ];
         $bodyUpdateStruct->descriptions = [
-            'eng-GB' => null,
+            'eng-US' => null,
         ];
         $bodyUpdateStruct->fieldGroup = 'updated-blog-content';
         $bodyUpdateStruct->position = 3;
@@ -2361,16 +2430,16 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         self::assertEquals(
             [
-                'eng-GB' => 'New blog post body',
-                'eng-US' => 'Body',
+                'eng-US' => 'New blog post body',
+                'eng-GB' => 'Body',
                 'ger-DE' => 'Textkörper',
             ],
             $contentType->getFieldDefinition('blog-body')->getNames()
         );
         self::assertEquals(
             [
-                'eng-GB' => null,
-                'eng-US' => 'Body of the blog post',
+                'eng-US' => null,
+                'eng-GB' => 'Body of the blog post',
                 'ger-DE' => 'Textkörper des Blog-Eintrages',
             ],
             $contentType->getFieldDefinition('blog-body')->getDescriptions()
@@ -2383,6 +2452,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * @param array $data
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateFieldDefinition()
+     *
      * @depends testUpdateFieldDefinition
      */
     public function testUpdateFieldDefinitionStructValues(array $data)
@@ -2440,6 +2510,57 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         );
     }
 
+    public function testUpdateFieldDefinitionPreservesDefaultValueWhenNotInUpdateStruct(): void
+    {
+        $repository = $this->getRepository();
+        $contentTypeService = $repository->getContentTypeService();
+
+        $fieldCreateStruct = $contentTypeService->newFieldDefinitionCreateStruct('my_name', 'ezstring');
+        $fieldCreateStruct->defaultValue = 'Foo';
+
+        $contentTypeDraft = $this->createContentTypeDraft([$fieldCreateStruct]);
+        $fieldDefinition = $contentTypeDraft->getFieldDefinition('my_name');
+
+        self::assertNotNull($fieldDefinition);
+        self::assertEquals(new TextLineValue('Foo'), $fieldDefinition->defaultValue);
+
+        $updateStruct = $contentTypeService->newFieldDefinitionUpdateStruct();
+        $updateStruct->position = 100;
+
+        $contentTypeService->updateFieldDefinition($contentTypeDraft, $fieldDefinition, $updateStruct);
+        $contentTypeDraft = $contentTypeService->loadContentTypeDraft($contentTypeDraft->id);
+        $updatedFieldDefinition = $contentTypeDraft->getFieldDefinition('my_name');
+
+        self::assertNotNull($updatedFieldDefinition);
+        self::assertEquals($fieldDefinition->defaultValue, $updatedFieldDefinition->defaultValue);
+        self::assertSame(100, $updatedFieldDefinition->position);
+    }
+
+    public function testUpdateFieldDefinitionClearsDefaultValueWhenExplicitlySetToEmptyValue(): void
+    {
+        $repository = $this->getRepository();
+        $contentTypeService = $repository->getContentTypeService();
+
+        $fieldCreateStruct = $contentTypeService->newFieldDefinitionCreateStruct('my_name', 'ezstring');
+        $fieldCreateStruct->defaultValue = 'Foo';
+
+        $contentTypeDraft = $this->createContentTypeDraft([$fieldCreateStruct]);
+        $fieldDefinition = $contentTypeDraft->getFieldDefinition('my_name');
+
+        self::assertNotNull($fieldDefinition);
+        self::assertEquals(new TextLineValue('Foo'), $fieldDefinition->defaultValue);
+
+        $updateStruct = $contentTypeService->newFieldDefinitionUpdateStruct();
+        $updateStruct->defaultValue = '';
+
+        $contentTypeService->updateFieldDefinition($contentTypeDraft, $fieldDefinition, $updateStruct);
+        $contentTypeDraft = $contentTypeService->loadContentTypeDraft($contentTypeDraft->id);
+        $updatedFieldDefinition = $contentTypeDraft->getFieldDefinition('my_name');
+
+        self::assertNotNull($updatedFieldDefinition);
+        self::assertEquals(new TextLineValue(''), $updatedFieldDefinition->defaultValue);
+    }
+
     /**
      * Test for the updateFieldDefinition() method with already defined field identifier.
      *
@@ -2475,6 +2596,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateFieldDefinition() method trying to update non-existent field.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateFieldDefinition()
+     *
      * @depends testLoadContentTypeDraft
      */
     public function testUpdateFieldDefinitionThrowsInvalidArgumentExceptionForUndefinedField()
@@ -2508,6 +2630,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the publishContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::publishContentTypeDraft()
+     *
      * @depends testLoadContentTypeDraft
      */
     public function testPublishContentTypeDraft()
@@ -2537,6 +2660,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the publishContentTypeDraft() method setting proper ContentType nameSchema.
      *
      * @depends testPublishContentTypeDraft
+     *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::publishContentTypeDraft
      */
     public function testPublishContentTypeDraftSetsNameSchema()
@@ -2548,9 +2672,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
             'new-type'
         );
         $typeCreateStruct->names = [
-            'eng-GB' => 'Type title',
+            'eng-US' => 'Type title',
         ];
-        $typeCreateStruct->mainLanguageCode = 'eng-GB';
+        $typeCreateStruct->mainLanguageCode = 'eng-US';
 
         $titleFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('title', 'ezstring');
         $titleFieldCreate->position = 1;
@@ -2628,6 +2752,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the publishContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::publishContentTypeDraft()
+     *
      * @depends testPublishContentTypeDraft
      */
     public function testPublishContentTypeDraftThrowsBadStateException()
@@ -2651,6 +2776,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method trying to create content type without any fields.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::publishContentTypeDraft()
+     *
      * @depends testPublishContentTypeDraft
      */
     public function testPublishContentTypeDraftThrowsInvalidArgumentExceptionWithoutFields()
@@ -2667,9 +2793,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $typeCreateStruct->remoteId = 'new-unique-remoteid';
         $typeCreateStruct->creatorId = $repository->getPermissionResolver()->getCurrentUserReference()->getUserId();
         $typeCreateStruct->creationDate = new \DateTime();
-        $typeCreateStruct->mainLanguageCode = 'eng-US';
-        $typeCreateStruct->names = ['eng-US' => 'A name.'];
-        $typeCreateStruct->descriptions = ['eng-US' => 'A description.'];
+        $typeCreateStruct->mainLanguageCode = 'eng-GB';
+        $typeCreateStruct->names = ['eng-GB' => 'A name.'];
+        $typeCreateStruct->descriptions = ['eng-GB' => 'A description.'];
 
         $contentTypeDraft = $contentTypeService->createContentType(
             $typeCreateStruct,
@@ -2685,7 +2811,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentType()
+     *
      * @depends testCreateContentType
+     *
      * @group user
      * @group field-type
      */
@@ -2725,8 +2853,8 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $contentTypeService->publishContentTypeDraft($contentType);
         $contentType = $contentTypeService->loadContentType($contentType->id, $languageCodes);
 
-        $language = isset($languageCodes[0]) ? $languageCodes[0] : 'eng-US';
-        /** @var \Ibexa\Core\FieldType\TextLine\Value $nameValue */
+        $language = isset($languageCodes[0]) ? $languageCodes[0] : 'eng-GB';
+        /** @var TextLineValue $nameValue */
         self::assertEquals(
             $contentType->getName($language),
             $contentType->getName()
@@ -2755,10 +2883,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     {
         return [
             [[]],
-            [['eng-US']],
+            [['eng-GB']],
             [['ger-DE']],
-            [['eng-US', 'ger-DE']],
-            [['ger-DE', 'eng-US']],
+            [['eng-GB', 'ger-DE']],
+            [['ger-DE', 'eng-GB']],
         ];
     }
 
@@ -2766,6 +2894,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentType()
+     *
      * @depends testLoadContentType
      */
     public function testLoadContentTypeStructValues($userGroupType)
@@ -2784,12 +2913,12 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
                 'modifierId' => $this->generateId('user', 14),
                 'remoteId' => '25b4268cdcd01921b808a0d854b877ef',
                 'names' => [
-                    'eng-US' => 'User group',
+                    'eng-GB' => 'User group',
                 ],
                 'descriptions' => [],
                 'nameSchema' => '<name>',
                 'isContainer' => true,
-                'mainLanguageCode' => 'eng-US',
+                'mainLanguageCode' => 'eng-GB',
                 'defaultAlwaysAvailable' => true,
                 'defaultSortField' => 1,
                 'defaultSortOrder' => 1,
@@ -2807,6 +2936,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentType()
+     *
      * @depends testLoadContentTypeStructValues
      */
     public function testLoadContentTypeFieldDefinitions(APIFieldDefinitionCollection $fieldDefinitions)
@@ -2823,7 +2953,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
                 'isSearchable' => true,
                 'defaultValue' => new TextLineValue(),
                 'names' => [
-                    'eng-US' => 'Name',
+                    'eng-GB' => 'Name',
                 ],
                 'descriptions' => [],
             ],
@@ -2838,7 +2968,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
                 'isSearchable' => true,
                 'defaultValue' => new TextLineValue(),
                 'names' => [
-                    'eng-US' => 'Description',
+                    'eng-GB' => 'Description',
                 ],
                 'descriptions' => [],
             ],
@@ -2902,6 +3032,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentType()
+     *
      * @depends testLoadContentType
      */
     public function testLoadContentTypeThrowsNotFoundException()
@@ -2922,10 +3053,12 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * Test for the loadContentTypeByIdentifier() method.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType
+     * @return ContentType
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeByIdentifier()
+     *
      * @depends testLoadContentType
+     *
      * @group user
      */
     public function testLoadContentTypeByIdentifier()
@@ -2949,9 +3082,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * Test for the loadContentTypeByIdentifier() method.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType $contentType
+     * @param ContentType $contentType
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeByIdentifier()
+     *
      * @depends testLoadContentTypeByIdentifier
      */
     public function testLoadContentTypeByIdentifierReturnsCorrectInstance($contentType)
@@ -2969,6 +3103,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeByIdentifier() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeByIdentifier()
+     *
      * @depends testLoadContentTypeByIdentifier
      */
     public function testLoadContentTypeByIdentifierThrowsNotFoundException()
@@ -2989,6 +3124,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeByRemoteId() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeByRemoteId()
+     *
      * @depends testLoadContentType
      */
     public function testLoadContentTypeByRemoteId()
@@ -3016,6 +3152,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeByRemoteId() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeByRemoteId()
+     *
      * @depends testLoadContentTypeByRemoteId
      */
     public function testLoadContentTypeByRemoteIdReturnsCorrectInstance($contentType)
@@ -3033,6 +3170,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeByRemoteId() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeByRemoteId()
+     *
      * @depends testLoadContentType
      */
     public function testLoadContentTypeByRemoteIdThrowsNotFoundException()
@@ -3053,6 +3191,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypeList() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypeList()
+     *
      * @depends testLoadContentType
      */
     public function testLoadContentTypeList()
@@ -3077,6 +3216,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypes() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypes()
+     *
      * @depends testLoadContentType
      */
     public function testLoadContentTypes()
@@ -3103,6 +3243,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the loadContentTypes() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::loadContentTypes()
+     *
      * @depends testLoadContentTypes
      */
     public function testLoadContentTypesContent(array $types)
@@ -3112,7 +3253,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         usort(
             $types,
-            static function ($a, $b) {
+            static function (
+                $a,
+                $b
+            ) {
                 if ($a->id == $b->id) {
                     return 0;
                 }
@@ -3133,6 +3277,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeDraft()
+     *
      * @depends testLoadContentType
      */
     public function testCreateContentTypeDraft()
@@ -3162,6 +3307,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeDraft()
+     *
      * @depends testCreateContentTypeDraft
      */
     public function testCreateContentTypeDraftStructValues(array $data)
@@ -3214,6 +3360,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeDraft()
+     *
      * @depends testCreateContentTypeDraftStructValues
      */
     public function testCreateContentTypeDraftStructLanguageDependentValues(array $data)
@@ -3237,6 +3384,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeDraft()
+     *
      * @depends testCreateContentTypeDraft
      */
     public function testCreateContentTypeDraftThrowsBadStateException()
@@ -3261,6 +3409,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the deleteContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentType()
+     *
      * @depends testLoadContentTypeByIdentifier
      */
     public function testDeleteContentType()
@@ -3285,6 +3434,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the deleteContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentType()
+     *
      * @depends testDeleteContentType
      */
     public function testDeleteContentTypeThrowsBadStateException()
@@ -3310,6 +3460,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * @return array
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::copyContentType()
+     *
      * @depends testLoadContentTypeByIdentifier
      */
     public function testCopyContentType()
@@ -3356,6 +3507,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * @param array $data
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::copyContentType()
+     *
      * @depends testCopyContentType
      */
     public function testCopyContentTypeStructValues(array $data)
@@ -3367,12 +3519,15 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType $originalType
-     * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType $copiedType
+     * @param ContentType $originalType
+     * @param ContentType $copiedType
      * @param array $excludedProperties
      */
-    private function assertCopyContentTypeValues($originalType, $copiedType, $excludedProperties = [])
-    {
+    private function assertCopyContentTypeValues(
+        $originalType,
+        $copiedType,
+        $excludedProperties = []
+    ) {
         $allProperties = [
             'names',
             'descriptions',
@@ -3446,6 +3601,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the copyContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::copyContentType($contentType, $user)
+     *
      * @depends testCopyContentType
      */
     public function testCopyContentTypeWithSecondParameter()
@@ -3477,6 +3633,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the assignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::assignContentTypeGroup()
+     *
      * @depends testLoadContentTypeGroupByIdentifier
      * @depends testLoadContentTypeByIdentifier
      * @depends testLoadContentType
@@ -3513,6 +3670,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the assignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::assignContentTypeGroup()
+     *
      * @depends testAssignContentTypeGroup
      */
     public function testAssignContentTypeGroupThrowsInvalidArgumentException()
@@ -3538,6 +3696,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the unassignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::unassignContentTypeGroup()
+     *
      * @depends testAssignContentTypeGroup
      */
     public function testUnassignContentTypeGroup()
@@ -3576,6 +3735,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the unassignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::unassignContentTypeGroup()
+     *
      * @depends testUnassignContentTypeGroup
      */
     public function testUnassignContentTypeGroupThrowsInvalidArgumentException()
@@ -3599,6 +3759,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the unassignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::unassignContentTypeGroup()
+     *
      * @depends testUnassignContentTypeGroup
      */
     public function testUnassignContentTypeGroupThrowsBadStateException()
@@ -3624,6 +3785,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeGroup()
+     *
      * @depends testLoadContentTypeGroup
      * @depends testCreateContentTypeGroup
      */
@@ -3637,7 +3799,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         // Get create struct and set language property
         $groupCreate = $contentTypeService->newContentTypeGroupCreateStruct('new-group');
         /* @todo uncomment when support for multilingual names and descriptions is added
-        $groupCreate->mainLanguageCode = 'eng-GB';
+        $groupCreate->mainLanguageCode = 'eng-US';
         */
 
         // Start a new transaction
@@ -3670,6 +3832,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeGroup()
+     *
      * @depends testLoadContentTypeGroup
      * @depends testCreateContentTypeGroup
      */
@@ -3683,7 +3846,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         // Get create struct and set language property
         $groupCreate = $contentTypeService->newContentTypeGroupCreateStruct('new-group');
         /* @todo uncomment when support for multilingual names and descriptions is added
-        $groupCreate->mainLanguageCode = 'eng-GB';
+        $groupCreate->mainLanguageCode = 'eng-US';
         */
 
         // Start a new transaction
@@ -3712,6 +3875,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeGroup()
+     *
      * @depends testUpdateContentTypeGroup
      * @depends testLoadContentTypeGroupByIdentifier
      */
@@ -3755,6 +3919,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeGroup()
+     *
      * @depends testUpdateContentTypeGroup
      * @depends testLoadContentTypeGroupByIdentifier
      */
@@ -3800,6 +3965,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the deleteContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentTypeGroup()
+     *
      * @depends testDeleteContentTypeGroup
      * @depends testLoadContentTypeGroupByIdentifierThrowsNotFoundException
      */
@@ -3848,6 +4014,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the deleteContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentTypeGroup()
+     *
      * @depends testDeleteContentTypeGroup
      * @depends testLoadContentTypeGroupByIdentifierThrowsNotFoundException
      */
@@ -3896,6 +4063,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType()
+     *
      * @depends testCreateContentType
      * @depends testLoadContentTypeByIdentifierThrowsNotFoundException
      */
@@ -3912,11 +4080,11 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         try {
             // Get create struct and set some properties
             $typeCreate = $contentTypeService->newContentTypeCreateStruct('blog-post');
-            $typeCreate->mainLanguageCode = 'eng-GB';
-            $typeCreate->names = ['eng-GB' => 'Blog post'];
+            $typeCreate->mainLanguageCode = 'eng-US';
+            $typeCreate->names = ['eng-US' => 'Blog post'];
 
             $titleFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('title', 'ezstring');
-            $titleFieldCreate->names = ['eng-GB' => 'Title'];
+            $titleFieldCreate->names = ['eng-US' => 'Title'];
             $titleFieldCreate->position = 1;
             $typeCreate->addFieldDefinition($titleFieldCreate);
 
@@ -3956,6 +4124,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the createContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType()
+     *
      * @depends testCreateContentType
      * @depends testLoadContentTypeByIdentifierThrowsNotFoundException
      */
@@ -3972,11 +4141,11 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         try {
             // Get create struct and set some properties
             $typeCreate = $contentTypeService->newContentTypeCreateStruct('blog-post');
-            $typeCreate->mainLanguageCode = 'eng-GB';
-            $typeCreate->names = ['eng-GB' => 'Blog post'];
+            $typeCreate->mainLanguageCode = 'eng-US';
+            $typeCreate->names = ['eng-US' => 'Blog post'];
 
             $titleFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('title', 'ezstring');
-            $titleFieldCreate->names = ['eng-GB' => 'Title'];
+            $titleFieldCreate->names = ['eng-US' => 'Title'];
             $titleFieldCreate->position = 1;
             $typeCreate->addFieldDefinition($titleFieldCreate);
 
@@ -4012,6 +4181,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the copyContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::copyContentType()
+     *
      * @depends testCopyContentType
      * @depends testLoadContentTypeByIdentifier
      * @depends testLoadContentTypeThrowsNotFoundException
@@ -4056,6 +4226,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the copyContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::copyContentType()
+     *
      * @depends testCopyContentType
      * @depends testLoadContentTypeByIdentifier
      * @depends testLoadContentTypeThrowsNotFoundException
@@ -4096,6 +4267,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the deleteContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentType()
+     *
      * @depends testCopyContentType
      * @depends testLoadContentTypeByIdentifierThrowsNotFoundException
      */
@@ -4135,6 +4307,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the deleteContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentType()
+     *
      * @depends testCopyContentType
      * @depends testLoadContentTypeByIdentifierThrowsNotFoundException
      */
@@ -4178,6 +4351,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the assignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::assignContentTypeGroup()
+     *
      * @depends testAssignContentTypeGroup
      */
     public function testAssignContentTypeGroupInTransactionWithRollback()
@@ -4224,6 +4398,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
      * Test for the assignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::assignContentTypeGroup()
+     *
      * @depends testAssignContentTypeGroup
      */
     public function testAssignContentTypeGroupInTransactionWithCommit()
@@ -4292,10 +4467,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeContentTypeTranslation
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws InvalidArgumentException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testRemoveContentTypeTranslation()
     {
@@ -4309,7 +4484,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
 
         $this->assertEquals(
             [
-                'eng-US' => 'Blog post',
+                'eng-GB' => 'Blog post',
                 'ger-DE' => 'Blog-Eintrag',
             ],
             $contentType->getNames()
@@ -4334,10 +4509,10 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeContentTypeTranslation
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws BadStateException
+     * @throws InvalidArgumentException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testRemoveContentTypeTranslationWithMultilingualData()
     {
@@ -4347,7 +4522,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $selectionFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('selection', 'ezselection');
 
         $selectionFieldCreate->names = [
-            'eng-US' => 'Selection',
+            'eng-GB' => 'Selection',
             'ger-DE' => 'GER Selection',
         ];
 
@@ -4359,7 +4534,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $selectionFieldCreate->validatorConfiguration = [];
         $selectionFieldCreate->fieldSettings = [
             'multilingualOptions' => [
-                'eng-US' => [
+                'eng-GB' => [
                     0 => 'A first',
                     1 => 'Bielefeld',
                     2 => 'Sindelfingen',
@@ -4397,9 +4572,9 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
     /**
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeDraft
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testUpdateContentTypeDraftWithNewTranslationWithMultilingualData()
     {
@@ -4409,7 +4584,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $selectionFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('selection', 'ezselection');
 
         $selectionFieldCreate->names = [
-            'eng-US' => 'Selection',
+            'eng-GB' => 'Selection',
             'ger-DE' => 'GER Selection',
         ];
 
@@ -4421,7 +4596,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $selectionFieldCreate->validatorConfiguration = [];
         $selectionFieldCreate->fieldSettings = [
             'multilingualOptions' => [
-                'eng-US' => [
+                'eng-GB' => [
                     0 => 'A first',
                     1 => 'Bielefeld',
                     2 => 'Sindelfingen',
@@ -4445,20 +4620,20 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $contentType = $contentTypeService->loadContentType($contentTypeDraft->id);
         // sanity check
         self::assertEquals(
-            ['eng-US', 'ger-DE'],
+            ['eng-GB', 'ger-DE'],
             array_keys($contentType->getNames())
         );
 
         $contentTypeDraft = $contentTypeService->createContentTypeDraft($contentType);
         $updateStruct = $contentTypeService->newContentTypeUpdateStruct();
         $updateStruct->names = [
-            'eng-GB' => 'BrE blog post',
+            'eng-US' => 'BrE blog post',
         ];
 
         $selectionFieldUpdate = $contentTypeService->newFieldDefinitionUpdateStruct();
 
         $selectionFieldUpdate->names = [
-            'eng-GB' => 'GB Selection',
+            'eng-US' => 'GB Selection',
         ];
 
         $selectionFieldUpdate->fieldGroup = 'blog-content';
@@ -4469,7 +4644,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $selectionFieldUpdate->validatorConfiguration = [];
         $selectionFieldUpdate->fieldSettings = [
             'multilingualOptions' => [
-                'eng-US' => [
+                'eng-GB' => [
                     0 => 'A first',
                     1 => 'Bielefeld',
                     2 => 'Sindelfingen',
@@ -4483,7 +4658,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
                     3 => 'Frankfurt',
                     4 => 'Hamburg',
                 ],
-                'eng-GB' => [
+                'eng-US' => [
                     0 => 'London',
                     1 => 'Liverpool',
                 ],
@@ -4502,7 +4677,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
         $loadedFieldDefinition = $contentTypeService->loadContentType($contentType->id)->getFieldDefinition('selection');
         self::assertEquals(
             [
-                'eng-US' => [
+                'eng-GB' => [
                     0 => 'A first',
                     1 => 'Bielefeld',
                     2 => 'Sindelfingen',
@@ -4516,7 +4691,7 @@ class ContentTypeServiceTest extends BaseContentTypeServiceTest
                     3 => 'Frankfurt',
                     4 => 'Hamburg',
                 ],
-                'eng-GB' => [
+                'eng-US' => [
                     0 => 'London',
                     1 => 'Liverpool',
                 ],

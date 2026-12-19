@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Repository\Values\Content;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\PropertyNotFoundException;
@@ -54,6 +55,7 @@ class TrashItemTest extends TestCase
         $this->expectException(PropertyNotFoundException::class);
 
         $trashItem = new TrashItem();
+        /** @phpstan-ignore-next-line property.notFound */
         $value = $trashItem->notDefined;
         self::fail('Succeeded getting non existing property');
     }
@@ -76,6 +78,7 @@ class TrashItemTest extends TestCase
     public function testIsPropertySet()
     {
         $trashItem = new TrashItem();
+        /** @phpstan-ignore property.notFound */
         $value = isset($trashItem->notDefined);
         self::assertFalse($value);
 

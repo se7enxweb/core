@@ -4,12 +4,16 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Doctrine\DBAL\Connection;
 use Exception;
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
+use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLAlias;
@@ -22,6 +26,7 @@ use RuntimeException;
  * Test case for operations in the URLAliasService using in memory storage.
  *
  * @covers \Ibexa\Contracts\Core\Repository\URLAliasService
+ *
  * @group url-alias
  */
 class URLAliasServiceTest extends BaseTest
@@ -82,7 +87,7 @@ class URLAliasServiceTest extends BaseTest
 
         $location = $locationService->loadLocation($locationId);
 
-        $createdUrlAlias = $urlAliasService->createUrlAlias($location, '/Home/My-New-Site', 'eng-US');
+        $createdUrlAlias = $urlAliasService->createUrlAlias($location, '/Home/My-New-Site', 'eng-GB');
         /* END: Use Case */
 
         $this->assertInstanceOf(
@@ -98,9 +103,9 @@ class URLAliasServiceTest extends BaseTest
      *
      * @covers \Ibexa\Contracts\Core\Repository\URLAliasService::createUrlAlias
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws InvalidArgumentException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testCreateSameAliasForDifferentLanguage()
     {
@@ -110,12 +115,12 @@ class URLAliasServiceTest extends BaseTest
         $urlAliasService = $repository->getURLAliasService();
         $location = $locationService->loadLocation($locationId);
 
-        $urlAliasService->createUrlAlias($location, '/alias', 'eng-US');
-        $updatedAlias = $urlAliasService->createUrlAlias($location, '/alias', 'eng-GB');
+        $urlAliasService->createUrlAlias($location, '/alias', 'eng-GB');
+        $updatedAlias = $urlAliasService->createUrlAlias($location, '/alias', 'eng-US');
 
         $this->assertPropertiesCorrect(
             [
-                'languageCodes' => ['eng-US', 'eng-GB'],
+                'languageCodes' => ['eng-GB', 'eng-US'],
             ],
             $updatedAlias
         );
@@ -135,7 +140,7 @@ class URLAliasServiceTest extends BaseTest
                 'type' => URLAlias::LOCATION,
                 'destination' => 2,
                 'path' => '/',
-                'languageCodes' => ['eng-US', 'eng-GB'],
+                'languageCodes' => ['eng-GB', 'eng-US'],
                 'alwaysAvailable' => true,
                 'isHistory' => false,
                 'isCustom' => false,
@@ -161,7 +166,7 @@ class URLAliasServiceTest extends BaseTest
                 'type' => URLAlias::LOCATION,
                 'destination' => $locationId,
                 'path' => '/Home/My-New-Site',
-                'languageCodes' => ['eng-US'],
+                'languageCodes' => ['eng-GB'],
                 'alwaysAvailable' => false,
                 'isHistory' => false,
                 'isCustom' => true,
@@ -175,6 +180,7 @@ class URLAliasServiceTest extends BaseTest
      * Test for the createUrlAlias() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\URLAliasService::createUrlAlias($location, $path, $languageCode, $forwarding)
+     *
      * @depends testCreateUrlAliasPropertyValues
      */
     public function testCreateUrlAliasWithForwarding()
@@ -191,7 +197,7 @@ class URLAliasServiceTest extends BaseTest
 
         $location = $locationService->loadLocation($locationId);
 
-        $createdUrlAlias = $urlAliasService->createUrlAlias($location, '/Home/My-New-Site', 'eng-US', true);
+        $createdUrlAlias = $urlAliasService->createUrlAlias($location, '/Home/My-New-Site', 'eng-GB', true);
         /* END: Use Case */
 
         $this->assertInstanceOf(
@@ -218,7 +224,7 @@ class URLAliasServiceTest extends BaseTest
                 'type' => URLAlias::LOCATION,
                 'destination' => $locationId,
                 'path' => '/Home/My-New-Site',
-                'languageCodes' => ['eng-US'],
+                'languageCodes' => ['eng-GB'],
                 'alwaysAvailable' => false,
                 'isHistory' => false,
                 'isCustom' => true,
@@ -247,7 +253,7 @@ class URLAliasServiceTest extends BaseTest
 
         $location = $locationService->loadLocation($locationId);
 
-        $createdUrlAlias = $urlAliasService->createUrlAlias($location, '/Home/My-New-Site', 'eng-US', false, true);
+        $createdUrlAlias = $urlAliasService->createUrlAlias($location, '/Home/My-New-Site', 'eng-GB', false, true);
         /* END: Use Case */
 
         $this->assertInstanceOf(
@@ -274,7 +280,7 @@ class URLAliasServiceTest extends BaseTest
                 'type' => URLAlias::LOCATION,
                 'destination' => $locationId,
                 'path' => '/Home/My-New-Site',
-                'languageCodes' => ['eng-US'],
+                'languageCodes' => ['eng-GB'],
                 'alwaysAvailable' => true,
                 'isHistory' => false,
                 'isCustom' => true,
@@ -307,7 +313,7 @@ class URLAliasServiceTest extends BaseTest
 
         // Throws InvalidArgumentException, since this path already exists for the
         // language
-        $createdUrlAlias = $urlAliasService->createUrlAlias($location, '/Design/Plain-site', 'eng-US');
+        $createdUrlAlias = $urlAliasService->createUrlAlias($location, '/Design/Plain-site', 'eng-GB');
         /* END: Use Case */
     }
 
@@ -326,7 +332,7 @@ class URLAliasServiceTest extends BaseTest
         $createdUrlAlias = $urlAliasService->createGlobalUrlAlias(
             'module:content/search?SearchText=Ibexa',
             '/Home/My-New-Site',
-            'eng-US'
+            'eng-GB'
         );
         /* END: Use Case */
 
@@ -350,7 +356,7 @@ class URLAliasServiceTest extends BaseTest
                 'type' => URLAlias::RESOURCE,
                 'destination' => 'content/search?SearchText=Ibexa',
                 'path' => '/Home/My-New-Site',
-                'languageCodes' => ['eng-US'],
+                'languageCodes' => ['eng-GB'],
                 'alwaysAvailable' => false,
                 'isHistory' => false,
                 'isCustom' => true,
@@ -375,7 +381,7 @@ class URLAliasServiceTest extends BaseTest
         $createdUrlAlias = $urlAliasService->createGlobalUrlAlias(
             'module:content/search?SearchText=Ibexa',
             '/Home/My-New-Site',
-            'eng-US',
+            'eng-GB',
             true
         );
         /* END: Use Case */
@@ -400,7 +406,7 @@ class URLAliasServiceTest extends BaseTest
                 'type' => URLAlias::RESOURCE,
                 'destination' => 'content/search?SearchText=Ibexa',
                 'path' => '/Home/My-New-Site',
-                'languageCodes' => ['eng-US'],
+                'languageCodes' => ['eng-GB'],
                 'alwaysAvailable' => false,
                 'isHistory' => false,
                 'isCustom' => true,
@@ -425,7 +431,7 @@ class URLAliasServiceTest extends BaseTest
         $createdUrlAlias = $urlAliasService->createGlobalUrlAlias(
             'module:content/search?SearchText=Ibexa',
             '/Home/My-New-Site',
-            'eng-US',
+            'eng-GB',
             false,
             true
         );
@@ -451,7 +457,7 @@ class URLAliasServiceTest extends BaseTest
                 'type' => URLAlias::RESOURCE,
                 'destination' => 'content/search?SearchText=Ibexa',
                 'path' => '/Home/My-New-Site',
-                'languageCodes' => ['eng-US'],
+                'languageCodes' => ['eng-GB'],
                 'alwaysAvailable' => true,
                 'isHistory' => false,
                 'isCustom' => true,
@@ -482,7 +488,7 @@ class URLAliasServiceTest extends BaseTest
         $createdUrlAlias = $urlAliasService->createGlobalUrlAlias(
             'module:content/view/full/' . $locationId,
             '/Home/My-New-Site-global',
-            'eng-US',
+            'eng-GB',
             false,
             true
         );
@@ -517,7 +523,7 @@ class URLAliasServiceTest extends BaseTest
         $createdUrlAlias = $urlAliasService->createGlobalUrlAlias(
             'eznode:' . $locationId,
             '/Home/My-New-Site-global',
-            'eng-US',
+            'eng-GB',
             false,
             true
         );
@@ -532,7 +538,7 @@ class URLAliasServiceTest extends BaseTest
     }
 
     /**
-     * @param array{\Ibexa\Contracts\Core\Repository\Values\Content\URLAlias, int} $testData
+     * @param array{URLAlias, int} $testData
      *
      * @depends testCreateGlobalUrlAliasForLocation
      */
@@ -547,7 +553,7 @@ class URLAliasServiceTest extends BaseTest
                 'type' => URLAlias::LOCATION,
                 'destination' => $locationId,
                 'path' => '/Home/My-New-Site-global',
-                'languageCodes' => ['eng-US'],
+                'languageCodes' => ['eng-GB'],
                 'alwaysAvailable' => true,
                 'isHistory' => false,
                 'isCustom' => true,
@@ -558,7 +564,7 @@ class URLAliasServiceTest extends BaseTest
     }
 
     /**
-     * @param array{\Ibexa\Contracts\Core\Repository\Values\Content\URLAlias, int} $testData
+     * @param array{URLAlias, int} $testData
      *
      * @depends testCreateGlobalUrlAliasForLocationVariation
      */
@@ -586,7 +592,7 @@ class URLAliasServiceTest extends BaseTest
         $createdUrlAlias = $urlAliasService->createGlobalUrlAlias(
             'module:content/search?SearchText=Ibexa',
             '/Design/Plain-site',
-            'eng-US'
+            'eng-GB'
         );
         /* END: Use Case */
     }
@@ -610,7 +616,7 @@ class URLAliasServiceTest extends BaseTest
         $location = $locationService->loadLocation($locationId);
 
         // Create a custom URL alias for $location
-        $urlAliasService->createUrlAlias($location, '/My/Great-new-Site', 'eng-US');
+        $urlAliasService->createUrlAlias($location, '/My/Great-new-Site', 'eng-GB');
 
         // $loadedAliases will contain an array of custom URLAlias objects
         $loadedAliases = $urlAliasService->listLocationAliases($location);
@@ -666,8 +672,8 @@ class URLAliasServiceTest extends BaseTest
         // Create a second URL alias for $location, this is a "custom" one
         $urlAliasService->createUrlAlias($location, '/My/Great-new-Site', 'ger-DE');
 
-        // $loadedAliases will contain 1 aliases in eng-US only
-        $loadedAliases = $urlAliasService->listLocationAliases($location, false, 'eng-US');
+        // $loadedAliases will contain 1 aliases in eng-GB only
+        $loadedAliases = $urlAliasService->listLocationAliases($location, false, 'eng-GB');
         /* END: Use Case */
 
         $this->assertIsArray($loadedAliases);
@@ -692,10 +698,10 @@ class URLAliasServiceTest extends BaseTest
 
         $location = $locationService->loadLocation($locationId);
         // Create a custom URL alias for $location
-        $urlAliasService->createUrlAlias($location, '/My/Great-new-Site', 'eng-US');
+        $urlAliasService->createUrlAlias($location, '/My/Great-new-Site', 'eng-GB');
 
-        // $loadedAliases will contain only 1 of 3 aliases (custom in eng-US)
-        $loadedAliases = $urlAliasService->listLocationAliases($location, true, 'eng-US');
+        // $loadedAliases will contain only 1 of 3 aliases (custom in eng-GB)
+        $loadedAliases = $urlAliasService->listLocationAliases($location, true, 'eng-GB');
         /* END: Use Case */
 
         $this->assertIsArray($loadedAliases);
@@ -737,17 +743,17 @@ class URLAliasServiceTest extends BaseTest
         $urlAliasService->createGlobalUrlAlias(
             'module:content/search?SearchText=Ibexa',
             '/My/Special-Support',
-            'eng-US'
+            'eng-GB'
         );
         $urlAliasService->createGlobalUrlAlias(
             'module:content/search?SearchText=Ibexa',
             '/My/London-Office',
-            'eng-GB'
+            'eng-US'
         );
         $urlAliasService->createGlobalUrlAlias(
             'module:content/search?SearchText=Sindelfingen',
             '/My/Fancy-Site',
-            'eng-US'
+            'eng-GB'
         );
         /* END: Inline */
     }
@@ -768,7 +774,7 @@ class URLAliasServiceTest extends BaseTest
         $this->createGlobalAliases();
 
         // $loadedAliases will contain only 2 of 3 global aliases
-        $loadedAliases = $urlAliasService->listGlobalAliases('eng-US');
+        $loadedAliases = $urlAliasService->listGlobalAliases('eng-GB');
         /* END: Use Case */
 
         $this->assertIsArray($loadedAliases);
@@ -846,7 +852,7 @@ class URLAliasServiceTest extends BaseTest
         $urlAliasService->createUrlAlias(
             $someLocation,
             '/my/fancy/url/alias/sindelfingen',
-            'eng-US'
+            'eng-GB'
         );
 
         $customAliases = $urlAliasService->listLocationAliases($someLocation);
@@ -929,7 +935,7 @@ class URLAliasServiceTest extends BaseTest
         // Create aliases in multiple languages
         $this->createGlobalAliases();
 
-        $loadedAlias = $urlAliasService->lookup('/My/Special-Support', 'eng-US');
+        $loadedAlias = $urlAliasService->lookup('/My/Special-Support', 'eng-GB');
         /* END: Use Case */
 
         $this->assertInstanceOf(
@@ -1003,6 +1009,7 @@ class URLAliasServiceTest extends BaseTest
      * Test for the lookUp() method after renaming parent which is a part of the lookup path.
      *
      * @see https://issues.ibexa.co/browse/EZP-28046
+     *
      * @covers \Ibexa\Contracts\Core\Repository\URLAliasService::lookUp
      * @covers \Ibexa\Contracts\Core\Repository\URLAliasService::listLocationAliases
      */
@@ -1015,7 +1022,7 @@ class URLAliasServiceTest extends BaseTest
 
         // 1. Create new container object (e.g. Folder "My Folder").
         $folderContentType = $contentTypeService->loadContentTypeByIdentifier('folder');
-        $folderCreateStruct = $contentService->newContentCreateStruct($folderContentType, 'eng-GB');
+        $folderCreateStruct = $contentService->newContentCreateStruct($folderContentType, 'eng-US');
         $folderCreateStruct->setField('name', 'My-Folder');
 
         $folderDraft = $contentService->createContent($folderCreateStruct, [
@@ -1028,7 +1035,7 @@ class URLAliasServiceTest extends BaseTest
         $folderLocation = $locationService->loadLocation($folder->contentInfo->mainLocationId);
 
         $articleContentType = $contentTypeService->loadContentTypeByIdentifier('article');
-        $articleCreateStruct = $contentService->newContentCreateStruct($articleContentType, 'eng-GB');
+        $articleCreateStruct = $contentService->newContentCreateStruct($articleContentType, 'eng-US');
         $articleCreateStruct->setField('title', 'My Article');
         $article = $contentService->publishVersion(
             $contentService->createContent($articleCreateStruct, [
@@ -1062,9 +1069,9 @@ class URLAliasServiceTest extends BaseTest
     /**
      * Test lookup on multilingual nested Locations returns proper UrlAlias Value.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testLookupOnMultilingualNestedLocations()
     {
@@ -1072,14 +1079,14 @@ class URLAliasServiceTest extends BaseTest
         $locationService = $this->getRepository()->getLocationService();
 
         $topFolderNames = [
-            'eng-GB' => 'My folder Name',
-            'ger-DE' => 'Ger folder Name',
             'eng-US' => 'My folder Name',
+            'ger-DE' => 'Ger folder Name',
+            'eng-GB' => 'My folder Name',
         ];
         $nestedFolderNames = [
-            'eng-GB' => 'nested Folder name',
-            'ger-DE' => 'Ger Nested folder Name',
             'eng-US' => 'nested Folder name',
+            'ger-DE' => 'Ger Nested folder Name',
+            'eng-GB' => 'nested Folder name',
         ];
         $topFolderLocation = $locationService->loadLocation(
             $this->createFolder($topFolderNames, 2)->contentInfo->mainLocationId
@@ -1095,7 +1102,7 @@ class URLAliasServiceTest extends BaseTest
             [
                 'destination' => $nestedFolderLocation->id,
                 'path' => '/My-folder-Name/nested-Folder-name',
-                'languageCodes' => ['eng-US', 'eng-GB'],
+                'languageCodes' => ['eng-GB', 'eng-US'],
                 'isHistory' => false,
                 'isCustom' => false,
                 'forward' => false,
@@ -1122,9 +1129,9 @@ class URLAliasServiceTest extends BaseTest
      * Test refreshSystemUrlAliasesForLocation historizes and changes current URL alias after
      * changing SlugConverter configuration.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      * @throws \ErrorException
      */
     public function testRefreshSystemUrlAliasesForLocationWithChangedSlugConverterConfiguration()
@@ -1144,7 +1151,7 @@ class URLAliasServiceTest extends BaseTest
             $this->assertUrlAliasPropertiesCorrect(
                 $nestedFolderLocation,
                 '/My-folder-Name/nested-Folder-name',
-                ['eng-US', 'eng-GB'],
+                ['eng-GB', 'eng-US'],
                 true,
                 $urlAlias
             );
@@ -1153,7 +1160,7 @@ class URLAliasServiceTest extends BaseTest
             $this->assertUrlAliasPropertiesCorrect(
                 $nestedFolderLocation,
                 '/my_folder_name/nested_folder_name',
-                ['eng-US', 'eng-GB'],
+                ['eng-GB', 'eng-US'],
                 false,
                 $urlAlias
             );
@@ -1185,15 +1192,15 @@ class URLAliasServiceTest extends BaseTest
     /**
      * Test that URL aliases are refreshed after changing URL alias schema Field name of a content type.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testRefreshSystemUrlAliasesForContentsWithUpdatedContentTypes()
     {
         [$topFolderLocation, $nestedFolderLocation] = $this->testLookupOnMultilingualNestedLocations();
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Location $topFolderLocation */
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Location $nestedFolderLocation */
+        /** @var Location $topFolderLocation */
+        /** @var Location $nestedFolderLocation */
         // Default URL Alias schema is <short_name|name> which messes up this test, so:
         $this->changeContentTypeUrlAliasSchema('folder', '<name>');
 
@@ -1202,12 +1209,12 @@ class URLAliasServiceTest extends BaseTest
         $this->updateContentField(
             $topFolderLocation->getContentInfo(),
             'short_name',
-            ['eng-GB' => 'EN Short Name', 'ger-DE' => 'DE Short Name']
+            ['eng-US' => 'EN Short Name', 'ger-DE' => 'DE Short Name']
         );
         $this->updateContentField(
             $nestedFolderLocation->getContentInfo(),
             'short_name',
-            ['eng-GB' => 'EN Nested Short Name', 'ger-DE' => 'DE Nested Short Name']
+            ['eng-US' => 'EN Nested Short Name', 'ger-DE' => 'DE Nested Short Name']
         );
 
         $this->changeContentTypeUrlAliasSchema('folder', '<short_name>');
@@ -1238,9 +1245,9 @@ class URLAliasServiceTest extends BaseTest
     /**
      * Test that created non-latin aliases are non-empty and unique.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testCreateNonLatinNonEmptyUniqueAliases()
     {
@@ -1249,7 +1256,7 @@ class URLAliasServiceTest extends BaseTest
         $locationService = $repository->getLocationService();
 
         $folderNames = [
-            'eng-GB' => 'ひらがな',
+            'eng-US' => 'ひらがな',
         ];
 
         $folderLocation1 = $locationService->loadLocation(
@@ -1260,7 +1267,7 @@ class URLAliasServiceTest extends BaseTest
             [
                 'destination' => $folderLocation1->id,
                 'path' => '/1',
-                'languageCodes' => ['eng-GB'],
+                'languageCodes' => ['eng-US'],
                 'isHistory' => false,
                 'isCustom' => false,
                 'forward' => false,
@@ -1276,7 +1283,7 @@ class URLAliasServiceTest extends BaseTest
             [
                 'destination' => $folderLocation2->id,
                 'path' => '/2',
-                'languageCodes' => ['eng-GB'],
+                'languageCodes' => ['eng-US'],
                 'isHistory' => false,
                 'isCustom' => false,
                 'forward' => false,
@@ -1288,10 +1295,10 @@ class URLAliasServiceTest extends BaseTest
     /**
      * Test restoring missing current URL which has existing history.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
-     * @throws \Exception
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
+     * @throws Exception
      */
     public function testRefreshSystemUrlAliasesForMissingUrlWithHistory()
     {
@@ -1299,28 +1306,28 @@ class URLAliasServiceTest extends BaseTest
         $urlAliasService = $repository->getURLAliasService();
         $locationService = $repository->getLocationService();
 
-        $folderNames = ['eng-GB' => 'My folder Name'];
+        $folderNames = ['eng-US' => 'My folder Name'];
         $folder = $this->createFolder($folderNames, 2);
         $folderLocation = $locationService->loadLocation($folder->contentInfo->mainLocationId);
-        $nestedFolder = $this->createFolder(['eng-GB' => 'Nested folder'], $folderLocation->id);
+        $nestedFolder = $this->createFolder(['eng-US' => 'Nested folder'], $folderLocation->id);
         $nestedFolderLocation = $locationService->loadLocation($nestedFolder->contentInfo->mainLocationId);
 
         $folder = $this->updateContentField(
             $folder->contentInfo,
             'name',
-            ['eng-GB' => 'Updated Name']
+            ['eng-US' => 'Updated Name']
         );
         // create more historical entries
         $this->updateContentField(
             $folder->contentInfo,
             'name',
-            ['eng-GB' => 'Updated Again Name']
+            ['eng-US' => 'Updated Again Name']
         );
         // create historical entry for nested folder
         $this->updateContentField(
             $nestedFolder->contentInfo,
             'name',
-            ['eng-GB' => 'Updated Nested folder']
+            ['eng-US' => 'Updated Nested folder']
         );
 
         // perform sanity check
@@ -1387,10 +1394,10 @@ class URLAliasServiceTest extends BaseTest
      *
      * @see https://issues.ibexa.co/browse/EZP-30004
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
-     * @throws \Exception
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
+     * @throws Exception
      */
     public function testRefreshSystemUrlAliasesForMovedLocation()
     {
@@ -1398,14 +1405,14 @@ class URLAliasServiceTest extends BaseTest
         $urlAliasService = $repository->getURLAliasService();
         $locationService = $repository->getLocationService();
 
-        $folderNames = ['eng-GB' => 'folder'];
+        $folderNames = ['eng-US' => 'folder'];
         $folder = $this->createFolder($folderNames, 2);
         $nestedFolder = $this->createFolder($folderNames, $folder->contentInfo->mainLocationId);
 
         $nestedFolder = $this->updateContentField(
             $nestedFolder->contentInfo,
             'name',
-            ['eng-GB' => 'folder2']
+            ['eng-US' => 'folder2']
         );
 
         $nestedFolderLocation = $locationService->loadLocation(
@@ -1424,7 +1431,7 @@ class URLAliasServiceTest extends BaseTest
                 $expr = $queryBuilder->expr();
                 $queryBuilder
                     ->update('ezurlalias_ml')
-                    ->set('link', $queryBuilder->createPositionalParameter(666, \PDO::PARAM_INT))
+                    ->set('link', $queryBuilder->createPositionalParameter(666, PDO::PARAM_INT))
                     ->where(
                         $expr->eq(
                             'action',
@@ -1436,7 +1443,7 @@ class URLAliasServiceTest extends BaseTest
                     ->andWhere(
                         $expr->eq(
                             'is_original',
-                            $queryBuilder->createPositionalParameter(0, \PDO::PARAM_INT)
+                            $queryBuilder->createPositionalParameter(0, PDO::PARAM_INT)
                         )
                     )
                     ->andWhere(
@@ -1457,7 +1464,7 @@ class URLAliasServiceTest extends BaseTest
         $urlAliasService = $repository->getURLAliasService();
         $locationService = $repository->getLocationService();
 
-        $folderNames = ['eng-GB' => 'foo'];
+        $folderNames = ['eng-US' => 'foo'];
         $folder = $this->createFolder($folderNames, 2);
         $destinationFolder = $this->createFolder($folderNames, 2);
 
@@ -1469,7 +1476,7 @@ class URLAliasServiceTest extends BaseTest
         $urlAliasService->lookup('foo');
         $urlAliasService->lookup('foo2/foo');
 
-        $newFolder = ['eng-GB' => 'foo'];
+        $newFolder = ['eng-US' => 'foo'];
         $this->createFolder($newFolder, 2);
 
         $newAlias = $urlAliasService->lookup('foo');
@@ -1483,8 +1490,10 @@ class URLAliasServiceTest extends BaseTest
      * @param string $lookupUrl
      * @param int $expectedDestination Expected Location ID
      */
-    protected function assertUrlIsHistory($lookupUrl, $expectedDestination)
-    {
+    protected function assertUrlIsHistory(
+        $lookupUrl,
+        $expectedDestination
+    ) {
         $this->assertLookupHistory(true, $expectedDestination, $lookupUrl);
     }
 
@@ -1494,8 +1503,10 @@ class URLAliasServiceTest extends BaseTest
      * @param string $lookupUrl
      * @param int $expectedDestination Expected Location ID
      */
-    protected function assertUrlIsCurrent($lookupUrl, $expectedDestination)
-    {
+    protected function assertUrlIsCurrent(
+        $lookupUrl,
+        $expectedDestination
+    ) {
         $this->assertLookupHistory(false, $expectedDestination, $lookupUrl);
     }
 
@@ -1509,8 +1520,11 @@ class URLAliasServiceTest extends BaseTest
      * @param int $expectedDestination Expected Location ID
      * @param string $lookupUrl
      */
-    protected function assertLookupHistory($expectedIsHistory, $expectedDestination, $lookupUrl)
-    {
+    protected function assertLookupHistory(
+        $expectedIsHistory,
+        $expectedDestination,
+        $lookupUrl
+    ) {
         $urlAliasService = $this->getRepository(false)->getURLAliasService();
 
         try {
@@ -1531,17 +1545,20 @@ class URLAliasServiceTest extends BaseTest
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo $contentInfo
+     * @param ContentInfo $contentInfo
      * @param $fieldDefinitionIdentifier
      * @param array $fieldValues
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws UnauthorizedException
      */
-    protected function updateContentField(ContentInfo $contentInfo, $fieldDefinitionIdentifier, array $fieldValues)
-    {
+    protected function updateContentField(
+        ContentInfo $contentInfo,
+        $fieldDefinitionIdentifier,
+        array $fieldValues
+    ) {
         $contentService = $this->getRepository(false)->getContentService();
 
         $contentUpdateStruct = $contentService->newContentUpdateStruct();
@@ -1601,10 +1618,12 @@ class URLAliasServiceTest extends BaseTest
      * @param string $value
      *
      * @throws \ErrorException
-     * @throws \Exception
+     * @throws Exception
      */
-    protected function changeSlugConverterConfiguration($key, $value)
-    {
+    protected function changeSlugConverterConfiguration(
+        $key,
+        $value
+    ) {
         $testSlugConverter = $this
             ->getSetupFactory()
             ->getServiceContainer()
@@ -1631,12 +1650,14 @@ class URLAliasServiceTest extends BaseTest
      * @param string $contentTypeIdentifier
      * @param string $newUrlAliasSchema
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
-    protected function changeContentTypeUrlAliasSchema($contentTypeIdentifier, $newUrlAliasSchema)
-    {
+    protected function changeContentTypeUrlAliasSchema(
+        $contentTypeIdentifier,
+        $newUrlAliasSchema
+    ) {
         $contentTypeService = $this->getRepository(false)->getContentTypeService();
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier($contentTypeIdentifier);
@@ -1649,8 +1670,10 @@ class URLAliasServiceTest extends BaseTest
         $contentTypeService->publishContentTypeDraft($contentTypeDraft);
     }
 
-    private function assertUrlAliasPropertiesSame(array $expectedValues, URLAlias $urlAlias): void
-    {
+    private function assertUrlAliasPropertiesSame(
+        array $expectedValues,
+        URLAlias $urlAlias
+    ): void {
         $this->assertSame(
             $expectedValues,
             [
@@ -1694,7 +1717,7 @@ class URLAliasServiceTest extends BaseTest
      *
      * @see testDeleteCorruptedUrlAliases
      *
-     * @param \Doctrine\DBAL\Connection $connection
+     * @param Connection $connection
      *
      * @return int Number of new rows
      */

@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Repository\Values\User;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\PropertyNotFoundException;
@@ -71,6 +72,7 @@ class UserTest extends TestCase
         $this->expectException(PropertyNotFoundException::class);
 
         $user = new User();
+        /** @phpstan-ignore property.notFound */
         $value = $user->notDefined;
         self::fail('Succeeded getting non existing property');
     }
@@ -115,6 +117,7 @@ class UserTest extends TestCase
     public function testIsPropertySet()
     {
         $user = new User();
+        /** @phpstan-ignore property.notFound */
         $value = isset($user->notDefined);
         self::assertFalse($value);
 

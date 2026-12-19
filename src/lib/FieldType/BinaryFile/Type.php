@@ -4,12 +4,12 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\FieldType\BinaryFile;
 
 use Ibexa\Contracts\Core\FieldType\Value as SPIValue;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Core\FieldType\BinaryBase\Type as BinaryBaseType;
-use Ibexa\Core\FieldType\Value as BaseValue;
 use JMS\TranslationBundle\Model\Message;
 use JMS\TranslationBundle\Translation\TranslationContainerInterface;
 
@@ -34,7 +34,7 @@ class Type extends BinaryBaseType implements TranslationContainerInterface
      * Returns the fallback default value of field type when no such default
      * value is provided in the field definition in content types.
      *
-     * @return \Ibexa\Core\FieldType\BinaryFile\Value
+     * @return Value
      */
     public function getEmptyValue()
     {
@@ -46,7 +46,7 @@ class Type extends BinaryBaseType implements TranslationContainerInterface
      *
      * @param array $inputValue
      *
-     * @return \Ibexa\Core\FieldType\BinaryFile\Value
+     * @return Value
      */
     protected function createValue(array $inputValue)
     {
@@ -56,23 +56,9 @@ class Type extends BinaryBaseType implements TranslationContainerInterface
     }
 
     /**
-     * Attempts to complete the data in $value.
-     *
-     * @param \Ibexa\Core\FieldType\BinaryFile\Value|\Ibexa\Core\FieldType\Value $value
-     */
-    protected function completeValue(Basevalue $value)
-    {
-        parent::completeValue($value);
-
-        if (isset($value->downloadCount) && $value->downloadCount === null) {
-            $value->downloadCount = 0;
-        }
-    }
-
-    /**
      * Converts a $Value to a hash.
      *
-     * @param \Ibexa\Core\FieldType\BinaryFile\Value $value
+     * @param Value $value
      *
      * @return mixed
      */
@@ -94,9 +80,9 @@ class Type extends BinaryBaseType implements TranslationContainerInterface
      *
      * This method builds a field type value from the $data and $externalData properties.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\FieldValue $fieldValue
+     * @param FieldValue $fieldValue
      *
-     * @return \Ibexa\Core\FieldType\BinaryFile\Value
+     * @return Value
      */
     public function fromPersistenceValue(FieldValue $fieldValue)
     {

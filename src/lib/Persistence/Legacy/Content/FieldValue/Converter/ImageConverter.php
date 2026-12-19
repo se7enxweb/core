@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter;
 
 use Ibexa\Contracts\Core\Persistence\Content\FieldTypeConstraints;
@@ -13,18 +14,21 @@ use Ibexa\Core\IO\IOServiceInterface;
 use Ibexa\Core\IO\UrlRedecoratorInterface;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use LogicException;
 use SimpleXMLElement;
 
 class ImageConverter extends BinaryFileConverter
 {
-    /** @var \Ibexa\Core\IO\IOServiceInterface */
+    /** @var IOServiceInterface */
     private $imageIoService;
 
-    /** @var \Ibexa\Core\IO\UrlRedecoratorInterface */
+    /** @var UrlRedecoratorInterface */
     private $urlRedecorator;
 
-    public function __construct(IOServiceInterface $imageIoService, UrlRedecoratorInterface $urlRedecorator)
-    {
+    public function __construct(
+        IOServiceInterface $imageIoService,
+        UrlRedecoratorInterface $urlRedecorator
+    ) {
         $this->imageIoService = $imageIoService;
         $this->urlRedecorator = $urlRedecorator;
     }
@@ -32,11 +36,13 @@ class ImageConverter extends BinaryFileConverter
     /**
      * Converts data from $value to $storageFieldValue.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\FieldValue $value
-     * @param \Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue $storageFieldValue
+     * @param FieldValue $value
+     * @param StorageFieldValue $storageFieldValue
      */
-    public function toStorageValue(FieldValue $value, StorageFieldValue $storageFieldValue)
-    {
+    public function toStorageValue(
+        FieldValue $value,
+        StorageFieldValue $storageFieldValue
+    ) {
         if (isset($value->data)) {
             // Determine what needs to be stored
             if (isset($value->data['width']) && isset($value->data['fieldId'])) {
@@ -108,8 +114,11 @@ class ImageConverter extends BinaryFileConverter
      *
      * @return string
      */
-    protected function fillXml($imageData, $pathInfo, $timestamp)
-    {
+    protected function fillXml(
+        $imageData,
+        $pathInfo,
+        $timestamp
+    ) {
         $additionalData = $this->buildAdditionalDataTag($imageData['additionalData'] ?? []);
 
         $xml = <<<EOT
@@ -167,11 +176,13 @@ EOT;
     /**
      * Converts data from $value to $fieldValue.
      *
-     * @param \Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue $value
-     * @param \Ibexa\Contracts\Core\Persistence\Content\FieldValue $fieldValue
+     * @param StorageFieldValue $value
+     * @param FieldValue $fieldValue
      */
-    public function toFieldValue(StorageFieldValue $value, FieldValue $fieldValue)
-    {
+    public function toFieldValue(
+        StorageFieldValue $value,
+        FieldValue $fieldValue
+    ) {
         if (empty($value->dataText)) {
             // Special case for anonymous user
             return;
@@ -179,8 +190,10 @@ EOT;
         $fieldValue->data = $this->parseLegacyXml($value->dataText);
     }
 
-    public function toStorageFieldDefinition(FieldDefinition $fieldDef, StorageFieldDefinition $storageDef): void
-    {
+    public function toStorageFieldDefinition(
+        FieldDefinition $fieldDef,
+        StorageFieldDefinition $storageDef
+    ): void {
         $validators = $fieldDef->fieldTypeConstraints->validators;
 
         $storageDef->dataFloat1 = $validators['FileSizeValidator']['maxFileSize'] ?? 0.0;
@@ -192,8 +205,10 @@ EOT;
         $storageDef->dataText5 = json_encode($fieldSettings['mimeTypes'] ?? [], JSON_THROW_ON_ERROR);
     }
 
-    public function toFieldDefinition(StorageFieldDefinition $storageDef, FieldDefinition $fieldDef): void
-    {
+    public function toFieldDefinition(
+        StorageFieldDefinition $storageDef,
+        FieldDefinition $fieldDef
+    ): void {
         $fieldDef->fieldTypeConstraints = new FieldTypeConstraints(
             [
                 'validators' => [
@@ -277,7 +292,13 @@ EOT;
             foreach ($additionalDataElement->getElementsByTagName('attribute') as $datum) {
                 /** @var \DOMNamedNodeMap $option */
                 $option = $datum->attributes;
-                $extractedData['additionalData'][$option->getNamedItem('key')->nodeValue] = $datum->nodeValue;
+                $domNode = $option->getNamedItem('key');
+                if (null === $domNode) {
+                    throw new LogicException(
+                        sprintf('ImageConverter: Failed to get "%s" key from "%s" node', 'key', $datum->getNodePath())
+                    );
+                }
+                $extractedData['additionalData'][$domNode->nodeValue] = $datum->nodeValue;
             }
         }
 

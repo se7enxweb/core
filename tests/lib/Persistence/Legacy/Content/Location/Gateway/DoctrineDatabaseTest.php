@@ -4,8 +4,10 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Persistence\Legacy\Content\Location\Gateway;
 
+use Doctrine\DBAL\DBALException;
 use Doctrine\DBAL\FetchMode;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -613,10 +615,13 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
 
     /**
      * @depends      testCreateLocation
+     *
      * @dataProvider getCreateLocationValues
      */
-    public function testCreateLocationValues($field, $value)
-    {
+    public function testCreateLocationValues(
+        $field,
+        $value
+    ) {
         if ($value === null) {
             $this->markTestIncomplete('Proper value setting yet unknown.');
         }
@@ -672,10 +677,13 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
 
     /**
      * @depends      testCreateLocation
+     *
      * @dataProvider getCreateLocationReturnValues
      */
-    public function testCreateLocationReturnValues($field, $value)
-    {
+    public function testCreateLocationReturnValues(
+        $field,
+        $value
+    ) {
         if ($value === null) {
             $this->markTestIncomplete('Proper value setting yet unknown.');
         }
@@ -718,8 +726,10 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * @dataProvider getUpdateLocationData
      */
-    public function testUpdateLocation($field, $value)
-    {
+    public function testUpdateLocation(
+        $field,
+        $value
+    ) {
         $this->insertDatabaseFixture(__DIR__ . '/_fixtures/full_example_tree.php');
         $gateway = $this->getLocationGateway();
         $gateway->update(
@@ -821,13 +831,16 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
 
     /**
      * @depends      testCreateLocation
+     *
      * @dataProvider getNodeAssignmentValues
      *
      * @param string $field
      * @param array $expectedResult
      */
-    public function testCreateLocationNodeAssignmentCreation(string $field, array $expectedResult)
-    {
+    public function testCreateLocationNodeAssignmentCreation(
+        string $field,
+        array $expectedResult
+    ) {
         $this->insertDatabaseFixture(__DIR__ . '/_fixtures/full_example_tree.php');
         $gateway = $this->getLocationGateway();
         $gateway->createNodeAssignment(
@@ -994,10 +1007,13 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
 
     /**
      * @depends      testCreateLocationNodeAssignmentCreation
+     *
      * @dataProvider getConvertNodeAssignmentsLocationValues
      */
-    public function testConvertNodeAssignments($field, $value)
-    {
+    public function testConvertNodeAssignments(
+        $field,
+        $value
+    ) {
         $this->insertDatabaseFixture(__DIR__ . '/_fixtures/full_example_tree.php');
 
         $gateway = $this->getLocationGateway();
@@ -1225,7 +1241,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
      *
      *
      *
-     * @throws \Doctrine\DBAL\DBALException
+     * @throws DBALException
      */
     public function testChangeMainLocation()
     {
@@ -1377,7 +1393,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     }
 
     /**
-     * @throws \Doctrine\DBAL\DBALException
+     * @throws DBALException
      */
     public function testGetFallbackMainNodeData(): void
     {
@@ -1475,6 +1491,129 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                 'ezcontentobject_tree'
             )->where(
                 $query->expr()->eq('node_id', $locationId)
+            )
+        );
+    }
+
+    public function testCreateLocationsFromNodeAssignmentsCreatesMainLocation(): void
+    {
+        $this->insertDatabaseFixture(__DIR__ . '/_fixtures/full_example_tree.php');
+
+        $gateway = $this->getLocationGateway();
+
+        $gateway->createNodeAssignment(
+            new CreateStruct([
+                'contentId' => 68,
+                'contentVersion' => 1,
+                'mainLocationId' => true,
+                'remoteId' => 'some_id',
+            ]),
+            77,
+            DoctrineDatabase::NODE_ASSIGNMENT_OP_CODE_CREATE
+        );
+
+        $gateway->createLocationsFromNodeAssignments(68, 1);
+
+        $this->assertQueryResult(
+            [[68, 77, 0, 0]],
+            $this->buildContentTreeSelectContentWithParentQuery(
+                68,
+                77,
+                ['contentobject_id', 'parent_node_id', 'is_hidden', 'is_invisible']
+            )
+        );
+    }
+
+    public function testCreateLocationsFromNodeAssignmentsUpdatesNodeAssignmentOpcode(): void
+    {
+        $this->insertDatabaseFixture(__DIR__ . '/_fixtures/full_example_tree.php');
+
+        $gateway = $this->getLocationGateway();
+
+        $gateway->createNodeAssignment(
+            new CreateStruct([
+                'contentId' => 68,
+                'contentVersion' => 1,
+                'mainLocationId' => true,
+                'remoteId' => 'some_id',
+            ]),
+            77,
+            DoctrineDatabase::NODE_ASSIGNMENT_OP_CODE_CREATE
+        );
+
+        $gateway->createLocationsFromNodeAssignments(68, 1);
+
+        $this->assertQueryResult(
+            [[DoctrineDatabase::NODE_ASSIGNMENT_OP_CODE_CREATE_NOP]],
+            $this->buildNodeAssignmentSelectContentWithParentQuery(
+                68,
+                77,
+                ['op_code']
+            )
+        );
+    }
+
+    public function testCreateLocationsFromNodeAssignmentsCreatesSecondaryLocation(): void
+    {
+        $this->insertDatabaseFixture(__DIR__ . '/_fixtures/full_example_tree.php');
+
+        $gateway = $this->getLocationGateway();
+
+        $gateway->createNodeAssignment(
+            new CreateStruct([
+                'contentId' => 75,
+                'contentVersion' => 1,
+                'mainLocationId' => 77,
+                'remoteId' => 'secondary',
+            ]),
+            69,
+            DoctrineDatabase::NODE_ASSIGNMENT_OP_CODE_CREATE
+        );
+
+        $gateway->createLocationsFromNodeAssignments(75, 1);
+
+        $this->assertQueryResult(
+            [[75, 69]],
+            $this->buildContentTreeSelectContentWithParentQuery(
+                75,
+                69,
+                ['contentobject_id', 'parent_node_id']
+            )
+        );
+    }
+
+    public function testCreateLocationsFromNodeAssignmentsCreatesInvisibleLocationForHiddenContent(): void
+    {
+        $this->insertDatabaseFixture(__DIR__ . '/_fixtures/full_example_tree.php');
+
+        $query = $this->getDatabaseConnection()->createQueryBuilder();
+        $query
+            ->update('ezcontentobject')
+            ->set('is_hidden', $query->createPositionalParameter(1, ParameterType::INTEGER))
+            ->where('id = 68')
+            ->execute();
+
+        $gateway = $this->getLocationGateway();
+
+        $gateway->createNodeAssignment(
+            new CreateStruct([
+                'contentId' => 68,
+                'contentVersion' => 1,
+                'mainLocationId' => true,
+                'remoteId' => 'some_id',
+            ]),
+            77,
+            DoctrineDatabase::NODE_ASSIGNMENT_OP_CODE_CREATE
+        );
+
+        $gateway->createLocationsFromNodeAssignments(68, 1);
+
+        $this->assertQueryResult(
+            [[0, 1]],
+            $this->buildContentTreeSelectContentWithParentQuery(
+                68,
+                77,
+                ['is_hidden', 'is_invisible']
             )
         );
     }

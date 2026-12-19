@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Repository\Values\User;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\PropertyNotFoundException;
@@ -44,6 +45,7 @@ class RoleTest extends TestCase
         $this->expectException(PropertyNotFoundException::class);
 
         $role = new Role();
+        /** @phpstan-ignore-next-line property.notFound */
         $value = $role->notDefined;
         self::fail('Succeeded getting non existing property');
     }
@@ -68,6 +70,7 @@ class RoleTest extends TestCase
     public function testIsPropertySet()
     {
         $role = new Role();
+        /** @phpstan-ignore property.notFound */
         $value = isset($role->notDefined);
         self::assertFalse($value);
 

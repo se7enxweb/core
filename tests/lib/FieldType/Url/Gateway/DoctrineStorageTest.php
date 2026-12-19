@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\FieldType\Url\Gateway;
 
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway;
@@ -15,6 +16,8 @@ use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
  */
 class DoctrineStorageTest extends TestCase
 {
+    private DoctrineStorage $storageGateway;
+
     /**
      * @covers \Ibexa\Core\FieldType\Url\UrlStorage\Gateway\DoctrineStorage::getIdUrlMap
      */
@@ -196,11 +199,7 @@ class DoctrineStorageTest extends TestCase
 
     protected function getStorageGateway(): Gateway
     {
-        if (!isset($this->storageGateway)) {
-            $this->storageGateway = new DoctrineStorage($this->getDatabaseConnection());
-        }
-
-        return $this->storageGateway;
+        return $this->storageGateway ??= new DoctrineStorage($this->getDatabaseConnection());
     }
 }
 

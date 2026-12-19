@@ -4,10 +4,12 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\FieldType\Media;
 
 use Ibexa\Contracts\Core\FieldType\Value as SPIValue;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
 use Ibexa\Core\FieldType\BinaryBase\Type as BaseType;
 use Ibexa\Core\FieldType\ValidationError;
@@ -68,7 +70,7 @@ class Type extends BaseType implements TranslationContainerInterface
      * Returns the fallback default value of field type when no such default
      * value is provided in the field definition in content types.
      *
-     * @return \Ibexa\Core\FieldType\Media\Value
+     * @return Value
      */
     public function getEmptyValue()
     {
@@ -122,7 +124,7 @@ class Type extends BaseType implements TranslationContainerInterface
      *
      * @param array $inputValue
      *
-     * @return \Ibexa\Core\FieldType\Media\Value
+     * @return Value
      */
     protected function createValue(array $inputValue)
     {
@@ -134,9 +136,9 @@ class Type extends BaseType implements TranslationContainerInterface
     /**
      * Throws an exception if value structure is not of expected format.
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException If the value does not match the expected structure.
+     * @throws InvalidArgumentException If the value does not match the expected structure.
      *
-     * @param \Ibexa\Core\FieldType\Media\Value $value
+     * @param Value $value
      */
     protected function checkValueStructure(BaseValue $value)
     {
@@ -181,36 +183,9 @@ class Type extends BaseType implements TranslationContainerInterface
     }
 
     /**
-     * Attempts to complete the data in $value.
-     *
-     * @param \Ibexa\Core\FieldType\Media\Value|\Ibexa\Core\FieldType\Value $value
-     */
-    protected function completeValue(BaseValue $value)
-    {
-        parent::completeValue($value);
-
-        if (isset($value->hasController) && $value->hasController === null) {
-            $value->hasController = false;
-        }
-        if (isset($value->autoplay) && $value->autoplay === null) {
-            $value->autoplay = false;
-        }
-        if (isset($value->loop) && $value->loop === null) {
-            $value->loop = false;
-        }
-
-        if (isset($value->height) && $value->height === null) {
-            $value->height = 0;
-        }
-        if (isset($value->width) && $value->width === null) {
-            $value->width = 0;
-        }
-    }
-
-    /**
      * Converts a $Value to a hash.
      *
-     * @param \Ibexa\Core\FieldType\Media\Value $value
+     * @param Value $value
      *
      * @return mixed
      */
@@ -236,9 +211,9 @@ class Type extends BaseType implements TranslationContainerInterface
      *
      * This method builds a field type value from the $data and $externalData properties.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\FieldValue $fieldValue
+     * @param FieldValue $fieldValue
      *
-     * @return \Ibexa\Core\FieldType\Media\Value
+     * @return Value
      */
     public function fromPersistenceValue(FieldValue $fieldValue)
     {

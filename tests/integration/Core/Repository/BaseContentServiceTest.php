@@ -4,8 +4,10 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
+use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\User\User;
 
@@ -17,7 +19,7 @@ abstract class BaseContentServiceTest extends BaseTest
     /**
      * Creates a fresh clean content draft.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     protected function createContentVersion1EmptyBinaryField()
     {
@@ -45,7 +47,7 @@ abstract class BaseContentServiceTest extends BaseTest
         $contentType = $contentTypeService->loadContentTypeByIdentifier('video');
 
         // Configure new content object
-        $contentCreate = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreate = $contentService->newContentCreateStruct($contentType, 'eng-GB');
 
         $contentCreate->setField('name', 'An empty file');
         $contentCreate->remoteId = 'abcdef0123456789abcdef0123456789gh';
@@ -65,7 +67,7 @@ abstract class BaseContentServiceTest extends BaseTest
     /**
      * Creates a fresh clean content draft.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     protected function createContentDraftVersion1(
         $locationId = 56,
@@ -97,7 +99,7 @@ abstract class BaseContentServiceTest extends BaseTest
         $contentType = $contentTypeService->loadContentTypeByIdentifier($contentTypeIdentifier);
 
         // Configure new content object
-        $contentCreate = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreate = $contentService->newContentCreateStruct($contentType, 'eng-GB');
 
         $contentCreate->setField($contentFieldNameIdentifier, "An awesome {$contentTypeIdentifier}");
         $contentCreate->remoteId = 'abcdef0123456789abcdef0123456789';
@@ -119,7 +121,7 @@ abstract class BaseContentServiceTest extends BaseTest
     /**
      * Creates a fresh clean published content instance.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     protected function createContentVersion1()
     {
@@ -141,7 +143,7 @@ abstract class BaseContentServiceTest extends BaseTest
      * Creates a new content draft named <b>$draftVersion2</b> from a currently
      * published content object.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     protected function createContentDraftVersion2()
     {
@@ -163,7 +165,7 @@ abstract class BaseContentServiceTest extends BaseTest
      * Creates an updated content draft named <b>$draftVersion2</b> from
      * a currently published content object.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     protected function createUpdatedDraftVersion2()
     {
@@ -176,10 +178,10 @@ abstract class BaseContentServiceTest extends BaseTest
 
         // Create an update struct and modify some fields
         $contentUpdate = $contentService->newContentUpdateStruct();
-        $contentUpdate->initialLanguageCode = 'eng-US';
+        $contentUpdate->initialLanguageCode = 'eng-GB';
         $contentUpdate->creatorId = $this->generateId('user', 10);
         $contentUpdate->setField('name', 'An awesome forum²');
-        $contentUpdate->setField('name', 'An awesome forum²³', 'eng-GB');
+        $contentUpdate->setField('name', 'An awesome forum²³', 'eng-US');
 
         // Update the content draft
         $draftVersion2 = $contentService->updateContent(
@@ -204,7 +206,7 @@ abstract class BaseContentServiceTest extends BaseTest
 
         $contentService = $repository->getContentService();
         $userService = $repository->getUserService();
-        $mainLanguageCode = 'eng-US';
+        $mainLanguageCode = 'eng-GB';
 
         // Create a new user that belongs to the Administrator users group
         $newUserCreateStruct = $userService->newUserCreateStruct('admin2', 'admin2@ibexa.co', 'admin2', $mainLanguageCode);
@@ -224,7 +226,7 @@ abstract class BaseContentServiceTest extends BaseTest
 
         $contentUpdate->creatorId = $this->generateId('user', $userAdmin2->id);
         $contentUpdate->setField('name', 'An awesome forum²');
-        $contentUpdate->setField('name', 'An awesome forum²³', 'eng-GB');
+        $contentUpdate->setField('name', 'An awesome forum²³', 'eng-US');
 
         // Update the content draft
         $draftVersion2 = $contentService->updateContent(
@@ -240,7 +242,7 @@ abstract class BaseContentServiceTest extends BaseTest
      * Creates an updated content object named <b>$contentVersion2</b> from
      * a currently published content object.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     protected function createContentVersion2()
     {
@@ -261,7 +263,7 @@ abstract class BaseContentServiceTest extends BaseTest
     /**
      * Creates an updated content draft named <b>$draft</b>.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     protected function createMultipleLanguageDraftVersion1()
     {
@@ -274,11 +276,11 @@ abstract class BaseContentServiceTest extends BaseTest
 
         $contentUpdate = $contentService->newContentUpdateStruct();
 
-        $contentUpdate->initialLanguageCode = 'eng-US';
+        $contentUpdate->initialLanguageCode = 'eng-GB';
 
         $contentUpdate->setField('name', 'An awesome multi-lang forum²');
 
-        $contentUpdate->setField('name', 'An awesome multi-lang forum²³', 'eng-GB');
+        $contentUpdate->setField('name', 'An awesome multi-lang forum²³', 'eng-US');
 
         $draft = $contentService->updateContent(
             $draft->getVersionInfo(),
@@ -293,7 +295,7 @@ abstract class BaseContentServiceTest extends BaseTest
      * Creates a published content object with versionNo=2 named
      * <b>$contentVersion2</b>.
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content
+     * @return Content
      */
     protected function createMultipleLanguageContentVersion2()
     {
@@ -341,7 +343,7 @@ abstract class BaseContentServiceTest extends BaseTest
      * @param string $mainLanguageCode
      * @param array $multilingualFieldValues map of <code>['fieldIdentifier' => ['languageCode' => 'field value']]</code>
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content Content Draft
+     * @return Content Content Draft
      */
     protected function createMultilingualContentDraft(
         $contentTypeIdentifier,
@@ -393,7 +395,7 @@ abstract class BaseContentServiceTest extends BaseTest
      * @param int $parentLocationId
      * @param array $fieldValues map of <code>['fieldIdentifier' => 'field value']</code>
      *
-     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Content Content Draft
+     * @return Content Content Draft
      */
     protected function createContentDraft(
         $contentTypeIdentifier,
@@ -409,7 +411,7 @@ abstract class BaseContentServiceTest extends BaseTest
         $contentType = $contentTypeService->loadContentTypeByIdentifier($contentTypeIdentifier);
 
         // Prepare new Content Object
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
 
         foreach ($fieldValues as $fieldIdentifier => $fieldValue) {
             $contentCreateStruct->setField($fieldIdentifier, $fieldValue);

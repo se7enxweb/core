@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Repository\Values\User;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\PropertyNotFoundException;
@@ -64,6 +65,7 @@ class UserGroupTest extends TestCase
         $this->expectException(PropertyNotFoundException::class);
 
         $userGroup = new UserGroup();
+        /** @phpstan-ignore property.notFound */
         $value = $userGroup->notDefined;
         self::fail('Succeeded getting non existing property');
     }
@@ -108,6 +110,7 @@ class UserGroupTest extends TestCase
     public function testIsPropertySet()
     {
         $userGroup = new UserGroup();
+        /** @phpstan-ignore property.notFound */
         $value = isset($userGroup->notDefined);
         self::assertFalse($value);
 

@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
 
 use DateTime;
@@ -30,13 +31,8 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
         return 'ezdatetime';
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    protected function supportsLikeWildcard($value)
+    protected function supportsLikeWildcard($value): bool
     {
-        parent::supportsLikeWildcard($value);
-
         return false;
     }
 
@@ -149,7 +145,7 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was stored and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertFieldDataLoadedCorrect(Field $field)
     {
@@ -159,7 +155,7 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
         );
 
         $expectedData = [
-            'value' => new \DateTime('@123456'),
+            'value' => new DateTime('@123456'),
         ];
         $this->assertPropertiesCorrect(
             $expectedData,
@@ -201,7 +197,7 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
         );
 
         $expectedData = [
-            'value' => new \DateTime('@12345678'),
+            'value' => new DateTime('@12345678'),
         ];
         $this->assertPropertiesCorrect(
             $expectedData,
@@ -222,8 +218,10 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
      *
      * @dataProvider provideInvalidUpdateFieldData
      */
-    public function testUpdateContentFails($failingValue, $expectedException)
-    {
+    public function testUpdateContentFails(
+        $failingValue,
+        $expectedException
+    ) {
         return [
             [
                 'Some unknown date format', InvalidArgumentException::class,
@@ -237,7 +235,7 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
      * Asserts that the data provided by {@link getValidCreationFieldData()}
      * was copied and loaded correctly.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Field $field
+     * @param Field $field
      */
     public function assertCopiedFieldDataLoadedCorrectly(Field $field)
     {
@@ -247,7 +245,7 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
         );
 
         $expectedData = [
-            'value' => new \DateTime('@123456'),
+            'value' => new DateTime('@123456'),
         ];
         $this->assertPropertiesCorrect(
             $expectedData,

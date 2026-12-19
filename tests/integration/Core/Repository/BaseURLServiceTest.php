@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
@@ -22,8 +23,12 @@ abstract class BaseURLServiceTest extends BaseTest
 {
     private const URL_CONTENT_TYPE_IDENTIFIER = 'link_ct';
 
-    protected function doTestFindUrls(URLQuery $query, array $expectedUrls, ?int $expectedTotalCount, bool $ignoreOrder = true)
-    {
+    protected function doTestFindUrls(
+        URLQuery $query,
+        array $expectedUrls,
+        ?int $expectedTotalCount,
+        bool $ignoreOrder = true
+    ) {
         $repository = $this->getRepository();
 
         /* BEGIN: Use Case */
@@ -35,8 +40,11 @@ abstract class BaseURLServiceTest extends BaseTest
         $this->assertSearchResultItems($searchResult, $expectedUrls, $ignoreOrder);
     }
 
-    protected function assertSearchResultItems(SearchResult $searchResult, array $expectedUrls, $ignoreOrder)
-    {
+    protected function assertSearchResultItems(
+        SearchResult $searchResult,
+        array $expectedUrls,
+        $ignoreOrder
+    ) {
         $this->assertCount(count($expectedUrls), $searchResult->items);
 
         foreach ($searchResult->items as $i => $item) {
@@ -63,8 +71,10 @@ abstract class BaseURLServiceTest extends BaseTest
         }
     }
 
-    protected function assertUsagesSearchResultItems(UsageSearchResult $searchResult, array $expectedContentInfoIds)
-    {
+    protected function assertUsagesSearchResultItems(
+        UsageSearchResult $searchResult,
+        array $expectedContentInfoIds
+    ) {
         $this->assertCount(count($expectedContentInfoIds), $searchResult->items);
         foreach ($searchResult->items as $contentInfo) {
             $this->assertContains($contentInfo->id, $expectedContentInfoIds);
@@ -74,7 +84,7 @@ abstract class BaseURLServiceTest extends BaseTest
     protected function createContentWithLink(
         string $name,
         string $url,
-        string $languageCode = 'eng-GB',
+        string $languageCode = 'eng-US',
         int $parentLocationId = 2
     ): Content {
         $repository = $this->getRepository(false);
@@ -107,14 +117,14 @@ abstract class BaseURLServiceTest extends BaseTest
         $contentTypeService = $repository->getContentTypeService();
 
         $typeCreate = $contentTypeService->newContentTypeCreateStruct(self::URL_CONTENT_TYPE_IDENTIFIER);
-        $typeCreate->mainLanguageCode = 'eng-GB';
+        $typeCreate->mainLanguageCode = 'eng-US';
         $typeCreate->urlAliasSchema = 'url|scheme';
         $typeCreate->nameSchema = 'name|scheme';
         $typeCreate->names = [
-            'eng-GB' => 'URL: ' . self::URL_CONTENT_TYPE_IDENTIFIER,
+            'eng-US' => 'URL: ' . self::URL_CONTENT_TYPE_IDENTIFIER,
         ];
         $typeCreate->descriptions = [
-            'eng-GB' => '',
+            'eng-US' => '',
         ];
         $typeCreate->creatorId = $this->generateId('user', $repository->getPermissionResolver()->getCurrentUserReference()->getUserId());
         $typeCreate->creationDate = $this->createDateTime();
@@ -134,10 +144,10 @@ abstract class BaseURLServiceTest extends BaseTest
     {
         $nameFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('name', 'ezstring');
         $nameFieldCreate->names = [
-            'eng-GB' => 'Name',
+            'eng-US' => 'Name',
         ];
         $nameFieldCreate->descriptions = [
-            'eng-GB' => '',
+            'eng-US' => '',
         ];
         $nameFieldCreate->fieldGroup = 'default';
         $nameFieldCreate->position = 1;
@@ -161,10 +171,10 @@ abstract class BaseURLServiceTest extends BaseTest
     {
         $urlFieldCreate = $contentTypeService->newFieldDefinitionCreateStruct('url', 'ezurl');
         $urlFieldCreate->names = [
-            'eng-GB' => 'URL',
+            'eng-US' => 'URL',
         ];
         $urlFieldCreate->descriptions = [
-            'eng-GB' => '',
+            'eng-US' => '',
         ];
         $urlFieldCreate->fieldGroup = 'default';
         $urlFieldCreate->position = 2;

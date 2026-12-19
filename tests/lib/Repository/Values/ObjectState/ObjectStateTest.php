@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\Repository\Values\ObjectState;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\PropertyNotFoundException;
@@ -45,7 +46,7 @@ class ObjectStateTest extends TestCase
     /**
      * Test a new class with unified multi language logic properties.
      *
-     * @return \Ibexa\Core\Repository\Values\ObjectState\ObjectState
+     * @return ObjectState
      */
     public function testNewClassWithMultiLanguageProperties()
     {
@@ -83,6 +84,7 @@ class ObjectStateTest extends TestCase
         $this->expectException(PropertyNotFoundException::class);
 
         $objectState = new ObjectState();
+        /** @phpstan-ignore property.notFound */
         $value = $objectState->notDefined;
         $this->fail('Succeeded getting non existing property');
     }
@@ -108,6 +110,7 @@ class ObjectStateTest extends TestCase
     public function testIsPropertySet()
     {
         $objectState = new ObjectState();
+        /** @phpstan-ignore property.notFound */
         $value = isset($objectState->notDefined);
         $this->assertFalse($value);
 

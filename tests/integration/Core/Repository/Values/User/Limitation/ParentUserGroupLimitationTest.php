@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository\Values\User\Limitation;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
@@ -11,6 +12,7 @@ use Ibexa\Contracts\Core\Repository\Values\User\Limitation\ParentUserGroupLimita
 
 /**
  * @covers \Ibexa\Contracts\Core\Repository\Values\User\Limitation\ParentUserGroupLimitation
+ *
  * @group integration
  * @group limitation
  */
@@ -29,7 +31,7 @@ class ParentUserGroupLimitationTest extends BaseLimitationTest
             $permissionResolver->getCurrentUserReference()->getUserId()
         );
 
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
         $userGroupCreate->setField('name', 'Shared wiki');
 
         $userGroup = $userService->createUserGroup(
@@ -90,7 +92,7 @@ class ParentUserGroupLimitationTest extends BaseLimitationTest
         /* BEGIN: Use Case */
         $user = $this->createUserVersion1();
 
-        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-GB');
+        $userGroupCreate = $userService->newUserGroupCreateStruct('eng-US');
         $userGroupCreate->setField('name', 'Shared wiki');
 
         $userGroup = $userService->createUserGroup(

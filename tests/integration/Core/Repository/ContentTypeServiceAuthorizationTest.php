@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
@@ -12,7 +13,9 @@ use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
  * Test case for operations in the ContentTypeServiceAuthorization using in memory storage.
  *
  * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService
+ *
  * @depends Ibexa\Tests\Integration\Core\Repository\UserServiceTest::testLoadUser
+ *
  * @group integration
  * @group authorization
  */
@@ -22,6 +25,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentTypeGroup
      */
     public function testCreateContentTypeGroupThrowsUnauthorizedException()
@@ -47,8 +51,8 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
         $groupCreate->creationDate = $this->createDateTime();
         /* @todo uncomment when support for multilingual names and descriptions is added EZP-24776
         $groupCreate->mainLanguageCode = 'ger-DE';
-        $groupCreate->names = array( 'eng-GB' => 'A name.' );
-        $groupCreate->descriptions = array( 'eng-GB' => 'A description.' );
+        $groupCreate->names = array( 'eng-US' => 'A name.' );
+        $groupCreate->descriptions = array( 'eng-US' => 'A description.' );
         */
 
         // Set anonymous user
@@ -63,6 +67,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testUpdateContentTypeGroup
      */
     public function testUpdateContentTypeGroupThrowsUnauthorizedException()
@@ -89,15 +94,15 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
         $groupUpdate->modifierId = $modifierId;
         $groupUpdate->modificationDate = $this->createDateTime();
         /* @todo uncomment when support for multilingual names and descriptions is added EZP-24776
-        $groupUpdate->mainLanguageCode = 'eng-GB';
+        $groupUpdate->mainLanguageCode = 'eng-US';
 
         $groupUpdate->names = array(
-            'eng-GB' => 'A name',
             'eng-US' => 'A name',
+            'eng-GB' => 'A name',
         );
         $groupUpdate->descriptions = array(
-            'eng-GB' => 'A description',
             'eng-US' => 'A description',
+            'eng-GB' => 'A description',
         );
         */
 
@@ -113,6 +118,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the deleteContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentTypeGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testDeleteContentTypeGroup
      */
     public function testDeleteContentTypeGroupThrowsUnauthorizedException()
@@ -150,6 +156,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the createContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentType()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentType
      */
     public function testCreateContentTypeThrowsUnauthorizedException()
@@ -181,13 +188,13 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
         // $creatorId is the ID of the administrator user
         $typeCreate->creatorId = $creatorId;
         $typeCreate->creationDate = $this->createDateTime();
-        $typeCreate->mainLanguageCode = 'eng-GB';
-        $typeCreate->names = ['eng-GB' => 'A name.'];
-        $typeCreate->descriptions = ['eng-GB' => 'A description.'];
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'A name.'];
+        $typeCreate->descriptions = ['eng-US' => 'A description.'];
 
         $titleFieldCreateStruct = $contentTypeService->newFieldDefinitionCreateStruct('title', 'ezstring');
-        $titleFieldCreateStruct->names = ['eng-GB' => 'Title'];
-        $titleFieldCreateStruct->descriptions = ['eng-GB' => 'The Title'];
+        $titleFieldCreateStruct->names = ['eng-US' => 'Title'];
+        $titleFieldCreateStruct->descriptions = ['eng-US' => 'The Title'];
         $titleFieldCreateStruct->fieldGroup = 'content';
         $titleFieldCreateStruct->position = 10;
         $titleFieldCreateStruct->isTranslatable = true;
@@ -207,6 +214,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the updateContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateContentTypeDraft()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testUpdateContentTypeDraft
      */
     public function testUpdateContentTypeDraftThrowsUnauthorizedException()
@@ -236,11 +244,11 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
         $typeUpdate->modifierId = $modifierId;
         $typeUpdate->modificationDate = $this->createDateTime();
         $typeUpdate->names = [
-            'eng-GB' => 'News article',
+            'eng-US' => 'News article',
             'ger-DE' => 'Nachrichten-Artikel',
         ];
         $typeUpdate->descriptions = [
-            'eng-GB' => 'A news article',
+            'eng-US' => 'A news article',
             'ger-DE' => 'Ein Nachrichten-Artikel',
         ];
 
@@ -259,6 +267,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the addFieldDefinition() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::addFieldDefinition()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testAddFieldDefinition
      */
     public function testAddFieldDefinitionThrowsUnauthorizedException()
@@ -277,11 +286,11 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
 
         $fieldDefCreate = $contentTypeService->newFieldDefinitionCreateStruct('tags', 'string');
         $fieldDefCreate->names = [
-            'eng-GB' => 'Tags',
+            'eng-US' => 'Tags',
             'ger-DE' => 'Schlagworte',
         ];
         $fieldDefCreate->descriptions = [
-            'eng-GB' => 'Tags of the blog post',
+            'eng-US' => 'Tags of the blog post',
             'ger-DE' => 'Schlagworte des Blog-Eintrages',
         ];
         $fieldDefCreate->fieldGroup = 'blog-meta';
@@ -315,6 +324,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the removeFieldDefinition() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::removeFieldDefinition()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testRemoveFieldDefinition
      */
     public function testRemoveFieldDefinitionThrowsUnauthorizedException()
@@ -348,6 +358,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the updateFieldDefinition() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::updateFieldDefinition()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testUpdateFieldDefinition
      */
     public function testUpdateFieldDefinitionThrowsUnauthorizedException()
@@ -375,11 +386,11 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
         $bodyUpdateStruct = $contentTypeService->newFieldDefinitionUpdateStruct();
         $bodyUpdateStruct->identifier = 'blog-body';
         $bodyUpdateStruct->names = [
-            'eng-GB' => 'Blog post body',
+            'eng-US' => 'Blog post body',
             'ger-DE' => 'Blog-Eintrags-Textkörper',
         ];
         $bodyUpdateStruct->descriptions = [
-            'eng-GB' => 'Blog post body of the blog post',
+            'eng-US' => 'Blog post body of the blog post',
             'ger-DE' => 'Blog-Eintrags-Textkörper des Blog-Eintrages',
         ];
         $bodyUpdateStruct->fieldGroup = 'updated-blog-content';
@@ -406,6 +417,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the publishContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::publishContentTypeDraft()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testPublishContentTypeDraft
      */
     public function testPublishContentTypeDraftThrowsUnauthorizedException()
@@ -437,6 +449,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the createContentTypeDraft() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::createContentTypeDraft()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCreateContentTypeDraft
      */
     public function testCreateContentTypeDraftThrowsUnauthorizedException()
@@ -469,6 +482,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the deleteContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::deleteContentType()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testDeleteContentType
      */
     public function testDeleteContentTypeThrowsUnauthorizedException()
@@ -501,6 +515,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the copyContentType() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::copyContentType()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testCopyContentType
      */
     public function testCopyContentTypeThrowsUnauthorizedException()
@@ -533,6 +548,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the assignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::assignContentTypeGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testAssignContentTypeGroup
      */
     public function testAssignContentTypeGroupThrowsUnauthorizedException()
@@ -566,6 +582,7 @@ class ContentTypeServiceAuthorizationTest extends BaseContentTypeServiceTest
      * Test for the unassignContentTypeGroup() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\ContentTypeService::unassignContentTypeGroup()
+     *
      * @depends Ibexa\Tests\Integration\Core\Repository\ContentTypeServiceTest::testUnassignContentTypeGroup
      */
     public function testUnassignContentTypeGroupThrowsUnauthorizedException()

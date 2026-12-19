@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\MVC\Symfony\SiteAccess;
 
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
 
 /**
@@ -18,12 +20,12 @@ interface SiteAccessServiceInterface
     public function exists(string $name): bool;
 
     /**
-     * @throws \Ibexa\Core\Base\Exceptions\NotFoundException
+     * @throws NotFoundException
      */
     public function get(string $name): SiteAccess;
 
     /**
-     * @return \Ibexa\Core\MVC\Symfony\SiteAccess[]
+     * @return SiteAccess[]
      */
     public function getAll(): iterable;
 
@@ -33,6 +35,8 @@ interface SiteAccessServiceInterface
      * Handles relation between SiteAccesses. Related SiteAccesses share the same repository and root location id.
      *
      * @return string[]
+     *
+     * @throws InvalidArgumentException if no SiteAccess is given and none is currently set
      */
     public function getSiteAccessesRelation(?SiteAccess $siteAccess = null): array;
 }

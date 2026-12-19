@@ -7,34 +7,10 @@ parameters:
 			path: src/bundle/Core/ApiLoader/StorageConnectionFactory.php
 
 		-
-			message: '#^Parameter \#1 \$input of function array_filter expects array, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/bundle/Core/Command/CleanupVersionsCommand.php
-
-		-
-			message: '#^Parameter \#1 \$input of function array_slice expects array, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/bundle/Core/Command/CleanupVersionsCommand.php
-
-		-
-			message: '#^Parameter \#1 \$var of function count expects array\|Countable, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/bundle/Core/Command/CleanupVersionsCommand.php
-
-		-
 			message: '#^Parameter \#2 \$str of function fwrite expects string, string\|false given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/bundle/Core/Command/ResizeOriginalImagesCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\DependencyInjection\\Compiler\\InjectEntityManagerMappingsPass\:\:getEntityMapForConfigurationService\(\) should return array but returns array\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/bundle/Core/DependencyInjection/Compiler/InjectEntityManagerMappingsPass.php
 
 		-
 			message: '#^Parameter \#2 \.\.\.\$args of function array_merge expects array, Ibexa\\Contracts\\Core\\SiteAccess\\ConfigResolverInterface given\.$#'
@@ -77,12 +53,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/bundle/Core/Features/Context/UserContext.php
-
-		-
-			message: '#^PHPDoc tag @throws with type Psr\\Cache\\InvalidArgumentException is not subtype of Throwable$#'
-			identifier: throws.notThrowable
-			count: 1
-			path: src/bundle/Core/Imagine/Cache/AliasGeneratorDecorator.php
 
 		-
 			message: '#^Parameter \#2 \$str of function fwrite expects string, string\|false given\.$#'
@@ -175,13 +145,7 @@ parameters:
 			path: src/lib/FieldType/Selection/SearchField.php
 
 		-
-			message: '#^Parameter \#1 \$str of function mb_substr expects string, string\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/lib/FieldType/TextBlock/SearchField.php
-
-		-
-			message: '#^Parameter \#1 \$str of function mb_substr expects string, string\|false given\.$#'
+			message: '#^Parameter \#1 \$string of function mb_substr expects string, string\|false given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/lib/FieldType/TextBlock/Type.php
@@ -199,12 +163,6 @@ parameters:
 			path: src/lib/MVC/Symfony/Component/Serializer/AbstractPropertyWhitelistNormalizer.php
 
 		-
-			message: '#^Parameter \#1 \$input of function array_keys expects array, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\ContentInfo\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/lib/MVC/Symfony/FieldType/RelationList/ParameterProvider.php
-
-		-
 			message: '#^Parameter \#1 \$arr1 of function array_merge expects array, iterable\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\URLAlias\> given\.$#'
 			identifier: argument.type
 			count: 1
@@ -215,48 +173,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/lib/MVC/Symfony/Matcher/ContentBased/UrlAlias.php
-
-		-
-			message: '#^PHPDoc tag @throws with type Psr\\Cache\\InvalidArgumentException is not subtype of Throwable$#'
-			identifier: throws.notThrowable
-			count: 1
-			path: src/lib/Persistence/Cache/ContentTypeHandler.php
-
-		-
-			message: '#^PHPDoc tag @throws with type Psr\\Cache\\CacheException is not subtype of Throwable$#'
-			identifier: throws.notThrowable
-			count: 1
-			path: src/lib/Persistence/Cache/SettingHandler.php
-
-		-
-			message: '#^PHPDoc tag @throws with type Psr\\Cache\\InvalidArgumentException is not subtype of Throwable$#'
-			identifier: throws.notThrowable
-			count: 2
-			path: src/lib/Persistence/Cache/SettingHandler.php
-
-		-
-			message: '#^PHPDoc tag @throws with type Ibexa\\Core\\Base\\Exceptions\\BadStateException\|Psr\\Cache\\InvalidArgumentException is not subtype of Throwable$#'
-			identifier: throws.notThrowable
-			count: 1
-			path: src/lib/Persistence/Cache/UrlAliasHandler.php
-
-		-
-			message: '#^PHPDoc tag @throws with type Psr\\Cache\\InvalidArgumentException is not subtype of Throwable$#'
-			identifier: throws.notThrowable
-			count: 1
-			path: src/lib/Persistence/Cache/UrlWildcardHandler.php
-
-		-
-			message: '#^Parameter \#2 \$pieces of function implode expects array, array\|bool\|float\|int\|string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/CountryConverter.php
-
-		-
-			message: '#^Parameter \#2 \$pieces of function implode expects array, array\|float\|int\<min, \-1\>\|int\<1, max\>\|string\|true given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/CountryConverter.php
 
 		-
 			message: '#^Cannot access property \$ownerDocument on DOMElement\|false\.$#'
@@ -275,12 +191,6 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: src/lib/Persistence/Legacy/Content/Language/MaskGenerator.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\Gateway\\DoctrineDatabase\:\:filterOriginalAliases\(\) should return array but returns array\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/UrlAlias/Gateway/DoctrineDatabase.php
 
 		-
 			message: '#^Parameter \#1 \$string of function strlen expects string, string\|false\|null given\.$#'
@@ -337,18 +247,6 @@ parameters:
 			path: src/lib/Repository/UserService.php
 
 		-
-			message: '#^Parameter \#1 \$array of function reset expects array\|object, null given\.$#'
-			identifier: argument.type
-			count: 3
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
-			message: '#^Parameter \#1 \$input of function array_keys expects array, string given\.$#'
-			identifier: argument.type
-			count: 3
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
 			message: '#^Parameter \#1 \$str of function trim expects string, bool\|float\|int\|string given\.$#'
 			identifier: argument.type
 			count: 1
@@ -359,12 +257,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/lib/Search/Legacy/Content/Location/Gateway/CriterionHandler/Ancestor.php
-
-		-
-			message: '#^Parameter \#1 \$object of method ReflectionProperty\:\:getValue\(\) expects object, object\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: tests/bundle/Core/DependencyInjection/Compiler/SlugConverterConfigurationPassTest.php
 
 		-
 			message: '#^Parameter \#1 \$var of function count expects array\|Countable, array\|bool\|float\|int\|string\|null given\.$#'
@@ -415,30 +307,6 @@ parameters:
 			path: tests/integration/Core/Repository/BaseTest.php
 
 		-
-			message: '#^Parameter \#1 \$var of function count expects array\|Countable, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> given\.$#'
-			identifier: argument.type
-			count: 4
-			path: tests/integration/Core/Repository/ContentServiceAuthorizationTest.php
-
-		-
-			message: '#^Parameter \#1 \$array_arg of function usort expects TArray of array, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> given\.$#'
-			identifier: argument.type
-			count: 2
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Parameter \#1 \$input of function array_keys expects array, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\ContentInfo\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Parameter \#1 \$input of function array_values expects array\<T\>, iterable\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
 			message: '#^Parameter \#1 \$str of function md5 expects string, float given\.$#'
 			identifier: argument.type
 			count: 3
@@ -448,18 +316,6 @@ parameters:
 			message: '#^Parameter \#1 \$var of function count expects array\|Countable, iterable\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Field\> given\.$#'
 			identifier: argument.type
 			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Parameter \#1 \$var of function count expects array\|Countable, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Parameter \#1 \$var of function count expects array\|Countable, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\> given\.$#'
-			identifier: argument.type
-			count: 2
 			path: tests/integration/Core/Repository/ContentServiceTest.php
 
 		-
@@ -529,18 +385,6 @@ parameters:
 			path: tests/integration/Core/Repository/RoleServiceTest.php
 
 		-
-			message: '#^Parameter \#1 \$class of class ReflectionProperty constructor expects object\|string, class\-string\|false given\.$#'
-			identifier: argument.type
-			count: 4
-			path: tests/integration/Core/Repository/SearchServiceLocationTest.php
-
-		-
-			message: '#^Parameter \#1 \$class of class ReflectionProperty constructor expects object\|string, class\-string\|false given\.$#'
-			identifier: argument.type
-			count: 4
-			path: tests/integration/Core/Repository/SearchServiceTest.php
-
-		-
 			message: '#^Parameter \#1 \$str of function md5 expects string, int\<1, max\> given\.$#'
 			identifier: argument.type
 			count: 1
@@ -551,12 +395,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: tests/lib/MVC/Symfony/Security/UserWrappedTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\MVC\\Symfony\\Templating\\Twig\\Extension\\FileSystemTwigIntegrationTestCase\:\:doIntegrationTest\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/MVC/Symfony/Templating/Twig/Extension/FileSystemTwigIntegrationTestCase.php
 
 		-
 			message: '#^Parameter \#1 \$function of function call_user_func_array expects callable\(\)\: mixed, array\{mixed, string\} given\.$#'
@@ -593,9 +431,3 @@ parameters:
 			identifier: argument.type
 			count: 12
 			path: tests/lib/Repository/Service/Mock/UrlAliasTest.php
-
-		-
-			message: '#^Parameter \#1 \$array_arg of function key expects array\|object, string given\.$#'
-			identifier: argument.type
-			count: 4
-			path: tests/lib/Search/FieldNameResolverTest.php

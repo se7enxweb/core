@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\SearchService;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
@@ -21,6 +24,7 @@ use Ibexa\Tests\Integration\Core\Repository\BaseTest;
  * Test case for delete content translation with the SearchService.
  *
  * @covers \Ibexa\Contracts\Core\Repository\SearchService
+ *
  * @group integration
  * @group search
  */
@@ -29,9 +33,9 @@ final class DeleteTranslationTest extends BaseTest
     /**
      * @param array $languages
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     protected function createTestContentWithLanguages(array $languages): Content
     {
@@ -43,7 +47,7 @@ final class DeleteTranslationTest extends BaseTest
         $contentTypeArticle = $contentTypeService->loadContentTypeByIdentifier('article');
         $contentCreateStructArticle = $contentService->newContentCreateStruct(
             $contentTypeArticle,
-            'eng-GB'
+            'eng-US'
         );
 
         foreach ($languages as $langCode => $title) {
@@ -62,10 +66,12 @@ final class DeleteTranslationTest extends BaseTest
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     * @throws InvalidArgumentException
      */
-    protected function findContent(string $text, string $languageCode): SearchResult
-    {
+    protected function findContent(
+        string $text,
+        string $languageCode
+    ): SearchResult {
         $repository = $this->getRepository();
         $searchService = $repository->getSearchService();
         $query = new Query();
@@ -81,17 +87,17 @@ final class DeleteTranslationTest extends BaseTest
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testDeleteContentTranslation(): void
     {
         $repository = $this->getRepository();
         $contentService = $repository->getContentService();
 
-        $testContent = $this->createFolder(['eng-GB' => 'Contact', 'ger-DE' => 'Kontakt'], 2);
-        $this->createFolder(['eng-GB' => 'OtherEngContent', 'ger-DE' => 'OtherGerContent'], 2);
+        $testContent = $this->createFolder(['eng-US' => 'Contact', 'ger-DE' => 'Kontakt'], 2);
+        $this->createFolder(['eng-US' => 'OtherEngContent', 'ger-DE' => 'OtherGerContent'], 2);
         $this->refreshSearch($repository);
 
         $searchResult = $this->findContent('Kontakt', 'ger-DE');
@@ -112,16 +118,16 @@ final class DeleteTranslationTest extends BaseTest
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testDeleteContentTranslationWithContentRemovePolicy(): void
     {
         $repository = $this->getRepository();
         $contentService = $repository->getContentService();
 
-        $testContent = $this->createFolder(['eng-GB' => 'Contact', 'ger-DE' => 'Kontakt'], 2);
+        $testContent = $this->createFolder(['eng-US' => 'Contact', 'ger-DE' => 'Kontakt'], 2);
         $this->refreshSearch($repository);
 
         $user = $this->provideUserWithContentRemovePolicies();
@@ -138,9 +144,9 @@ final class DeleteTranslationTest extends BaseTest
     }
 
     /**
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnauthorizedException
      */
     public function testPreventTranslationDeletionIfNoAccess(): void
     {
@@ -149,9 +155,9 @@ final class DeleteTranslationTest extends BaseTest
 
         $testContent = $this->createFolder(
             [
-                'eng-GB' => 'Contact',
-                'ger-DE' => 'Kontakt',
                 'eng-US' => 'Contact',
+                'ger-DE' => 'Kontakt',
+                'eng-GB' => 'Contact',
             ],
             2
         );
@@ -161,7 +167,7 @@ final class DeleteTranslationTest extends BaseTest
 
         $this->expectException(UnauthorizedException::class);
 
-        $contentService->deleteTranslation($testContent->contentInfo, 'eng-US');
+        $contentService->deleteTranslation($testContent->contentInfo, 'eng-GB');
     }
 
     public function provideUserWithContentRemovePolicies(): User

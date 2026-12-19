@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue\Handler;
 
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -25,7 +26,7 @@ class Keyword extends Collection
                 'f_def',
                 'ezkeyword_attribute_link',
                 'kwd_lnk',
-                'f_def.id = kwd_lnk.objectattribute_id'
+                'f_def.id = kwd_lnk.objectattribute_id AND kwd_lnk.version = f_def.version'
             )
             ->innerJoin(
                 'kwd_lnk',

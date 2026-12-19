@@ -277,12 +277,6 @@ parameters:
 			path: src/bundle/Core/Command/RegenerateUrlAliasesCommand.php
 
 		-
-			message: '#^Cannot access offset int on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Content\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: src/bundle/Core/Command/RegenerateUrlAliasesCommand.php
-
-		-
 			message: '#^Method Ibexa\\Bundle\\Core\\Command\\RegenerateUrlAliasesCommand\:\:configure\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -393,6 +387,12 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Bundle\\Core\\Command\\ResizeOriginalImagesCommand\:\:initialize\(\) has no return type specified\.$#'
 			identifier: missingType.return
+			count: 1
+			path: src/bundle/Core/Command/ResizeOriginalImagesCommand.php
+
+		-
+			message: '#^Offset ''uri'' might not exist on array\{timed_out\: bool, blocked\: bool, eof\: bool, unread_bytes\: int, stream_type\: string, wrapper_type\: string, wrapper_data\: mixed, mode\: string, \.\.\.\}\.$#'
+			identifier: offsetAccess.notFound
 			count: 1
 			path: src/bundle/Core/Command/ResizeOriginalImagesCommand.php
 
@@ -1081,12 +1081,6 @@ parameters:
 			path: src/bundle/Core/DependencyInjection/Configuration/ConfigResolver.php
 
 		-
-			message: '#^Offset ''function'' on array\{function\: string, line\?\: int, file\?\: string, class\?\: class\-string, type\?\: ''\-\>''\|''\:\:'', args\?\: array\<mixed\>, object\?\: object\} in isset\(\) always exists and is not nullable\.$#'
-			identifier: isset.offset
-			count: 1
-			path: src/bundle/Core/DependencyInjection/Configuration/ConfigResolver.php
-
-		-
 			message: '#^Parameter \#2 \$haystack of function in_array expects array, array\|bool\|float\|int\|string\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1333,18 +1327,6 @@ parameters:
 			path: src/bundle/Core/DependencyInjection/Configuration/Parser/IO.php
 
 		-
-			message: '#^Method Ibexa\\Bundle\\Core\\DependencyInjection\\Configuration\\Parser\\Image\:\:addSemanticConfig\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/Core/DependencyInjection/Configuration/Parser/Image.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\DependencyInjection\\Configuration\\Parser\\Image\:\:mapConfig\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/Core/DependencyInjection/Configuration/Parser/Image.php
-
-		-
 			message: '#^Method Ibexa\\Bundle\\Core\\DependencyInjection\\Configuration\\Parser\\Image\:\:mapConfig\(\) has parameter \$scopeSettings with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1353,12 +1335,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Bundle\\Core\\DependencyInjection\\Configuration\\Parser\\Image\:\:preMap\(\) has parameter \$config with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/DependencyInjection/Configuration/Parser/Image.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\DependencyInjection\\Configuration\\Parser\\Image\:\:setSuggestionCollector\(\) has no return type specified\.$#'
-			identifier: missingType.return
 			count: 1
 			path: src/bundle/Core/DependencyInjection/Configuration/Parser/Image.php
 
@@ -3037,12 +3013,6 @@ parameters:
 			path: src/bundle/Core/Features/Context/ContentTypeContext.php
 
 		-
-			message: '#^Call to an undefined method Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentTypeGroup\:\:getContentTypeGroups\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: src/bundle/Core/Features/Context/ContentTypeContext.php
-
-		-
 			message: '#^Dead catch \- Ibexa\\Contracts\\Core\\Repository\\Exceptions\\NotFoundException is never thrown in the try block\.$#'
 			identifier: catch.neverThrown
 			count: 1
@@ -3139,20 +3109,8 @@ parameters:
 			path: src/bundle/Core/Features/Context/ContentTypeContext.php
 
 		-
-			message: '#^Method Ibexa\\Bundle\\Core\\Features\\Context\\ContentTypeContext\:\:loadContentTypeByIdentifier\(\) should return Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentTypeGroup\|null but returns Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentType\|null\.$#'
-			identifier: return.type
-			count: 1
-			path: src/bundle/Core/Features/Context/ContentTypeContext.php
-
-		-
 			message: '#^Method Ibexa\\Bundle\\Core\\Features\\Context\\ContentTypeContext\:\:removeContentType\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: src/bundle/Core/Features/Context/ContentTypeContext.php
-
-		-
-			message: '#^Parameter \#1 \$contentType of method Ibexa\\Bundle\\Core\\Features\\Context\\ContentTypeContext\:\:removeContentType\(\) expects Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentType, Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentTypeGroup given\.$#'
-			identifier: argument.type
 			count: 1
 			path: src/bundle/Core/Features/Context/ContentTypeContext.php
 
@@ -3433,12 +3391,6 @@ parameters:
 			path: src/bundle/Core/Features/Context/QueryControllerContext.php
 
 		-
-			message: '#^Interface Ibexa\\Contracts\\Core\\Repository\\RoleService referenced with incorrect case\: Ibexa\\Contracts\\Core\\Repository\\roleService\.$#'
-			identifier: interface.nameCase
-			count: 1
-			path: src/bundle/Core/Features/Context/RoleContext.php
-
-		-
 			message: '#^Method Ibexa\\Bundle\\Core\\Features\\Context\\RoleContext\:\:getRole\(\) should return Ibexa\\Contracts\\Core\\Repository\\Values\\User\\Role but returns Ibexa\\Contracts\\Core\\Repository\\Values\\User\\Role\|null\.$#'
 			identifier: return.type
 			count: 1
@@ -3502,12 +3454,6 @@ parameters:
 			message: '#^Access to an undefined property Ibexa\\Contracts\\Core\\Repository\\Values\\ValueObject\:\:\$contentInfo\.$#'
 			identifier: property.notFound
 			count: 4
-			path: src/bundle/Core/Features/Context/UserContext.php
-
-		-
-			message: '#^Dead catch \- Ibexa\\Contracts\\Core\\Repository\\Exceptions\\NotFoundException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
 			path: src/bundle/Core/Features/Context/UserContext.php
 
 		-
@@ -4093,48 +4039,6 @@ parameters:
 			path: src/bundle/Core/Imagine/Filter/AbstractFilter.php
 
 		-
-			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\Filter\\FilterConfiguration\:\:all\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/Imagine/Filter/FilterConfiguration.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\Filter\\FilterConfiguration\:\:get\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/Imagine/Filter/FilterConfiguration.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\Filter\\FilterConfiguration\:\:getVariationFilters\(\) has parameter \$configuredVariations with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/Imagine/Filter/FilterConfiguration.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\Filter\\FilterConfiguration\:\:getVariationFilters\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/Imagine/Filter/FilterConfiguration.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\Filter\\FilterConfiguration\:\:getVariationPostProcessors\(\) has parameter \$configuredVariations with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/Imagine/Filter/FilterConfiguration.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\Filter\\FilterConfiguration\:\:getVariationPostProcessors\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/Imagine/Filter/FilterConfiguration.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\Filter\\FilterConfiguration\:\:setConfigResolver\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/Core/Imagine/Filter/FilterConfiguration.php
-
-		-
 			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\Filter\\FilterInterface\:\:getOptions\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -4279,6 +4183,12 @@ parameters:
 			path: src/bundle/Core/Imagine/IORepositoryResolver.php
 
 		-
+			message: '#^Offset ''uri'' might not exist on array\{timed_out\: bool, blocked\: bool, eof\: bool, unread_bytes\: int, stream_type\: string, wrapper_type\: string, wrapper_data\: mixed, mode\: string, \.\.\.\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/bundle/Core/Imagine/IORepositoryResolver.php
+
+		-
 			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\ImageAsset\\AliasGenerator\:\:getVariation\(\) has parameter \$parameters with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -4351,6 +4261,12 @@ parameters:
 			path: src/bundle/Core/Imagine/PlaceholderProvider/GenericProvider.php
 
 		-
+			message: '#^Offset ''uri'' might not exist on array\{timed_out\: bool, blocked\: bool, eof\: bool, unread_bytes\: int, stream_type\: string, wrapper_type\: string, wrapper_data\: mixed, mode\: string, \.\.\.\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/bundle/Core/Imagine/PlaceholderProvider/GenericProvider.php
+
+		-
 			message: '#^Parameter \#1 \$width of class Imagine\\Image\\Box constructor expects int, int\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -4389,6 +4305,12 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Bundle\\Core\\Imagine\\PlaceholderProvider\\RemoteProvider\:\:resolveOptions\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
+			count: 1
+			path: src/bundle/Core/Imagine/PlaceholderProvider/RemoteProvider.php
+
+		-
+			message: '#^Offset ''uri'' might not exist on array\{timed_out\: bool, blocked\: bool, eof\: bool, unread_bytes\: int, stream_type\: string, wrapper_type\: string, wrapper_data\: mixed, mode\: string, \.\.\.\}\.$#'
+			identifier: offsetAccess.notFound
 			count: 1
 			path: src/bundle/Core/Imagine/PlaceholderProvider/RemoteProvider.php
 
@@ -4741,42 +4663,6 @@ parameters:
 			path: src/bundle/Core/URLChecker/Handler/HTTPHandler.php
 
 		-
-			message: '#^Method Ibexa\\Bundle\\Core\\URLChecker\\Handler\\HTTPHandler\:\:createCurlHandlerForUrl\(\) has parameter \$handlers with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/URLChecker/Handler/HTTPHandler.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\URLChecker\\Handler\\HTTPHandler\:\:doValidate\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/Core/URLChecker/Handler/HTTPHandler.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\URLChecker\\Handler\\HTTPHandler\:\:getOptions\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/Core/URLChecker/Handler/HTTPHandler.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\URLChecker\\Handler\\HTTPHandler\:\:isSuccessful\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/Core/URLChecker/Handler/HTTPHandler.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\URLChecker\\Handler\\HTTPHandler\:\:isSuccessful\(\) has parameter \$statusCode with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/bundle/Core/URLChecker/Handler/HTTPHandler.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\Core\\URLChecker\\Handler\\HTTPHandler\:\:validate\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/Core/URLChecker/Handler/HTTPHandler.php
-
-		-
 			message: '#^Access to protected property Ibexa\\Contracts\\Core\\Repository\\Values\\URL\\URL\:\:\$url\.$#'
 			identifier: property.protected
 			count: 1
@@ -5044,12 +4930,6 @@ parameters:
 			message: '#^Parameter \#1 \$string of function substr expects string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: src/bundle/IO/BinaryStreamResponse.php
-
-		-
-			message: '#^Parameter \#2 \$values of method Symfony\\Component\\HttpFoundation\\ResponseHeaderBag\:\:set\(\) expects array\<string\>\|string\|null, int given\.$#'
-			identifier: argument.type
-			count: 2
 			path: src/bundle/IO/BinaryStreamResponse.php
 
 		-
@@ -5485,13 +5365,13 @@ parameters:
 			path: src/bundle/IO/Migration/FileLister/FileRowReaderInterface.php
 
 		-
-			message: '#^PHPDoc tag @param has invalid value \(\\Ibexa\\Contracts\\Core\\Variation\\VariationPathGenerator\)\: Unexpected token "\\n     \* ", expected variable at offset 324 on line 6$#'
+			message: '#^PHPDoc tag @param has invalid value \(VariationPathGenerator\)\: Unexpected token "\\n     \* ", expected variable at offset 228 on line 6$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: src/bundle/IO/Migration/FileLister/ImageFileLister.php
 
 		-
-			message: '#^PHPDoc tag @param has invalid value \(\\Liip\\ImagineBundle\\Imagine\\Filter\\FilterConfiguration\)\: Unexpected token "\\n     \* ", expected variable at offset 393 on line 7$#'
+			message: '#^PHPDoc tag @param has invalid value \(FilterConfiguration\)\: Unexpected token "\\n     \* ", expected variable at offset 262 on line 7$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: src/bundle/IO/Migration/FileLister/ImageFileLister.php
@@ -5629,80 +5509,8 @@ parameters:
 			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
 
 		-
-			message: '#^Call to method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:checkParameters\(\) on a separate line has no effect\.$#'
-			identifier: method.resultUnused
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:__construct\(\) has parameter \$installers with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:cacheClear\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:checkCreateDatabase\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:checkParameters\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:checkPermissions\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:configure\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:executeCommand\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:getInstaller\(\) has parameter \$type with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:getInstaller\(\) should return Ibexa\\Bundle\\RepositoryInstaller\\Installer\\Installer but returns false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Method Ibexa\\Bundle\\RepositoryInstaller\\Command\\InstallPlatformCommand\:\:indexData\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between bool and 1 will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
-			count: 1
-			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
 			count: 1
 			path: src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
 
@@ -8323,6 +8131,12 @@ parameters:
 			path: src/contracts/Repository/Values/Content/Location.php
 
 		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location\:\:\$pathString \(string\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/contracts/Repository/Values/Content/Location.php
+
+		-
 			message: '#^Class Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\LocationList implements generic interface IteratorAggregate but does not specify its types\: TKey, TValue$#'
 			identifier: missingType.generics
 			count: 1
@@ -8437,12 +8251,6 @@ parameters:
 			path: src/contracts/Repository/Values/Content/Query/Criterion/FullText.php
 
 		-
-			message: '#^Method Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Query\\Criterion\\IsFieldEmpty\:\:__construct\(\) has Ibexa\\Contracts\\Core\\Repository\\Exceptions\\InvalidArgumentException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: src/contracts/Repository/Values/Content/Query/Criterion/IsFieldEmpty.php
-
-		-
 			message: '#^Call to function is_bool\(\) with bool will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -8495,12 +8303,6 @@ parameters:
 			identifier: missingType.parameter
 			count: 1
 			path: src/contracts/Repository/Values/Content/Query/Criterion/Location/Priority.php
-
-		-
-			message: '#^Method Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Query\\Criterion\\LogicalNot\:\:__construct\(\) has InvalidArgumentException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: src/contracts/Repository/Values/Content/Query/Criterion/LogicalNot.php
 
 		-
 			message: '#^PHPDoc tag @param references unknown parameter\: \$criteria$#'
@@ -8661,12 +8463,6 @@ parameters:
 		-
 			message: '#^Class Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Search\\AggregationResultCollection implements generic interface IteratorAggregate but does not specify its types\: TKey, TValue$#'
 			identifier: missingType.generics
-			count: 1
-			path: src/contracts/Repository/Values/Content/Search/AggregationResultCollection.php
-
-		-
-			message: '#^Method Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Search\\AggregationResultCollection\:\:toArray\(\) should return array\<Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\FieldDefinition\> but returns array\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Search\\AggregationResult\>\.$#'
-			identifier: return.type
 			count: 1
 			path: src/contracts/Repository/Values/Content/Search/AggregationResultCollection.php
 
@@ -8873,12 +8669,6 @@ parameters:
 			identifier: property.defaultValue
 			count: 1
 			path: src/contracts/Repository/Values/ObjectState/ObjectStateCreateStruct.php
-
-		-
-			message: '#^Method Ibexa\\Contracts\\Core\\Repository\\Values\\URL\\Query\\Criterion\\LogicalNot\:\:__construct\(\) has InvalidArgumentException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: src/contracts/Repository/Values/URL/Query/Criterion/LogicalNot.php
 
 		-
 			message: '#^Class Ibexa\\Contracts\\Core\\Repository\\Values\\URL\\SearchResult implements generic interface IteratorAggregate but does not specify its types\: TKey, TValue$#'
@@ -9445,7 +9235,7 @@ parameters:
 			path: src/lib/Base/Exceptions/ContentFieldValidationException.php
 
 		-
-			message: '#^PHPDoc tag @var with type callable\(Ibexa\\Contracts\\Core\\Repository\\Values\\Translation\|string\)\: string is not subtype of native type Closure\(mixed\)\: string\.$#'
+			message: '#^PHPDoc tag @var with type callable\(Ibexa\\Contracts\\Core\\Repository\\Values\\Translation\|string\)\: string is not subtype of native type static\-Closure\(mixed\)\: string\.$#'
 			identifier: varTag.nativeType
 			count: 1
 			path: src/lib/Base/Exceptions/ContentFieldValidationException.php
@@ -10285,12 +10075,6 @@ parameters:
 			path: src/lib/Base/Utils/DeprecationWarnerInterface.php
 
 		-
-			message: '#^Parameter \#1 \$locations of class Ibexa\\Contracts\\Core\\Repository\\Events\\Content\\DeleteContentEvent constructor expects array, array\|iterable\<int, int\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/lib/Event/ContentService.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Event\\TokenService\:\:getToken\(\) should return Ibexa\\Contracts\\Core\\Repository\\Values\\Token\\Token but returns Ibexa\\Contracts\\Core\\Repository\\Values\\Token\\Token\|string\.$#'
 			identifier: return.type
 			count: 1
@@ -10633,18 +10417,6 @@ parameters:
 			path: src/lib/FieldType/BinaryBase/Type.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\FieldType\\Value\:\:\$fileName\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/lib/FieldType/BinaryBase/Type.php
-
-		-
-			message: '#^Access to an undefined property Ibexa\\Core\\FieldType\\Value\:\:\$fileSize\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/lib/FieldType/BinaryBase/Type.php
-
-		-
 			message: '#^Method Ibexa\\Core\\FieldType\\BinaryBase\\Type\:\:checkValueStructure\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -10699,6 +10471,12 @@ parameters:
 			path: src/lib/FieldType/BinaryBase/Type.php
 
 		-
+			message: '#^Property Ibexa\\Core\\FieldType\\BinaryBase\\Value\:\:\$fileSize \(int\|null\) does not accept int\<0, max\>\|false\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/FieldType/BinaryBase/Type.php
+
+		-
 			message: '#^Method Ibexa\\Core\\FieldType\\BinaryBase\\Value\:\:__construct\(\) has parameter \$fileData with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -10725,12 +10503,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property Ibexa\\Core\\FieldType\\BinaryBase\\Value\:\:\$downloadCount\.$#'
 			identifier: property.notFound
-			count: 1
-			path: src/lib/FieldType/BinaryFile/Type.php
-
-		-
-			message: '#^Method Ibexa\\Core\\FieldType\\BinaryFile\\Type\:\:completeValue\(\) has no return type specified\.$#'
-			identifier: missingType.return
 			count: 1
 			path: src/lib/FieldType/BinaryFile/Type.php
 
@@ -10969,12 +10741,6 @@ parameters:
 			path: src/lib/FieldType/FieldType.php
 
 		-
-			message: '#^Method Ibexa\\Core\\FieldType\\FieldType\:\:validate\(\) has Ibexa\\Contracts\\Core\\Repository\\Exceptions\\InvalidArgumentException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: src/lib/FieldType/FieldType.php
-
-		-
 			message: '#^Method Ibexa\\Core\\FieldType\\FieldType\:\:validatorConfigurationFromHash\(\) has parameter \$validatorConfigurationHash with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -11041,15 +10807,9 @@ parameters:
 			path: src/lib/FieldType/ISBN/Type.php
 
 		-
-			message: '#^Binary operation "\*" between int\<\-3, 3\> and non\-empty\-string results in an error\.$#'
+			message: '#^Binary operation "\*" between 1\|3 and non\-empty\-string results in an error\.$#'
 			identifier: binaryOp.invalid
-			count: 1
-			path: src/lib/FieldType/ISBN/Type.php
-
-		-
-			message: '#^Binary operation "\*" between int\<min, 3\> and non\-empty\-string results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
+			count: 2
 			path: src/lib/FieldType/ISBN/Type.php
 
 		-
@@ -11347,12 +11107,6 @@ parameters:
 			path: src/lib/FieldType/Image/ImageStorage/Gateway/DoctrineStorage.php
 
 		-
-			message: '#^Method Ibexa\\Core\\FieldType\\Image\\ImageThumbnailProxyStrategy\:\:getThumbnail\(\) never returns null so it can be removed from the return type\.$#'
-			identifier: return.unusedType
-			count: 1
-			path: src/lib/FieldType/Image/ImageThumbnailProxyStrategy.php
-
-		-
 			message: '#^Parameter \#3 \$pad_string of function str_pad expects string, int given\.$#'
 			identifier: argument.type
 			count: 1
@@ -11623,7 +11377,7 @@ parameters:
 			path: src/lib/FieldType/Keyword/KeywordStorage/Gateway/DoctrineStorage.php
 
 		-
-			message: '#^PHPDoc tag @param has invalid value \(\\Ibexa\\Contracts\\Core\\Persistence\\Content\\Field\)\: Unexpected token "\\n     \* ", expected variable at offset 137 on line 4$#'
+			message: '#^PHPDoc tag @param has invalid value \(Field\)\: Unexpected token "\\n     \* ", expected variable at offset 95 on line 4$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: src/lib/FieldType/Keyword/KeywordStorage/Gateway/DoctrineStorage.php
@@ -11893,12 +11647,6 @@ parameters:
 			path: src/lib/FieldType/Media/Type.php
 
 		-
-			message: '#^Method Ibexa\\Core\\FieldType\\Media\\Type\:\:completeValue\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/lib/FieldType/Media/Type.php
-
-		-
 			message: '#^Method Ibexa\\Core\\FieldType\\Media\\Type\:\:createValue\(\) has parameter \$inputValue with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -11925,12 +11673,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property Ibexa\\Contracts\\Core\\FieldType\\Value\:\:\$value\.$#'
 			identifier: property.notFound
-			count: 1
-			path: src/lib/FieldType/Null/Type.php
-
-		-
-			message: '#^Method Ibexa\\Core\\FieldType\\Null\\Type\:\:checkValueStructure\(\) has Ibexa\\Contracts\\Core\\Repository\\Exceptions\\InvalidArgumentException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
 			count: 1
 			path: src/lib/FieldType/Null/Type.php
 
@@ -12083,12 +11825,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: src/lib/FieldType/StorageGateway.php
-
-		-
-			message: '#^Parameter \#1 \$string of method Ibexa\\Core\\FieldType\\TextBlock\\SearchField\:\:extractShortText\(\) expects string, array\|bool\|float\|int\|string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/lib/FieldType/TextBlock/SearchField.php
 
 		-
 			message: '#^Access to an undefined property Ibexa\\Contracts\\Core\\FieldType\\Value\:\:\$text\.$#'
@@ -12363,12 +12099,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property Ibexa\\Core\\FieldType\\Value\:\:\$plainPassword\.$#'
 			identifier: property.notFound
-			count: 1
-			path: src/lib/FieldType/User/Type.php
-
-		-
-			message: '#^Method Ibexa\\Core\\FieldType\\User\\Type\:\:checkValueStructure\(\) has Ibexa\\Contracts\\Core\\Repository\\Exceptions\\InvalidArgumentException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
 			count: 1
 			path: src/lib/FieldType/User/Type.php
 
@@ -12751,12 +12481,6 @@ parameters:
 			path: src/lib/Helper/ContentPreviewHelper.php
 
 		-
-			message: '#^Property Ibexa\\Core\\Helper\\ContentPreviewHelper\:\:\$originalSiteAccess \(Ibexa\\Core\\MVC\\Symfony\\SiteAccess\) does not accept Ibexa\\Core\\MVC\\Symfony\\SiteAccess\|null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/Helper/ContentPreviewHelper.php
-
-		-
 			message: '#^Cannot access property \$fieldTypeIdentifier on Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\FieldDefinition\|null\.$#'
 			identifier: property.nonObject
 			count: 1
@@ -12803,6 +12527,18 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: src/lib/Helper/FieldsGroups/RepositoryConfigFieldsGroupsListFactory.php
+
+		-
+			message: '#^Access to an undefined property Ibexa\\Contracts\\Core\\Repository\\Values\\ValueObject\:\:\$alwaysAvailable\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/lib/Helper/TranslationHelper.php
+
+		-
+			message: '#^Access to an undefined property Ibexa\\Contracts\\Core\\Repository\\Values\\ValueObject\:\:\$mainLanguageCode\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/lib/Helper/TranslationHelper.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Helper\\TranslationHelper\:\:__construct\(\) has parameter \$siteAccessesByLanguage with no value type specified in iterable type array\.$#'
@@ -13237,14 +12973,14 @@ parameters:
 			path: src/lib/IO/MimeTypeDetector/FileInfo.php
 
 		-
-			message: '#^Method Ibexa\\Core\\IO\\MimeTypeDetector\\FileInfo\:\:getFromPath\(\) should return string but returns string\|false\.$#'
-			identifier: return.type
+			message: '#^Property Ibexa\\Core\\IO\\MimeTypeDetector\\FileInfo\:\:\$fileInfo \(finfo\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
 			count: 1
 			path: src/lib/IO/MimeTypeDetector/FileInfo.php
 
 		-
-			message: '#^Property Ibexa\\Core\\IO\\MimeTypeDetector\\FileInfo\:\:\$fileInfo \(finfo\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
+			message: '#^Method Ibexa\\Core\\IO\\MimeTypeDetector\\FileInfo\:\:getFromPath\(\) should return string but returns string\|false\.$#'
+			identifier: return.type
 			count: 1
 			path: src/lib/IO/MimeTypeDetector/FileInfo.php
 
@@ -13315,12 +13051,6 @@ parameters:
 			path: src/lib/Limitation/BlockingLimitationType.php
 
 		-
-			message: '#^Method Ibexa\\Core\\Limitation\\BlockingLimitationType\:\:evaluate\(\) has Ibexa\\Contracts\\Core\\Repository\\Exceptions\\BadStateException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: src/lib/Limitation/BlockingLimitationType.php
-
-		-
 			message: '#^Return type \(void\) of method Ibexa\\Core\\Limitation\\ChangeOwnerLimitationType\:\:valueSchema\(\) should be compatible with return type \(array\<mixed\>\|int\) of method Ibexa\\Contracts\\Core\\Limitation\\Type\:\:valueSchema\(\)$#'
 			identifier: method.childReturnType
 			count: 1
@@ -13365,12 +13095,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Limitation\\LanguageLimitationType\:\:evaluateLocationTarget\(\) never returns null so it can be removed from the return type\.$#'
 			identifier: return.unusedType
-			count: 1
-			path: src/lib/Limitation/LanguageLimitationType.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Limitation\\LanguageLimitationType\:\:valueSchema\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/Limitation/LanguageLimitationType.php
 
@@ -13425,12 +13149,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Limitation\\NewSectionLimitationType\:\:doEvaluate\(\) has parameter \$targets with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/Limitation/NewSectionLimitationType.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Limitation\\NewSectionLimitationType\:\:evaluate\(\) has Ibexa\\Contracts\\Core\\Repository\\Exceptions\\BadStateException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
 			count: 1
 			path: src/lib/Limitation/NewSectionLimitationType.php
 
@@ -15277,12 +14995,6 @@ parameters:
 			path: src/lib/MVC/Symfony/SiteAccess/Matcher/URIElement.php
 
 		-
-			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\Matcher\\URIElement\:\:getURIElements\(\) has LogicException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: src/lib/MVC/Symfony/SiteAccess/Matcher/URIElement.php
-
-		-
 			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\Matcher\\URIElement\:\:getURIElements\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -15403,18 +15115,6 @@ parameters:
 			path: src/lib/MVC/Symfony/SiteAccess/Router.php
 
 		-
-			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\Router\:\:doMatch\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: src/lib/MVC/Symfony/SiteAccess/Router.php
-
-		-
-			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\Router\:\:match\(\) has Ibexa\\Core\\MVC\\Exception\\InvalidSiteAccessException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: src/lib/MVC/Symfony/SiteAccess/Router.php
-
-		-
 			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\Router\:\:matchByName\(\) should return Ibexa\\Core\\MVC\\Symfony\\SiteAccess\|null but returns object\.$#'
 			identifier: return.type
 			count: 1
@@ -15427,26 +15127,8 @@ parameters:
 			path: src/lib/MVC/Symfony/SiteAccess/Router.php
 
 		-
-			message: '#^Property Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\Router\:\:\$siteAccess \(Ibexa\\Core\\MVC\\Symfony\\SiteAccess\) does not accept Ibexa\\Core\\MVC\\Symfony\\SiteAccess\|null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/MVC/Symfony/SiteAccess/Router.php
-
-		-
-			message: '#^Property Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\Router\:\:\$siteAccess \(Ibexa\\Core\\MVC\\Symfony\\SiteAccess\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: src/lib/MVC/Symfony/SiteAccess/Router.php
-
-		-
 			message: '#^Property Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\Router\:\:\$siteAccessesConfiguration type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/MVC/Symfony/SiteAccess/Router.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
 			count: 1
 			path: src/lib/MVC/Symfony/SiteAccess/Router.php
 
@@ -15461,18 +15143,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/MVC/Symfony/SiteAccess/SiteAccessProviderInterface.php
-
-		-
-			message: '#^Property Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\SiteAccessService\:\:\$siteAccess \(Ibexa\\Core\\MVC\\Symfony\\SiteAccess\) does not accept Ibexa\\Core\\MVC\\Symfony\\SiteAccess\|null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/MVC/Symfony/SiteAccess/SiteAccessService.php
-
-		-
-			message: '#^Property Ibexa\\Core\\MVC\\Symfony\\SiteAccess\\SiteAccessService\:\:\$siteAccess \(Ibexa\\Core\\MVC\\Symfony\\SiteAccess\) on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.property
-			count: 1
-			path: src/lib/MVC/Symfony/SiteAccess/SiteAccessService.php
 
 		-
 			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\Templating\\Exception\\InvalidResponseException\:\:addParameter\(\) has no return type specified\.$#'
@@ -15981,7 +15651,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property PhpParser\\Node\:\:\$args\.$#'
 			identifier: property.notFound
-			count: 5
+			count: 1
 			path: src/lib/MVC/Symfony/Translation/ExceptionMessageTemplateFileVisitor.php
 
 		-
@@ -16027,12 +15697,6 @@ parameters:
 			path: src/lib/MVC/Symfony/Translation/TranslatableExceptionsFileVisitor.php
 
 		-
-			message: '#^Access to an undefined property PhpParser\\Node\\Arg\|PhpParser\\Node\\VariadicPlaceholder\:\:\$value\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/lib/MVC/Symfony/Translation/TranslatableExceptionsFileVisitor.php
-
-		-
 			message: '#^Access to an undefined property PhpParser\\Node\\Expr\|PhpParser\\Node\\Name\|PhpParser\\Node\\Stmt\\Class_\:\:\$parts\.$#'
 			identifier: property.notFound
 			count: 1
@@ -16060,12 +15724,6 @@ parameters:
 			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\Translation\\TranslatableExceptionsFileVisitor\:\:beforeTraverse\(\) should return array\<PhpParser\\Node\>\|null but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: src/lib/MVC/Symfony/Translation/TranslatableExceptionsFileVisitor.php
-
-		-
-			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\Translation\\TranslatableExceptionsFileVisitor\:\:enterNode\(\) should return int\|PhpParser\\Node\|null but empty return statement found\.$#'
-			identifier: return.empty
-			count: 4
 			path: src/lib/MVC/Symfony/Translation/TranslatableExceptionsFileVisitor.php
 
 		-
@@ -16135,12 +15793,6 @@ parameters:
 			path: src/lib/MVC/Symfony/Translation/ValidationErrorFileVisitor.php
 
 		-
-			message: '#^Access to an undefined property PhpParser\\Node\\Arg\|PhpParser\\Node\\VariadicPlaceholder\:\:\$value\.$#'
-			identifier: property.notFound
-			count: 2
-			path: src/lib/MVC/Symfony/Translation/ValidationErrorFileVisitor.php
-
-		-
 			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\Translation\\ValidationErrorFileVisitor\:\:afterTraverse\(\) has parameter \$nodes with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -16162,12 +15814,6 @@ parameters:
 			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\Translation\\ValidationErrorFileVisitor\:\:beforeTraverse\(\) should return array\<PhpParser\\Node\>\|null but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: src/lib/MVC/Symfony/Translation/ValidationErrorFileVisitor.php
-
-		-
-			message: '#^Method Ibexa\\Core\\MVC\\Symfony\\Translation\\ValidationErrorFileVisitor\:\:enterNode\(\) should return int\|PhpParser\\Node\|null but empty return statement found\.$#'
-			identifier: return.empty
-			count: 3
 			path: src/lib/MVC/Symfony/Translation/ValidationErrorFileVisitor.php
 
 		-
@@ -17605,12 +17251,6 @@ parameters:
 			path: src/lib/Persistence/Cache/PersistenceLogger.php
 
 		-
-			message: '#^Offset ''class'' might not exist on array\{function\: string, line\?\: int, file\?\: string, class\?\: class\-string, type\?\: ''\-\>''\|''\:\:'', args\?\: array\<mixed\>, object\?\: object\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 2
-			path: src/lib/Persistence/Cache/PersistenceLogger.php
-
-		-
 			message: '#^Property Ibexa\\Core\\Persistence\\Cache\\PersistenceLogger\:\:\$calls type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -17863,6 +17503,12 @@ parameters:
 			path: src/lib/Persistence/Cache/UserPreferenceHandler.php
 
 		-
+			message: '#^Return type \(Doctrine\\ORM\\Mapping\\ClassMetadataFactory\) of method Ibexa\\Core\\Persistence\\Doctrine\\SiteAccessAwareEntityManager\:\:getMetadataFactory\(\) should be compatible with return type \(Doctrine\\Persistence\\Mapping\\ClassMetadataFactory\<Doctrine\\Persistence\\Mapping\\ClassMetadata\<object\>\>\) of method Doctrine\\Persistence\\ObjectManager\:\:getMetadataFactory\(\)$#'
+			identifier: method.childReturnType
+			count: 2
+			path: src/lib/Persistence/Doctrine/SiteAccessAwareEntityManager.php
+
+		-
 			message: '#^Property Ibexa\\Core\\Persistence\\FieldTypeRegistry\:\:\$coreFieldTypes \(array\<Ibexa\\Contracts\\Core\\FieldType\\FieldType\>\) does not accept array\<Ibexa\\Core\\Persistence\\FieldType\>\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -17979,12 +17625,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldHandler\:\:copyFields\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldHandler.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldHandler\:\:createExistingFieldInNewVersion\(\) has no return type specified\.$#'
-			identifier: missingType.return
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/FieldHandler.php
 
@@ -18139,12 +17779,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/AuthorConverter.php
 
 		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt1 \(int\) on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.property
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/AuthorConverter.php
-
-		-
 			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldValue\:\:\$sortKeyString \(string\) does not accept bool\|float\|int\|string\|null\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -18243,12 +17877,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldValue\\Converter\\DateAndTimeConverter\:\:getDateIntervalFromXML\(\) should return DateInterval but empty return statement found\.$#'
 			identifier: return.empty
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/DateAndTimeConverter.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldValue\\Converter\\DateAndTimeConverter\:\:getDateIntervalFromXML\(\) should return DateInterval but returns DateInterval\|false\.$#'
-			identifier: return.type
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/DateAndTimeConverter.php
 
@@ -18487,12 +18115,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/ImageConverter.php
 
 		-
-			message: '#^Cannot access property \$nodeValue on \(TNode of DOMNode\)\|null\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/ImageConverter.php
-
-		-
 			message: '#^Cannot call method getAttribute\(\) on DOMElement\|null\.$#'
 			identifier: method.nonObject
 			count: 6
@@ -18607,7 +18229,7 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/IntegerConverter.php
 
 		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt3 \(int\) does not accept array\|bool\|float\|int\|string\|null\.$#'
+			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt3 \(int\|null\) does not accept array\|bool\|float\|int\|string\|null\.$#'
 			identifier: assign.propertyType
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/IntegerConverter.php
@@ -18615,6 +18237,12 @@ parameters:
 		-
 			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldValue\:\:\$dataInt \(int\) does not accept array\|bool\|float\|int\|string\|null\.$#'
 			identifier: assign.propertyType
+			count: 1
+			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/IntegerConverter.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between false and false will always evaluate to true\.$#'
+			identifier: identical.alwaysTrue
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/IntegerConverter.php
 
@@ -18721,12 +18349,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/NullConverter.php
 
 		-
-			message: '#^Cannot call method getElementsByTagName\(\) on DOMElement\|null\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationConverter.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldValue\\Converter\\RelationConverter\:\:toFieldDefinition\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -18776,12 +18398,6 @@ parameters:
 
 		-
 			message: '#^Cannot call method fetchAll\(\) on Doctrine\\DBAL\\ForwardCompatibility\\Result\|int\|string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListConverter.php
-
-		-
-			message: '#^Cannot call method getElementsByTagName\(\) on DOMElement\|null\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListConverter.php
@@ -19003,18 +18619,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/TextLineConverter.php
 
 		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt1 \(int\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/TextLineConverter.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt2 \(int\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/TextLineConverter.php
-
-		-
 			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataText1 \(string\) does not accept array\|bool\|float\|int\|string\|null\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -19085,12 +18689,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/UrlConverter.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt2 \(int\) does not accept null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/UserConverter.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldValue\\ConverterRegistry\:\:__construct\(\) has parameter \$converterMap with no value type specified in iterable type array\.$#'
@@ -19201,12 +18799,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/Gateway.php
 
 		-
-			message: '#^Argument of an invalid type DOMNodeList\<DOMNode\>\|false supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php
-
-		-
 			message: '#^Cannot call method fetch\(\) on Doctrine\\DBAL\\ForwardCompatibility\\Result\|int\|string\.$#'
 			identifier: method.nonObject
 			count: 2
@@ -19216,12 +18808,6 @@ parameters:
 			message: '#^Cannot call method fetchAll\(\) on Doctrine\\DBAL\\ForwardCompatibility\\Result\|int\|string\.$#'
 			identifier: method.nonObject
 			count: 16
-			path: src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php
-
-		-
-			message: '#^Cannot call method removeChild\(\) on DOMNode\|null\.$#'
-			identifier: method.nonObject
-			count: 1
 			path: src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php
 
 		-
@@ -19603,12 +19189,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/Language/CachingHandler.php
 
 		-
-			message: '#^Parameter \#1 \$languages of method Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\CachingHandler\:\:storeCache\(\) expects array, iterable\<Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\> given\.$#'
-			identifier: argument.type
-			count: 2
-			path: src/lib/Persistence/Legacy/Content/Language/CachingHandler.php
-
-		-
 			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\CachingHandler\:\:\$innerHandler \(Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\Handler\) does not accept Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -19703,12 +19283,6 @@ parameters:
 			identifier: assign.propertyType
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/Language/MaskGenerator.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Location\\Gateway\:\:create\(\) has parameter \$parentNode with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/Location/Gateway.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Location\\Gateway\:\:getBasicNodeData\(\) return type has no value type specified in iterable type array\.$#'
@@ -19814,12 +19388,6 @@ parameters:
 
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Location\\Gateway\\DoctrineDatabase\:\:appendContentItemTranslationsConstraint\(\) has parameter \$translations with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/Location/Gateway/DoctrineDatabase.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Location\\Gateway\\DoctrineDatabase\:\:create\(\) has parameter \$parentNode with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/Location/Gateway/DoctrineDatabase.php
@@ -19984,12 +19552,6 @@ parameters:
 			message: '#^Dead catch \- PDOException is never thrown in the try block\.$#'
 			identifier: catch.neverThrown
 			count: 8
-			path: src/lib/Persistence/Legacy/Content/Location/Gateway/ExceptionConversion.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Location\\Gateway\\ExceptionConversion\:\:create\(\) has parameter \$parentNode with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
 			path: src/lib/Persistence/Legacy/Content/Location/Gateway/ExceptionConversion.php
 
 		-
@@ -20947,12 +20509,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/Type/Handler.php
 
 		-
-			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Type\\Handler\:\:link\(\) has Ibexa\\Contracts\\Core\\Repository\\Exceptions\\BadStateException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/Type/Handler.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Type\\Handler\:\:link\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -21122,30 +20678,6 @@ parameters:
 
 		-
 			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataFloat4 \(float\) does not accept float\|null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/Type/Mapper.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt1 \(int\) does not accept int\|null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/Type/Mapper.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt2 \(int\) does not accept int\|null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/Type/Mapper.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt3 \(int\) does not accept int\|null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/Type/Mapper.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataInt4 \(int\) does not accept int\|null\.$#'
 			identifier: assign.propertyType
 			count: 1
 			path: src/lib/Persistence/Legacy/Content/Type/Mapper.php
@@ -22657,18 +22189,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Notification/Gateway/DoctrineDatabase.php
 
 		-
-			message: '#^Dead catch \- Doctrine\\DBAL\\DBALException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Persistence/Legacy/Notification/Gateway/ExceptionConversion.php
-
-		-
-			message: '#^Dead catch \- PDOException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Persistence/Legacy/Notification/Gateway/ExceptionConversion.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Notification\\Gateway\\ExceptionConversion\:\:getNotificationById\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -22735,26 +22255,8 @@ parameters:
 			path: src/lib/Persistence/Legacy/SharedGateway/DatabasePlatform/SqliteGateway.php
 
 		-
-			message: '#^Argument of an invalid type array\<Ibexa\\Core\\Persistence\\Legacy\\SharedGateway\\Gateway\>\|iterable supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: src/lib/Persistence/Legacy/SharedGateway/GatewayFactory.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\SharedGateway\\GatewayFactory\:\:__construct\(\) has parameter \$gateways with no value type specified in iterable type iterable\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/Persistence/Legacy/SharedGateway/GatewayFactory.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\SharedGateway\\GatewayFactory\:\:\$gateways \(array\<Ibexa\\Core\\Persistence\\Legacy\\SharedGateway\\Gateway\>\|iterable\) does not accept iterable\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/Persistence/Legacy/SharedGateway/GatewayFactory.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\SharedGateway\\GatewayFactory\:\:\$gateways has unknown class iterable as its type\.$#'
-			identifier: class.notFound
 			count: 1
 			path: src/lib/Persistence/Legacy/SharedGateway/GatewayFactory.php
 
@@ -22931,18 +22433,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: src/lib/Persistence/Legacy/URL/Gateway/DoctrineDatabase.php
-
-		-
-			message: '#^Dead catch \- Doctrine\\DBAL\\DBALException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Persistence/Legacy/URL/Gateway/ExceptionConversion.php
-
-		-
-			message: '#^Dead catch \- PDOException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Persistence/Legacy/URL/Gateway/ExceptionConversion.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\URL\\Gateway\\ExceptionConversion\:\:findUsages\(\) return type has no value type specified in iterable type array\.$#'
@@ -24199,7 +23689,7 @@ parameters:
 			path: src/lib/Repository/ContentService.php
 
 		-
-			message: '#^PHPDoc tag @var has invalid value \(\$relations \\Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\[\]\)\: Unexpected token "\$relations", expected type at offset 9 on line 1$#'
+			message: '#^PHPDoc tag @var has invalid value \(\$relations APIRelation\[\]\)\: Unexpected token "\$relations", expected type at offset 9 on line 1$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: src/lib/Repository/ContentService.php
@@ -24271,7 +23761,7 @@ parameters:
 			path: src/lib/Repository/ContentTypeService.php
 
 		-
-			message: '#^PHPDoc tag @var has invalid value \(\$fieldType \\Ibexa\\Contracts\\Core\\FieldType\\FieldType\)\: Unexpected token "\$fieldType", expected type at offset 9 on line 1$#'
+			message: '#^PHPDoc tag @var has invalid value \(\$fieldType SPIFieldType\)\: Unexpected token "\$fieldType", expected type at offset 9 on line 1$#'
 			identifier: phpDoc.parseError
 			count: 2
 			path: src/lib/Repository/ContentTypeService.php
@@ -24459,6 +23949,18 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Core\\Repository\\LocationService\:\:loadLocationList\(\) has parameter \$locationIds with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
+			count: 1
+			path: src/lib/Repository/LocationService.php
+
+		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentType\:\:\$defaultSortField \(int\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/lib/Repository/LocationService.php
+
+		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\ContentType\:\:\$defaultSortOrder \(int\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
 			count: 1
 			path: src/lib/Repository/LocationService.php
 
@@ -24661,7 +24163,7 @@ parameters:
 			path: src/lib/Repository/Mapper/ContentTypeDomainMapper.php
 
 		-
-			message: '#^PHPDoc tag @var has invalid value \(\$fieldType \\Ibexa\\Contracts\\Core\\FieldType\\FieldType\)\: Unexpected token "\$fieldType", expected type at offset 9 on line 1$#'
+			message: '#^PHPDoc tag @var has invalid value \(\$fieldType SPIFieldType\)\: Unexpected token "\$fieldType", expected type at offset 9 on line 1$#'
 			identifier: phpDoc.parseError
 			count: 3
 			path: src/lib/Repository/Mapper/ContentTypeDomainMapper.php
@@ -24817,12 +24319,6 @@ parameters:
 			path: src/lib/Repository/Permission/CachedPermissionService.php
 
 		-
-			message: '#^Property Ibexa\\Core\\Repository\\Permission\\CachedPermissionService\:\:\$permissionCriterion \(bool\|Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Query\\Criterion\) does not accept null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/lib/Repository/Permission/CachedPermissionService.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Repository\\Permission\\LimitationService\:\:__construct\(\) has parameter \$limitationTypes with no value type specified in iterable type Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -24907,12 +24403,6 @@ parameters:
 			path: src/lib/Repository/Permission/PermissionResolver.php
 
 		-
-			message: '#^PHPDoc tag @param for parameter \$callback contains unresolvable type\.$#'
-			identifier: parameter.unresolvableType
-			count: 1
-			path: src/lib/Repository/Permission/PermissionResolver.php
-
-		-
 			message: '#^PHPDoc tag @var does not specify variable name\.$#'
 			identifier: varTag.noVariable
 			count: 1
@@ -24921,12 +24411,6 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$limitationValues of method Ibexa\\Contracts\\Core\\Limitation\\Type\:\:buildValue\(\) expects array\<int, mixed\>, array\<mixed\>\|null given\.$#'
 			identifier: argument.type
-			count: 1
-			path: src/lib/Repository/Permission/PermissionResolver.php
-
-		-
-			message: '#^Property Ibexa\\Core\\Repository\\Permission\\PermissionResolver\:\:\$currentUserRef \(Ibexa\\Contracts\\Core\\Repository\\Values\\User\\UserReference\) in empty\(\) is not falsy\.$#'
-			identifier: empty.property
 			count: 1
 			path: src/lib/Repository/Permission/PermissionResolver.php
 
@@ -25603,12 +25087,6 @@ parameters:
 			path: src/lib/Repository/TrashService.php
 
 		-
-			message: '#^Class Ibexa\\Contracts\\Core\\Persistence\\Content\\UrlAlias referenced with incorrect case\: Ibexa\\Contracts\\Core\\Persistence\\Content\\URLAlias\.$#'
-			identifier: class.nameCase
-			count: 7
-			path: src/lib/Repository/URLAliasService.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Repository\\URLAliasService\:\:choosePrioritizedLanguageCode\(\) has parameter \$entries with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -25729,12 +25207,6 @@ parameters:
 			path: src/lib/Repository/URLService.php
 
 		-
-			message: '#^Call to function is_numeric\(\) with int will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 2
-			path: src/lib/Repository/URLWildcardService.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Repository\\URLWildcardService\:\:__construct\(\) has parameter \$settings with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -25747,27 +25219,9 @@ parameters:
 			path: src/lib/Repository/URLWildcardService.php
 
 		-
-			message: '#^Result of \|\| is always false\.$#'
-			identifier: booleanOr.alwaysFalse
-			count: 1
-			path: src/lib/Repository/URLWildcardService.php
-
-		-
 			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
 			count: 2
-			path: src/lib/Repository/URLWildcardService.php
-
-		-
-			message: '#^Variable \$patterns in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: src/lib/Repository/URLWildcardService.php
-
-		-
-			message: '#^Variable \$placeholders in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
 			path: src/lib/Repository/URLWildcardService.php
 
 		-
@@ -25775,12 +25229,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/lib/Repository/User/PasswordValidator.php
-
-		-
-			message: '#^Dead catch \- Exception is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Repository/UserPreferenceService.php
 
 		-
 			message: '#^Access to an undefined property Ibexa\\Contracts\\Core\\Repository\\Values\\ValueObject\:\:\$contentInfo\.$#'
@@ -25915,12 +25363,6 @@ parameters:
 			path: src/lib/Repository/Validator/UserPasswordValidator.php
 
 		-
-			message: '#^Method Ibexa\\Core\\Repository\\Validator\\UserPasswordValidator\:\:createValidationError\(\) has parameter \$values with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/Repository/Validator/UserPasswordValidator.php
-
-		-
 			message: '#^Property Ibexa\\Core\\Repository\\Validator\\UserPasswordValidator\:\:\$constraints type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -25929,12 +25371,6 @@ parameters:
 		-
 			message: '#^Call to method getValue\(\) on an unknown class eZ\\Publish\\API\\Repository\\Values\\Content\\Field\.$#'
 			identifier: class.notFound
-			count: 1
-			path: src/lib/Repository/Values/Content/Content.php
-
-		-
-			message: '#^Cannot access offset mixed on Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Field\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: src/lib/Repository/Values/Content/Content.php
 
@@ -26113,7 +25549,7 @@ parameters:
 			path: src/lib/Repository/Values/ContentType/FieldDefinitionCollection.php
 
 		-
-			message: '#^PHPDoc tag @param has invalid value \(\\Ibexa\\Contracts\\Core\\Repository\\Values\\ContentType\\FieldDefinition\[\]\)\: Unexpected token "\\n     ", expected variable at offset 87 on line 2$#'
+			message: '#^PHPDoc tag @param has invalid value \(FieldDefinition\[\]\)\: Unexpected token "\\n     ", expected variable at offset 35 on line 2$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: src/lib/Repository/Values/ContentType/FieldDefinitionCollection.php
@@ -26425,57 +25861,9 @@ parameters:
 			path: src/lib/Search/Common/FieldNameGenerator.php
 
 		-
-			message: '#^Method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getAggregationFieldName\(\) should return string\|null but returns false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getFieldTypes\(\) should return array\<string, Ibexa\\Contracts\\Core\\Search\\FieldType\> but returns list\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getIndexFieldName\(\) should return string but returns array\<string, Ibexa\\Contracts\\Core\\Search\\FieldType\>\.$#'
-			identifier: return.type
-			count: 1
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getIndexFieldName\(\) should return string but returns array\<string, null\>\.$#'
-			identifier: return.type
-			count: 1
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getSearchableFieldMap\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getSortFieldName\(\) should return string\|null but returns false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
-			message: '#^Offset false does not exist on string\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
-			message: '#^Parameter \#1 \$criterionOrSortClause of method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getIndexFieldName\(\) expects object, null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/lib/Search/Common/FieldNameResolver.php
-
-		-
-			message: '#^Parameter \#5 \$name of method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getIndexFieldName\(\) expects string, string\|null given\.$#'
-			identifier: argument.type
-			count: 2
 			path: src/lib/Search/Common/FieldNameResolver.php
 
 		-
@@ -26495,12 +25883,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/Search/Common/FieldValueMapper/MultipleStringMapper.php
-
-		-
-			message: '#^Method Ibexa\\Core\\Search\\Common\\FieldValueMapper\\StringMapper\:\:convert\(\) should return string but returns string\|null\.$#'
-			identifier: return.type
-			count: 1
-			path: src/lib/Search/Common/FieldValueMapper/StringMapper.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Search\\Common\\IncrementalIndexer\:\:createSearchIndex\(\) has no return type specified\.$#'
@@ -26627,6 +26009,12 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/DateMetadata.php
+
+		-
+			message: '#^Cannot assign new offset to list\|string\.$#'
+			identifier: offsetAssign.dimType
+			count: 1
+			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/Field.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Common\\Gateway\\CriterionHandler\\Field\:\:getFieldsInformation\(\) return type has no value type specified in iterable type array\.$#'
@@ -26967,7 +26355,7 @@ parameters:
 		-
 			message: '#^Cannot access offset 1 on array\<bool\|float\|int\|string\>\|bool\|float\|int\|string\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
+			count: 3
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/MapLocationDistance.php
 
 		-
@@ -27379,7 +26767,7 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Gateway/DoctrineDatabase.php
 
 		-
-			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Gateway\\DoctrineDatabase\:\:find\(\) should return array\<array\<mixed\>\> but returns array\<string, array\|int\|null\>\.$#'
+			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Gateway\\DoctrineDatabase\:\:find\(\) should return array\<array\<mixed\>\> but returns array\<string, array\|int\>\.$#'
 			identifier: return.type
 			count: 1
 			path: src/lib/Search/Legacy/Content/Gateway/DoctrineDatabase.php
@@ -27431,18 +26819,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/lib/Search/Legacy/Content/Gateway/DoctrineDatabase.php
-
-		-
-			message: '#^Dead catch \- Doctrine\\DBAL\\DBALException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Search/Legacy/Content/Gateway/ExceptionConversion.php
-
-		-
-			message: '#^Dead catch \- PDOException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Search/Legacy/Content/Gateway/ExceptionConversion.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Gateway\\ExceptionConversion\:\:find\(\) has parameter \$languageFilter with no value type specified in iterable type array\.$#'
@@ -27763,7 +27139,7 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Location/Gateway/DoctrineDatabase.php
 
 		-
-			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Location\\Gateway\\DoctrineDatabase\:\:find\(\) should return array\<array\<mixed\>\> but returns array\<string, array\|int\|null\>\.$#'
+			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Location\\Gateway\\DoctrineDatabase\:\:find\(\) should return array\<array\<mixed\>\> but returns array\<string, array\|int\>\.$#'
 			identifier: return.type
 			count: 1
 			path: src/lib/Search/Legacy/Content/Location/Gateway/DoctrineDatabase.php
@@ -27779,18 +27155,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/Search/Legacy/Content/Location/Gateway/DoctrineDatabase.php
-
-		-
-			message: '#^Dead catch \- Doctrine\\DBAL\\DBALException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Search/Legacy/Content/Location/Gateway/ExceptionConversion.php
-
-		-
-			message: '#^Dead catch \- PDOException is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/lib/Search/Legacy/Content/Location/Gateway/ExceptionConversion.php
 
 		-
 			message: '#^Method Ibexa\\Core\\Search\\Legacy\\Content\\Location\\Gateway\\ExceptionConversion\:\:find\(\) has parameter \$languageFilter with no value type specified in iterable type array\.$#'
@@ -28209,7 +27573,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$resolver of method Ibexa\\Bundle\\Core\\DependencyInjection\\Configuration\\ChainConfigResolver\:\:addResolver\(\) expects Ibexa\\Contracts\\Core\\SiteAccess\\ConfigResolverInterface, PHPUnit\\Framework\\MockObject\\MockObject given\.$#'
 			identifier: argument.type
-			count: 4
+			count: 2
 			path: tests/bundle/Core/ChainConfigResolverTest.php
 
 		-
@@ -29923,7 +29287,7 @@ parameters:
 			path: tests/bundle/Core/EventListener/BackwardCompatibleCommandListenerTest.php
 
 		-
-			message: '#^Method Symfony\\Component\\Console\\Command\\Command@anonymous/tests/bundle/Core/EventListener/BackwardCompatibleCommandListenerTest\.php\:116\:\:__construct\(\) has parameter \$deprecatedAliases with no value type specified in iterable type array\.$#'
+			message: '#^Method Symfony\\Component\\Console\\Command\\Command@anonymous/tests/bundle/Core/EventListener/BackwardCompatibleCommandListenerTest\.php\:118\:\:__construct\(\) has parameter \$deprecatedAliases with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: tests/bundle/Core/EventListener/BackwardCompatibleCommandListenerTest.php
@@ -30035,72 +29399,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: tests/bundle/Core/EventListener/ContentDownloadRouteReferenceListenerTest.php
-
-		-
-			message: '#^Call to an undefined method Exception\:\:setMessageTemplate\(\)\.$#'
-			identifier: method.notFound
-			count: 2
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Call to an undefined method Exception\:\:setParameters\(\)\.$#'
-			identifier: method.notFound
-			count: 2
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\ExceptionListenerTest\:\:badRequestExceptionProvider\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\ExceptionListenerTest\:\:otherExceptionProvider\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\ExceptionListenerTest\:\:testBadRequestException\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\ExceptionListenerTest\:\:testGetSubscribedEvents\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\ExceptionListenerTest\:\:testNotFoundException\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\ExceptionListenerTest\:\:testOtherRepositoryException\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\ExceptionListenerTest\:\:testUnauthorizedException\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\ExceptionListenerTest\:\:testUntouchedException\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
-
-		-
-			message: '#^PHPDoc tag @param for parameter \$exception with type Exception\|Ibexa\\Core\\Base\\Translatable is not subtype of native type Exception\.$#'
-			identifier: parameter.phpDocType
-			count: 2
-			path: tests/bundle/Core/EventListener/ExceptionListenerTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Bundle\\Core\\EventListener\\IndexRequestListenerTest\:\:indexPageProvider\(\) has no return type specified\.$#'
@@ -30676,12 +29974,6 @@ parameters:
 			message: '#^Binary operation "\." between ''rendered_'' and \(Closure\(array\<string, mixed\>\)\: string\)\|string results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
-			path: tests/bundle/Core/Fragment/DirectFragmentRendererTest.php
-
-		-
-			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertInstanceOf\(\) with ''Symfony\\\\Component\\\\HttpFoundation\\\\Response'' and Symfony\\Component\\HttpFoundation\\Response will always evaluate to true\.$#'
-			identifier: method.alreadyNarrowedType
-			count: 4
 			path: tests/bundle/Core/Fragment/DirectFragmentRendererTest.php
 
 		-
@@ -31665,7 +30957,7 @@ parameters:
 		-
 			message: '#^Offset ''scheme'' might not exist on array\{scheme\?\: string, host\: string, port\: int\<0, 65535\>, user\?\: string, pass\?\: string, path\?\: string, query\?\: string, fragment\?\: string\}\.$#'
 			identifier: offsetAccess.notFound
-			count: 4
+			count: 2
 			path: tests/bundle/Core/Routing/DefaultRouterTest.php
 
 		-
@@ -32239,19 +31531,13 @@ parameters:
 			path: tests/integration/Core/FieldType/FieldConstraintsStorage/Stub/ExampleFieldConstraintsStorage.php
 
 		-
-			message: '#^PHPDoc tag @param has invalid value \(\\Ibexa\\Contracts\\Core\\Persistence\\Content\\FieldTypeConstraints\[\]\)\: Unexpected token "\\n     ", expected variable at offset 82 on line 2$#'
+			message: '#^PHPDoc tag @param has invalid value \(FieldTypeConstraints\[\]\)\: Unexpected token "\\n     ", expected variable at offset 40 on line 2$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: tests/integration/Core/FieldType/FieldConstraintsStorage/Stub/ExampleFieldConstraintsStorage.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\IO\\BinarydataHandler\\FlysystemTest\:\:getBinaryDataHandler\(\) should return Ibexa\\Core\\IO\\IOBinarydataHandler but returns object\|null\.$#'
-			identifier: return.type
-			count: 1
-			path: tests/integration/Core/IO/BinarydataHandler/FlysystemTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Integration\\Core\\IO\\BinarydataHandler\\FlysystemTest\:\:getFlysystemFilesystem\(\) should return League\\Flysystem\\FilesystemOperator but returns object\|null\.$#'
 			identifier: return.type
 			count: 1
 			path: tests/integration/Core/IO/BinarydataHandler/FlysystemTest.php
@@ -32665,12 +31951,6 @@ parameters:
 			path: tests/integration/Core/Repository/BaseURLServiceTest.php
 
 		-
-			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertInstanceOf\(\) with ''Ibexa\\\\Contracts\\\\Core\\\\Repository\\\\Values\\\\Bookmark\\\\BookmarkList'' and Ibexa\\Contracts\\Core\\Repository\\Values\\Bookmark\\BookmarkList will always evaluate to true\.$#'
-			identifier: method.alreadyNarrowedType
-			count: 1
-			path: tests/integration/Core/Repository/BookmarkServiceTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\BookmarkServiceTest\:\:testCreateBookmark\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -32717,12 +31997,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: tests/integration/Core/Repository/Common/SlugConverter.php
-
-		-
-			message: '#^Variable \$definition might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: tests/integration/Core/Repository/Container/Compiler/SetAllServicesPublicPass.php
 
 		-
 			message: '#^Cannot call method getValue\(\) on Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Field\|null\.$#'
@@ -33073,69 +32347,9 @@ parameters:
 			path: tests/integration/Core/Repository/ContentServiceTest.php
 
 		-
-			message: '#^Cannot access offset 0 on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 12
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset 0 on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 4
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
 			message: '#^Cannot access offset 1 on iterable\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset 1 on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 4
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset 1 on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset 2 on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset 3 on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset 4 on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset 5 on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset int on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Cannot access offset mixed on iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\ContentInfo\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
 			path: tests/integration/Core/Repository/ContentServiceTest.php
 
 		-
@@ -33237,12 +32451,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ContentServiceTest\:\:providerForDeleteTranslationFromDraftRemovesUrlAliasOnPublishing\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ContentServiceTest\:\:testAddRelation\(\) should return array\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> but returns iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\>\.$#'
-			identifier: return.type
 			count: 1
 			path: tests/integration/Core/Repository/ContentServiceTest.php
 
@@ -33375,12 +32583,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ContentServiceTest\:\:testCreateContentDraftSetsVersionInfo\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ContentServiceTest\:\:testCreateContentDraftWithRelations\(\) should return array\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> but returns iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\>\.$#'
-			identifier: return.type
 			count: 1
 			path: tests/integration/Core/Repository/ContentServiceTest.php
 
@@ -33979,12 +33181,6 @@ parameters:
 			path: tests/integration/Core/Repository/ContentServiceTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ContentServiceTest\:\:testLoadVersions\(\) should return array\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\> but returns iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\VersionInfo\>\.$#'
-			identifier: return.type
-			count: 1
-			path: tests/integration/Core/Repository/ContentServiceTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ContentServiceTest\:\:testLoadVersionsAfterDeletingTwoDrafts\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -34278,11 +33474,6 @@ parameters:
 			count: 4
 			path: tests/integration/Core/Repository/ContentServiceTest.php
 
-		-
-			message: '#^Parameter \#1 \$locationId of method Ibexa\\Contracts\\Core\\Repository\\LocationService\:\:loadLocation\(\) expects int, int\|null given\.$#'
-			identifier: argument.type
-			count: 12
-			path: tests/integration/Core/Repository/ContentServiceTest.php
 
 		-
 			message: '#^Parameter \#1 \$locations of method Ibexa\\Tests\\Integration\\Core\\Repository\\ContentServiceTest\:\:filterHiddenLocations\(\) expects array\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location\>, iterable\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location\> given\.$#'
@@ -37471,18 +36662,6 @@ parameters:
 			path: tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php
 
 		-
-			message: '#^Parameter \#1 \$relations of method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\RelationIntegrationTest\:\:normalizeRelations\(\) expects array\<Ibexa\\Core\\Repository\\Values\\Content\\Relation\>, array\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> given\.$#'
-			identifier: argument.type
-			count: 5
-			path: tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php
-
-		-
-			message: '#^Parameter \#1 \$relations of method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\RelationIntegrationTest\:\:normalizeRelations\(\) expects array\<Ibexa\\Core\\Repository\\Values\\Content\\Relation\>, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> given\.$#'
-			identifier: argument.type
-			count: 5
-			path: tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\RelationListIntegrationTest\:\:assertCopiedFieldDataLoadedCorrectly\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -37588,18 +36767,6 @@ parameters:
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\RelationListIntegrationTest\:\:testUpdateContentRelationsProcessedCorrect\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
-			path: tests/integration/Core/Repository/FieldType/RelationListIntegrationTest.php
-
-		-
-			message: '#^Parameter \#1 \$relations of method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\RelationListIntegrationTest\:\:normalizeRelations\(\) expects array\<Ibexa\\Core\\Repository\\Values\\Content\\Relation\>, array\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> given\.$#'
-			identifier: argument.type
-			count: 5
-			path: tests/integration/Core/Repository/FieldType/RelationListIntegrationTest.php
-
-		-
-			message: '#^Parameter \#1 \$relations of method Ibexa\\Tests\\Integration\\Core\\Repository\\FieldType\\RelationListIntegrationTest\:\:normalizeRelations\(\) expects array\<Ibexa\\Core\\Repository\\Values\\Content\\Relation\>, iterable\<int, Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Relation\> given\.$#'
-			identifier: argument.type
-			count: 5
 			path: tests/integration/Core/Repository/FieldType/RelationListIntegrationTest.php
 
 		-
@@ -41311,7 +40478,7 @@ parameters:
 			path: tests/integration/Core/Repository/LanguageServiceAuthorizationTest.php
 
 		-
-			message: '#^Comparison operation "\<" between int\<70400, 80599\> and 50400 is always false\.$#'
+			message: '#^Comparison operation "\<" between int\<70400, 80699\> and 50400 is always false\.$#'
 			identifier: smaller.alwaysFalse
 			count: 1
 			path: tests/integration/Core/Repository/LanguageServiceMaximumSupportedLanguagesTest.php
@@ -41661,7 +40828,7 @@ parameters:
 		-
 			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertInstanceOf\(\) with ''Ibexa\\\\Contracts\\\\Core\\\\Repository\\\\Values\\\\Content\\\\Location'' and Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location will always evaluate to true\.$#'
 			identifier: method.alreadyNarrowedType
-			count: 10
+			count: 9
 			path: tests/integration/Core/Repository/LocationServiceTest.php
 
 		-
@@ -41691,7 +40858,7 @@ parameters:
 		-
 			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertInstanceOf\(\) with ''Ibexa\\\\Contracts\\\\Core\\\\Repository\\\\Values\\\\Content\\\\Location'' and Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location will always evaluate to true\.$#'
 			identifier: staticMethod.alreadyNarrowedType
-			count: 2
+			count: 1
 			path: tests/integration/Core/Repository/LocationServiceTest.php
 
 		-
@@ -42451,12 +41618,6 @@ parameters:
 			path: tests/integration/Core/Repository/ObjectStateServiceTest.php
 
 		-
-			message: '#^Cannot access property \$id on bool\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: tests/integration/Core/Repository/ObjectStateServiceTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ObjectStateServiceTest\:\:assertObjectsLoadedByIdentifiers\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -42483,12 +41644,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ObjectStateServiceTest\:\:createObjectState\(\) has parameter \$names with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: tests/integration/Core/Repository/ObjectStateServiceTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Integration\\Core\\Repository\\ObjectStateServiceTest\:\:createObjectStateGroups\(\) should return array\<bool\> but returns list\<Ibexa\\Contracts\\Core\\Repository\\Values\\ObjectState\\ObjectStateGroup\>\.$#'
-			identifier: return.type
 			count: 1
 			path: tests/integration/Core/Repository/ObjectStateServiceTest.php
 
@@ -42829,9 +41984,15 @@ parameters:
 			path: tests/integration/Core/Repository/PermissionResolverTest.php
 
 		-
+			message: '#^Access to protected property Ibexa\\Contracts\\Core\\Repository\\Values\\User\\LookupPolicyLimitations\:\:\$limitations\.$#'
+			identifier: property.protected
+			count: 1
+			path: tests/integration/Core/Repository/PermissionResolverTest.php
+
+		-
 			message: '#^Access to protected property Ibexa\\Contracts\\Core\\Repository\\Values\\User\\LookupPolicyLimitations\:\:\$policy\.$#'
 			identifier: property.protected
-			count: 3
+			count: 4
 			path: tests/integration/Core/Repository/PermissionResolverTest.php
 
 		-
@@ -45147,12 +44308,6 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Query\\Criterion\:\:setCustomField\(\)\.$#'
 			identifier: method.notFound
-			count: 1
-			path: tests/integration/Core/Repository/SearchServiceLocationTest.php
-
-		-
-			message: '#^Cannot access offset ''id'' on Ibexa\\Contracts\\Core\\Repository\\Values\\ValueObject\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: tests/integration/Core/Repository/SearchServiceLocationTest.php
 
@@ -49471,7 +48626,7 @@ parameters:
 			path: tests/lib/Collection/MutableArrayMapTest.php
 
 		-
-			message: '#^Parameter \#2 \$string of static method PHPUnit\\Framework\\Assert\:\:assertRegExp\(\) expects string, string\|false given\.$#'
+			message: '#^Parameter \#2 \$string of static method PHPUnit\\Framework\\Assert\:\:assertMatchesRegularExpression\(\) expects string, string\|false given\.$#'
 			identifier: argument.type
 			count: 2
 			path: tests/lib/Container/Encore/ConfigurationDumperTest.php
@@ -52801,12 +51956,6 @@ parameters:
 			path: tests/lib/FieldType/ImageAssetTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Tests\\Core\\FieldType\\ImageTest\:\:\$mimeTypeDetectorMock\.$#'
-			identifier: property.notFound
-			count: 1
-			path: tests/lib/FieldType/ImageTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\FieldType\\ImageTest\:\:getBlackListValidatorMock\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -53915,12 +53064,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: tests/lib/FieldType/TimeTest.php
-
-		-
-			message: '#^Access to an undefined property Ibexa\\Tests\\Core\\FieldType\\Url\\Gateway\\DoctrineStorageTest\:\:\$storageGateway\.$#'
-			identifier: property.notFound
-			count: 1
-			path: tests/lib/FieldType/Url/Gateway/DoctrineStorageTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\FieldType\\Url\\Gateway\\DoctrineStorageTest\:\:testGetIdUrlMap\(\) has no return type specified\.$#'
@@ -55375,36 +54518,6 @@ parameters:
 			path: tests/lib/Limitation/ParentContentTypeLimitationTypeTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Limitation\\ParentContentTypeLimitationTypeTest\:\:assertContentHandlerExpectations\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Limitation/ParentContentTypeLimitationTypeTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Limitation\\ParentContentTypeLimitationTypeTest\:\:assertContentHandlerExpectations\(\) has parameter \$callNo with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: tests/lib/Limitation/ParentContentTypeLimitationTypeTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Limitation\\ParentContentTypeLimitationTypeTest\:\:assertContentHandlerExpectations\(\) has parameter \$contentId with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: tests/lib/Limitation/ParentContentTypeLimitationTypeTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Limitation\\ParentContentTypeLimitationTypeTest\:\:assertContentHandlerExpectations\(\) has parameter \$contentInfo with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: tests/lib/Limitation/ParentContentTypeLimitationTypeTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Limitation\\ParentContentTypeLimitationTypeTest\:\:assertContentHandlerExpectations\(\) has parameter \$persistenceCalled with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: tests/lib/Limitation/ParentContentTypeLimitationTypeTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Limitation\\ParentContentTypeLimitationTypeTest\:\:getTestEvaluateContentMock\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -55527,12 +54640,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Limitation\\ParentContentTypeLimitationTypeTest\:\:testValueSchema\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: tests/lib/Limitation/ParentContentTypeLimitationTypeTest.php
-
-		-
-			message: '#^Method PHPUnit\\Framework\\TestCase\:\:once\(\) invoked with 1 parameter, 0 required\.$#'
-			identifier: arguments.count
 			count: 1
 			path: tests/lib/Limitation/ParentContentTypeLimitationTypeTest.php
 
@@ -56257,7 +55364,7 @@ parameters:
 			path: tests/lib/MVC/Symfony/Event/ScopeChangeEventTest.php
 
 		-
-			message: '#^Method Ibexa\\Contracts\\Core\\MVC\\View\\VariableProvider@anonymous/tests/lib/MVC/Symfony/EventListener/ContentViewTwigVariablesSubscriberTest\.php\:47\:\:getTwigVariables\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			message: '#^Method Ibexa\\Contracts\\Core\\MVC\\View\\VariableProvider@anonymous/tests/lib/MVC/Symfony/EventListener/ContentViewTwigVariablesSubscriberTest\.php\:48\:\:getTwigVariables\(\) has parameter \$options with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: tests/lib/MVC/Symfony/EventListener/ContentViewTwigVariablesSubscriberTest.php
@@ -56269,7 +55376,7 @@ parameters:
 			path: tests/lib/MVC/Symfony/EventListener/ContentViewTwigVariablesSubscriberTest.php
 
 		-
-			message: '#^Property Ibexa\\Contracts\\Core\\MVC\\View\\VariableProvider@anonymous/tests/lib/MVC/Symfony/EventListener/ContentViewTwigVariablesSubscriberTest\.php\:47\:\:\$identifier has no type specified\.$#'
+			message: '#^Property Ibexa\\Contracts\\Core\\MVC\\View\\VariableProvider@anonymous/tests/lib/MVC/Symfony/EventListener/ContentViewTwigVariablesSubscriberTest\.php\:48\:\:\$identifier has no type specified\.$#'
 			identifier: missingType.property
 			count: 1
 			path: tests/lib/MVC/Symfony/EventListener/ContentViewTwigVariablesSubscriberTest.php
@@ -58897,20 +58004,8 @@ parameters:
 			path: tests/lib/MVC/Symfony/Templating/BaseRenderStrategyTest.php
 
 		-
-			message: '#^Method Symfony\\Component\\HttpKernel\\Fragment\\FragmentRendererInterface@anonymous/tests/lib/MVC/Symfony/Templating/BaseRenderStrategyTest\.php\:51\:\:render\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			message: '#^Method Symfony\\Component\\HttpKernel\\Fragment\\FragmentRendererInterface@anonymous/tests/lib/MVC/Symfony/Templating/BaseRenderStrategyTest\.php\:55\:\:render\(\) has parameter \$options with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: tests/lib/MVC/Symfony/Templating/BaseRenderStrategyTest.php
-
-		-
-			message: '#^Property Symfony\\Component\\HttpKernel\\Fragment\\FragmentRendererInterface@anonymous/tests/lib/MVC/Symfony/Templating/BaseRenderStrategyTest\.php\:51\:\:\$rendered \(string\) does not accept string\|null\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: tests/lib/MVC/Symfony/Templating/BaseRenderStrategyTest.php
-
-		-
-			message: '#^Property Symfony\\Component\\HttpKernel\\Fragment\\FragmentRendererInterface@anonymous/tests/lib/MVC/Symfony/Templating/BaseRenderStrategyTest\.php\:51\:\:\$rendered \(string\) on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.property
 			count: 1
 			path: tests/lib/MVC/Symfony/Templating/BaseRenderStrategyTest.php
 
@@ -58973,24 +58068,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: tests/lib/MVC/Symfony/Templating/GlobalHelperTest.php
-
-		-
-			message: '#^Anonymous function has an unused use \$content\.$#'
-			identifier: closure.unusedUse
-			count: 1
-			path: tests/lib/MVC/Symfony/Templating/RenderContentStrategyTest.php
-
-		-
-			message: '#^Anonymous function has an unused use \$siteAccess\.$#'
-			identifier: closure.unusedUse
-			count: 1
-			path: tests/lib/MVC/Symfony/Templating/RenderContentStrategyTest.php
-
-		-
-			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertInstanceOf\(\) with ''Symfony\\\\Component\\\\HttpKernel\\\\Controller\\\\ControllerReference'' and Symfony\\Component\\HttpKernel\\Controller\\ControllerReference will always evaluate to true\.$#'
-			identifier: method.alreadyNarrowedType
-			count: 1
-			path: tests/lib/MVC/Symfony/Templating/RenderContentStrategyTest.php
 
 		-
 			message: '#^Anonymous function has an unused use \$content\.$#'
@@ -59137,19 +58214,19 @@ parameters:
 			path: tests/lib/MVC/Symfony/Templating/Twig/Extension/FileSizeExtensionTest.php
 
 		-
-			message: '#^PHPDoc tag @param has invalid value \(\\Ibexa\\Contracts\\Core\\SiteAccess\\ConfigResolverInterface\|\\PHPUnit\\Framework\\MockObject\\MockObject\)\: Unexpected token "\\n     ", expected variable at offset 115 on line 2$#'
+			message: '#^PHPDoc tag @param has invalid value \(ConfigResolverInterface\|MockObject\)\: Unexpected token "\\n     ", expected variable at offset 52 on line 2$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: tests/lib/MVC/Symfony/Templating/Twig/Extension/FileSizeExtensionTest.php
 
 		-
-			message: '#^PHPDoc tag @param has invalid value \(\\Ibexa\\Core\\MVC\\Symfony\\Locale\\LocaleConverterInterface\|\\PHPUnit\\Framework\\MockObject\\MockObject\)\: Unexpected token "\\n     ", expected variable at offset 114 on line 2$#'
+			message: '#^PHPDoc tag @param has invalid value \(LocaleConverterInterface\|MockObject\)\: Unexpected token "\\n     ", expected variable at offset 53 on line 2$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: tests/lib/MVC/Symfony/Templating/Twig/Extension/FileSizeExtensionTest.php
 
 		-
-			message: '#^PHPDoc tag @param has invalid value \(\\Symfony\\Contracts\\Translation\\TranslatorInterface\|\\PHPUnit\\Framework\\MockObject\\MockObject\)\: Unexpected token "\\n     ", expected variable at offset 109 on line 2$#'
+			message: '#^PHPDoc tag @param has invalid value \(TranslatorInterface\|MockObject\)\: Unexpected token "\\n     ", expected variable at offset 48 on line 2$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: tests/lib/MVC/Symfony/Templating/Twig/Extension/FileSizeExtensionTest.php
@@ -59941,12 +59018,6 @@ parameters:
 			path: tests/lib/Persistence/Cache/AbstractCacheHandlerTest.php
 
 		-
-			message: '#^Only iterables can be unpacked, array\|null given in argument \#1\.$#'
-			identifier: argument.unpackNonIterable
-			count: 5
-			path: tests/lib/Persistence/Cache/AbstractCacheHandlerTest.php
-
-		-
 			message: '#^Parameter \#1 \$originalClassName of method PHPUnit\\Framework\\TestCase\:\:createMock\(\) expects class\-string\<mixed\>, string given\.$#'
 			identifier: argument.type
 			count: 2
@@ -60094,12 +59165,6 @@ parameters:
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Cache\\AbstractInMemoryCacheHandlerTest\:\:testUnCachedMethods\(\) has parameter \$tags with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
-			path: tests/lib/Persistence/Cache/AbstractInMemoryCacheHandlerTest.php
-
-		-
-			message: '#^Only iterables can be unpacked, array\|null given in argument \#1\.$#'
-			identifier: argument.unpackNonIterable
-			count: 5
 			path: tests/lib/Persistence/Cache/AbstractInMemoryCacheHandlerTest.php
 
 		-
@@ -60523,38 +59588,8 @@ parameters:
 			path: tests/lib/Persistence/Cache/PersistenceLoggerTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Cache\\PersistenceLoggerTest\:\:testGetCalls\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Persistence/Cache/PersistenceLoggerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Cache\\PersistenceLoggerTest\:\:testGetCount\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Persistence/Cache/PersistenceLoggerTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Cache\\PersistenceLoggerTest\:\:testGetCountValues\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: tests/lib/Persistence/Cache/PersistenceLoggerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Cache\\PersistenceLoggerTest\:\:testGetName\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Persistence/Cache/PersistenceLoggerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Cache\\PersistenceLoggerTest\:\:testLogCall\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Persistence/Cache/PersistenceLoggerTest.php
-
-		-
-			message: '#^Result of method Ibexa\\Core\\Persistence\\Cache\\PersistenceLogger\:\:logCall\(\) \(void\) is used\.$#'
-			identifier: method.void
 			count: 1
 			path: tests/lib/Persistence/Cache/PersistenceLoggerTest.php
 
@@ -60675,13 +59710,13 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$originalClassName of method PHPUnit\\Framework\\TestCase\:\:createMock\(\) expects class\-string\<mixed\>, string given\.$#'
 			identifier: argument.type
-			count: 4
+			count: 3
 			path: tests/lib/Persistence/Cache/TrashHandlerTest.php
 
 		-
 			message: '#^Unable to resolve the template type T in call to method PHPUnit\\Framework\\TestCase\:\:createMock\(\)$#'
 			identifier: argument.templateType
-			count: 4
+			count: 3
 			path: tests/lib/Persistence/Cache/TrashHandlerTest.php
 
 		-
@@ -61005,7 +60040,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\Handler\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 17
+			count: 15
 			path: tests/lib/Persistence/Legacy/Content/ContentHandlerTest.php
 
 		-
@@ -61017,7 +60052,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\Mapper\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 17
+			count: 16
 			path: tests/lib/Persistence/Legacy/Content/ContentHandlerTest.php
 
 		-
@@ -61462,18 +60497,6 @@ parameters:
 			message: '#^Property Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\FieldHandlerTest\:\:\$storageHandlerMock \(Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageHandler\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 1
-			path: tests/lib/Persistence/Legacy/Content/FieldHandlerTest.php
-
-		-
-			message: '#^Variable \$copyField might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: tests/lib/Persistence/Legacy/Content/FieldHandlerTest.php
-
-		-
-			message: '#^Variable \$originalField might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
 			path: tests/lib/Persistence/Legacy/Content/FieldHandlerTest.php
 
 		-
@@ -62077,12 +61100,6 @@ parameters:
 			path: tests/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabaseTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Gateway\\DoctrineDatabaseTest\:\:getDatabaseGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabaseTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Gateway\\DoctrineDatabaseTest\:\:insertRelationFixture\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -62467,12 +61484,6 @@ parameters:
 			path: tests/lib/Persistence/Legacy/Content/Language/CachingLanguageHandlerTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\Gateway\\DoctrineDatabaseTest\:\:getDatabaseGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/Language/Gateway/DoctrineDatabaseTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Language\\Gateway\\DoctrineDatabaseTest\:\:testDeleteLanguage\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -62731,7 +61742,7 @@ parameters:
 			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
 
 		-
-			message: '#^Offset string might not exist on array\{\}\|array\{eng\-US\?\: Ibexa\\Contracts\\Core\\Persistence\\Content\\Language, eng\-GB\?\: Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\}\.$#'
+			message: '#^Offset string might not exist on array\{eng\-US\?\: Ibexa\\Contracts\\Core\\Persistence\\Content\\Language, eng\-GB\?\: Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\}\.$#'
 			identifier: offsetAccess.notFound
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/Language/MaskGeneratorTest.php
@@ -63423,7 +62434,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\Location\\Gateway\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 34
+			count: 31
 			path: tests/lib/Persistence/Legacy/Content/Location/TrashHandlerTest.php
 
 		-
@@ -63495,13 +62506,13 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\Handler\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 6
+			count: 4
 			path: tests/lib/Persistence/Legacy/Content/LocationHandlerTest.php
 
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\Location\\Gateway\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 22
+			count: 21
 			path: tests/lib/Persistence/Legacy/Content/LocationHandlerTest.php
 
 		-
@@ -63787,12 +62798,6 @@ parameters:
 			path: tests/lib/Persistence/Legacy/Content/MapperTest.php
 
 		-
-			message: '#^Possibly invalid array key type \(list\<string\>\|string\)\.$#'
-			identifier: offsetAccess.invalidOffset
-			count: 2
-			path: tests/lib/Persistence/Legacy/Content/MapperTest.php
-
-		-
 			message: '#^Property Ibexa\\Contracts\\Core\\Persistence\\Content\\CreateStruct\:\:\$name \(array\<string\>\) does not accept string\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -63809,12 +62814,6 @@ parameters:
 			identifier: isset.property
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/MapperTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\ObjectState\\Gateway\\DoctrineDatabaseTest\:\:getDatabaseGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/ObjectState/Gateway/DoctrineDatabaseTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\ObjectState\\Gateway\\DoctrineDatabaseTest\:\:testDeleteObjectState\(\) has no return type specified\.$#'
@@ -63999,7 +62998,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\ObjectState\\Gateway\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 39
+			count: 32
 			path: tests/lib/Persistence/Legacy/Content/ObjectState/ObjectStateHandlerTest.php
 
 		-
@@ -64151,12 +63150,6 @@ parameters:
 			identifier: isset.property
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/ObjectState/ObjectStateHandlerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Section\\Gateway\\DoctrineDatabaseTest\:\:getDatabaseGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/Section/Gateway/DoctrineDatabaseTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Section\\Gateway\\DoctrineDatabaseTest\:\:testAssignSectionToContent\(\) has no return type specified\.$#'
@@ -64407,7 +63400,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\Type\\Handler\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 3
+			count: 2
 			path: tests/lib/Persistence/Legacy/Content/Type/ContentTypeHandlerTest.php
 
 		-
@@ -64845,13 +63838,13 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\FieldValue\\ConverterRegistry\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 1
+			count: 2
 			path: tests/lib/Persistence/Legacy/Content/Type/ContentUpdaterTest.php
 
 		-
 			message: '#^Call to an undefined method Ibexa\\Core\\Persistence\\Legacy\\Content\\Gateway\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 1
+			count: 2
 			path: tests/lib/Persistence/Legacy/Content/Type/ContentUpdaterTest.php
 
 		-
@@ -64900,12 +63893,6 @@ parameters:
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Type\\Gateway\\DoctrineDatabase\:\:countInstancesOfType\(\) invoked with 2 parameters, 1 required\.$#'
 			identifier: arguments.count
 			count: 2
-			path: tests/lib/Persistence/Legacy/Content/Type/Gateway/DoctrineDatabaseTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Type\\Gateway\\DoctrineDatabaseTest\:\:getGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
 			path: tests/lib/Persistence/Legacy/Content/Type/Gateway/DoctrineDatabaseTest.php
 
 		-
@@ -65279,12 +64266,6 @@ parameters:
 			identifier: isset.property
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/Type/Update/Handler/DoctrineDatabaseTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\Gateway\\DoctrineDatabaseTest\:\:getGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/UrlAlias/Gateway/DoctrineDatabaseTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\Gateway\\DoctrineDatabaseTest\:\:getGateway\(\) should return Ibexa\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\Gateway\\DoctrineDatabase but returns Ibexa\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\Gateway\.$#'
@@ -65667,12 +64648,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\UrlAliasHandlerTest\:\:getHistoryAlias\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/UrlAlias/UrlAliasHandlerTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlAlias\\UrlAliasHandlerTest\:\:getLanguageHandler\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/UrlAlias/UrlAliasHandlerTest.php
 
@@ -66721,12 +65696,6 @@ parameters:
 			path: tests/lib/Persistence/Legacy/Content/UrlAlias/UrlAliasMapperTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlWildcard\\Gateway\\DoctrineDatabaseTest\:\:getGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/UrlWildcard/Gateway/DoctrineDatabaseTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlWildcard\\Gateway\\DoctrineDatabaseTest\:\:testDeleteUrlWildcard\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -66773,12 +65742,6 @@ parameters:
 			identifier: isset.property
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/UrlWildcard/Gateway/DoctrineDatabaseTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlWildcard\\UrlWildcardHandlerTest\:\:getHandler\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/UrlWildcard/UrlWildcardHandlerTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\UrlWildcard\\UrlWildcardHandlerTest\:\:testCreate\(\) has no return type specified\.$#'
@@ -67309,19 +66272,19 @@ parameters:
 			path: tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/CriterionHandlerTest.php
 
 		-
-			message: '#^Parameter \#1 \$criterion of method Ibexa\\Core\\Persistence\\Legacy\\URL\\Query\\CriterionHandler\:\:accept\(\) expects Ibexa\\Contracts\\Core\\Repository\\Values\\URL\\Query\\Criterion, PHPUnit\\Framework\\MockObject\\MockObject given\.$#'
+			message: '#^Parameter \#1 \$criterion of method Ibexa\\Core\\Persistence\\Legacy\\URL\\Query\\CriterionHandler\:\:accept\(\) expects Ibexa\\Contracts\\Core\\Repository\\Values\\URL\\Query\\Criterion, PHPUnit\\Framework\\MockObject\\Stub given\.$#'
 			identifier: argument.type
 			count: 2
 			path: tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/CriterionHandlerTest.php
 
 		-
-			message: '#^Parameter \#1 \$originalClassName of method PHPUnit\\Framework\\TestCase\:\:createMock\(\) expects class\-string\<mixed\>, string given\.$#'
+			message: '#^Parameter \#1 \$originalClassName of method PHPUnit\\Framework\\TestCase\:\:createStub\(\) expects class\-string\<mixed\>, string given\.$#'
 			identifier: argument.type
 			count: 2
 			path: tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/CriterionHandlerTest.php
 
 		-
-			message: '#^Unable to resolve the template type T in call to method PHPUnit\\Framework\\TestCase\:\:createMock\(\)$#'
+			message: '#^Unable to resolve the template type T in call to method PHPUnit\\Framework\\TestCase\:\:createStub\(\)$#'
 			identifier: argument.templateType
 			count: 2
 			path: tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/CriterionHandlerTest.php
@@ -67393,22 +66356,10 @@ parameters:
 			path: tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/ValidityTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\User\\Gateway\\DoctrineDatabaseTest\:\:getDatabaseGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/User/Gateway/DoctrineDatabaseTest.php
-
-		-
 			message: '#^Property Ibexa\\Tests\\Core\\Persistence\\Legacy\\User\\Gateway\\DoctrineDatabaseTest\:\:\$databaseGateway \(Ibexa\\Core\\Persistence\\Legacy\\User\\Gateway\\DoctrineDatabase\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 1
 			path: tests/lib/Persistence/Legacy/User/Gateway/DoctrineDatabaseTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\User\\Role\\Gateway\\DoctrineDatabaseTest\:\:getDatabaseGateway\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
-			count: 1
-			path: tests/lib/Persistence/Legacy/User/Role/Gateway/DoctrineDatabaseTest.php
 
 		-
 			message: '#^Property Ibexa\\Tests\\Core\\Persistence\\Legacy\\User\\Role\\Gateway\\DoctrineDatabaseTest\:\:\$databaseGateway \(Ibexa\\Core\\Persistence\\Legacy\\User\\Role\\Gateway\\DoctrineDatabase\) in isset\(\) is not nullable\.$#'
@@ -67433,12 +66384,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: tests/lib/Persistence/Legacy/User/Role/LimitationConverterTest.php
-
-		-
-			message: '#^Instanceof between Ibexa\\Contracts\\Core\\Persistence\\User\\Policy and Ibexa\\Contracts\\Core\\Persistence\\User\\Policy will always evaluate to true\.$#'
-			identifier: instanceof.alwaysTrue
-			count: 1
-			path: tests/lib/Persistence/Legacy/User/UserHandlerTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\User\\UserHandlerTest\:\:createRole\(\) has no return type specified\.$#'
@@ -67756,12 +66701,6 @@ parameters:
 			message: '#^Parameter \#1 \$handler of method Ibexa\\Tests\\Core\\Persistence\\Legacy\\User\\UserHandlerTest\:\:createTestRole\(\) expects Ibexa\\Core\\Persistence\\Legacy\\User\\Handler, Ibexa\\Contracts\\Core\\Persistence\\User\\Handler given\.$#'
 			identifier: argument.type
 			count: 5
-			path: tests/lib/Persistence/Legacy/User/UserHandlerTest.php
-
-		-
-			message: '#^Right side of && is always true\.$#'
-			identifier: booleanAnd.rightAlwaysTrue
-			count: 1
 			path: tests/lib/Persistence/Legacy/User/UserHandlerTest.php
 
 		-
@@ -68143,13 +67082,13 @@ parameters:
 			path: tests/lib/Repository/ContentThumbnail/StaticStrategyTest.php
 
 		-
-			message: '#^Method Ibexa\\Contracts\\Core\\Repository\\Validator\\ContentValidator@anonymous/tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest\.php\:87\:\:__construct\(\) has parameter \$validationReturn with no value type specified in iterable type array\.$#'
+			message: '#^Method Ibexa\\Contracts\\Core\\Repository\\Validator\\ContentValidator@anonymous/tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest\.php\:90\:\:__construct\(\) has parameter \$validationReturn with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest.php
 
 		-
-			message: '#^Method Ibexa\\Contracts\\Core\\Repository\\Validator\\ContentValidator@anonymous/tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest\.php\:87\:\:validate\(\) has parameter \$context with no value type specified in iterable type array\.$#'
+			message: '#^Method Ibexa\\Contracts\\Core\\Repository\\Validator\\ContentValidator@anonymous/tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest\.php\:90\:\:validate\(\) has parameter \$context with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest.php
@@ -68161,7 +67100,7 @@ parameters:
 			path: tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest.php
 
 		-
-			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Validator\\ContentValidator@anonymous/tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest\.php\:87\:\:\$validationReturn type has no value type specified in iterable type array\.$#'
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Validator\\ContentValidator@anonymous/tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest\.php\:90\:\:\$validationReturn type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: tests/lib/Repository/ContentValidator/ContentValidatorStrategyTest.php
@@ -68389,7 +67328,7 @@ parameters:
 			path: tests/lib/Repository/Decorator/ContentServiceDecoratorTest.php
 
 		-
-			message: '#^Parameter \#1 \$innerService of class Ibexa\\Contracts\\Core\\Repository\\Decorator\\ContentServiceDecorator@anonymous/tests/lib/Repository/Decorator/ContentServiceDecoratorTest\.php\:35 constructor expects Ibexa\\Contracts\\Core\\Repository\\ContentService, PHPUnit\\Framework\\MockObject\\MockObject given\.$#'
+			message: '#^Parameter \#1 \$innerService of class Ibexa\\Contracts\\Core\\Repository\\Decorator\\ContentServiceDecorator@anonymous/tests/lib/Repository/Decorator/ContentServiceDecoratorTest\.php\:38 constructor expects Ibexa\\Contracts\\Core\\Repository\\ContentService, PHPUnit\\Framework\\MockObject\\MockObject given\.$#'
 			identifier: argument.type
 			count: 1
 			path: tests/lib/Repository/Decorator/ContentServiceDecoratorTest.php
@@ -70195,12 +69134,6 @@ parameters:
 			path: tests/lib/Repository/Service/Mock/BookmarkTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\BookmarkTest\:\:testCreateBookmarkWithRollback\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Repository/Service/Mock/BookmarkTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\BookmarkTest\:\:testDeleteBookmarkExisting\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -70220,12 +69153,6 @@ parameters:
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\BookmarkTest\:\:testLoadBookmarks\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Repository/Service/Mock/BookmarkTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\BookmarkTest\:\:testLoadBookmarksEmptyList\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
 			path: tests/lib/Repository/Service/Mock/BookmarkTest.php
@@ -70981,12 +69908,6 @@ parameters:
 			path: tests/lib/Repository/Service/Mock/ContentTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\ContentTest\:\:testCreateContentWithRollback\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Repository/Service/Mock/ContentTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\ContentTest\:\:testDeleteContent\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -71403,7 +70324,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Ibexa\\Contracts\\Core\\Persistence\\User\\Handler\:\:expects\(\)\.$#'
 			identifier: method.notFound
-			count: 11
+			count: 6
 			path: tests/lib/Repository/Service/Mock/PermissionTest.php
 
 		-
@@ -71875,25 +70796,7 @@ parameters:
 			path: tests/lib/Repository/Service/Mock/RelationProcessorTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\RelationProcessorTest\:\:assertLocationHandlerExpectation\(\) has parameter \$callCounter with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: tests/lib/Repository/Service/Mock/RelationProcessorTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\RelationProcessorTest\:\:assertLocationHandlerExpectation\(\) has parameter \$fieldRelations with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: tests/lib/Repository/Service/Mock/RelationProcessorTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\RelationProcessorTest\:\:assertLocationHandlerExpectation\(\) has parameter \$locationHandlerMock with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: tests/lib/Repository/Service/Mock/RelationProcessorTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Service\\Mock\\RelationProcessorTest\:\:assertLocationHandlerExpectation\(\) has parameter \$type with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
 			path: tests/lib/Repository/Service/Mock/RelationProcessorTest.php
@@ -72347,12 +71250,6 @@ parameters:
 			identifier: missingType.property
 			count: 1
 			path: tests/lib/Repository/Service/Mock/SearchTest.php
-
-		-
-			message: '#^Call to new Ibexa\\Core\\Repository\\URLAliasService\(\) on a separate line has no effect\.$#'
-			identifier: new.resultUnused
-			count: 1
-			path: tests/lib/Repository/Service/Mock/UrlAliasTest.php
 
 		-
 			message: '#^Cannot access offset 0 on iterable\<Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\URLAlias\>\.$#'
@@ -73819,12 +72716,6 @@ parameters:
 			path: tests/lib/Repository/Service/Mock/UserTest.php
 
 		-
-			message: '#^Call to method expects\(\) on an unknown class object\.$#'
-			identifier: class.notFound
-			count: 4
-			path: tests/lib/Repository/SiteAccessAware/AbstractServiceTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\SiteAccessAware\\AbstractServiceTest\:\:getAPIServiceClassName\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -73929,18 +72820,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\SiteAccessAware\\AbstractServiceTest\:\:testForPassTrough\(\) has parameter \$arguments with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: tests/lib/Repository/SiteAccessAware/AbstractServiceTest.php
-
-		-
-			message: '#^Property Ibexa\\Tests\\Core\\Repository\\SiteAccessAware\\AbstractServiceTest\:\:\$innerApiServiceMock \(object&PHPUnit\\Framework\\MockObject\\MockObject\) does not accept PHPUnit\\Framework\\MockObject\\MockObject\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: tests/lib/Repository/SiteAccessAware/AbstractServiceTest.php
-
-		-
-			message: '#^Property Ibexa\\Tests\\Core\\Repository\\SiteAccessAware\\AbstractServiceTest\:\:\$innerApiServiceMock has unknown class object as its type\.$#'
-			identifier: class.notFound
 			count: 1
 			path: tests/lib/Repository/SiteAccessAware/AbstractServiceTest.php
 
@@ -74317,12 +73196,6 @@ parameters:
 			path: tests/lib/Repository/Validator/TargetContentValidatorTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Language\:\:\$notDefined\.$#'
-			identifier: property.notFound
-			count: 1
-			path: tests/lib/Repository/Values/Content/LanguageTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Values\\Content\\LanguageTest\:\:assertPropertiesCorrect\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -74359,14 +73232,20 @@ parameters:
 			path: tests/lib/Repository/Values/Content/LanguageTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\Repository\\Values\\Content\\Location\:\:\$notDefined\.$#'
-			identifier: property.notFound
+			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
+			identifier: staticMethod.alreadyNarrowedType
 			count: 1
 			path: tests/lib/Repository/Values/Content/LocationTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Values\\Content\\LocationTest\:\:assertPropertiesCorrect\(\) has no return type specified\.$#'
 			identifier: missingType.return
+			count: 1
+			path: tests/lib/Repository/Values/Content/LocationTest.php
+
+		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location\:\:\$id \(int\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
 			count: 1
 			path: tests/lib/Repository/Values/Content/LocationTest.php
 
@@ -74381,12 +73260,6 @@ parameters:
 			identifier: missingType.parameter
 			count: 1
 			path: tests/lib/Repository/Values/Content/Query/Criterion/DateMetadataTest.php
-
-		-
-			message: '#^Access to an undefined property Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Section\:\:\$notDefined\.$#'
-			identifier: property.notFound
-			count: 1
-			path: tests/lib/Repository/Values/Content/SectionTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Values\\Content\\SectionTest\:\:assertPropertiesCorrect\(\) has no return type specified\.$#'
@@ -74425,8 +73298,8 @@ parameters:
 			path: tests/lib/Repository/Values/Content/SectionTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\Repository\\Values\\Content\\TrashItem\:\:\$notDefined\.$#'
-			identifier: property.notFound
+			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
+			identifier: staticMethod.alreadyNarrowedType
 			count: 1
 			path: tests/lib/Repository/Values/Content/TrashItemTest.php
 
@@ -74463,6 +73336,12 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Values\\Content\\TrashItemTest\:\:testUnsetProperty\(\) has no return type specified\.$#'
 			identifier: missingType.return
+			count: 1
+			path: tests/lib/Repository/Values/Content/TrashItemTest.php
+
+		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\Content\\Location\:\:\$id \(int\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
 			count: 1
 			path: tests/lib/Repository/Values/Content/TrashItemTest.php
 
@@ -74539,8 +73418,8 @@ parameters:
 			path: tests/lib/Repository/Values/Filter/FilterTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\Repository\\Values\\ObjectState\\ObjectStateGroup\:\:\$notDefined\.$#'
-			identifier: property.notFound
+			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
+			identifier: staticMethod.alreadyNarrowedType
 			count: 1
 			path: tests/lib/Repository/Values/ObjectState/ObjectStateGroupTest.php
 
@@ -74605,10 +73484,10 @@ parameters:
 			path: tests/lib/Repository/Values/ObjectState/ObjectStateGroupTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\Repository\\Values\\ObjectState\\ObjectState\:\:\$notDefined\.$#'
-			identifier: property.notFound
+			message: '#^Property Ibexa\\Core\\Repository\\Values\\ObjectState\\ObjectStateGroup\:\:\$defaultLanguageCode \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
 			count: 1
-			path: tests/lib/Repository/Values/ObjectState/ObjectStateTest.php
+			path: tests/lib/Repository/Values/ObjectState/ObjectStateGroupTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Values\\ObjectState\\ObjectStateTest\:\:assertPropertiesCorrect\(\) has no return type specified\.$#'
@@ -74671,12 +73550,6 @@ parameters:
 			path: tests/lib/Repository/Values/ObjectState/ObjectStateTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\Repository\\Values\\User\\Policy\:\:\$notDefined\.$#'
-			identifier: property.notFound
-			count: 1
-			path: tests/lib/Repository/Values/User/PolicyTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Values\\User\\PolicyTest\:\:assertPropertiesCorrect\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -74713,8 +73586,8 @@ parameters:
 			path: tests/lib/Repository/Values/User/PolicyTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\Repository\\Values\\User\\Role\:\:\$notDefined\.$#'
-			identifier: property.notFound
+			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
+			identifier: staticMethod.alreadyNarrowedType
 			count: 1
 			path: tests/lib/Repository/Values/User/RoleTest.php
 
@@ -74755,10 +73628,10 @@ parameters:
 			path: tests/lib/Repository/Values/User/RoleTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\Repository\\Values\\User\\UserGroup\:\:\$notDefined\.$#'
-			identifier: property.notFound
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\User\\Role\:\:\$id \(int\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
 			count: 1
-			path: tests/lib/Repository/Values/User/UserGroupTest.php
+			path: tests/lib/Repository/Values/User/RoleTest.php
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Values\\User\\UserGroupTest\:\:assertPropertiesCorrect\(\) has no return type specified\.$#'
@@ -74809,8 +73682,8 @@ parameters:
 			path: tests/lib/Repository/Values/User/UserGroupTest.php
 
 		-
-			message: '#^Access to an undefined property Ibexa\\Core\\Repository\\Values\\User\\User\:\:\$notDefined\.$#'
-			identifier: property.notFound
+			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
+			identifier: staticMethod.alreadyNarrowedType
 			count: 1
 			path: tests/lib/Repository/Values/User/UserTest.php
 
@@ -74859,6 +73732,12 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Repository\\Values\\User\\UserTest\:\:testUnsetProperty\(\) has no return type specified\.$#'
 			identifier: missingType.return
+			count: 1
+			path: tests/lib/Repository/Values/User/UserTest.php
+
+		-
+			message: '#^Property Ibexa\\Contracts\\Core\\Repository\\Values\\User\\User\:\:\$login \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
 			count: 1
 			path: tests/lib/Repository/Values/User/UserTest.php
 
@@ -74965,13 +73844,7 @@ parameters:
 			path: tests/lib/Search/FieldNameResolverTest.php
 
 		-
-			message: '#^Parameter \#5 \$name of method Ibexa\\Core\\Search\\Common\\FieldNameResolver\:\:getIndexFieldName\(\) expects string, null given\.$#'
-			identifier: argument.type
-			count: 4
-			path: tests/lib/Search/FieldNameResolverTest.php
-
-		-
-			message: '#^Property Ibexa\\Tests\\Core\\Search\\FieldNameResolverTest\:\:\$contentTypeHandlerMock \(Ibexa\\Contracts\\Core\\Persistence\\Content\\Type\\Handler&PHPUnit\\Framework\\MockObject\\MockObject\) in isset\(\) is not nullable\.$#'
+			message: '#^Property Ibexa\\Tests\\Core\\Search\\FieldNameResolverTest\:\:\$contentTypeHandlerMock \(Ibexa\\Contracts\\Core\\Persistence\\Content\\Type\\Handler&PHPUnit\\Framework\\MockObject\\Stub\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 1
 			path: tests/lib/Search/FieldNameResolverTest.php
@@ -75003,12 +73876,6 @@ parameters:
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Search\\Legacy\\Content\\AbstractTestCase\:\:assertSearchResults\(\) has parameter \$searchResult with no type specified\.$#'
 			identifier: missingType.parameter
-			count: 1
-			path: tests/lib/Search/Legacy/Content/AbstractTestCase.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Search\\Legacy\\Content\\AbstractTestCase\:\:getContentTypeHandler\(\) has Doctrine\\DBAL\\DBALException in PHPDoc @throws tag but it''s not thrown\.$#'
-			identifier: throws.unusedType
 			count: 1
 			path: tests/lib/Search/Legacy/Content/AbstractTestCase.php
 

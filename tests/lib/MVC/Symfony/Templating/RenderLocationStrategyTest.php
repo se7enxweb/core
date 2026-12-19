@@ -30,8 +30,7 @@ class RenderLocationStrategyTest extends BaseRenderStrategyTest
             ]
         );
 
-        $valueObject = new class() extends ValueObject {
-        };
+        $valueObject = new class() extends ValueObject {};
         $this->assertFalse($renderLocationStrategy->supports($valueObject));
 
         $this->expectException(InvalidArgumentException::class);
@@ -93,6 +92,15 @@ class RenderLocationStrategyTest extends BaseRenderStrategyTest
         );
     }
 
+    public function testForwardParamOptionsToFragmentRenderer(): void
+    {
+        $this->forwardParamOptionsToFragmentRenderer(
+            $this->createMock(FragmentRendererInterface::class),
+            $this->createMock(Location::class),
+            RenderLocationStrategy::class,
+        );
+    }
+
     public function testExpectedMethodRenderRequestFormat(): void
     {
         $request = new Request();
@@ -114,6 +122,7 @@ class RenderLocationStrategyTest extends BaseRenderStrategyTest
                 'contentId' => 234,
                 'locationId' => 345,
                 'viewType' => 'awesome',
+                'params' => [],
             ], $controllerReference->attributes);
 
             return true;

@@ -14,6 +14,7 @@ use Ibexa\Core\MVC\Symfony\SiteAccess;
 use Ibexa\Core\MVC\Symfony\Templating\Exception\InvalidResponseException;
 use Ibexa\Core\MVC\Symfony\View\ContentView;
 use Ibexa\Core\MVC\Symfony\View\Renderer\TemplateRenderer;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -65,7 +66,6 @@ final class DirectFragmentRendererTest extends TestCase
         $directFragmentRenderer = $this->getDirectFragmentRenderer($controllerResolver);
         $response = $directFragmentRenderer->render($controllerReference, $request);
 
-        $this->assertInstanceOf(Response::class, $response);
         $this->assertSame('rendered_response', $response->getContent());
     }
 
@@ -82,7 +82,6 @@ final class DirectFragmentRendererTest extends TestCase
         $directFragmentRenderer = $this->getDirectFragmentRenderer($controllerResolver);
         $response = $directFragmentRenderer->render('', new Request(), []);
 
-        $this->assertInstanceOf(Response::class, $response);
         $this->assertSame('response_body', $response->getContent());
     }
 
@@ -113,7 +112,6 @@ final class DirectFragmentRendererTest extends TestCase
         );
         $response = $directFragmentRenderer->render('', new Request(), []);
 
-        $this->assertInstanceOf(Response::class, $response);
         $this->assertSame('rendered_template_identifier', $response->getContent());
     }
 
@@ -130,7 +128,6 @@ final class DirectFragmentRendererTest extends TestCase
         $directFragmentRenderer = $this->getDirectFragmentRenderer($controllerResolver);
         $response = $directFragmentRenderer->render('', new Request(), []);
 
-        $this->assertInstanceOf(Response::class, $response);
         $this->assertSame('some_prerendered_response', $response->getContent());
     }
 
@@ -152,7 +149,7 @@ final class DirectFragmentRendererTest extends TestCase
     }
 
     /**
-     * @return \Symfony\Component\HttpKernel\Controller\ControllerResolverInterface|\PHPUnit\Framework\MockObject\MockObject
+     * @return ControllerResolverInterface|MockObject
      */
     private function getControllerResolverInterfaceMock(): ControllerResolverInterface
     {
@@ -160,7 +157,7 @@ final class DirectFragmentRendererTest extends TestCase
     }
 
     /**
-     * @return \Ibexa\Core\MVC\Symfony\View\Renderer\TemplateRenderer|\PHPUnit\Framework\MockObject\MockObject
+     * @return TemplateRenderer|MockObject
      */
     private function getTemplateRendererMock(): TemplateRenderer
     {

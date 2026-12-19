@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\FieldType\BinaryBase;
 
 use Ibexa\Core\FieldType\Value as BaseValue;
@@ -12,7 +13,7 @@ use Ibexa\Core\FieldType\Value as BaseValue;
  * Base value for binary field types.
  *
  * @property string $path Used for BC with 5.0 (EZP-20948). Equivalent to $id.
- * @property-read string $id Unique file ID, set by storage. Read only since 5.3 (EZP-22808).
+ * @property-read string|null $id Unique file ID, set by storage. Read only since 5.3 (EZP-22808).
  */
 abstract class Value extends BaseValue
 {
@@ -101,8 +102,10 @@ abstract class Value extends BaseValue
         return parent::__get($propertyName);
     }
 
-    public function __set($propertyName, $propertyValue)
-    {
+    public function __set(
+        $propertyName,
+        $propertyValue
+    ) {
         // BC with 5.0 (EZP-20948)
         if ($propertyName === 'path') {
             $this->inputUri = $propertyValue;

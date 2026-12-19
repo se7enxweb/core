@@ -4,9 +4,11 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Core\FieldType;
 
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Ibexa\Core\FieldType\FieldType;
 use Ibexa\Core\FieldType\ISBN\Type as ISBN;
 use Ibexa\Core\FieldType\ISBN\Value as ISBNValue;
 use Ibexa\Core\FieldType\ValidationError;
@@ -26,7 +28,7 @@ class ISBNTest extends FieldTypeTest
      * NOT take care for test case wide caching of the field type, just return
      * a new instance from this method!
      *
-     * @return \Ibexa\Core\FieldType\FieldType
+     * @return FieldType
      */
     protected function createFieldTypeUnderTest()
     {
@@ -301,6 +303,81 @@ class ISBNTest extends FieldTypeTest
                 new ISBNValue('9789722514095'),
                 [
                     new ValidationError('ISBN-10 must be 10 character length', null, [], 'isbn'),
+                ],
+            ],
+            [
+                [
+                    'fieldSettings' => [
+                        'isISBN13' => true,
+                    ],
+                ],
+                new ISBNValue('978972251409'),
+                [
+                    new ValidationError(
+                        'ISBN-13 must be 13 digit, digit count is: %count%',
+                        null,
+                        ['%count%' => 12],
+                        'isbn'
+                    ),
+                ],
+            ],
+            [
+                [
+                    'fieldSettings' => [
+                        'isISBN13' => true,
+                    ],
+                ],
+                new ISBNValue('0'),
+                [
+                    new ValidationError(
+                        'ISBN-13 must be 13 digit, digit count is: %count%',
+                        null,
+                        ['%count%' => 1],
+                        'isbn'
+                    ),
+                ],
+            ],
+            [
+                [
+                    'fieldSettings' => [
+                        'isISBN13' => true,
+                    ],
+                ],
+                new ISBNValue('1239722514095'),
+                [
+                    new ValidationError(
+                        'ISBN-13 value must start with 978 or 979, got: %prefix%',
+                        null,
+                        ['%prefix%' => '123'],
+                        'isbn'
+                    ),
+                ],
+            ],
+            [
+                [
+                    'fieldSettings' => [
+                        'isISBN13' => true,
+                    ],
+                ],
+                new ISBNValue('978972251409X'),
+                [
+                    new ValidationError('All ISBN-13 characters need to be numeric', null, [], 'isbn'),
+                ],
+            ],
+            [
+                [
+                    'fieldSettings' => [
+                        'isISBN13' => true,
+                    ],
+                ],
+                new ISBNValue('9789722514096'),
+                [
+                    new ValidationError(
+                        'Bad checksum, last digit of ISBN-13 should be %checkDigit%',
+                        null,
+                        ['%checkDigit%' => 5],
+                        'isbn'
+                    ),
                 ],
             ],
         ];

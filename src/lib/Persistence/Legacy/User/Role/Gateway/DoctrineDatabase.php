@@ -9,12 +9,17 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\User\Role\Gateway;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DBALException;
+use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\FetchMode;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Ibexa\Contracts\Core\Persistence\User\Handler;
 use Ibexa\Contracts\Core\Persistence\User\Policy;
 use Ibexa\Contracts\Core\Persistence\User\Role;
 use Ibexa\Contracts\Core\Persistence\User\RoleUpdateStruct;
+use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\User\Role\Gateway;
 
@@ -23,20 +28,20 @@ use Ibexa\Core\Persistence\Legacy\User\Role\Gateway;
  *
  * @internal Gateway implementation is considered internal. Use Persistence User Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\User\Handler
+ * @see Handler
  */
 final class DoctrineDatabase extends Gateway
 {
-    /** @var \Doctrine\DBAL\Connection */
+    /** @var Connection */
     private $connection;
 
-    /** @var \Doctrine\DBAL\Platforms\AbstractPlatform */
+    /** @var AbstractPlatform */
     private $dbPlatform;
 
     /**
      * Construct from database handler.
      *
-     * @throws \Doctrine\DBAL\DBALException
+     * @throws DBALException
      */
     public function __construct(Connection $connection)
     {
@@ -140,11 +145,13 @@ final class DoctrineDatabase extends Gateway
     }
 
     /**
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      * @throws \Doctrine\DBAL\Driver\Exception
      */
-    public function loadRole(int $roleId, int $status = Role::STATUS_DEFINED): array
-    {
+    public function loadRole(
+        int $roleId,
+        int $status = Role::STATUS_DEFINED
+    ): array {
         $query = $this->getLoadRoleQueryBuilder();
         $query
             ->where(
@@ -164,7 +171,7 @@ final class DoctrineDatabase extends Gateway
     }
 
     /**
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      * @throws \Doctrine\DBAL\Driver\Exception
      */
     public function loadRoleByIdentifier(
@@ -286,8 +293,10 @@ final class DoctrineDatabase extends Gateway
         return $statement->fetchAll(FetchMode::ASSOCIATIVE);
     }
 
-    public function loadRoleAssignmentsByGroupId(int $groupId, bool $inherited = false): array
-    {
+    public function loadRoleAssignmentsByGroupId(
+        int $groupId,
+        bool $inherited = false
+    ): array {
         $query = $this->connection->createQueryBuilder();
         $query->select(
             'id',
@@ -347,10 +356,13 @@ final class DoctrineDatabase extends Gateway
 
     /**
      * @throws \Doctrine\DBAL\Driver\Exception
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      */
-    public function loadRoleAssignmentsByRoleIdWithOffsetAndLimit(int $roleId, int $offset, ?int $limit): array
-    {
+    public function loadRoleAssignmentsByRoleIdWithOffsetAndLimit(
+        int $roleId,
+        int $offset,
+        ?int $limit
+    ): array {
         $query = $this
             ->buildLoadRoleAssignmentsQuery(
                 [
@@ -375,7 +387,7 @@ final class DoctrineDatabase extends Gateway
 
     /**
      * @throws \Doctrine\DBAL\Driver\Exception
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      */
     public function countRoleAssignments(int $roleId): int
     {
@@ -390,9 +402,12 @@ final class DoctrineDatabase extends Gateway
     /**
      * @param array<string> $columns
      */
-    private function buildLoadRoleAssignmentsQuery(array $columns, int $roleId): QueryBuilder
-    {
+    private function buildLoadRoleAssignmentsQuery(
+        array $columns,
+        int $roleId
+    ): QueryBuilder {
         $query = $this->connection->createQueryBuilder();
+        $expr = $query->expr();
         $query
             ->select(...$columns)
             ->from(self::USER_ROLE_TABLE, 'user_role')
@@ -400,9 +415,12 @@ final class DoctrineDatabase extends Gateway
                 'user_role',
                 ContentGateway::CONTENT_ITEM_TABLE,
                 'content_object',
-                'user_role.contentobject_id = content_object.id'
+                (string) $expr->and(
+                    $expr->eq('user_role.contentobject_id', 'content_object.id'),
+                    $expr->eq('content_object.status', ContentInfo::STATUS_PUBLISHED)
+                )
             )->where(
-                $query->expr()->eq(
+                $expr->eq(
                     'role_id',
                     $query->createPositionalParameter($roleId, ParameterType::INTEGER)
                 )
@@ -473,8 +491,10 @@ final class DoctrineDatabase extends Gateway
         $query->execute();
     }
 
-    public function deleteRole(int $roleId, int $status = Role::STATUS_DEFINED): void
-    {
+    public function deleteRole(
+        int $roleId,
+        int $status = Role::STATUS_DEFINED
+    ): void {
         $query = $this->connection->createQueryBuilder();
         $expr = $query->expr();
         $query
@@ -495,14 +515,18 @@ final class DoctrineDatabase extends Gateway
         $query->execute();
     }
 
-    public function publishRoleDraft(int $roleDraftId, ?int $originalRoleId = null): void
-    {
+    public function publishRoleDraft(
+        int $roleDraftId,
+        ?int $originalRoleId = null
+    ): void {
         $this->markRoleAsPublished($roleDraftId, $originalRoleId);
         $this->publishRolePolicies($roleDraftId, $originalRoleId);
     }
 
-    public function addPolicy(int $roleId, Policy $policy): Policy
-    {
+    public function addPolicy(
+        int $roleId,
+        Policy $policy
+    ): Policy {
         $query = $this->connection->createQueryBuilder();
         $query
             ->insert(self::POLICY_TABLE)
@@ -538,8 +562,10 @@ final class DoctrineDatabase extends Gateway
         return $policy;
     }
 
-    public function addPolicyLimitations(int $policyId, array $limitations): void
-    {
+    public function addPolicyLimitations(
+        int $policyId,
+        array $limitations
+    ): void {
         foreach ($limitations as $identifier => $values) {
             $query = $this->connection->createQueryBuilder();
             $query
@@ -755,8 +781,10 @@ final class DoctrineDatabase extends Gateway
         return $draftCondition;
     }
 
-    private function markRoleAsPublished(int $roleDraftId, ?int $originalRoleId): void
-    {
+    private function markRoleAsPublished(
+        int $roleDraftId,
+        ?int $originalRoleId
+    ): void {
         $query = $this->connection->createQueryBuilder();
         $query
             ->update(self::ROLE_TABLE)
@@ -781,8 +809,10 @@ final class DoctrineDatabase extends Gateway
         $query->execute();
     }
 
-    private function publishRolePolicies(int $roleDraftId, ?int $originalRoleId): void
-    {
+    private function publishRolePolicies(
+        int $roleDraftId,
+        ?int $originalRoleId
+    ): void {
         $policyQuery = $this->connection->createQueryBuilder();
         $policyQuery
             ->update(self::POLICY_TABLE)

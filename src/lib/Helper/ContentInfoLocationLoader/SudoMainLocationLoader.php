@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\Helper\ContentInfoLocationLoader;
 
 use Exception;
@@ -17,7 +18,7 @@ use Ibexa\Core\Helper\ContentInfoLocationLoader;
  */
 class SudoMainLocationLoader implements ContentInfoLocationLoader
 {
-    /** @var \Ibexa\Contracts\Core\Repository\Repository|\Ibexa\Core\Repository\Repository */
+    /** @var Repository|\Ibexa\Core\Repository\Repository */
     private $repository;
 
     public function __construct(Repository $repository)
@@ -27,14 +28,15 @@ class SudoMainLocationLoader implements ContentInfoLocationLoader
 
     public function loadLocation(ContentInfo $contentInfo)
     {
-        if (null === $contentInfo->mainLocationId) {
+        $mainLocationId = $contentInfo->getMainLocationId();
+        if (null === $mainLocationId) {
             throw new NotFoundException('main location of content', $contentInfo->id);
         }
 
         try {
             return $this->repository->sudo(
-                static function (Repository $repository) use ($contentInfo) {
-                    return $repository->getLocationService()->loadLocation($contentInfo->mainLocationId);
+                static function (Repository $repository) use ($mainLocationId) {
+                    return $repository->getLocationService()->loadLocation($mainLocationId);
                 }
             );
         } catch (Exception $e) {

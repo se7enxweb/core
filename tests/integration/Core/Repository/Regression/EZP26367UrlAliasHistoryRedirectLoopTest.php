@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository\Regression;
 
 use Ibexa\Tests\Integration\Core\Repository\BaseTest;
@@ -30,7 +31,7 @@ class EZP26367UrlAliasHistoryRedirectLoopTest extends BaseTest
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
         $locationCreateStruct = $locationService->newLocationCreateStruct(2);
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
 
         $contentCreateStruct->setField('name', 'Articles');
         $draft = $contentService->createContent($contentCreateStruct, [$locationCreateStruct]);
@@ -42,7 +43,7 @@ class EZP26367UrlAliasHistoryRedirectLoopTest extends BaseTest
         $locationCreateStruct = $locationService->newLocationCreateStruct(
             $folder->contentInfo->mainLocationId
         );
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
 
         $contentCreateStruct->setField('title', 'Article');
         $draft = $contentService->createContent($contentCreateStruct, [$locationCreateStruct]);
@@ -98,7 +99,7 @@ class EZP26367UrlAliasHistoryRedirectLoopTest extends BaseTest
 
         $contentType = $contentTypeService->loadContentTypeByIdentifier('folder');
         $locationCreateStruct = $locationService->newLocationCreateStruct(2);
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
 
         $contentCreateStruct->setField('name', 'Articles');
         $draft = $contentService->createContent($contentCreateStruct, [$locationCreateStruct]);
@@ -110,7 +111,7 @@ class EZP26367UrlAliasHistoryRedirectLoopTest extends BaseTest
         $locationCreateStruct = $locationService->newLocationCreateStruct(
             $folder->contentInfo->mainLocationId
         );
-        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-GB');
+        $contentCreateStruct = $contentService->newContentCreateStruct($contentType, 'eng-US');
 
         $contentCreateStruct->setField('title', 'Article');
         $draft = $contentService->createContent($contentCreateStruct, [$locationCreateStruct]);

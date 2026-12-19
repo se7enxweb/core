@@ -11,14 +11,15 @@ namespace Ibexa\Tests\Core\IO\FilePathNormalizer;
 use Ibexa\Core\IO\FilePathNormalizer\Flysystem;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
 use League\Flysystem\WhitespacePathNormalizer;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class FlysystemTest extends TestCase
 {
-    /** @var \Ibexa\Core\IO\FilePathNormalizer\Flysystem */
+    /** @var Flysystem */
     private $filePathNormalizer;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter|\PHPUnit\Framework\MockObject\MockObject */
+    /** @var SlugConverter|MockObject */
     private $slugConverter;
 
     public function setUp(): void
@@ -46,7 +47,7 @@ final class FlysystemTest extends TestCase
         $normalizedPath = $this->filePathNormalizer->normalizePath($originalPath, $doHash);
 
         self::assertStringEndsWith($sluggedFileName, $normalizedPath);
-        self::assertRegExp($regex, $normalizedPath);
+        self::assertMatchesRegularExpression($regex, $normalizedPath);
     }
 
     public function providerForTestNormalizePath(): array
@@ -111,5 +112,54 @@ final class FlysystemTest extends TestCase
                 false,
             ],
         ];
+    }
+
+    public function testNormalizePathWithRealFilePath(): void
+    {
+        $tempFile = tempnam(sys_get_temp_dir(), 'test_image_');
+        file_put_contents($tempFile, 'test image content');
+
+        try {
+            $md5File = md5_file($tempFile);
+            self::assertNotFalse($md5File);
+            $expectedHash = substr($md5File, 0, 12);
+
+            $this->slugConverter
+                ->expects(self::once())
+                ->method('convert')
+                ->with('image.jpg')
+                ->willReturn('image.jpg');
+
+            $normalizedPath = $this->filePathNormalizer->normalizePath(
+                '4/3/2/234/1/image.jpg',
+                true,
+                $tempFile,
+            );
+
+            self::assertSame('4/3/2/234/1/' . $expectedHash . '-image.jpg', $normalizedPath);
+        } finally {
+            unlink($tempFile);
+        }
+    }
+
+    public function testNormalizePathWithRealFilePathIsDeterministic(): void
+    {
+        $tempFile = tempnam(sys_get_temp_dir(), 'test_image_');
+        file_put_contents($tempFile, 'test image content');
+
+        try {
+            $this->slugConverter
+                ->expects(self::exactly(2))
+                ->method('convert')
+                ->with('image.jpg')
+                ->willReturn('image.jpg');
+
+            $first = $this->filePathNormalizer->normalizePath('4/3/2/234/1/image.jpg', true, $tempFile);
+            $second = $this->filePathNormalizer->normalizePath('4/3/2/234/1/image.jpg', true, $tempFile);
+
+            self::assertSame($first, $second);
+        } finally {
+            unlink($tempFile);
+        }
     }
 }

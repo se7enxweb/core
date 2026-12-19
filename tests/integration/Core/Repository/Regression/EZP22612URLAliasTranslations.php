@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository\Regression;
 
 use Ibexa\Contracts\Core\Repository\Values\Content\URLAlias;
@@ -40,7 +41,7 @@ class EZP22612URLAliasTranslations extends BaseTest
             $this->getRepository()->getContentTypeService()->loadContentTypeByIdentifier('folder'),
             'ger-DE'
         );
-        $createStruct->setField('name', $name, 'eng-GB');
+        $createStruct->setField('name', $name, 'eng-US');
         $createStruct->setField('name', $name, 'ger-DE');
 
         return $createStruct;

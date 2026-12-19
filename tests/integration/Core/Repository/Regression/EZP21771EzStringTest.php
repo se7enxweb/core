@@ -4,6 +4,7 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Tests\Integration\Core\Repository\Regression;
 
 use Ibexa\Tests\Integration\Core\Repository\BaseTest;
@@ -31,7 +32,7 @@ class EZP21771EzStringTest extends BaseTest
         // create content
         $createStruct = $contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('folder'),
-            'eng-GB'
+            'eng-US'
         );
         $createStruct->setField('name', '12345678901');
 
@@ -50,7 +51,7 @@ class EZP21771EzStringTest extends BaseTest
         // finaly test if the value is done right
         $this->assertEquals(
             $content->versionInfo->names,
-            ['eng-GB' => '12345678901']
+            ['eng-US' => '12345678901']
         );
     }
 }

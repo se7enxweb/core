@@ -4,13 +4,17 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+
 namespace Ibexa\Core\Persistence\Legacy\Content\Language;
 
 use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Language\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as BaseLanguageHandler;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Cache\Identifier\CacheIdentifierGeneratorInterface;
 use Ibexa\Core\Persistence\Cache\InMemory\InMemoryCache;
+
+use function Ibexa\PolyfillPhp82\iterator_to_array;
 
 /**
  * Language Handler.
@@ -24,26 +28,26 @@ class CachingHandler implements BaseLanguageHandler
     /**
      * Inner Language handler.
      *
-     * @var \Ibexa\Core\Persistence\Legacy\Content\Language\Handler
+     * @var Handler
      */
     protected $innerHandler;
 
     /**
      * Language cache.
      *
-     * @var \Ibexa\Core\Persistence\Cache\InMemory\InMemoryCache
+     * @var InMemoryCache
      */
     protected $cache;
 
-    /** @var \Ibexa\Core\Persistence\Cache\Identifier\CacheIdentifierGeneratorInterface */
+    /** @var CacheIdentifierGeneratorInterface */
     protected $cacheIdentifierGenerator;
 
     /**
      * Creates a caching handler around $innerHandler.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Language\Handler $innerHandler
-     * @param \Ibexa\Core\Persistence\Cache\InMemory\InMemoryCache $cache
-     * @param \Ibexa\Core\Persistence\Cache\Identifier\CacheIdentifierGeneratorInterface $cacheIdentifierGenerator
+     * @param BaseLanguageHandler $innerHandler
+     * @param InMemoryCache $cache
+     * @param CacheIdentifierGeneratorInterface $cacheIdentifierGenerator
      */
     public function __construct(
         BaseLanguageHandler $innerHandler,
@@ -58,9 +62,9 @@ class CachingHandler implements BaseLanguageHandler
     /**
      * Create a new language.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Language\CreateStruct $struct
+     * @param CreateStruct $struct
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\Language
+     * @return Language
      */
     public function create(CreateStruct $struct)
     {
@@ -73,7 +77,7 @@ class CachingHandler implements BaseLanguageHandler
     /**
      * Update language.
      *
-     * @param \Ibexa\Contracts\Core\Persistence\Content\Language $language
+     * @param Language $language
      */
     public function update(Language $language)
     {
@@ -86,9 +90,9 @@ class CachingHandler implements BaseLanguageHandler
      *
      * @param mixed $id
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException If language could not be found by $id
+     * @throws NotFoundException If language could not be found by $id
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\Language
+     * @return Language
      */
     public function load($id)
     {
@@ -112,7 +116,8 @@ class CachingHandler implements BaseLanguageHandler
         $missing = [];
         $languages = [];
         foreach ($ids as $id) {
-            if ($language = $this->cache->get($this->cacheIdentifierGenerator->generateKey(self::LANGUAGE_IDENTIFIER, [$id], true))) {
+            $language = $this->cache->get($this->cacheIdentifierGenerator->generateKey(self::LANGUAGE_IDENTIFIER, [$id], true));
+            if ($language instanceof Language) {
                 $languages[$id] = $language;
             } else {
                 $missing[] = $id;
@@ -120,7 +125,7 @@ class CachingHandler implements BaseLanguageHandler
         }
 
         if (!empty($missing)) {
-            $loaded = $this->innerHandler->loadList($missing);
+            $loaded = iterator_to_array($this->innerHandler->loadList($missing));
             $this->storeCache($loaded);
             /** @noinspection AdditionOperationOnArraysInspection */
             $languages += $loaded;
@@ -146,9 +151,9 @@ class CachingHandler implements BaseLanguageHandler
      *
      * @param string $languageCode
      *
-     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException If language could not be found by $languageCode
+     * @throws NotFoundException If language could not be found by $languageCode
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\Language
+     * @return Language
      */
     public function loadByLanguageCode($languageCode)
     {
@@ -172,7 +177,8 @@ class CachingHandler implements BaseLanguageHandler
         $missing = [];
         $languages = [];
         foreach ($languageCodes as $languageCode) {
-            if ($language = $this->cache->get($this->cacheIdentifierGenerator->generateKey(self::LANGUAGE_CODE_IDENTIFIER, [$languageCode], true))) {
+            $language = $this->cache->get($this->cacheIdentifierGenerator->generateKey(self::LANGUAGE_CODE_IDENTIFIER, [$languageCode], true));
+            if ($language instanceof Language) {
                 $languages[$languageCode] = $language;
             } else {
                 $missing[] = $languageCode;
@@ -180,7 +186,7 @@ class CachingHandler implements BaseLanguageHandler
         }
 
         if (!empty($missing)) {
-            $loaded = $this->innerHandler->loadListByLanguageCodes($missing);
+            $loaded = iterator_to_array($this->innerHandler->loadListByLanguageCodes($missing));
             $this->storeCache($loaded);
             /** @noinspection AdditionOperationOnArraysInspection */
             $languages += $loaded;
@@ -192,7 +198,7 @@ class CachingHandler implements BaseLanguageHandler
     /**
      * Get all languages.
      *
-     * @return \Ibexa\Contracts\Core\Persistence\Content\Language[]
+     * @return Language[]
      */
     public function loadAll()
     {
@@ -236,8 +242,10 @@ class CachingHandler implements BaseLanguageHandler
      * @param array $languages
      * @param string|null $listIndex
      */
-    protected function storeCache(array $languages, ?string $listIndex = null): void
-    {
+    protected function storeCache(
+        array $languages,
+        ?string $listIndex = null
+    ): void {
         $generator = $this->cacheIdentifierGenerator;
 
         $this->cache->setMulti(
