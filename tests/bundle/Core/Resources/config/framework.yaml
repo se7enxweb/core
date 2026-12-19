@@ -8,11 +8,17 @@ framework:
     # FrameworkBundle no longer enables these on its own.
     validation:
         enabled: true
+        enable_attributes: true
     serializer:
         enabled: true
+        enable_attributes: true
     property_access:
         enabled: true
-    property_info:
+    form:
+        enabled: true
+    assets:
+        enabled: true
+    csrf_protection:
         enabled: true
     session:
         storage_id: session.storage.mock_file
