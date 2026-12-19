@@ -1,0 +1,363 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+
+namespace Ibexa\Bundle\Core\DependencyInjection\Configuration;
+
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Core\MVC\Exception\ParameterNotFoundException;
+use Ibexa\Core\MVC\Symfony\Configuration\VersatileScopeInterface;
+use Ibexa\Core\MVC\Symfony\SiteAccess;
+use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessAware;
+use LogicException;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+
+/**
+ * This class will help you get settings for a specific scope.
+ * This is useful to get a setting for a specific siteaccess for example.
+ *
+ * It will check the different scopes available for a given namespace to find the appropriate parameter.
+ * To work, the dynamic setting must comply internally to the following name format : "<namespace>.<scope>.parameter.name".
+ *
+ * - <namespace> is the namespace for your dynamic setting. Defaults to "ibexa.site_access.config", but can be anything.
+ * - <scope> is basically the siteaccess name you want your parameter value to apply to.
+ *   Can also be "global" for a global override.
+ *   Another scope is used internally: "default". This is the generic fallback.
+ *
+ * The resolve scope order is the following:
+ * 1. "global"
+ * 2. SiteAccess name
+ * 3. "default"
+ *
+ * Kept as a backward compatibility layer: upstream removed this class in 5.0
+ * (IBX-11951), but bundles built for earlier 5.0 releases still import it,
+ * mostly for ConfigResolver::SCOPE_DEFAULT and ConfigResolver::SCOPE_GLOBAL.
+ * Both constants are now inherited from ConfigResolverInterface, so every
+ * existing reference keeps resolving to the same value.
+ *
+ * @deprecated since Exponential Platform DXP 5.0, to be removed in 6.0.
+ *             Use {@see ConfigResolverInterface}
+ *             for the SCOPE_* constants and the "ibexa.config.resolver" service
+ *             ({@see ChainConfigResolver})
+ *             to resolve settings.
+ */
+class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
+{
+    public const UNDEFINED_STRATEGY_EXCEPTION = 1;
+    public const UNDEFINED_STRATEGY_NULL = 2;
+
+    protected ContainerInterface $container;
+
+    /** @var SiteAccess|null */
+    protected $siteAccess;
+
+    /** @var LoggerInterface */
+    protected $logger;
+
+    /** @var array<string, string[]> Siteaccess groups, indexed by siteaccess name */
+    protected $groupsBySiteAccess;
+
+    /** @var string */
+    protected $defaultNamespace;
+
+    /** @var string */
+    protected $defaultScope;
+
+    /** @var int */
+    protected $undefinedStrategy;
+
+    /** @var array<string, string[]> List of blame => [params] loaded while siteAccess->matchingType was 'uninitialized' */
+    private $tooEarlyLoadedList = [];
+
+    /**
+     * @param LoggerInterface|null $logger
+     * @param array<string, string[]> $groupsBySiteAccess SiteAccess groups, indexed by siteaccess.
+     * @param string $defaultNamespace The default namespace
+     * @param int $undefinedStrategy Strategy to use when encountering undefined parameters.
+     *                               Must be one of
+     *                                  - ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION (throw an exception)
+     *                                  - ConfigResolver::UNDEFINED_STRATEGY_NULL (return null)
+     */
+    public function __construct(
+        ContainerInterface $container,
+        ?LoggerInterface $logger,
+        array $groupsBySiteAccess,
+        $defaultNamespace,
+        $undefinedStrategy = self::UNDEFINED_STRATEGY_EXCEPTION
+    ) {
+        $this->container = $container;
+        $this->logger = $logger ?? new NullLogger();
+        $this->groupsBySiteAccess = $groupsBySiteAccess;
+        $this->defaultNamespace = $defaultNamespace;
+        $this->undefinedStrategy = $undefinedStrategy;
+    }
+
+    public function setSiteAccess(?SiteAccess $siteAccess = null): void
+    {
+        $this->siteAccess = $siteAccess;
+    }
+
+    /**
+     * Sets the strategy to use if an undefined parameter is being asked.
+     * Can be one of:
+     *  - ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION (throw an exception)
+     *  - ConfigResolver::UNDEFINED_STRATEGY_NULL (return null).
+     *
+     * Defaults to ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION.
+     *
+     * @param int $undefinedStrategy
+     */
+    public function setUndefinedStrategy($undefinedStrategy): void
+    {
+        $this->undefinedStrategy = $undefinedStrategy;
+    }
+
+    /**
+     * @return int
+     */
+    public function getUndefinedStrategy()
+    {
+        return $this->undefinedStrategy;
+    }
+
+    public function hasParameter(
+        string $paramName,
+        ?string $namespace = null,
+        ?string $scope = null
+    ): bool {
+        $namespace = $namespace ?: $this->defaultNamespace;
+        $scope = $scope ?: $this->getDefaultScope();
+
+        $defaultScopeParamName = "$namespace." . self::SCOPE_DEFAULT . ".$paramName";
+        $globalScopeParamName = "$namespace." . self::SCOPE_GLOBAL . ".$paramName";
+        $relativeScopeParamName = "$namespace.$scope.$paramName";
+
+        // Relative scope, siteaccess group wise
+        $groupScopeHasParam = false;
+        if (isset($this->groupsBySiteAccess[$scope])) {
+            foreach ($this->groupsBySiteAccess[$scope] as $groupName) {
+                $groupScopeParamName = "$namespace.$groupName.$paramName";
+                if ($this->container->hasParameter($groupScopeParamName)) {
+                    $groupScopeHasParam = true;
+                    break;
+                }
+            }
+        }
+
+        return
+            $this->container->hasParameter($defaultScopeParamName)
+            || $groupScopeHasParam
+            || $this->container->hasParameter($relativeScopeParamName)
+            || $this->container->hasParameter($globalScopeParamName);
+    }
+
+    /**
+     * @return mixed
+     *
+     * @throws ParameterNotFoundException
+     */
+    public function getParameter(
+        string $paramName,
+        ?string $namespace = null,
+        ?string $scope = null
+    ) {
+        $this->logTooEarlyLoadedListIfNeeded($paramName);
+
+        $namespace = $namespace ?: $this->defaultNamespace;
+        $scope = $scope ?: $this->getDefaultScope();
+        $triedScopes = [];
+
+        // Global scope
+        $globalScopeParamName = "$namespace." . self::SCOPE_GLOBAL . ".$paramName";
+        if ($this->container->hasParameter($globalScopeParamName)) {
+            return $this->container->getParameter($globalScopeParamName);
+        }
+        $triedScopes[] = self::SCOPE_GLOBAL;
+        unset($globalScopeParamName);
+
+        // Relative scope, siteaccess wise
+        $relativeScopeParamName = "$namespace.$scope.$paramName";
+        if ($this->container->hasParameter($relativeScopeParamName)) {
+            return $this->container->getParameter($relativeScopeParamName);
+        }
+        $triedScopes[] = $scope;
+        unset($relativeScopeParamName);
+
+        // Relative scope, siteaccess group wise
+        if (isset($this->groupsBySiteAccess[$scope])) {
+            foreach ($this->groupsBySiteAccess[$scope] as $groupName) {
+                $relativeScopeParamName = "$namespace.$groupName.$paramName";
+                if ($this->container->hasParameter($relativeScopeParamName)) {
+                    return $this->container->getParameter($relativeScopeParamName);
+                }
+            }
+        }
+
+        // Default scope
+        $defaultScopeParamName = "$namespace." . self::SCOPE_DEFAULT . ".$paramName";
+        if ($this->container->hasParameter($defaultScopeParamName)) {
+            return $this->container->getParameter($defaultScopeParamName);
+        }
+        $triedScopes[] = $this->defaultNamespace;
+        unset($defaultScopeParamName);
+
+        // Undefined parameter
+        switch ($this->undefinedStrategy) {
+            case self::UNDEFINED_STRATEGY_NULL:
+                return null;
+
+            case self::UNDEFINED_STRATEGY_EXCEPTION:
+            default:
+                throw new ParameterNotFoundException($paramName, $namespace, $triedScopes);
+        }
+    }
+
+    public function setDefaultNamespace(string $defaultNamespace): void
+    {
+        $this->defaultNamespace = $defaultNamespace;
+    }
+
+    public function getDefaultNamespace(): string
+    {
+        return $this->defaultNamespace;
+    }
+
+    public function getDefaultScope(): string
+    {
+        if ($this->defaultScope) {
+            return $this->defaultScope;
+        }
+
+        if ($this->siteAccess === null) {
+            throw new LogicException('No default scope set and no SiteAccess injected; call setSiteAccess() or setDefaultScope() first.');
+        }
+
+        return $this->siteAccess->name;
+    }
+
+    /**
+     * @param string $scope The default "scope" aka siteaccess name, as opposed to the self::SCOPE_DEFAULT.
+     */
+    public function setDefaultScope(string $scope): void
+    {
+        $this->defaultScope = $scope;
+
+        // On scope change check if siteaccess has been updated so we can log warnings if there are any
+        if ($this->siteAccess?->matchingType !== 'uninitialized') {
+            $this->warnAboutTooEarlyLoadedParams();
+        }
+    }
+
+    private function warnAboutTooEarlyLoadedParams(): void
+    {
+        if (empty($this->tooEarlyLoadedList)) {
+            return;
+        }
+
+        foreach ($this->tooEarlyLoadedList as $blame => $params) {
+            $this->logger->warning(sprintf(
+                'ConfigResolver was used by "%s" before SiteAccess was initialized, loading parameter(s) '
+                . '%s. As this can cause very hard to debug issues, '
+                . 'try to use ConfigResolver lazily, '
+                . (\PHP_SAPI === 'cli' ? 'make the affected commands lazy, ' : '')
+                . 'make the service lazy or see if you can inject another lazy service.',
+                $blame,
+                '"$' . implode('$", "$', array_unique($params)) . '$"'
+            ));
+        }
+
+        $this->tooEarlyLoadedList = [];
+    }
+
+    /**
+     * If in run-time debug mode, before SiteAccess is initialized, log getParameter() usages when considered "unsafe".
+     */
+    private function logTooEarlyLoadedListIfNeeded(string $paramName): void
+    {
+        if ($this->container instanceof ContainerBuilder) {
+            return;
+        }
+
+        if ($this->siteAccess?->matchingType !== 'uninitialized') {
+            return;
+        }
+
+        // So we are in a state where we need to warn about unsafe use of config resolver parameters...
+        // .. it's a bit costly to do so, so we only do it in debug mode
+        $container = $this->container;
+        if (!$container->getParameter('kernel.debug')) {
+            return;
+        }
+
+        $serviceName = '??';
+        $firstService = '??';
+        $commandName = null;
+        $resettableServiceIds = $container->getParameter('ibexa.config_resolver.resettable_services');
+        $updatableServices = $container->getParameter('ibexa.config_resolver.updateable_services');
+
+        // Lookup trace to find last service being loaded as possible blame for eager loading
+        // Abort if one of the earlier services is detected to be "safe", aka updatable
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 35) as $t) {
+            if ($t['function'] === 'getParameter' || $t['function'] === __FUNCTION__) {
+                continue;
+            }
+
+            // Extract service name from first service matching getXXService pattern
+            if (\strpos($t['function'], 'get') === 0 && \strrpos($t['function'], 'Service') === \strlen($t['function']) - 7) {
+                $potentialClassName = \substr($t['function'], 3, -7);
+                $serviceName = \strtolower(\preg_replace('/\B([A-Z])/', '_$1', \str_replace('_', '.', $potentialClassName)) ?? '');
+
+                // This (->setter('$dynamic_param$')) is safe as the system is able to update it on scope changes, abort
+                if (isset($updatableServices[$serviceName])) {
+                    return;
+                }
+
+                // !! The remaining cases are most likely "not safe", typically:
+                // - ctor('$dynamic_param$') => this should be avoided, use setter or use config resolver instead
+                // - config resolver use in service factory => the service (or decorator, if any) should be marked lazy
+
+                // Possible exception: Class name based services, can't be resolved as namespace is omitted from
+                // compiled function. In this case we won't know if it was updateable and "safe", so we warn to be sure
+                if (
+                    !(\is_array($resettableServiceIds) && \in_array($serviceName, $resettableServiceIds, true))
+                    && !$container->has($serviceName)
+                ) {
+                    $serviceName = $potentialClassName;
+                } else {
+                    $serviceName = '@' . $serviceName;
+                }
+
+                // Keep track of the first service loaded
+                if ($firstService === '??') {
+                    $firstService = $serviceName;
+                }
+
+                // Detect if we found the command loading the service, if we track that as lasts service
+                if (\PHP_SAPI === 'cli' && isset($t['file']) && \stripos($t['file'], 'CommandService.php') !== false) {
+                    $path = explode(\DIRECTORY_SEPARATOR, $t['file']);
+                    $commandName = \substr($path[count($path) - 1], 3, -11);
+                    break;
+                }
+            }
+        }
+
+        // Skip service name if same as first service
+        if ($serviceName === $firstService) {
+            $serviceName = '';
+        }
+
+        // Add command name if present as the trigger
+        if ($commandName) {
+            $blame = "$commandName($serviceName) -> $firstService";
+        } else {
+            $blame = ($serviceName ? $serviceName . ' -> ' : '') . $firstService;
+        }
+        $this->tooEarlyLoadedList[$blame][] = $paramName;
+    }
+}
