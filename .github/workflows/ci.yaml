@@ -26,6 +26,13 @@ jobs:
                   extensions: 'pdo_sqlite, gd'
                   tools: cs2pr
 
+            - name: 7x backport forks on PHP versions without a fixed upstream release
+              run: |
+                  if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
+
             - uses: "ramsey/composer-install@v1"
               with:
                   dependency-versions: "highest"
@@ -45,6 +52,7 @@ jobs:
                     - '7.4'
                     - '8.0'
                     - '8.1'
+                    - '8.6'
 
         steps:
             - uses: actions/checkout@v2
@@ -56,6 +64,13 @@ jobs:
                   coverage: none
                   extensions: pdo_sqlite, gd
                   tools: cs2pr
+
+            - name: 7x backport forks on PHP versions without a fixed upstream release
+              run: |
+                  if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
 
             - uses: "ramsey/composer-install@v1"
               with:
@@ -100,6 +115,7 @@ jobs:
                     - '7.4'
                     - '8.0'
                     - '8.1'
+                    - '8.6'
 
         steps:
             -   uses: actions/checkout@v2
@@ -111,6 +127,13 @@ jobs:
                     coverage: none
                     extensions: pdo_pgsql, gd
                     tools: cs2pr
+
+            -   name: 7x backport forks on PHP versions without a fixed upstream release
+                run: |
+                    if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
 
             -   uses: "ramsey/composer-install@v1"
                 with:
@@ -155,6 +178,7 @@ jobs:
                     - '7.4'
                     - '8.0'
                     - '8.1'
+                    - '8.6'
 
         steps:
             -   uses: actions/checkout@v2
@@ -166,6 +190,13 @@ jobs:
                     coverage: none
                     extensions: pdo_mysql, gd, redis
                     tools: cs2pr
+
+            -   name: 7x backport forks on PHP versions without a fixed upstream release
+                run: |
+                    if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
 
             -   uses: "ramsey/composer-install@v1"
                 with:
@@ -209,6 +240,7 @@ jobs:
                     - '7.4'
                     - '8.0'
                     - '8.1'
+                    - '8.6'
 
         steps:
             -   uses: actions/checkout@v2
@@ -220,6 +252,13 @@ jobs:
                     coverage: none
                     extensions: pdo_mysql, gd, redis
                     tools: cs2pr
+
+            -   name: 7x backport forks on PHP versions without a fixed upstream release
+                run: |
+                    if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
 
             -   uses: "ramsey/composer-install@v1"
                 with:
@@ -267,6 +306,7 @@ jobs:
                     - '7.4'
                     - '8.0'
                     - '8.1'
+                    - '8.6'
         steps:   
             - uses: actions/checkout@v2
               with:
@@ -281,7 +321,14 @@ jobs:
             - name: Add solr dependency
               run: |
                 VERSION=$(jq -r '.extra | ."branch-alias" | ."dev-main"' < composer.json)
-                composer require --no-update "ibexa/solr:$VERSION"
+                composer require --no-update "se7enxweb/solr:^4.6.33.1"
+
+            - name: 7x backport forks on PHP versions without a fixed upstream release
+              run: |
+                  if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
 
             - uses: "ramsey/composer-install@v1"
               with:
