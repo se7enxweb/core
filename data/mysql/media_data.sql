@@ -11429,6 +11429,12 @@ INSERT INTO `nglayouts_role_policy` (`id`, `status`, `uuid`, `role_id`, `compone
 INSERT INTO `nglayouts_role_policy` (`id`, `status`, `uuid`, `role_id`, `component`, `permission`, `limitations`) VALUES (10,1,'679d67d7-8ff5-531b-8bde-378f38bf6cc3',2,'block','edit','{\"block_definition\":[\"title\",\"text\",\"rich_text\"]}');
 INSERT INTO `nglayouts_role_policy` (`id`, `status`, `uuid`, `role_id`, `component`, `permission`, `limitations`) VALUES (11,1,'4189f7fd-3769-5416-a713-898dc58c0cda',2,'layout','clear_cache','{\"layout\":{\"184\":\"df2a8cde-6296-58cc-80f2-fe59cefa77e9\",\"185\":\"599cec3f-a51b-5cd1-b3a8-64f5b39c9d07\",\"186\":\"42e00950-eb86-570a-99fc-03dcc545d5d0\",\"187\":\"e10535d4-414f-5fc7-8178-505dc730ba47\",\"188\":\"91a4d984-203d-554d-b1c4-0bb00e5d55b7\"}}');
 
+-- Table: nglayouts_rule_group
+INSERT INTO `nglayouts_rule_group` (`id`, `status`, `uuid`, `depth`, `path`, `parent_id`, `name`, `description`) VALUES (1,1,'00000000-0000-0000-0000-000000000000',0,'/1/',NULL,'Root','');
+
+-- Table: nglayouts_rule_group_data
+INSERT INTO `nglayouts_rule_group_data` (`rule_group_id`, `enabled`, `priority`) VALUES (1,1,0);
+
 -- Table: nglayouts_rule
 INSERT INTO `nglayouts_rule` (`id`, `status`, `uuid`, `rule_group_id`, `layout_uuid`, `description`) VALUES (16,1,'6106c759-d6c0-571b-a052-1ed8e4b56fa8',1,'df2a8cde-6296-58cc-80f2-fe59cefa77e9','');
 INSERT INTO `nglayouts_rule` (`id`, `status`, `uuid`, `rule_group_id`, `layout_uuid`, `description`) VALUES (17,1,'c8f09704-da94-5cf8-bf51-3415beffaf46',1,'599cec3f-a51b-5cd1-b3a8-64f5b39c9d07','');
