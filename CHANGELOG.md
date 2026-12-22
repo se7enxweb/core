@@ -9,6 +9,9 @@ changes are listed in the `ibexa/core` release notes.
   item together instead of one by one. Items with three or more fields are
   indexed faster. A project that extends or replaces one of the
   content type handlers is asked for each definition as before.
+- Fixed: Publishing a translation keeps the names the other languages got since
+  the draft was made. With drafts in two languages, published one after another,
+  the second one used to bring back the old name of the first language.
 - Fixed: An error of the database is reported as a `DatabaseException` in five
   more places: loading the content types that have a field of a certain type,
   and reading, counting, listing and saving user preferences. The first one let
