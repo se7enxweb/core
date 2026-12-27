@@ -39,7 +39,7 @@ EOT;
 
     private const SKIP_HASHING_COMMAND_PARAMETER = 'no-hash';
 
-    protected static $defaultName = 'exponential:images:normalize-paths';
+    protected static $defaultName = 'exponential:images:normalize-paths|ibexa:images:normalize-paths|ezplatform:images:normalize-paths';
 
     /** @var ImageStorageGateway */
     private $imageGateway;
@@ -68,14 +68,6 @@ EOT;
         $this->filePathNormalizer = $filePathNormalizer;
         $this->connection = $connection;
         $this->ioService = $ioService;
-    }
-
-    /**
-     * @return string[]
-     */
-    public function getAliases(): array
-    {
-        return ['ibexa:images:normalize-paths'];
     }
 
     protected function configure()

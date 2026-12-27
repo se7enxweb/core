@@ -26,7 +26,7 @@ final class VirtualFieldDuplicateFixCommand extends Command implements BackwardC
 
     private const DEFAULT_SLEEP = 0;
 
-    protected static $defaultName = 'exponential:content:remove-duplicate-fields';
+    protected static $defaultName = 'exponential:content:remove-duplicate-fields|ibexa:content:remove-duplicate-fields|ezplatform:content:remove-duplicate-fields';
 
     protected static $defaultDescription = 'Removes duplicate fields created as a result of faulty IBX-5388 performance fix.';
 
@@ -39,14 +39,6 @@ final class VirtualFieldDuplicateFixCommand extends Command implements BackwardC
         parent::__construct();
 
         $this->connection = $connection;
-    }
-
-    /**
-     * @return string[]
-     */
-    public function getAliases(): array
-    {
-        return ['ibexa:content:remove-duplicate-fields'];
     }
 
     public function configure(): void

@@ -27,7 +27,7 @@ use Symfony\Component\Process\Process;
 
 final class InstallPlatformCommand extends Command implements BackwardCompatibleCommand
 {
-    protected static $defaultName = 'exponential:install';
+    protected static $defaultName = 'exponential:install|ibexa:install|ezplatform:install';
 
     private Connection $connection;
 

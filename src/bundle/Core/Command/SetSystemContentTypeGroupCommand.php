@@ -26,7 +26,7 @@ final class SetSystemContentTypeGroupCommand extends Command implements Backward
 {
     private const DEFAULT_REPOSITORY_USER = 'admin';
 
-    protected static $defaultName = 'exponential:content-type-group:set-system';
+    protected static $defaultName = 'exponential:content-type-group:set-system|ibexa:content-type-group:set-system|ezplatform:content-type-group:set-system';
 
     /** @var ContentTypeService */
     private $contentTypeService;
@@ -47,14 +47,6 @@ final class SetSystemContentTypeGroupCommand extends Command implements Backward
         $this->contentTypeService = $contentTypeService;
         $this->permissionResolver = $permissionResolver;
         $this->userService = $userService;
-    }
-
-    /**
-     * @return string[]
-     */
-    public function getAliases(): array
-    {
-        return ['ibexa:content-type-group:set-system'];
     }
 
     protected function configure()
