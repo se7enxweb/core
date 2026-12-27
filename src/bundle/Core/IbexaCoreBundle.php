@@ -19,6 +19,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\ImaginePass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\InjectEntityManagerMappingsPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\LazyDoctrineRepositoriesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\NotificationRendererPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\PlaceholderProviderPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\QueryTypePass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\RegisterSearchEngineIndexerPass;
@@ -57,6 +58,8 @@ class IbexaCoreBundle extends Bundle
     public function build(ContainerBuilder $container)
     {
         parent::build($container);
+        // Before every pass that collects field type services
+        $container->addCompilerPass(new OpaqueFieldTypesPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 10);
         $container->addCompilerPass(new GenericFieldTypeConverterPass(), PassConfig::TYPE_OPTIMIZE);
         $container->addCompilerPass(new FieldTypeRegistryPass(), PassConfig::TYPE_OPTIMIZE);
         $container->addCompilerPass(new PersistenceFieldTypeRegistryPass(), PassConfig::TYPE_OPTIMIZE);

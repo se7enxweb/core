@@ -68,6 +68,7 @@ class Configuration extends SiteAccessConfiguration
         $this->addOrmSection($rootNode);
         $this->addUITranslationsSection($rootNode);
         $this->addInstallerSection($rootNode);
+        $this->addSharedDatabaseSection($rootNode);
 
         // Delegate SiteAccess config to configuration parsers
         $this->mainSiteAccessConfigParser->addSemanticConfig($this->generateScopeBaseNode($rootNode));
@@ -594,6 +595,43 @@ EOT;
                                 'Ibexa\Contracts\DoctrineSchema\Event\SchemaBuilderEvent.'
                             )
                             ->canBeEnabled()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end();
+    }
+
+    /**
+     * Defines how the platform handles data that the Exponential kernel sharing the database writes differently.
+     *
+     * The configuration is available at:
+     * <code>
+     * ibexa:
+     *     shared_database:
+     *         opaque_field_types: [ezprice, ezsrrating]
+     *         node_or_subtree_policies: true
+     * </code>
+     */
+    private function addSharedDatabaseSection(ArrayNodeDefinition $rootNode): void
+    {
+        $rootNode
+            ->children()
+                ->arrayNode('shared_database')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->arrayNode('opaque_field_types')
+                            ->info(
+                                'Identifiers of field types that only the Exponential kernel sharing the database implements. ' .
+                                'Content with such fields can be loaded and edited; the stored data of the fields is kept and not shown.'
+                            )
+                            ->scalarPrototype()->end()
+                        ->end()
+                        ->booleanNode('node_or_subtree_policies')
+                            ->info(
+                                'Whether a policy with both a Node and a Subtree limitation gives access to content that matches ' .
+                                'either of them, as in Exponential. By default content has to match both.'
+                            )
+                            ->defaultFalse()
                         ->end()
                     ->end()
                 ->end()

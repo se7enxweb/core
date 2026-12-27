@@ -237,12 +237,16 @@ class FullText extends CriterionHandler
             );
 
             $subSelect->andWhere(
-                $expr->gt(
-                    $this->dbPlatform->getBitAndComparisonExpression(
-                        'ezsearch_object_word_link.language_mask',
-                        $queryBuilder->createNamedParameter($languageMask, ParameterType::INTEGER)
+                $expr->orX(
+                    $expr->gt(
+                        $this->dbPlatform->getBitAndComparisonExpression(
+                            'ezsearch_object_word_link.language_mask',
+                            $queryBuilder->createNamedParameter($languageMask, ParameterType::INTEGER)
+                        ),
+                        $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
                     ),
-                    $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
+                    // Words indexed by the Exponential kernel sharing the database, which does not store the language
+                    'ezsearch_object_word_link.language_mask = 0'
                 )
             );
         }
