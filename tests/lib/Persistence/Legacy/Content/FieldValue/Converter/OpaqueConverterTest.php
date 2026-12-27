@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\Content\FieldValue\Converter;
 
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
@@ -69,6 +70,14 @@ final class OpaqueConverterTest extends TestCase
             (string)(new CliDumper())->dump((new VarCloner())->cloneVar($value), true)
         );
         self::assertSame(['dataText' => 'TOPSECRET'], $type->toPersistenceValue($value)->data);
+    }
+
+    public function testClientsCannotEmptyTheStoredValue(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A field of type "ezprice" can only be changed in Exponential');
+
+        (new Type('ezprice'))->fromHash(null);
     }
 
     public function testStoredDefinitionIsKept(): void

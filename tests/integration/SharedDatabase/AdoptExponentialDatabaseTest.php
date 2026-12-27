@@ -213,6 +213,12 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         $contentService = $this->getRepository()->getContentService();
         $versionNo = $contentService->loadContentInfo($contentId)->currentVersionNo;
         $draft = $contentService->createContentDraft($contentService->loadContentInfo($contentId));
+        // An edit form sends every field, changed or not
+        $update = $contentService->newContentUpdateStruct();
+        foreach ($draft->getFields() as $field) {
+            $update->setField($field->fieldDefIdentifier, $field->value, $field->languageCode);
+        }
+        $contentService->updateContent($draft->getVersionInfo(), $update);
         $contentService->publishVersion($draft->getVersionInfo());
 
         self::assertGreaterThan($versionNo, $contentService->loadContentInfo($contentId)->currentVersionNo);
@@ -284,7 +290,12 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         $first = [1, 'First', null];
         $second = [2, 'Second', "it's"];
         $contentInfo = $contentService->loadContentInfo($content->id);
-        $contentService->publishVersion($contentService->createContentDraft($contentInfo)->getVersionInfo());
+        $draft = $contentService->createContentDraft($contentInfo);
+        $update = $contentService->newContentUpdateStruct();
+        $update->setField('list', $draft->getFieldValue('list'));
+        $contentService->publishVersion(
+            $contentService->updateContent($draft->getVersionInfo(), $update)->getVersionInfo()
+        );
         self::assertSame([$first, $second, [3, 'Second', "it's"]], $this->fetchNewsletterLists($content->id));
 
         // From an older version
