@@ -31,7 +31,7 @@ jobs:
                   if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
                   if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
                   if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
-                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.7 || ~3.19.4"; fi
 
             - uses: "ramsey/composer-install@v1"
               with:
@@ -70,7 +70,7 @@ jobs:
                   if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
                   if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
                   if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
-                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.7 || ~3.19.4"; fi
 
             - uses: "ramsey/composer-install@v1"
               with:
@@ -133,7 +133,7 @@ jobs:
                     if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
                     if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
                     if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
-                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.7 || ~3.19.4"; fi
 
             -   uses: "ramsey/composer-install@v1"
                 with:
@@ -196,7 +196,7 @@ jobs:
                     if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
                     if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
                     if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
-                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.7 || ~3.19.4"; fi
 
             -   uses: "ramsey/composer-install@v1"
                 with:
@@ -258,7 +258,7 @@ jobs:
                     if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
                     if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
                     if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
-                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
+                    if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.7 || ~3.19.4"; fi
 
             -   uses: "ramsey/composer-install@v1"
                 with:
@@ -328,7 +328,7 @@ jobs:
                   if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
                   if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
                   if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
-                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.5 || ~3.19.2"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.7 || ~3.19.4"; fi
 
             - uses: "ramsey/composer-install@v1"
               with:
