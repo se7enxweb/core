@@ -16,6 +16,7 @@ use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Query\Query;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\ForeignColumnTypes;
 use Ibexa\Bundle\RepositoryInstaller\Event\Subscriber\BuildSchemaSubscriber;
 use Ibexa\Bundle\RepositoryInstaller\Migration\Exception\MigrationFailedException;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
@@ -251,6 +252,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         Schema $newSchema,
         AbstractPlatform $databasePlatform
     ): array {
+        ForeignColumnTypes::register($this->db);
         $existingSchema = $this->db->getSchemaManager()->createSchema();
         $statements = [];
         // reverse table order for clean-up (due to FKs)

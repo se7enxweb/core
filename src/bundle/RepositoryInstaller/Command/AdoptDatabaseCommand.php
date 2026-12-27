@@ -1,0 +1,362 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Bundle\RepositoryInstaller\Command;
+
+use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
+use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
+use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+
+/**
+ * Lets the platform use the database of an existing Exponential 6 installation, next to that installation.
+ */
+final class AdoptDatabaseCommand extends Command implements BackwardCompatibleCommand
+{
+    protected static $defaultName = 'exponential:database:adopt|ibexa:database:adopt';
+
+    private DatabaseContentInspector $databaseContentInspector;
+
+    private SchemaAdopter $schemaAdopter;
+
+    private FieldTypeInspector $fieldTypeInspector;
+
+    private CacheItemPoolInterface $cachePool;
+
+    private ?MigrationRecorder $migrationRecorder;
+
+    public function __construct(
+        DatabaseContentInspector $databaseContentInspector,
+        SchemaAdopter $schemaAdopter,
+        FieldTypeInspector $fieldTypeInspector,
+        CacheItemPoolInterface $cachePool,
+        ?MigrationRecorder $migrationRecorder = null
+    ) {
+        parent::__construct();
+
+        $this->databaseContentInspector = $databaseContentInspector;
+        $this->schemaAdopter = $schemaAdopter;
+        $this->fieldTypeInspector = $fieldTypeInspector;
+        $this->cachePool = $cachePool;
+        $this->migrationRecorder = $migrationRecorder;
+    }
+
+    protected function configure(): void
+    {
+        $this->setAliases($this->getDeprecatedAliases());
+        $this
+            ->setDescription('Prepares the database of an existing Exponential 6 installation for the platform, which then shares it')
+            ->addOption(
+                'apply',
+                null,
+                InputOption::VALUE_NONE,
+                'Add what is missing. Without this option the command only shows the plan.'
+            )
+            ->addOption(
+                'backup-exists',
+                null,
+                InputOption::VALUE_NONE,
+                'Confirm that a backup of the database exists. Required with --apply when no question can be asked.'
+            )
+            ->addOption(
+                'dump-sql',
+                null,
+                InputOption::VALUE_NONE,
+                'Show the SQL statements of the plan'
+            )
+            ->setHelp(
+                <<<EOT
+The command <info>%command.name%</info> compares the database with the schema of the platform and adds the tables,
+columns and indexes that are missing. It never drops, renames or changes anything that exists, and writes no content.
+Exponential 6 keeps working on the same database.
+
+Show the plan, changing nothing:
+
+    <info>%command.full_name%</info>
+
+Carry it out, after a backup of the database:
+
+    <info>%command.full_name% --apply</info>
+
+The same in a script:
+
+    <info>%command.full_name% --apply --backup-exists --no-interaction</info>
+
+An edit in Exponential does not clear the persistence cache of the platform. Set <info>CACHE_POOL=ibexa.cache_pool.none</info>
+(or <info>cache_service_name</info> in the settings of the siteaccesses) to read all content from the database, or clear the
+cache after edits in Exponential.
+
+Running it again is safe: it only adds what is still missing. For an empty database use
+<info>exponential:install</info> instead.
+EOT
+            );
+    }
+
+    protected function execute(
+        InputInterface $input,
+        OutputInterface $output
+    ): int {
+        $io = new SymfonyStyle($input, $output);
+
+        $refusal = $this->getRefusal();
+        if ($refusal !== null) {
+            $io->error($refusal);
+
+            return self::FAILURE;
+        }
+
+        $plan = $this->schemaAdopter->plan();
+        $this->showDifferences($io, $plan);
+        $this->showSettings($io);
+
+        if ($plan->isEmpty()) {
+            return $this->finishCompleteSchema($io, (bool)$input->getOption('apply'));
+        }
+
+        $this->showPlan($io, $plan);
+        if ($input->getOption('dump-sql')) {
+            $io->section('SQL');
+            foreach ($this->schemaAdopter->getSql($plan) as $statement) {
+                $output->writeln($statement . ';', OutputInterface::OUTPUT_RAW);
+            }
+            $io->newLine();
+        }
+
+        if (!$input->getOption('apply')) {
+            $io->note('Nothing was changed. Back up the database, then run the command again with --apply.');
+
+            return self::SUCCESS;
+        }
+
+        if (!$input->getOption('backup-exists')) {
+            if (!$input->isInteractive()) {
+                $io->error('Nothing was changed. Add --backup-exists to confirm that a backup of the database exists.');
+
+                return self::INVALID;
+            }
+            if (!$io->confirm('Does a backup of this database exist, and shall the changes be made now?', false)) {
+                $io->note('Nothing was changed.');
+
+                return self::SUCCESS;
+            }
+        }
+
+        $this->schemaAdopter->apply($plan);
+        $this->recordMigrations($io);
+        $this->cachePool->clear();
+
+        $io->note(
+            'The platform caches content and does not notice edits made in Exponential. Set CACHE_POOL=ibexa.cache_pool.none '
+            . 'to always read the database, or clear the cache pool "ibexa.cache_pool" after such edits.'
+        );
+        $io->success('The platform can use this database now, together with the Exponential installation it belongs to.');
+
+        return self::SUCCESS;
+    }
+
+    private function getRefusal(): ?string
+    {
+        if ($this->databaseContentInspector->isEmpty()) {
+            return 'The database is empty. Use exponential:install to create a new installation.';
+        }
+        if ($this->databaseContentInspector->hasRenamedContentTable()) {
+            return 'The database has the table names of version 5.0 ("ibexa_content"), which this version cannot use.';
+        }
+        if (!$this->databaseContentInspector->hasContentTable()) {
+            return 'The database has tables, but no "ezcontentobject": it does not belong to an Exponential installation. '
+                . 'Check the configured connection, or use exponential:install on an empty database.';
+        }
+        if ($this->databaseContentInspector->countContentItems() === 0) {
+            return 'The database has no content items: its installation was not finished. '
+                . 'Finish the installation of Exponential first, or use exponential:install to create a new one.';
+        }
+
+        return null;
+    }
+
+    private function finishCompleteSchema(
+        SymfonyStyle $io,
+        bool $apply
+    ): int {
+        $recordable = $this->migrationRecorder === null ? [] : $this->migrationRecorder->getRecordable();
+        if ($recordable === []) {
+            $io->success('Nothing to do: the database has every table, column and index the platform needs.');
+
+            return self::SUCCESS;
+        }
+
+        // Only rows of the platform's own migration table are added, so this needs no backup
+        if ($apply) {
+            $this->recordMigrations($io);
+            $io->success('The database has every table, column and index the platform needs.');
+
+            return self::SUCCESS;
+        }
+
+        $io->section('Migrations with nothing left to do, to be recorded as executed');
+        $io->listing($recordable);
+        $io->note('Nothing was changed. Run the command again with --apply.');
+
+        return self::SUCCESS;
+    }
+
+    private function recordMigrations(SymfonyStyle $io): void
+    {
+        if ($this->migrationRecorder === null) {
+            return;
+        }
+
+        $recorded = $this->migrationRecorder->record();
+        if ($recorded !== []) {
+            $io->section('Migrations with nothing left to do, recorded as executed');
+            $io->listing($recorded);
+        }
+
+        $pending = $this->migrationRecorder->getPending();
+        if ($pending !== []) {
+            $io->section('Migrations left for you to run');
+            $io->definitionList(...array_map(
+                static function (
+                    string $version,
+                    string $description
+                ): array {
+                    return [$version => $description];
+                },
+                array_keys($pending),
+                array_values($pending)
+            ));
+            $io->text([
+                'They change rows Exponential uses as well, so this command does not run them. Read what they do,',
+                'then run ibexa:doctrine:migrations:migrate, or record one you do not want with',
+                'ibexa:doctrine:migrations:version --add.',
+            ]);
+
+            $roles = isset($pending[RemoveStateAssignLocationLimitationsMigration::class])
+                ? $this->databaseContentInspector->getRolesWithStateAssignLocationLimitations()
+                : [];
+            if ($roles !== []) {
+                $io->warning(sprintf(
+                    'RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the '
+                    . 'whole content tree of Exponential, not only in the part they are limited to: %s. '
+                    . 'Record it instead of running it to keep the limitations.',
+                    implode(', ', $roles)
+                ));
+            }
+        }
+    }
+
+    private function showPlan(
+        SymfonyStyle $io,
+        AdoptionPlan $plan
+    ): void {
+        if ($plan->getTables() !== []) {
+            $io->section('Missing tables');
+            $io->listing(array_keys($plan->getTables()));
+        }
+        if ($plan->getColumns() !== []) {
+            $io->section('Missing columns');
+            $io->listing(array_map(
+                static function (array $missing): string {
+                    return $missing['table']->getName() . '.' . $missing['column']->getName();
+                },
+                $plan->getColumns()
+            ));
+        }
+        if ($plan->getIndexes() !== []) {
+            $io->section('Missing indexes');
+            $io->listing(array_map(
+                static function (array $missing): string {
+                    return sprintf(
+                        '%s on %s (%s)',
+                        $missing['index']->getName(),
+                        $missing['table']->getName(),
+                        implode(', ', $missing['index']->getColumns())
+                    );
+                },
+                $plan->getIndexes()
+            ));
+        }
+    }
+
+    /**
+     * Shows what the platform reads differently from Exponential, and the settings that make both agree.
+     */
+    private function showSettings(SymfonyStyle $io): void
+    {
+        $unknown = $this->fieldTypeInspector->getUnknown();
+        $notStored = $this->fieldTypeInspector->getNotStored();
+        $roles = $this->databaseContentInspector->getRolesWithNodeAndSubtreeLimitations();
+        $settings = [];
+
+        if ($unknown !== [] || $notStored !== []) {
+            $io->section('Field types without an implementation in the platform');
+            $rows = [];
+            foreach ($unknown as $fieldType => $contentTypes) {
+                $rows[] = [$fieldType, 'content cannot be loaded', implode(', ', $contentTypes)];
+            }
+            foreach ($notStored as $fieldType => $contentTypes) {
+                $rows[] = [$fieldType, 'an edit in the platform empties it', implode(', ', $contentTypes)];
+            }
+            $io->table(['Field type', 'Effect', 'Content types'], $rows);
+            $io->text([
+                'Install a package that implements them, or name them in "opaque_field_types": the platform then loads and',
+                'edits the content, and keeps the data of these fields without showing it.',
+            ]);
+            $settings[] = sprintf(
+                'opaque_field_types: [%s]',
+                implode(', ', array_merge(array_keys($unknown), array_keys($notStored)))
+            );
+        }
+
+        if ($roles !== []) {
+            $io->section('Roles that give less access in the platform');
+            $io->listing($roles);
+            $io->text([
+                'They have a policy with both a Node and a Subtree limitation. Exponential gives access to content that',
+                'matches either of them, the platform asks for both unless "node_or_subtree_policies" is set.',
+            ]);
+            $settings[] = 'node_or_subtree_policies: true';
+        }
+
+        if ($settings === []) {
+            return;
+        }
+
+        $io->text(['', 'Settings for config/packages/ibexa.yaml:', '', '    ibexa:', '        shared_database:']);
+        $io->text(array_map(static function (string $setting): string {
+            return '            ' . $setting;
+        }, $settings));
+        $io->newLine();
+    }
+
+    private function showDifferences(
+        SymfonyStyle $io,
+        AdoptionPlan $plan
+    ): void {
+        if ($plan->getDifferences() === []) {
+            return;
+        }
+
+        $io->section('Definitions that differ, left as they are');
+        $io->table(['Table', 'Column or index', 'Difference'], array_map('array_values', $plan->getDifferences()));
+    }
+
+    public function getDeprecatedAliases(): array
+    {
+        return ['ibexa:database:adopt'];
+    }
+}
