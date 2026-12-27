@@ -38,6 +38,8 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     private const ANONYMOUS_ID = 10;
     private const ROOT_LOCATION_ID = 2;
     private const USERS_ROOT_LOCATION_ID = 5;
+    private const IMAGE_FILE = __DIR__ . '/../Core/Repository/FieldType/_fixtures/image.jpg';
+    private const OTHER_IMAGE_FILE = __DIR__ . '/../Core/Repository/FieldType/_fixtures/image.png';
 
     private Connection $connection;
 
@@ -213,6 +215,12 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         $contentService = $this->getRepository()->getContentService();
         $versionNo = $contentService->loadContentInfo($contentId)->currentVersionNo;
         $draft = $contentService->createContentDraft($contentService->loadContentInfo($contentId));
+        // An edit form sends every field, changed or not
+        $update = $contentService->newContentUpdateStruct();
+        foreach ($draft->getFields() as $field) {
+            $update->setField($field->fieldDefIdentifier, $field->value, $field->languageCode);
+        }
+        $contentService->updateContent($draft->getVersionInfo(), $update);
         $contentService->publishVersion($draft->getVersionInfo());
 
         self::assertGreaterThan($versionNo, $contentService->loadContentInfo($contentId)->currentVersionNo);
@@ -230,6 +238,150 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
             }
         }
         self::assertGreaterThan(0, $rendered);
+    }
+
+    /**
+     * @depends testApplyAddsWhatIsMissingAndKeepsEveryRow
+     */
+    public function testNewVersionKeepsTheOriginalNameOfAnImage(): void
+    {
+        $repository = $this->getRepository();
+        $contentTypeService = $repository->getContentTypeService();
+        $typeCreate = $contentTypeService->newContentTypeCreateStruct('uploaded_image');
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Uploaded image'];
+        $typeCreate->addFieldDefinition($contentTypeService->newFieldDefinitionCreateStruct('image', 'ezimage'));
+        $contentTypeService->publishContentTypeDraft($contentTypeService->createContentType(
+            $typeCreate,
+            [$contentTypeService->loadContentTypeGroupByIdentifier('Content')]
+        ));
+
+        $contentService = $repository->getContentService();
+        $create = $contentService->newContentCreateStruct(
+            $contentTypeService->loadContentTypeByIdentifier('uploaded_image'),
+            'eng-US'
+        );
+        $create->setField('image', self::IMAGE_FILE);
+        $content = $contentService->publishVersion($contentService->createContent(
+            $create,
+            [$repository->getLocationService()->newLocationCreateStruct(self::USERS_ROOT_LOCATION_ID)]
+        )->getVersionInfo());
+
+        // Exponential names the file after the content item and keeps the name of the upload
+        $xml = $this->fetchImageXml($content->id, 1);
+        $this->connection->update(
+            'ezcontentobject_attribute',
+            ['data_text' => preg_replace('/original_filename="[^"]*"/', 'original_filename="Holiday &amp; sun.jpg"', $xml)],
+            ['contentobject_id' => $content->id, 'version' => 1]
+        );
+
+        $contentInfo = $contentService->loadContentInfo($content->id);
+        $contentService->publishVersion($contentService->createContentDraft($contentInfo)->getVersionInfo());
+        self::assertStringContainsString(
+            'original_filename="Holiday &amp; sun.jpg"',
+            $this->fetchImageXml($content->id, 2)
+        );
+
+        $draft = $contentService->createContentDraft($contentInfo);
+        $update = $contentService->newContentUpdateStruct();
+        $update->setField('image', $draft->getFieldValue('image'));
+        $contentService->publishVersion(
+            $contentService->updateContent($draft->getVersionInfo(), $update)->getVersionInfo()
+        );
+        self::assertStringContainsString(
+            'original_filename="Holiday &amp; sun.jpg"',
+            $this->fetchImageXml($content->id, 3)
+        );
+
+        // Another file has its own name
+        $draft = $contentService->createContentDraft($contentInfo);
+        $update = $contentService->newContentUpdateStruct();
+        $update->setField('image', self::OTHER_IMAGE_FILE);
+        $contentService->publishVersion(
+            $contentService->updateContent($draft->getVersionInfo(), $update)->getVersionInfo()
+        );
+        self::assertStringNotContainsString('Holiday', $this->fetchImageXml($content->id, 4));
+    }
+
+    /**
+     * The newsletter list of Exponential has a row per field and version in its own table.
+     *
+     * @depends testApplyAddsWhatIsMissingAndKeepsEveryRow
+     */
+    public function testNewVersionKeepsTheRowsOfDataTypesWithTheirOwnTable(): void
+    {
+        $repository = $this->getRepository();
+        $contentTypeService = $repository->getContentTypeService();
+        $typeCreate = $contentTypeService->newContentTypeCreateStruct('newsletter_list');
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Newsletter list'];
+        $typeCreate->addFieldDefinition($contentTypeService->newFieldDefinitionCreateStruct('list', 'cjwnewsletterlist'));
+        $contentTypeService->publishContentTypeDraft($contentTypeService->createContentType(
+            $typeCreate,
+            [$contentTypeService->loadContentTypeGroupByIdentifier('Content')]
+        ));
+
+        $contentService = $repository->getContentService();
+        $create = $contentService->newContentCreateStruct(
+            $contentTypeService->loadContentTypeByIdentifier('newsletter_list'),
+            'eng-US'
+        );
+        $content = $contentService->publishVersion($contentService->createContent(
+            $create,
+            [$repository->getLocationService()->newLocationCreateStruct(self::USERS_ROOT_LOCATION_ID)]
+        )->getVersionInfo());
+        $field = $content->getField('list');
+        self::assertNotNull($field);
+
+        // Without the table, the extension is not installed
+        $contentService->publishVersion($contentService->createContentDraft($content->contentInfo)->getVersionInfo());
+
+        $this->connection->executeStatement(
+            'CREATE TABLE cjwnl_list (contentobject_attribute_id INTEGER NOT NULL,'
+            . ' contentobject_attribute_version INTEGER NOT NULL, contentobject_id INTEGER NOT NULL,'
+            . ' email_sender_name VARCHAR(255) NOT NULL, user_data_fields TEXT,'
+            . ' PRIMARY KEY (contentobject_attribute_id, contentobject_attribute_version))'
+        );
+        foreach ([1 => 'First', 2 => 'Second'] as $version => $sender) {
+            $this->connection->insert('cjwnl_list', [
+                'contentobject_attribute_id' => $field->id,
+                'contentobject_attribute_version' => $version,
+                'contentobject_id' => $content->id,
+                'email_sender_name' => $sender,
+                'user_data_fields' => $version === 1 ? null : "it's",
+            ]);
+        }
+
+        $first = [1, 'First', null];
+        $second = [2, 'Second', "it's"];
+        $contentInfo = $contentService->loadContentInfo($content->id);
+        $draft = $contentService->createContentDraft($contentInfo);
+        $update = $contentService->newContentUpdateStruct();
+        $update->setField('list', $draft->getFieldValue('list'));
+        $contentService->publishVersion(
+            $contentService->updateContent($draft->getVersionInfo(), $update)->getVersionInfo()
+        );
+        self::assertSame([$first, $second, [3, 'Second', "it's"]], $this->fetchNewsletterLists($content->id));
+
+        // From an older version
+        $draft = $contentService->createContentDraft(
+            $contentInfo,
+            $contentService->loadVersionInfo($contentInfo, 1)
+        );
+        self::assertSame(
+            [$first, $second, [3, 'Second', "it's"], [4, 'First', null]],
+            $this->fetchNewsletterLists($content->id)
+        );
+        $contentService->deleteVersion($draft->getVersionInfo());
+        self::assertSame([$first, $second, [3, 'Second', "it's"]], $this->fetchNewsletterLists($content->id));
+
+        $copy = $contentService->copyContent(
+            $contentInfo,
+            $repository->getLocationService()->newLocationCreateStruct(self::USERS_ROOT_LOCATION_ID),
+            $contentService->loadVersionInfo($contentInfo, 2)
+        );
+        self::assertSame([[2, 'Second', "it's"]], $this->fetchNewsletterLists($copy->id));
+        self::assertCount(3, $this->fetchNewsletterLists($content->id));
     }
 
     /**
@@ -480,6 +632,32 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         string $column
     ): bool {
         return $this->connection->getSchemaManager()->listTableDetails($table)->hasColumn($column);
+    }
+
+    private function fetchImageXml(
+        int $contentId,
+        int $versionNo
+    ): string {
+        return (string)$this->connection->fetchOne(
+            'SELECT data_text FROM ezcontentobject_attribute WHERE contentobject_id = ? AND version = ?',
+            [$contentId, $versionNo]
+        );
+    }
+
+    /**
+     * @return array<int, array{int, string, string|null}> version, sender and data fields
+     */
+    private function fetchNewsletterLists(int $contentId): array
+    {
+        $rows = $this->connection->fetchAllNumeric(
+            'SELECT contentobject_attribute_version, email_sender_name, user_data_fields FROM cjwnl_list'
+            . ' WHERE contentobject_id = ? ORDER BY contentobject_attribute_version',
+            [$contentId]
+        );
+
+        return array_map(static function (array $row): array {
+            return [(int)$row[0], (string)$row[1], $row[2] === null ? null : (string)$row[2]];
+        }, $rows);
     }
 
     /**
