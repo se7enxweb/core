@@ -80,6 +80,7 @@ final class InstallPlatformCommandTest extends TestCase
     public function testInstallsWhenToldToDeleteContent(): void
     {
         $this->createContent('ezcontentobject');
+        $this->connection->executeStatement('CREATE TABLE of_exponential (without_type)');
 
         $tester = $this->runInstaller($this->once(), ['--delete-existing-content' => true]);
 
