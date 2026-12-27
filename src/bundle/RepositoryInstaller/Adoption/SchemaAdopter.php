@@ -1,0 +1,465 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Bundle\RepositoryInstaller\Adoption;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\Index;
+use Doctrine\DBAL\Schema\Index\IndexedColumn;
+use Doctrine\DBAL\Schema\Index\IndexType;
+use Doctrine\DBAL\Schema\Name\UnqualifiedName;
+use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Types;
+use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\SqlLexicalRules;
+use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\SqlTranslator;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
+
+/**
+ * Completes the schema of a database the Exponential kernel created, so that the platform and that kernel can use it
+ * together.
+ *
+ * The target is the schema the installer creates ({@see SchemaBuilderInterface}: the core tables and those of every
+ * installed package). Only what is missing is added; nothing that exists is dropped, renamed, altered or written to.
+ *
+ * It is compared under the names of the platform; the statements have those of Exponential.
+ */
+final class SchemaAdopter
+{
+    /** Databases that undo a change of a table when the transaction fails. The others commit it at once. */
+    private const array DATABASES_WITH_TRANSACTIONS_FOR_TABLES = [
+        DatabasePlatformName::PostgreSQL,
+        DatabasePlatformName::SQLite,
+    ];
+
+    private const array INTEGER_SIZES = [
+        Types::BOOLEAN => 1,
+        Types::SMALLINT => 2,
+        Types::INTEGER => 3,
+        Types::BIGINT => 4,
+    ];
+
+    private const array TEXT_TYPES = [Types::STRING, Types::TEXT, Types::JSON, Types::ASCII_STRING];
+
+    private const array NUMBER_TYPES = [Types::FLOAT, Types::DECIMAL];
+
+    /** The length of a string column without one of its own */
+    private const int DEFAULT_STRING_LENGTH = 255;
+
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly SchemaBuilderInterface $schemaBuilder,
+        private readonly ?ExponentialNames $names = null
+    ) {}
+
+    public function plan(): AdoptionPlan
+    {
+        ForeignColumnTypes::register($this->connection);
+        $schemaManager = $this->connection->createSchemaManager();
+        $existingTables = [];
+        foreach ($schemaManager->introspectTableNames() as $name) {
+            $name = $name->getUnqualifiedName()->getValue();
+            $existingTables[strtolower($name)] = $name;
+        }
+
+        $plan = new AdoptionPlan();
+        foreach ($this->schemaBuilder->buildSchema()->getTables() as $table) {
+            $existingName = $existingTables[strtolower($this->getName($table))] ?? null;
+            if ($existingName === null) {
+                $plan->addTable($table);
+
+                continue;
+            }
+
+            $this->compareTable($plan, $table, $schemaManager->introspectTableByQuotedName($existingName));
+        }
+
+        return $plan;
+    }
+
+    /**
+     * The statements that add what the plan lists: tables first, then columns, then the indexes on them.
+     *
+     * @return list<string>
+     *
+     * @throws Exception
+     */
+    public function getSql(AdoptionPlan $plan): array
+    {
+        $platform = $this->getPlatform();
+        $statements = $platform->getCreateTablesSQL(array_values($plan->getTables()));
+        foreach ($plan->getColumns() as ['table' => $table, 'column' => $column]) {
+            $definition = $column->toArray(true);
+            // MySQL and MariaDB take the character set of the table; one of its own could differ from the other columns
+            unset($definition['charset'], $definition['collation']);
+            $statements[] = sprintf(
+                'ALTER TABLE %s ADD %s',
+                $table->getObjectName()->toSQL($platform),
+                $platform->getColumnDeclarationSQL($column->getObjectName()->toSQL($platform), $definition)
+            );
+        }
+
+        foreach ($plan->getIndexes() as ['table' => $table, 'index' => $index]) {
+            $statements[] = $platform->getCreateIndexSQL($index, $table->getObjectName()->toSQL($platform));
+        }
+
+        return $this->translate($statements);
+    }
+
+    /**
+     * Some databases commit every statement that changes a table on their own. A run that stops there half way is
+     * completed by the next one, which only adds what is still missing.
+     */
+    public function apply(AdoptionPlan $plan): void
+    {
+        $statements = $this->getSql($plan);
+        if (!in_array($this->getDatabaseName(), self::DATABASES_WITH_TRANSACTIONS_FOR_TABLES, true)) {
+            $this->execute($statements);
+
+            return;
+        }
+
+        $this->connection->transactional(function () use ($statements): void {
+            $this->execute($statements);
+        });
+    }
+
+    /**
+     * @param list<string> $statements
+     */
+    private function execute(array $statements): void
+    {
+        foreach ($statements as $statement) {
+            $this->connection->executeStatement($statement);
+        }
+    }
+
+    private function getDatabaseName(): ?DatabasePlatformName
+    {
+        return DatabaseCapabilitiesResolver::find($this->connection->getDatabasePlatform())?->getName();
+    }
+
+    private function isSqlite(): bool
+    {
+        return $this->getDatabaseName() === DatabasePlatformName::SQLite;
+    }
+
+    private function getPlatform(): AbstractPlatform
+    {
+        $platform = $this->connection->getDatabasePlatform();
+        // As the installer does: no AUTOINCREMENT on composite keys, foreign keys as part of CREATE TABLE
+        if ($platform instanceof SQLitePlatform && !$platform instanceof SqliteDbPlatform) {
+            return new SqliteDbPlatform();
+        }
+
+        return $platform;
+    }
+
+    private function compareTable(
+        AdoptionPlan $plan,
+        Table $table,
+        Table $existingTable
+    ): void {
+        $existingColumns = $this->getColumnsByName($existingTable);
+        $columns = $this->getColumnsByName($table);
+        if ($this->isWithoutGeneratedKey($table)) {
+            $columns = array_map(
+                static fn (Column $column): Column => $column->edit()->setAutoincrement(false)->create(),
+                $columns
+            );
+        }
+
+        foreach ($columns as $name => $column) {
+            if (!isset($existingColumns[$name])) {
+                $this->planColumn($plan, $table, $column);
+
+                continue;
+            }
+
+            foreach ($this->getProblems($column, $existingColumns[$name]) as $problem) {
+                $plan->addDifference($this->getName($table), $this->getColumnName($column), $problem);
+            }
+        }
+
+        foreach ($existingColumns as $name => $existingColumn) {
+            if (
+                !isset($columns[$name])
+                && $existingColumn->getNotnull()
+                && $existingColumn->getDefault() === null
+                && !$existingColumn->getAutoincrement()
+            ) {
+                $plan->addDifference(
+                    $this->getName($table),
+                    $this->getColumnName($existingColumn),
+                    'unknown to the platform, NOT NULL and without a default: the platform cannot add rows'
+                );
+            }
+        }
+
+        $this->compareIndexes($plan, $table, $existingTable);
+    }
+
+    /**
+     * SQLite generates no number for a column of a composite key, in a new installation either (see
+     * {@see SqliteDbPlatform}); the platform assigns it there.
+     */
+    private function isWithoutGeneratedKey(Table $table): bool
+    {
+        return $this->isSqlite()
+            && count($this->getPrimaryKeyColumns($table)) > 1;
+    }
+
+    private function planColumn(
+        AdoptionPlan $plan,
+        Table $table,
+        Column $column
+    ): void {
+        // The Exponential kernel does not know the new column, so its INSERT statements leave it out
+        if ($column->getAutoincrement() || ($column->getNotnull() && $column->getDefault() === null)) {
+            $plan->addDifference(
+                $this->getName($table),
+                $this->getColumnName($column),
+                'missing, and not added: NOT NULL without a default would make the Exponential kernel fail to add rows'
+            );
+
+            return;
+        }
+
+        $plan->addColumn($table, $column);
+    }
+
+    private function compareIndexes(
+        AdoptionPlan $plan,
+        Table $table,
+        Table $existingTable
+    ): void {
+        $tableName = $this->getName($table);
+        $columns = $this->getPrimaryKeyColumns($table);
+        if ($columns !== []) {
+            $existingColumns = $this->getPrimaryKeyColumns($existingTable);
+            if ($columns !== $existingColumns) {
+                $plan->addDifference($tableName, 'primary key', sprintf(
+                    'is (%s), expected (%s)',
+                    implode(', ', $existingColumns),
+                    implode(', ', $columns)
+                ));
+            }
+        }
+
+        foreach ($table->getIndexes() as $index) {
+            $indexName = $index->getObjectName()->getIdentifier()->getValue();
+            if ($this->isPrimaryKey($index, $table) || $this->isCovered($index, $existingTable)) {
+                continue;
+            }
+            if ($index->getType() === IndexType::UNIQUE) {
+                // Duplicates in the existing rows would make it fail, and the Exponential kernel does not expect it
+                $plan->addDifference($tableName, $indexName, sprintf(
+                    'missing unique index on (%s), not added',
+                    implode(', ', $this->getIndexColumns($index))
+                ));
+
+                continue;
+            }
+            if ($existingTable->hasIndex($indexName)) {
+                $plan->addDifference($tableName, $indexName, sprintf(
+                    'index is on (%s), expected (%s)',
+                    implode(', ', $this->getIndexColumns($existingTable->getIndex($indexName))),
+                    implode(', ', $this->getIndexColumns($index))
+                ));
+
+                continue;
+            }
+
+            $plan->addIndex($table, $index);
+        }
+    }
+
+    /**
+     * An index under another name, or a longer one that starts with the same columns, does the same job.
+     */
+    private function isCovered(
+        Index $index,
+        Table $existingTable
+    ): bool {
+        $columns = $this->getIndexColumns($index);
+        foreach ($existingTable->getIndexes() as $existingIndex) {
+            $existingColumns = $this->getIndexColumns($existingIndex);
+            if ($index->getType() === IndexType::UNIQUE) {
+                if ($existingIndex->getType() === IndexType::UNIQUE && $existingColumns === $columns) {
+                    return true;
+                }
+
+                continue;
+            }
+            if (array_slice($existingColumns, 0, count($columns)) === $columns) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getProblems(
+        Column $column,
+        Column $existingColumn
+    ): array {
+        $type = $column->getTypeName();
+        $existingType = $existingColumn->getTypeName();
+        $problems = [];
+
+        if ($this->getFamily($type) !== $this->getFamily($existingType)) {
+            $problems[] = sprintf('is %s, expected %s', $existingType, $type);
+        } elseif (isset(self::INTEGER_SIZES[$type], self::INTEGER_SIZES[$existingType])) {
+            if (
+                self::INTEGER_SIZES[$existingType] < self::INTEGER_SIZES[$type]
+                && !$this->isSqlite()
+            ) {
+                $problems[] = sprintf('is %s, which holds smaller numbers than %s', $existingType, $type);
+            }
+        } elseif (
+            $existingType === Types::STRING
+            && !$this->isSqlite()
+        ) {
+            $length = $type === Types::STRING ? $this->getLength($column) : null;
+            if ($length === null || $this->getLength($existingColumn) < $length) {
+                $problems[] = sprintf(
+                    'holds %d characters, expected %s',
+                    $this->getLength($existingColumn),
+                    $length ?? $type
+                );
+            }
+        }
+
+        if (!$column->getNotnull() && $existingColumn->getNotnull()) {
+            $problems[] = 'is NOT NULL, expected to accept NULL';
+        }
+        if ($column->getAutoincrement() && !$existingColumn->getAutoincrement() && !$this->hasSequence($existingColumn)) {
+            $problems[] = 'gets no number of its own (no auto-increment or sequence)';
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Exponential numbers the rows with a sequence as the default of the column. The platform asks the connection for the
+     * last number, whatever the sequence is called.
+     */
+    private function hasSequence(Column $column): bool
+    {
+        $default = $column->getDefault();
+
+        return is_string($default) && preg_match('/\bnextval\b/i', $default) === 1;
+    }
+
+    private function getFamily(string $type): string
+    {
+        if (isset(self::INTEGER_SIZES[$type])) {
+            // PostgreSQL neither compares nor converts between boolean and integer
+            return $type === Types::BOOLEAN && $this->getDatabaseName() === DatabasePlatformName::PostgreSQL
+                ? Types::BOOLEAN
+                : Types::INTEGER;
+        }
+        if (in_array($type, self::TEXT_TYPES, true)) {
+            return Types::TEXT;
+        }
+
+        return in_array($type, self::NUMBER_TYPES, true) ? Types::FLOAT : $type;
+    }
+
+    private function getLength(Column $column): int
+    {
+        return $column->getLength() ?? self::DEFAULT_STRING_LENGTH;
+    }
+
+    /**
+     * @return array<string, Column>
+     */
+    private function getColumnsByName(Table $table): array
+    {
+        $columns = [];
+        foreach ($table->getColumns() as $column) {
+            $columns[strtolower($this->getColumnName($column))] = $column;
+        }
+
+        return $columns;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getPrimaryKeyColumns(Table $table): array
+    {
+        return array_map($this->getColumnKey(...), $table->getPrimaryKeyConstraint()?->getColumnNames() ?? []);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getIndexColumns(Index $index): array
+    {
+        return array_map(
+            fn (IndexedColumn $column): string => $this->getColumnKey($column->getColumnName()),
+            $index->getIndexedColumns()
+        );
+    }
+
+    private function getColumnKey(UnqualifiedName $name): string
+    {
+        return strtolower($name->getIdentifier()->getValue());
+    }
+
+    /**
+     * Doctrine lists the primary key among the indexes too.
+     */
+    private function isPrimaryKey(
+        Index $index,
+        Table $table
+    ): bool {
+        return $index->getType() === IndexType::UNIQUE
+            && $this->getIndexColumns($index) === $this->getPrimaryKeyColumns($table);
+    }
+
+    private function getName(Table $table): string
+    {
+        return $table->getObjectName()->getUnqualifiedName()->getValue();
+    }
+
+    private function getColumnName(Column $column): string
+    {
+        return $column->getObjectName()->getIdentifier()->getValue();
+    }
+
+    /**
+     * The connection would do it as well; an administrator who runs the statements by hand needs them like this.
+     *
+     * @param list<string> $statements
+     *
+     * @return list<string>
+     */
+    private function translate(array $statements): array
+    {
+        if ($this->names === null) {
+            return $statements;
+        }
+
+        $capabilities = DatabaseCapabilitiesResolver::find($this->connection->getDatabasePlatform());
+        $translator = new SqlTranslator($this->names, $capabilities?->getSqlLexicalRules() ?? new SqlLexicalRules());
+
+        return array_map(static fn (string $sql): string => $translator->translate($sql)->sql, $statements);
+    }
+}

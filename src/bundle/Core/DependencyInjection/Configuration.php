@@ -490,6 +490,8 @@ EOT;
      * ibexa:
      *     shared_database:
      *         names: exponential
+     *         opaque_field_types: [ezprice, ezsrrating]
+     *         node_or_subtree_policies: true
      * ```
      */
     private function addSharedDatabaseSection(ArrayNodeDefinition $rootNode): void
@@ -507,6 +509,20 @@ EOT;
                             )
                             ->values(['platform', 'exponential'])
                             ->defaultValue('platform')
+                        ->end()
+                        ->arrayNode('opaque_field_types')
+                            ->info(
+                                'Identifiers of field types that only the Exponential kernel sharing the database implements. ' .
+                                'Content with such fields can be loaded and edited; the stored data of the fields is kept and not shown.'
+                            )
+                            ->scalarPrototype()->end()
+                        ->end()
+                        ->booleanNode('node_or_subtree_policies')
+                            ->info(
+                                'Whether a policy with both a Node and a Subtree limitation gives access to content that matches ' .
+                                'either of them, as in Exponential. By default content has to match both.'
+                            )
+                            ->defaultFalse()
                         ->end()
                     ->end()
                 ->end()

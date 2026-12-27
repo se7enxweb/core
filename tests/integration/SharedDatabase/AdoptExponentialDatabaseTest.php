@@ -1,0 +1,482 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Integration\SharedDatabase;
+
+use Doctrine\DBAL\Connection;
+use Ibexa\Contracts\Core\Repository\Repository;
+use Ibexa\Contracts\Core\Repository\Values\Content\Content;
+use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
+use Ibexa\Contracts\Core\Repository\Values\Content\Location;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\FullText;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
+use Ibexa\Contracts\Core\Repository\Values\User\Limitation\LocationLimitation;
+use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
+use Ibexa\Core\FieldType\Keyword\Value as KeywordValue;
+use Ibexa\Core\MVC\Symfony\Templating\FieldBlockRendererInterface;
+use PHPUnit\Framework\Attributes\Depends;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
+
+/**
+ * The platform and an Exponential 6 kernel use one database. The tests build on each other, in this order.
+ *
+ * Exponential itself does not run here: its SQL files create the database, and its writes are repeated as the
+ * statements its kernel sends, which do not know the columns the platform added.
+ */
+final class AdoptExponentialDatabaseTest extends KernelTestCase
+{
+    private const int ADMIN_ID = 14;
+    private const string FOLDER_TYPE = 'folder';
+    private const int ANONYMOUS_ID = 10;
+    private const int ROOT_LOCATION_ID = 2;
+    private const int USERS_ROOT_LOCATION_ID = 5;
+
+    private Connection $connection;
+
+    private ExponentialDatabase $database;
+
+    public static function setUpBeforeClass(): void
+    {
+        $directory = (string)getenv('EXPONENTIAL_DIR');
+        if ($directory === '') {
+            self::markTestSkipped('Set EXPONENTIAL_DIR to a checkout of se7enxweb/exponential.');
+        }
+
+        self::bootKernel();
+        (new ExponentialDatabase(self::getConnection(), $directory))->create();
+        self::ensureKernelShutdown();
+    }
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        $this->connection = self::getConnection();
+        $this->database = new ExponentialDatabase($this->connection, (string)getenv('EXPONENTIAL_DIR'));
+    }
+
+    public function testPlanChangesNothing(): void
+    {
+        $rows = $this->database->countRows();
+        self::assertGreaterThan(0, $rows['ibexa_content']);
+
+        $tester = $this->runCommand('exponential:database:adopt', ['--dump-sql' => true]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('ezuser.password_updated_at', $tester->getDisplay());
+        self::assertStringContainsString('ALTER TABLE', $tester->getDisplay());
+        self::assertStringNotContainsString('DROP ', $tester->getDisplay());
+        // Exponential does not know the names of the platform
+        self::assertStringNotContainsString('ibexa_user.', $tester->getDisplay());
+        self::assertDoesNotMatchRegularExpression('/ALTER TABLE \W?ibexa_user\W/', $tester->getDisplay());
+        self::assertSame($rows, $this->database->countRows());
+        self::assertFalse($this->hasColumn('ibexa_user', 'password_updated_at'));
+    }
+
+    public function testApplyAsksForABackup(): void
+    {
+        $rows = $this->database->countRows();
+
+        $tester = $this->runCommand('exponential:database:adopt', ['--apply' => true]);
+
+        self::assertSame(Command::INVALID, $tester->getStatusCode());
+        self::assertStringContainsString('--backup-exists', $tester->getDisplay());
+        self::assertSame($rows, $this->database->countRows());
+        self::assertFalse($this->hasColumn('ibexa_user', 'password_updated_at'));
+    }
+
+    public function testApplyAddsWhatIsMissingAndKeepsEveryRow(): void
+    {
+        $rows = $this->database->countRows();
+
+        $tester = $this->runCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertTrue($this->hasColumn('ibexa_user', 'password_updated_at'));
+        self::assertSame($rows, array_intersect_key($this->database->countRows(), $rows));
+    }
+
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testSecondRunHasNothingToDo(): void
+    {
+        $rows = $this->database->countRows();
+
+        $tester = $this->runCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('Nothing to do', $tester->getDisplay());
+        self::assertSame($rows, $this->database->countRows());
+    }
+
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testMigrationsRunAfterwards(): void
+    {
+        $tester = $this->runCommand('ibexa:doctrine:migrations:migrate', []);
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+
+        $tester = $this->runCommand('exponential:database:adopt', []);
+        self::assertStringContainsString('Nothing to do', $tester->getDisplay());
+    }
+
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testLoadsAllContent(): void
+    {
+        $repository = $this->getRepository();
+        $contentIds = $this->connection->fetchFirstColumn('SELECT id FROM ezcontentobject WHERE status = 1');
+        self::assertNotEmpty($contentIds);
+
+        foreach ($contentIds as $contentId) {
+            $content = $repository->getContentService()->loadContent((int)$contentId);
+            self::assertSame(
+                (string)$this->connection->fetchOne('SELECT name FROM ezcontentobject WHERE id = ?', [$contentId]),
+                (string)$content->getName()
+            );
+        }
+        self::assertSame(self::ADMIN_ID, $repository->getUserService()->loadUserByLogin('admin')->id);
+    }
+
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testPublishedContentIsWhereExponentialReadsIt(): int
+    {
+        $contentId = $this->createFolder('Platform folder');
+
+        self::assertSame(
+            ['name' => 'Platform folder', 'current_version' => 1, 'status' => 1],
+            $this->normalize($this->connection->fetchAssociative(
+                'SELECT name, current_version, status FROM ezcontentobject WHERE id = ?',
+                [$contentId]
+            ))
+        );
+        self::assertSame('Platform folder', $this->connection->fetchOne(
+            'SELECT a.data_text FROM ezcontentobject_attribute a'
+            . ' INNER JOIN ezcontentclass_attribute c ON c.id = a.contentclassattribute_id AND c.version = 0'
+            . " WHERE a.contentobject_id = ? AND a.version = 1 AND c.identifier = 'name'",
+            [$contentId]
+        ));
+
+        return $contentId;
+    }
+
+    #[Depends('testPublishedContentIsWhereExponentialReadsIt')]
+    public function testEditInExponentialIsVisible(int $contentId): void
+    {
+        self::assertSame('Platform folder', $this->loadName($contentId));
+
+        $this->connection->executeStatement(
+            "UPDATE ezcontentobject SET name = 'Exponential folder' WHERE id = ?",
+            [$contentId]
+        );
+        $this->connection->executeStatement(
+            "UPDATE ezcontentobject_name SET name = 'Exponential folder' WHERE contentobject_id = ?",
+            [$contentId]
+        );
+        $this->connection->executeStatement(
+            "UPDATE ezcontentobject_attribute SET data_text = 'Exponential folder'"
+            . " WHERE contentobject_id = ? AND data_text = 'Platform folder'",
+            [$contentId]
+        );
+
+        self::assertSame('Exponential folder', $this->loadName($contentId));
+    }
+
+    #[Depends('testPublishedContentIsWhereExponentialReadsIt')]
+    public function testEditKeepsTheDataOfUnknownFieldTypes(): void
+    {
+        $query = 'SELECT a.contentclassattribute_id, a.data_text, a.data_int, a.sort_key_string'
+            . ' FROM ezcontentobject_attribute a INNER JOIN ezcontentobject c ON c.id = a.contentobject_id'
+            . " WHERE a.version = c.current_version AND a.data_type_string = 'ezinisetting' AND c.id = ?"
+            . ' ORDER BY a.contentclassattribute_id';
+        $contentId = (int)$this->connection->fetchOne(
+            'SELECT a.contentobject_id FROM ezcontentobject_attribute a'
+            . ' INNER JOIN ezcontentobject c ON c.id = a.contentobject_id AND c.current_version = a.version'
+            . " WHERE a.data_type_string = 'ezinisetting' ORDER BY a.contentobject_id"
+        );
+        $stored = $this->connection->fetchAllAssociative($query, [$contentId]);
+        self::assertNotEmpty($stored);
+
+        $contentService = $this->getRepository()->getContentService();
+        $versionNo = $contentService->loadContentInfo($contentId)->currentVersionNo;
+        $draft = $contentService->createContentDraft($contentService->loadContentInfo($contentId));
+        $contentService->publishVersion($draft->getVersionInfo());
+
+        self::assertGreaterThan($versionNo, $contentService->loadContentInfo($contentId)->currentVersionNo);
+        self::assertSame($stored, $this->connection->fetchAllAssociative($query, [$contentId]));
+
+        // The stored data can be confidential
+        $content = $contentService->loadContent($contentId);
+        $renderer = self::getContainer()->get('ibexa.templating.field_block_renderer');
+        self::assertInstanceOf(FieldBlockRendererInterface::class, $renderer);
+        $rendered = 0;
+        foreach ($content->getFields() as $field) {
+            if ($field->fieldTypeIdentifier === 'ezinisetting') {
+                self::assertSame('', $renderer->renderContentFieldView($field, 'ezinisetting'));
+                ++$rendered;
+            }
+        }
+        self::assertGreaterThan(0, $rendered);
+    }
+
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testContentTypeEditKeepsTheDefinitionOfUnknownFieldTypes(): void
+    {
+        $query = 'SELECT a.* FROM ezcontentclass_attribute a INNER JOIN ezcontentclass c ON c.id = a.contentclass_id'
+            . " WHERE a.version = 0 AND c.version = 0 AND a.data_type_string = 'ezinisetting' ORDER BY a.id";
+        $stored = $this->connection->fetchAllAssociative($query);
+        self::assertNotEmpty($stored);
+
+        $contentTypeService = $this->getRepository()->getContentTypeService();
+        $contentType = $contentTypeService->loadContentType((int)$stored[0]['contentclass_id']);
+        $draft = $contentTypeService->createContentTypeDraft($contentType);
+        $fieldDefinition = $draft->getFieldDefinitions()->filter(
+            static function (FieldDefinition $fieldDefinition): bool {
+                return $fieldDefinition->fieldTypeIdentifier === 'ezinisetting';
+            }
+        )->first();
+        $contentTypeService->updateFieldDefinition(
+            $draft,
+            $fieldDefinition,
+            $contentTypeService->newFieldDefinitionUpdateStruct()
+        );
+        $contentTypeService->publishContentTypeDraft($draft);
+
+        $columns = array_flip(['id', 'data_text1', 'data_text2', 'data_text3', 'data_text4', 'data_int1', 'data_int2']);
+        $select = static function (array $rows) use ($columns): array {
+            return array_map(static function (array $row) use ($columns): array {
+                return array_intersect_key($row, $columns);
+            }, $rows);
+        };
+        self::assertEquals($select($stored), $select($this->connection->fetchAllAssociative($query)));
+    }
+
+    /**
+     * Exponential's statements name their columns, so the new ones get their defaults.
+     */
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testWordsIndexedByExponentialAreFound(): void
+    {
+        $contentId = $this->createFolder('Plain');
+        $this->connection->insert('ezsearch_word', ['word' => 'zymurgy', 'object_count' => 1]);
+        $wordId = (int)$this->connection->fetchOne("SELECT id FROM ezsearch_word WHERE word = 'zymurgy'");
+        $folder = $this->getRepository()->getContentService()->loadContentInfo($contentId);
+        $this->connection->insert('ezsearch_object_word_link', [
+            'contentobject_id' => $contentId,
+            'word_id' => $wordId,
+            'contentclass_id' => $folder->contentTypeId,
+            'section_id' => $folder->sectionId,
+            'published' => time(),
+        ]);
+
+        $query = new Query(['query' => new FullText('zymurgy')]);
+        $result = $this->getRepository()->getSearchService()->findContent($query, ['languages' => ['eng-US']]);
+
+        self::assertCount(1, $result->searchHits);
+        $found = $result->searchHits[0]->valueObject;
+        self::assertInstanceOf(Content::class, $found);
+        self::assertSame($contentId, $found->id);
+    }
+
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testKeywordsLinkedByExponentialAreRead(): void
+    {
+        $repository = $this->getRepository();
+        $contentTypeService = $repository->getContentTypeService();
+        $typeCreate = $contentTypeService->newContentTypeCreateStruct('tagged');
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Tagged'];
+        $typeCreate->addFieldDefinition($contentTypeService->newFieldDefinitionCreateStruct('tags', 'ibexa_keyword'));
+        $contentTypeService->publishContentTypeDraft($contentTypeService->createContentType(
+            $typeCreate,
+            [$contentTypeService->loadContentTypeGroupByIdentifier('Content')]
+        ));
+
+        $contentService = $repository->getContentService();
+        $create = $contentService->newContentCreateStruct($contentTypeService->loadContentTypeByIdentifier('tagged'), 'eng-US');
+        $create->setField('tags', new KeywordValue(['platform']));
+        $content = $contentService->publishVersion($contentService->createContent(
+            $create,
+            [$repository->getLocationService()->newLocationCreateStruct(self::USERS_ROOT_LOCATION_ID)]
+        )->getVersionInfo());
+        $field = $content->getField('tags');
+        self::assertNotNull($field);
+        $fieldId = $field->id;
+
+        // Exponential replaces all links of the field and writes no version
+        $this->connection->delete('ezkeyword_attribute_link', ['objectattribute_id' => $fieldId]);
+        $this->connection->insert('ezkeyword', ['keyword' => 'exponential', 'class_id' => $content->contentInfo->contentTypeId]);
+        $this->connection->insert('ezkeyword_attribute_link', [
+            'keyword_id' => (int)$this->connection->fetchOne("SELECT id FROM ezkeyword WHERE keyword = 'exponential'"),
+            'objectattribute_id' => $fieldId,
+        ]);
+
+        $value = $contentService->loadContent($content->id)->getFieldValue('tags');
+        self::assertInstanceOf(KeywordValue::class, $value);
+        self::assertSame(['exponential'], $value->values);
+    }
+
+    /**
+     * In Exponential the start page can be another location than the content tree root.
+     */
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testStartPageOfExponentialKeepsItsUrls(): void
+    {
+        $startPageId = $this->createFolder('Start page', self::ROOT_LOCATION_ID);
+        $repository = $this->getRepository();
+        $contentService = $repository->getContentService();
+        $startPageLocation = $contentService->loadContentInfo($startPageId)->mainLocationId;
+        self::assertNotNull($startPageLocation);
+        $childId = $this->createFolder('Child', $startPageLocation);
+        $this->connection->executeStatement(
+            "UPDATE ezurlalias_ml SET action = ? WHERE action = 'eznode:2' AND text = ''",
+            ['eznode:' . $startPageLocation]
+        );
+
+        // Publishing writes the URL aliases again
+        foreach ([$startPageId, $contentService->loadContentInfo(1)->id] as $contentId) {
+            $draft = $contentService->createContentDraft($contentService->loadContentInfo($contentId));
+            $contentService->publishVersion($draft->getVersionInfo());
+        }
+
+        $locationService = $repository->getLocationService();
+        $urlAliasService = $repository->getURLAliasService();
+        $childLocationId = $contentService->loadContentInfo($childId)->mainLocationId;
+        self::assertNotNull($childLocationId);
+        self::assertSame(
+            '/Start-page/Child',
+            $urlAliasService->reverseLookup($locationService->loadLocation($childLocationId))->path
+        );
+        self::assertSame($childLocationId, $urlAliasService->lookup('/Start-page/Child')->destination);
+        self::assertSame($startPageLocation, $urlAliasService->lookup('/')->destination);
+    }
+
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testNodeAndSubtreeLimitationsGiveAccessToEither(): void
+    {
+        $contentIds = [
+            'node' => $this->createFolder('Node'),
+            'subtree' => $this->createFolder('Subtree'),
+            'neither' => $this->createFolder('Neither'),
+        ];
+        $repository = $this->getRepository();
+        $locations = [];
+        foreach ($contentIds as $name => $contentId) {
+            $locations[$name] = $repository->getLocationService()->loadLocation(
+                (int)$repository->getContentService()->loadContentInfo($contentId)->mainLocationId
+            );
+        }
+
+        $roleService = $repository->getRoleService();
+        $policy = $roleService->newPolicyCreateStruct('content', 'read');
+        $policy->addLimitation(new LocationLimitation(['limitationValues' => [$locations['node']->id]]));
+        $policy->addLimitation(new SubtreeLimitation(['limitationValues' => [$locations['subtree']->pathString]]));
+        $roleCreate = $roleService->newRoleCreateStruct('either');
+        $roleCreate->addPolicy($policy);
+        $roleDraft = $roleService->createRole($roleCreate);
+        $roleService->publishRoleDraft($roleDraft);
+        $anonymous = $repository->getUserService()->loadUser(self::ANONYMOUS_ID);
+        $roleService->assignRoleToUser($roleService->loadRoleByIdentifier('either'), $anonymous);
+
+        $permissionResolver = $repository->getPermissionResolver();
+        $contentInfo = array_map(static function (Location $location): ContentInfo {
+            return $location->getContentInfo();
+        }, $locations);
+        $permissionResolver->setCurrentUserReference($anonymous);
+        // The Users section keeps the other policies of the anonymous user out
+        self::assertSame(
+            ['node' => true, 'subtree' => true, 'neither' => false],
+            array_map(static function (ContentInfo $info) use ($permissionResolver): bool {
+                return $permissionResolver->canUser('content', 'read', $info);
+            }, $contentInfo)
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    private function runCommand(
+        string $name,
+        array $input
+    ): CommandTester {
+        self::assertNotNull(self::$kernel);
+        $tester = new CommandTester((new Application(self::$kernel))->find($name));
+        $tester->execute($input, ['interactive' => false]);
+
+        return $tester;
+    }
+
+    private function getRepository(): Repository
+    {
+        $repository = self::getContainer()->get('ibexa.api.repository');
+        self::assertInstanceOf(Repository::class, $repository);
+        $repository->getPermissionResolver()->setCurrentUserReference(
+            $repository->getUserService()->loadUser(self::ADMIN_ID)
+        );
+
+        return $repository;
+    }
+
+    private static function getConnection(): Connection
+    {
+        $connection = self::getContainer()->get('ibexa.persistence.connection');
+        self::assertInstanceOf(Connection::class, $connection);
+
+        return $connection;
+    }
+
+    private function createFolder(
+        string $name,
+        int $parentLocationId = self::USERS_ROOT_LOCATION_ID
+    ): int {
+        $repository = $this->getRepository();
+        $contentService = $repository->getContentService();
+        $create = $contentService->newContentCreateStruct(
+            $repository->getContentTypeService()->loadContentTypeByIdentifier(self::FOLDER_TYPE),
+            'eng-US'
+        );
+        $create->setField('name', $name);
+        $draft = $contentService->createContent(
+            $create,
+            [$repository->getLocationService()->newLocationCreateStruct($parentLocationId)]
+        );
+
+        return $contentService->publishVersion($draft->getVersionInfo())->id;
+    }
+
+    private function loadName(int $contentId): string
+    {
+        // A new kernel, as a new request has
+        self::ensureKernelShutdown();
+        self::bootKernel();
+        $this->connection = self::getConnection();
+
+        return (string)$this->getRepository()->getContentService()->loadContent($contentId)->getFieldValue('name');
+    }
+
+    private function hasColumn(
+        string $table,
+        string $column
+    ): bool {
+        return $this->connection->createSchemaManager()->introspectTableByUnquotedName($table)->hasColumn($column);
+    }
+
+    /**
+     * @param array<string, mixed>|false $row
+     *
+     * @return array<string, mixed>
+     */
+    private function normalize($row): array
+    {
+        self::assertIsArray($row);
+        $row['current_version'] = (int)$row['current_version'];
+        $row['status'] = (int)$row['status'];
+
+        return $row;
+    }
+}
