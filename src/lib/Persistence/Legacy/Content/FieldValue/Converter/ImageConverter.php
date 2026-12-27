@@ -142,7 +142,7 @@ EOT;
             htmlspecialchars($pathInfo['filename']), // basename="%s"
             htmlspecialchars($pathInfo['dirname']), // dirpath
             htmlspecialchars($imageData['uri']), // url
-            htmlspecialchars($pathInfo['basename']), // @todo: Needs original file name, for whatever reason?
+            htmlspecialchars($imageData['originalFileName'] ?? $pathInfo['basename']), // original_filename
             htmlspecialchars($imageData['mime']), // mime_type
             htmlspecialchars($imageData['width']), // width
             htmlspecialchars($imageData['height']), // height
@@ -274,6 +274,11 @@ EOT;
             throw new \RuntimeException('Missing attribute "filename" in the <ezimage/> tag.');
         }
         $extractedData['fileName'] = $ezimageTag->getAttribute('filename');
+        // Exponential stores the name the file had before the upload, keep it for the next version
+        $originalFileName = $ezimageTag === null ? '' : $ezimageTag->getAttribute('original_filename');
+        if ($originalFileName !== '' && $originalFileName !== $extractedData['fileName']) {
+            $extractedData['originalFileName'] = $originalFileName;
+        }
         $extractedData['width'] = $ezimageTag->getAttribute('width');
         $extractedData['height'] = $ezimageTag->getAttribute('height');
         $extractedData['mime'] = $ezimageTag->getAttribute('mime_type');

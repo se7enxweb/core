@@ -38,6 +38,8 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     private const ANONYMOUS_ID = 10;
     private const ROOT_LOCATION_ID = 2;
     private const USERS_ROOT_LOCATION_ID = 5;
+    private const IMAGE_FILE = __DIR__ . '/../Core/Repository/FieldType/_fixtures/image.jpg';
+    private const OTHER_IMAGE_FILE = __DIR__ . '/../Core/Repository/FieldType/_fixtures/image.png';
 
     private Connection $connection;
 
@@ -236,6 +238,69 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
             }
         }
         self::assertGreaterThan(0, $rendered);
+    }
+
+    /**
+     * @depends testApplyAddsWhatIsMissingAndKeepsEveryRow
+     */
+    public function testNewVersionKeepsTheOriginalNameOfAnImage(): void
+    {
+        $repository = $this->getRepository();
+        $contentTypeService = $repository->getContentTypeService();
+        $typeCreate = $contentTypeService->newContentTypeCreateStruct('uploaded_image');
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Uploaded image'];
+        $typeCreate->addFieldDefinition($contentTypeService->newFieldDefinitionCreateStruct('image', 'ezimage'));
+        $contentTypeService->publishContentTypeDraft($contentTypeService->createContentType(
+            $typeCreate,
+            [$contentTypeService->loadContentTypeGroupByIdentifier('Content')]
+        ));
+
+        $contentService = $repository->getContentService();
+        $create = $contentService->newContentCreateStruct(
+            $contentTypeService->loadContentTypeByIdentifier('uploaded_image'),
+            'eng-US'
+        );
+        $create->setField('image', self::IMAGE_FILE);
+        $content = $contentService->publishVersion($contentService->createContent(
+            $create,
+            [$repository->getLocationService()->newLocationCreateStruct(self::USERS_ROOT_LOCATION_ID)]
+        )->getVersionInfo());
+
+        // Exponential names the file after the content item and keeps the name of the upload
+        $xml = $this->fetchImageXml($content->id, 1);
+        $this->connection->update(
+            'ezcontentobject_attribute',
+            ['data_text' => preg_replace('/original_filename="[^"]*"/', 'original_filename="Holiday &amp; sun.jpg"', $xml)],
+            ['contentobject_id' => $content->id, 'version' => 1]
+        );
+
+        $contentInfo = $contentService->loadContentInfo($content->id);
+        $contentService->publishVersion($contentService->createContentDraft($contentInfo)->getVersionInfo());
+        self::assertStringContainsString(
+            'original_filename="Holiday &amp; sun.jpg"',
+            $this->fetchImageXml($content->id, 2)
+        );
+
+        $draft = $contentService->createContentDraft($contentInfo);
+        $update = $contentService->newContentUpdateStruct();
+        $update->setField('image', $draft->getFieldValue('image'));
+        $contentService->publishVersion(
+            $contentService->updateContent($draft->getVersionInfo(), $update)->getVersionInfo()
+        );
+        self::assertStringContainsString(
+            'original_filename="Holiday &amp; sun.jpg"',
+            $this->fetchImageXml($content->id, 3)
+        );
+
+        // Another file has its own name
+        $draft = $contentService->createContentDraft($contentInfo);
+        $update = $contentService->newContentUpdateStruct();
+        $update->setField('image', self::OTHER_IMAGE_FILE);
+        $contentService->publishVersion(
+            $contentService->updateContent($draft->getVersionInfo(), $update)->getVersionInfo()
+        );
+        self::assertStringNotContainsString('Holiday', $this->fetchImageXml($content->id, 4));
     }
 
     /**
@@ -567,6 +632,16 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         string $column
     ): bool {
         return $this->connection->getSchemaManager()->listTableDetails($table)->hasColumn($column);
+    }
+
+    private function fetchImageXml(
+        int $contentId,
+        int $versionNo
+    ): string {
+        return (string)$this->connection->fetchOne(
+            'SELECT data_text FROM ezcontentobject_attribute WHERE contentobject_id = ? AND version = ?',
+            [$contentId, $versionNo]
+        );
     }
 
     /**
