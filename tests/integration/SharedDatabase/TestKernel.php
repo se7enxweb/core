@@ -38,7 +38,7 @@ final class TestKernel extends IbexaTestKernel
         $loader->load(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('ibexa', [
                 'shared_database' => [
-                    'opaque_field_types' => ['ezinisetting', 'ezpackage', 'ezxmltext'],
+                    'opaque_field_types' => ['cjwnewsletterlist', 'ezinisetting', 'ezpackage', 'ezxmltext'],
                     'node_or_subtree_policies' => true,
                 ],
                 'system' => [

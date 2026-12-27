@@ -9,11 +9,13 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\DependencyInjection\Compiler;
 
 use Ibexa\Core\FieldType\Opaque\Type;
+use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
 use Ibexa\Core\FieldType\Unindexed;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Registers {@see Type} for every field type named in the setting "ibexa.shared_database.opaque_field_types".
@@ -25,6 +27,25 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
 {
     public const PARAMETER = 'ibexa.shared_database.opaque_field_types';
 
+    /**
+     * Name, field ID column and version column of the tables Exponential data types keep rows per version in.
+     */
+    private const VERSION_TABLES = [
+        'cjwnewsletteredition' => [
+            'cjwnl_edition', 'contentobject_attribute_id', 'contentobject_attribute_version',
+        ],
+        'cjwnewsletterlist' => [
+            'cjwnl_list', 'contentobject_attribute_id', 'contentobject_attribute_version',
+        ],
+        'cjwnewsletterlistvirtual' => [
+            'cjwnl_list', 'contentobject_attribute_id', 'contentobject_attribute_version',
+        ],
+        'ezmultiprice' => [
+            'ezmultipricedata', 'contentobject_attr_id', 'contentobject_attr_version',
+        ],
+    ];
+
+    private const EXTERNAL_STORAGE_TAG = 'ibexa.field_type.storage.external.handler';
     private const FIELD_TYPE_TAG = 'ibexa.field_type';
     private const CONVERTER_TAG = 'ibexa.field_type.storage.legacy.converter';
     private const INDEXABLE_TAG = 'ibexa.field_type.indexable';
@@ -64,6 +85,15 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
                 $id . '.indexable',
                 (new Definition(Unindexed::class))->addTag(self::INDEXABLE_TAG, $attributes)
             );
+            if (isset(self::VERSION_TABLES[$identifier])) {
+                $container->setDefinition(
+                    $id . '.storage',
+                    (new Definition(VersionTableStorage::class, [
+                        new Reference('ibexa.persistence.connection'),
+                        ...self::VERSION_TABLES[$identifier],
+                    ]))->addTag(self::EXTERNAL_STORAGE_TAG, $attributes)
+                );
+            }
         }
     }
 

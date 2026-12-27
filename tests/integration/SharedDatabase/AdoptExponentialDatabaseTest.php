@@ -233,6 +233,82 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     }
 
     /**
+     * The newsletter list of Exponential has a row per field and version in its own table.
+     *
+     * @depends testApplyAddsWhatIsMissingAndKeepsEveryRow
+     */
+    public function testNewVersionKeepsTheRowsOfDataTypesWithTheirOwnTable(): void
+    {
+        $repository = $this->getRepository();
+        $contentTypeService = $repository->getContentTypeService();
+        $typeCreate = $contentTypeService->newContentTypeCreateStruct('newsletter_list');
+        $typeCreate->mainLanguageCode = 'eng-US';
+        $typeCreate->names = ['eng-US' => 'Newsletter list'];
+        $typeCreate->addFieldDefinition($contentTypeService->newFieldDefinitionCreateStruct('list', 'cjwnewsletterlist'));
+        $contentTypeService->publishContentTypeDraft($contentTypeService->createContentType(
+            $typeCreate,
+            [$contentTypeService->loadContentTypeGroupByIdentifier('Content')]
+        ));
+
+        $contentService = $repository->getContentService();
+        $create = $contentService->newContentCreateStruct(
+            $contentTypeService->loadContentTypeByIdentifier('newsletter_list'),
+            'eng-US'
+        );
+        $content = $contentService->publishVersion($contentService->createContent(
+            $create,
+            [$repository->getLocationService()->newLocationCreateStruct(self::USERS_ROOT_LOCATION_ID)]
+        )->getVersionInfo());
+        $field = $content->getField('list');
+        self::assertNotNull($field);
+
+        // Without the table, the extension is not installed
+        $contentService->publishVersion($contentService->createContentDraft($content->contentInfo)->getVersionInfo());
+
+        $this->connection->executeStatement(
+            'CREATE TABLE cjwnl_list (contentobject_attribute_id INTEGER NOT NULL,'
+            . ' contentobject_attribute_version INTEGER NOT NULL, contentobject_id INTEGER NOT NULL,'
+            . ' email_sender_name VARCHAR(255) NOT NULL, user_data_fields TEXT,'
+            . ' PRIMARY KEY (contentobject_attribute_id, contentobject_attribute_version))'
+        );
+        foreach ([1 => 'First', 2 => 'Second'] as $version => $sender) {
+            $this->connection->insert('cjwnl_list', [
+                'contentobject_attribute_id' => $field->id,
+                'contentobject_attribute_version' => $version,
+                'contentobject_id' => $content->id,
+                'email_sender_name' => $sender,
+                'user_data_fields' => $version === 1 ? null : "it's",
+            ]);
+        }
+
+        $first = [1, 'First', null];
+        $second = [2, 'Second', "it's"];
+        $contentInfo = $contentService->loadContentInfo($content->id);
+        $contentService->publishVersion($contentService->createContentDraft($contentInfo)->getVersionInfo());
+        self::assertSame([$first, $second, [3, 'Second', "it's"]], $this->fetchNewsletterLists($content->id));
+
+        // From an older version
+        $draft = $contentService->createContentDraft(
+            $contentInfo,
+            $contentService->loadVersionInfo($contentInfo, 1)
+        );
+        self::assertSame(
+            [$first, $second, [3, 'Second', "it's"], [4, 'First', null]],
+            $this->fetchNewsletterLists($content->id)
+        );
+        $contentService->deleteVersion($draft->getVersionInfo());
+        self::assertSame([$first, $second, [3, 'Second', "it's"]], $this->fetchNewsletterLists($content->id));
+
+        $copy = $contentService->copyContent(
+            $contentInfo,
+            $repository->getLocationService()->newLocationCreateStruct(self::USERS_ROOT_LOCATION_ID),
+            $contentService->loadVersionInfo($contentInfo, 2)
+        );
+        self::assertSame([[2, 'Second', "it's"]], $this->fetchNewsletterLists($copy->id));
+        self::assertCount(3, $this->fetchNewsletterLists($content->id));
+    }
+
+    /**
      * @depends testApplyAddsWhatIsMissingAndKeepsEveryRow
      */
     public function testContentTypeEditKeepsTheDefinitionOfUnknownFieldTypes(): void
@@ -480,6 +556,22 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         string $column
     ): bool {
         return $this->connection->getSchemaManager()->listTableDetails($table)->hasColumn($column);
+    }
+
+    /**
+     * @return array<int, array{int, string, string|null}> version, sender and data fields
+     */
+    private function fetchNewsletterLists(int $contentId): array
+    {
+        $rows = $this->connection->fetchAllNumeric(
+            'SELECT contentobject_attribute_version, email_sender_name, user_data_fields FROM cjwnl_list'
+            . ' WHERE contentobject_id = ? ORDER BY contentobject_attribute_version',
+            [$contentId]
+        );
+
+        return array_map(static function (array $row): array {
+            return [(int)$row[0], (string)$row[1], $row[2] === null ? null : (string)$row[2]];
+        }, $rows);
     }
 
     /**

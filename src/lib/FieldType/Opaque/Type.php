@@ -102,7 +102,7 @@ final class Type extends FieldType
     public function toPersistenceValue(SPIValue $value): PersistenceValue
     {
         return new PersistenceValue([
-            'data' => $value instanceof Value ? $value->getStoredData() : null,
+            'data' => $value instanceof Value ? $value->getStoredData($this) : null,
             'externalData' => null,
             'sortKey' => null,
         ]);
