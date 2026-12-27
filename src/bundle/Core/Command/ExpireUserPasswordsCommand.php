@@ -27,7 +27,7 @@ use Throwable;
 
 final class ExpireUserPasswordsCommand extends Command implements BackwardCompatibleCommand
 {
-    protected static $defaultName = 'exponential:user:expire-password';
+    protected static $defaultName = 'exponential:user:expire-password|ibexa:user:expire-password|ezplatform:user:expire-password';
 
     public const REQUIRE_NEW_PASSWORD_VALUE = true;
 
@@ -65,14 +65,6 @@ EOT;
         $this->userHandler = $userHandler;
 
         parent::__construct();
-    }
-
-    /**
-     * @return string[]
-     */
-    public function getAliases(): array
-    {
-        return ['ibexa:user:expire-password'];
     }
 
     protected function configure(): void
