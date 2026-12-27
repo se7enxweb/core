@@ -13,6 +13,7 @@ use Ibexa\Bundle\Core\Command\ExpireUserPasswordsCommand;
 use Ibexa\Bundle\Core\Command\NormalizeImagesPathsCommand;
 use Ibexa\Bundle\Core\Command\SetSystemContentTypeGroupCommand;
 use Ibexa\Bundle\Core\Command\VirtualFieldDuplicateFixCommand;
+use Ibexa\Bundle\RepositoryInstaller\Command\AdoptDatabaseCommand;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
@@ -51,5 +52,6 @@ final class LazyCommandAliasesTest extends TestCase
         yield [SetSystemContentTypeGroupCommand::class];
         yield [VirtualFieldDuplicateFixCommand::class];
         yield [InstallPlatformCommand::class];
+        yield [AdoptDatabaseCommand::class];
     }
 }

@@ -11,6 +11,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\Core\ApiLoader\RepositoryConfigurationProvider;
 use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Psr\Cache\CacheItemPoolInterface;
 use Sensio\Bundle\DistributionBundle\Composer\ScriptHandler;
@@ -44,10 +45,13 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
     /** @var string */
     private $projectDir;
 
+    private DatabaseContentInspector $databaseContentInspector;
+
     public const EXIT_GENERAL_DATABASE_ERROR = 4;
     public const EXIT_PARAMETERS_NOT_FOUND = 5;
     public const EXIT_UNKNOWN_INSTALL_TYPE = 6;
     public const EXIT_MISSING_PERMISSIONS = 7;
+    public const EXIT_DATABASE_HAS_CONTENT = 8;
 
     public function __construct(
         Connection $connection,
@@ -55,7 +59,8 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
         CacheItemPoolInterface $cachePool,
         string $environment,
         RepositoryConfigurationProvider $repositoryConfigurationProvider,
-        string $projectDir = ''
+        string $projectDir = '',
+        ?DatabaseContentInspector $databaseContentInspector = null
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -63,6 +68,7 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
         $this->environment = $environment;
         $this->repositoryConfigurationProvider = $repositoryConfigurationProvider;
         $this->projectDir = $projectDir;
+        $this->databaseContentInspector = $databaseContentInspector ?? new DatabaseContentInspector($connection);
         parent::__construct();
     }
 
@@ -82,6 +88,12 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
             InputOption::VALUE_NONE,
             'Skip indexing (exponential:reindex)'
         );
+        $this->addOption(
+            'delete-existing-content',
+            null,
+            InputOption::VALUE_NONE,
+            'Install even if the database holds content items. They are lost.'
+        );
     }
 
     protected function execute(
@@ -92,8 +104,22 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
         $this->checkPermissions();
         $this->checkCreateDatabase($output);
 
+        if (!$input->getOption('delete-existing-content')) {
+            $contentItems = $this->databaseContentInspector->countContentItems();
+            if ($contentItems > 0) {
+                (new SymfonyStyle($input, $output))->error([
+                    sprintf('The database holds %d content items, which an installation would delete. Nothing was changed.', $contentItems),
+                    'To use the database of an existing Exponential installation together with it, run exponential:database:adopt.',
+                    'To delete its content and install again, add --delete-existing-content.',
+                ]);
+
+                return self::EXIT_DATABASE_HAS_CONTENT;
+            }
+        }
+
         $schemaManager = $this->connection->getSchemaManager();
-        if (!empty($schemaManager->listTables())) {
+        // By name only: Doctrine cannot read a column without a type, which Exponential databases on SQLite have
+        if (!empty($schemaManager->listTableNames())) {
             $io = new SymfonyStyle($input, $output);
             if (!$io->confirm('Running this command will delete data in all Ibexa generated tables. Continue?')) {
                 return self::SUCCESS;

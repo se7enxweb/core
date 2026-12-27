@@ -133,15 +133,21 @@ class UrlAliasGenerator extends Generator
         }
 
         if (!isset($this->pathPrefixMap[$siteaccess][$rootLocationId])) {
-            $this->pathPrefixMap[$siteaccess][$rootLocationId] = $this->repository
-                ->getURLAliasService()
-                ->reverseLookup(
-                    $this->loadLocation($rootLocationId, $languages),
-                    null,
-                    false,
-                    $languages
-                )
-                ->path;
+            $rootLocation = $this->loadLocation($rootLocationId, $languages);
+            try {
+                $path = $this->repository
+                    ->getURLAliasService()
+                    ->reverseLookup($rootLocation, null, false, $languages)
+                    ->path;
+            } catch (NotFoundException $e) {
+                // In a database of the Exponential kernel the empty path can belong to another location. The content
+                // tree root is then without URL alias, and the aliases of its children start at the top all the same.
+                if ($rootLocation->depth !== 1) {
+                    throw $e;
+                }
+                $path = '/';
+            }
+            $this->pathPrefixMap[$siteaccess][$rootLocationId] = $path;
         }
 
         return $this->pathPrefixMap[$siteaccess][$rootLocationId];

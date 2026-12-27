@@ -16,6 +16,7 @@ use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Query\Query;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\ForeignColumnTypes;
 use Ibexa\Bundle\RepositoryInstaller\Event\Subscriber\BuildSchemaSubscriber;
 use Ibexa\Bundle\RepositoryInstaller\Migration\Exception\MigrationFailedException;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
@@ -251,6 +252,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         Schema $newSchema,
         AbstractPlatform $databasePlatform
     ): array {
+        ForeignColumnTypes::register($this->db);
         $existingSchema = $this->db->getSchemaManager()->createSchema();
         $statements = [];
         // reverse table order for clean-up (due to FKs)
@@ -301,8 +303,9 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         if (\is_readable($schemaFile)) {
             $this->output->writeln('<info>Importing legacy kernel schema...</info>');
             $sql = $this->readSqlFile($schemaFile);
-            // Avoid "table already exists" for tables created by Ibexa SchemaBuilder
-            $sql = $this->replacePattern('/\bCREATE TABLE\b/', 'CREATE TABLE IF NOT EXISTS', $sql);
+            // Avoid "already exists" for tables created by Ibexa SchemaBuilder, and for all of them in a database
+            // Exponential has used
+            $sql = $this->replacePattern('/\bCREATE\s+((?:VIRTUAL\s+)?TABLE|(?:UNIQUE\s+)?INDEX)\s+(?!IF\s+NOT\s+EXISTS\b)/', 'CREATE $1 IF NOT EXISTS ', $sql);
             $queries = $this->splitSqlStatements($sql);
             foreach ($queries as $query) {
                 // sqlite_sequence is an internal SQLite table; skip any reference to it
@@ -319,7 +322,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         if (\is_readable($ezflowSchema)) {
             $this->output->writeln('<info>Importing ezflow schema...</info>');
             $sql = $this->readSqlFile($ezflowSchema);
-            $sql = $this->replacePattern('/\bCREATE TABLE\b/', 'CREATE TABLE IF NOT EXISTS', $sql);
+            $sql = $this->replacePattern('/\bCREATE\s+((?:VIRTUAL\s+)?TABLE|(?:UNIQUE\s+)?INDEX)\s+(?!IF\s+NOT\s+EXISTS\b)/', 'CREATE $1 IF NOT EXISTS ', $sql);
             $queries = $this->splitSqlStatements($sql);
             foreach ($queries as $query) {
                 if (\stripos($query, 'sqlite_sequence') !== false) {

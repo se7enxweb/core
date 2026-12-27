@@ -273,6 +273,107 @@ jobs:
                     DATABASE_URL: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb"
                     DATABASE: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb"
 
+    shared-database:
+        name: "Shared database with Exponential 6 (${{ matrix.database }}, PHP ${{ matrix.php }})"
+        needs: tests
+        services:
+            postgres:
+                image: postgres:14
+                ports:
+                    - 5432
+                env:
+                    POSTGRES_PASSWORD: postgres
+                    POSTGRES_DB: testdb
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+                    --tmpfs /var/lib/postgres
+            mysql:
+                image: mysql:8.4
+                ports:
+                    - 3306/tcp
+                env:
+                    MYSQL_ROOT_PASSWORD: mysql
+                    MYSQL_DATABASE: testdb
+                options: >-
+                    --health-cmd="mysqladmin ping"
+                    --health-interval=10s
+                    --health-timeout=5s
+                    --health-retries=5
+                    --tmpfs=/var/lib/mysql
+            mariadb:
+                image: mariadb:11.4
+                ports:
+                    - 3306/tcp
+                env:
+                    MARIADB_ROOT_PASSWORD: mysql
+                    MARIADB_DATABASE: testdb
+                options: >-
+                    --health-cmd="healthcheck.sh --connect --innodb_initialized"
+                    --health-interval=10s
+                    --health-timeout=5s
+                    --health-retries=5
+                    --tmpfs=/var/lib/mysql
+        runs-on: "ubuntu-24.04"
+        timeout-minutes: 20
+
+        strategy:
+            fail-fast: false
+            matrix:
+                php:
+                    - '7.4'
+                    - '8.6'
+                database:
+                    - sqlite
+                    - mysql
+                    - mariadb
+                    - postgresql
+
+        steps:
+            - uses: actions/checkout@v2
+
+            - name: Get the SQL files of Exponential 6
+              uses: actions/checkout@v2
+              with:
+                  repository: se7enxweb/exponential
+                  ref: main
+                  path: var/exponential
+
+            - name: Setup PHP Action
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: pdo_sqlite, pdo_mysql, pdo_pgsql, gd
+                  tools: cs2pr
+
+            - name: 7x backport forks on PHP versions without a fixed upstream release
+              run: |
+                  if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.7 || ~3.19.4"; fi
+
+            - uses: "ramsey/composer-install@v1"
+              with:
+                  dependency-versions: "highest"
+
+            - name: Setup problem matchers for PHPUnit
+              run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+
+            - name: Adopt the database of Exponential 6 and use it
+              run: |
+                  case "${{ matrix.database }}" in
+                      mysql) export DATABASE_URL="mysql://root:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb" ;;
+                      mariadb) export DATABASE_URL="mysql://root:mysql@127.0.0.1:${{ job.services.mariadb.ports[3306] }}/testdb?serverVersion=mariadb-11.4.0" ;;
+                      postgresql) export DATABASE_URL="pgsql://postgres:postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/testdb?server_version=10" ;;
+                  esac
+                  composer run-script test-integration-shared-database -- --fail-on-skipped
+              env:
+                  EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+
     solr-integration:
         name: "Solr integration tests"
         runs-on: "ubuntu-24.04"

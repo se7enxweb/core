@@ -9,6 +9,7 @@ namespace Ibexa\Bundle\RepositoryInstaller;
 
 use Ibexa\Bundle\DoctrineSchema\DoctrineSchemaBundle;
 use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler\RegisterSchemaBuilderEventSchemaProviderPass;
+use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler\RegisterSharedDatabaseSchemaDiffProviderPass;
 use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler\RemoveTaggedMigrationsRunnerPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
@@ -32,6 +33,7 @@ class IbexaRepositoryInstallerBundle extends Bundle
 
         parent::build($container);
         $container->addCompilerPass(new RegisterSchemaBuilderEventSchemaProviderPass());
+        $container->addCompilerPass(new RegisterSharedDatabaseSchemaDiffProviderPass());
         $container->addCompilerPass(new RemoveTaggedMigrationsRunnerPass());
     }
 }
