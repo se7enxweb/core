@@ -32,13 +32,34 @@ final class Value extends BaseValue
     }
 
     /**
+     * Gives the stored data to the field type only: a template can call every public method.
+     *
      * @internal for the field type and its storage
      *
      * @return array<string, mixed>|null
      */
-    public function getStoredData(): ?array
+    public function getStoredData(?Type $fieldType = null): ?array
     {
-        return $this->storedData;
+        return $fieldType !== null ? $this->storedData : null;
+    }
+
+    /**
+     * @param string $property
+     */
+    public function __isset($property): bool
+    {
+        return false;
+    }
+
+    /**
+     * A dump, in a template, a log or the profiler, does not show the stored data either.
+     *
+     * @return array<string, string>
+     */
+    public function __debugInfo(): array
+    {
+        // The full name of the private property: VarDumper replaces the value it read itself
+        return ["\0" . self::class . "\0storedData" => 'not shown'];
     }
 
     public function __toString(): string

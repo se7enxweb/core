@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\Content\FieldValue\Converter;
 
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\Value;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
@@ -17,6 +18,10 @@ use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\VarDumper\Cloner\VarCloner;
+use Symfony\Component\VarDumper\Dumper\CliDumper;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 
 #[CoversClass(OpaqueConverter::class)]
 #[CoversClass(Type::class)]
@@ -43,6 +48,36 @@ final class OpaqueConverterTest extends TestCase
 
         self::assertEquals($stored, $storedAgain);
         self::assertSame('', (string)$value);
+    }
+
+    /**
+     * The data can be a secret, such as the one of a second sign-in factor.
+     */
+    public function testStoredValueIsNotShown(): void
+    {
+        $type = new Type('sevenxauthentication2fa');
+        $value = $type->fromPersistenceValue(new FieldValue(['data' => ['dataText' => 'TOPSECRET']]));
+        $twig = new Environment(new ArrayLoader([
+            'text' => '{{ value }}{{ value.storedData|json_encode }}{{ value.getStoredData()|json_encode }}'
+                . '{{ value|json_encode }}{{ value.attributes()|json_encode }}',
+        ]));
+
+        self::assertStringNotContainsString('TOPSECRET', $twig->render('text', ['value' => $value]));
+        self::assertNull($type->toHash($value));
+        self::assertStringNotContainsString('TOPSECRET', print_r($value, true));
+        self::assertStringNotContainsString(
+            'TOPSECRET',
+            (string)(new CliDumper())->dump((new VarCloner())->cloneVar($value), true)
+        );
+        self::assertSame(['dataText' => 'TOPSECRET'], $type->toPersistenceValue($value)->data);
+    }
+
+    public function testClientsCannotEmptyTheStoredValue(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A field of type "ezprice" can only be changed in Exponential');
+
+        (new Type('ezprice'))->fromHash(null);
     }
 
     public function testStoredDefinitionIsKept(): void

@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Bundle\Core\DependencyInjection\Compiler;
 
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Core\FieldType\Opaque\Type;
+use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -37,6 +38,22 @@ final class OpaqueFieldTypesPassTest extends TestCase
         self::assertSame(
             [['alias' => 'ezprice']],
             $container->getDefinition($id . '.converter')->getTag(self::CONVERTER_TAG)
+        );
+    }
+
+    public function testOnlyDataTypesWithTheirOwnTableGetAStorage(): void
+    {
+        $container = $this->createContainer(['ezprice', 'ezmultiprice']);
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertFalse($container->hasDefinition('ibexa.opaque_field_type.ezprice.storage'));
+        $storage = $container->getDefinition('ibexa.opaque_field_type.ezmultiprice.storage');
+        self::assertSame(VersionTableStorage::class, $storage->getClass());
+        self::assertSame('ezmultipricedata', $storage->getArgument(1));
+        self::assertSame(
+            [['alias' => 'ezmultiprice']],
+            $storage->getTag('ibexa.field_type.storage.external.handler')
         );
     }
 

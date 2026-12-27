@@ -25,6 +25,7 @@ use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\SqlLexicalRules;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\SqlTranslator;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\GeneratedColumn;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 
 /**
@@ -348,22 +349,11 @@ final class SchemaAdopter
         if (!$column->getNotnull() && $existingColumn->getNotnull()) {
             $problems[] = 'is NOT NULL, expected to accept NULL';
         }
-        if ($column->getAutoincrement() && !$existingColumn->getAutoincrement() && !$this->hasSequence($existingColumn)) {
+        if ($column->getAutoincrement() && !GeneratedColumn::isGenerated($existingColumn)) {
             $problems[] = 'gets no number of its own (no auto-increment or sequence)';
         }
 
         return $problems;
-    }
-
-    /**
-     * Exponential numbers the rows with a sequence as the default of the column. The platform asks the connection for the
-     * last number, whatever the sequence is called.
-     */
-    private function hasSequence(Column $column): bool
-    {
-        $default = $column->getDefault();
-
-        return is_string($default) && preg_match('/\bnextval\b/i', $default) === 1;
     }
 
     private function getFamily(string $type): string

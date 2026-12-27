@@ -11,6 +11,7 @@ namespace Ibexa\Core\FieldType\Opaque;
 use Ibexa\Contracts\Core\FieldType\Value as SPIValue;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue as PersistenceValue;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\FieldType\FieldType;
 use Ibexa\Core\FieldType\Null\Type as NullType;
 use Ibexa\Core\FieldType\Value as BaseValue;
@@ -82,11 +83,18 @@ final class Type extends FieldType
     }
 
     /**
+     * A client of REST or GraphQL does not get the stored data and would empty the field with what it sends back.
+     *
      * @param mixed $hash
+     *
+     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException always
      */
     public function fromHash($hash): Value
     {
-        return new Value();
+        throw new InvalidArgumentException(
+            '$hash',
+            sprintf('A field of type "%s" can only be changed in Exponential, leave it out', $this->fieldTypeIdentifier)
+        );
     }
 
     public function toHash(SPIValue $value)
@@ -102,7 +110,7 @@ final class Type extends FieldType
     public function toPersistenceValue(SPIValue $value): PersistenceValue
     {
         return new PersistenceValue([
-            'data' => $value instanceof Value ? $value->getStoredData() : null,
+            'data' => $value instanceof Value ? $value->getStoredData($this) : null,
             'externalData' => null,
             'sortKey' => null,
         ]);
