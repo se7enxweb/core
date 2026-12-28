@@ -197,6 +197,42 @@ class DoctrineStorageTest extends TestCase
         $this->assertEquals($expected, $result);
     }
 
+    /**
+     * A field of Exponential can have the ID of a URL in its own data and no row in ezurl_object_link.
+     *
+     * @dataProvider provideUnlinkUrlFromSharedDatabaseData
+     *
+     * @covers \Ibexa\Core\FieldType\Url\UrlStorage\Gateway\DoctrineStorage::unlinkUrl
+     *
+     * @param string[] $siteDataNames
+     * @param int[] $expectedUrlIds
+     */
+    public function testUnlinkUrlKeepsUrlsInDatabaseOfExponential(array $siteDataNames, array $expectedUrlIds): void
+    {
+        $this->insertDatabaseFixture(__DIR__ . '/_fixtures/urls.php');
+        $connection = $this->getDatabaseConnection();
+        foreach ($siteDataNames as $name) {
+            $connection->insert('ezsite_data', ['name' => $name, 'value' => '1']);
+        }
+
+        $this->getStorageGateway()->unlinkUrl(42, 5);
+
+        self::assertEquals([24], $connection->fetchFirstColumn('SELECT url_id FROM ezurl_object_link'));
+        self::assertEquals($expectedUrlIds, $connection->fetchFirstColumn('SELECT id FROM ezurl ORDER BY id'));
+    }
+
+    /**
+     * @return iterable<string, array{string[], int[]}>
+     */
+    public static function provideUnlinkUrlFromSharedDatabaseData(): iterable
+    {
+        yield 'Exponential' => [['ezpublish-version', 'ezpublish-release'], [23, 24]];
+        yield 'platform' => [['ibexa-release'], [24]];
+        yield 'platform, upgraded from Exponential' => [['ezpublish-version', 'ibexa-release'], [24]];
+        yield 'earlier platform, upgraded from Exponential' => [['ezpublish-version', 'ezplatform-release'], [24]];
+        yield 'unknown' => [[], [24]];
+    }
+
     protected function getStorageGateway(): Gateway
     {
         return $this->storageGateway ??= new DoctrineStorage($this->getDatabaseConnection());
