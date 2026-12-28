@@ -24,9 +24,10 @@ final class SharedDatabaseKernel extends IbexaTestKernel
     public const string DATABASE = 'EXPONENTIAL_TEST_DATABASE';
 
     public function __construct(
-        private readonly string $names
+        private readonly string $names,
+        private readonly bool $isDirectoryConfigured = false
     ) {
-        parent::__construct('test_' . $names, true);
+        parent::__construct('test_' . $names . ($isDirectoryConfigured ? '_directory' : ''), true);
     }
 
     public function registerBundles(): iterable
@@ -41,12 +42,12 @@ final class SharedDatabaseKernel extends IbexaTestKernel
 
     public function getCacheDir(): string
     {
-        return parent::getCacheDir() . $this->names;
+        return parent::getCacheDir() . $this->environment;
     }
 
     public function getBuildDir(): string
     {
-        return parent::getBuildDir() . $this->names;
+        return parent::getBuildDir() . $this->environment;
     }
 
     protected function loadConfiguration(LoaderInterface $loader): void
@@ -58,6 +59,13 @@ final class SharedDatabaseKernel extends IbexaTestKernel
                 'dbal' => ['url' => 'sqlite:///%env(' . self::DATABASE . ')%'],
             ]);
             $container->loadFromExtension('ibexa', ['shared_database' => ['names' => $this->names]]);
+            if ($this->isDirectoryConfigured) {
+                $container->loadFromExtension('doctrine_migrations', [
+                    'migrations_paths' => [
+                        'Ibexa\\Bundle\\RepositoryInstaller\\Migration' => __DIR__ . '/../../../../src/bundle/RepositoryInstaller/Migration',
+                    ],
+                ]);
+            }
         });
     }
 }

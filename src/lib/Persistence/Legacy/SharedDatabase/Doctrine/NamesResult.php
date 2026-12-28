@@ -28,7 +28,7 @@ final class NamesResult extends AbstractResultMiddleware
         parent::__construct($result);
     }
 
-    public function fetchAssociative(): array|false
+    public function fetchAssociative(): array | false
     {
         $row = parent::fetchAssociative();
 

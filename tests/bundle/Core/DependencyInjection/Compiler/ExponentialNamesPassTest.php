@@ -18,6 +18,7 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\Doctrine\RecordingMiddleware;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 
@@ -101,7 +102,7 @@ final class ExponentialNamesPassTest extends TestCase
             ->addTag('doctrine.middleware', ['priority' => 1000]);
         $container->addCompilerPass(new MiddlewaresPass());
         $container->addCompilerPass(new ExponentialNamesPass(), priority: 10);
-        $container->addCompilerPass(new class() implements \Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface {
+        $container->addCompilerPass(new class() implements CompilerPassInterface {
             public function process(ContainerBuilder $container): void
             {
                 if ($container->hasDefinition(ExponentialNames::class)) {
