@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Content\Language;
 
+use Doctrine\DBAL\Exception;
 use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway as ObjectStateGateway;
@@ -74,7 +75,7 @@ abstract class Gateway
      * version or a URL alias left behind by a removed language.
      *
      * @throws \RuntimeException if there is no such place, or another language took it at the same time
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      */
     abstract public function insertLanguage(Language $language): int;
 
