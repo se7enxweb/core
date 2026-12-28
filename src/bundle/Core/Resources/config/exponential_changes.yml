@@ -1,0 +1,25 @@
+# Only loaded with "ibexa.shared_database.exponential_root"
+services:
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeReader:
+        arguments: ['@ibexa.persistence.connection']
+
+    # Not shared between servers, each has caches of its own to clear
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\ServerState:
+        arguments: ['%kernel.cache_dir%/exponential_changes']
+
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck:
+        public: true
+        arguments:
+            $reader: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeReader'
+            $state: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ServerState'
+            $cache: '@ibexa.cache_pool'
+            $identifiers: '@Ibexa\Core\Persistence\Cache\Identifier\CacheIdentifierGeneratorInterface'
+            $interval: '%ibexa.shared_database.change_check_interval%'
+            $contentInterval: '%ibexa.shared_database.content_check_interval%'
+            $purgeClient: '@?ibexa.http_cache.purge_client'
+            $logger: '@?logger'
+
+    Ibexa\Bundle\Core\EventListener\ExponentialChangeListener:
+        arguments: ['@Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck']
+        tags:
+            - { name: kernel.event_subscriber }

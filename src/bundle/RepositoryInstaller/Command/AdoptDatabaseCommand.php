@@ -96,7 +96,8 @@ The same in a script:
 
     <info>%command.full_name% --apply --backup-exists --no-interaction</info>
 
-An edit in Exponential does not clear the persistence cache of the platform. Set <info>CACHE_POOL=ibexa.cache_pool.none</info>
+With <info>ibexa.shared_database.exponential_root</info> the platform notices edits in Exponential within seconds. Without it an
+edit does not clear the persistence cache of the platform. Then set <info>CACHE_POOL=ibexa.cache_pool.none</info>
 (or <info>cache_service_name</info> in the settings of the siteaccesses) to read all content from the database, or clear the
 cache after edits in Exponential.
 
@@ -178,8 +179,9 @@ EOT
         $this->cachePool->clear();
 
         $io->note(
-            'The platform caches content and does not notice edits made in Exponential. Set CACHE_POOL=ibexa.cache_pool.none '
-            . 'to always read the database, or clear the cache pool "ibexa.cache_pool" after such edits.'
+            'The platform caches content. It notices edits made in Exponential with "ibexa.shared_database.exponential_root". '
+            . 'Without that setting, set CACHE_POOL=ibexa.cache_pool.none to always read the database, or clear the cache '
+            . 'pool "ibexa.cache_pool" after such edits.'
         );
         $io->success('The platform can use this database now, together with the Exponential installation it belongs to.');
 
