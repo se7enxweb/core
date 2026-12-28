@@ -221,6 +221,10 @@ class Legacy implements IOServiceInterface
 
     public function getFileInputStream(BinaryFile $binaryFile)
     {
+        if ($this->draftIOService->exists($binaryFile->id)) {
+            return $this->draftIOService->getFileInputStream($binaryFile);
+        }
+
         return $this->publishedIOService->getFileInputStream($binaryFile);
     }
 

@@ -418,6 +418,26 @@ class LegacyTest extends TestCase
         );
     }
 
+    public function testGetFileInputStreamOfDraft(): void
+    {
+        $path = 'path/file.png';
+        $binaryFile = new BinaryFile(['id' => $path]);
+        $this->draftIoServiceMock
+            ->expects(self::once())
+            ->method('exists')
+            ->with($path)
+            ->willReturn(true);
+        $this->draftIoServiceMock
+            ->expects(self::once())
+            ->method('getFileInputStream')
+            ->with($binaryFile)
+            ->willReturn('resource');
+
+        $this->publishedIoServiceMock->expects(self::never())->method('getFileInputStream');
+
+        self::assertSame('resource', $this->service->getFileInputStream($binaryFile));
+    }
+
     public function testDeleteBinaryFile()
     {
         $binaryFile = new BinaryFile();
