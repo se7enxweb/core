@@ -133,6 +133,7 @@ final class ExponentialSettingsTest extends TestCase
             self::assertSame($root . '/$var_dir$/$storage_dir$', $container->getParameter(self::PREFIX . $scope . '.io.root_dir'));
             self::assertSame(0664, $container->getParameter(self::PREFIX . $scope . '.io.permissions.files'));
             self::assertSame(0775, $container->getParameter(self::PREFIX . $scope . '.io.permissions.directories'));
+            self::assertTrue($container->getParameter(self::PREFIX . $scope . '.io.serve_original_images'));
         }
 
         self::assertSame(SharedDirectoryFilesystemAdapter::class, $container->getDefinition(self::STORAGE_ADAPTER)->getClass());
@@ -203,6 +204,8 @@ final class ExponentialSettingsTest extends TestCase
         );
         self::assertSame(0644, $container->getParameter(self::PREFIX . 'shop__fre.io.permissions.files'));
         self::assertSame(0664, $container->getParameter(self::PREFIX . 'eng.io.permissions.files'));
+        self::assertFalse($container->getParameter(self::PREFIX . 'shop__fre.io.serve_original_images'));
+        self::assertTrue($container->getParameter(self::PREFIX . 'eng.io.serve_original_images'));
         self::assertSame([], $this->getArray($container, self::PREFIX . 'shop__fre.image_variations')['wide']['filters']);
     }
 
@@ -217,6 +220,7 @@ final class ExponentialSettingsTest extends TestCase
         self::assertSame('var/site', $container->getParameter(self::PREFIX . 'eng.var_dir'));
         self::assertSame('%webroot_dir%/$var_dir$/$storage_dir$', $container->getParameter(self::PREFIX . 'default.io.root_dir'));
         self::assertSame(0644, $container->getParameter(self::PREFIX . 'default.io.permissions.files'));
+        self::assertFalse($container->getParameter(self::PREFIX . 'default.io.serve_original_images'));
         $display = $this->show($container)->getDisplay();
         self::assertStringContainsString('io.binarydata_handler', $display);
         self::assertStringNotContainsString('are stored in the Exponential installation', $display);

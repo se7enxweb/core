@@ -444,6 +444,9 @@ final class SettingsMapper
 
         $this->parameters[self::PARAMETER_PREFIX . $scope . '.io.root_dir'] =
             str_replace('%', '%%', $this->settings->getRoot()) . '/$var_dir$/$storage_dir$';
+        if (!$this->isInScope($scope, ['io', 'serve_original_images'])) {
+            $this->parameters[self::PARAMETER_PREFIX . $scope . '.io.serve_original_images'] = true;
+        }
         $permissions = [
             'files' => $get('StorageFilePermissions'),
             'directories' => $get('StorageDirPermissions'),
@@ -466,7 +469,7 @@ final class SettingsMapper
      */
     private function keepStorage(string $scope): void
     {
-        foreach (['io.root_dir', 'io.permissions.files', 'io.permissions.directories'] as $name) {
+        foreach (['io.root_dir', 'io.permissions.files', 'io.permissions.directories', 'io.serve_original_images'] as $name) {
             $default = self::PARAMETER_PREFIX . 'default.' . $name;
             if (
                 $scope !== 'default'
