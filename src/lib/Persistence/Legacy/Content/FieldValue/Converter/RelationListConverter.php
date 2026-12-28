@@ -53,6 +53,10 @@ class RelationListConverter implements Converter
             $row = $data[$id][0];
             $row['ibexa_content_id'] = $id;
             $row['priority'] = (++$priority);
+            if (!isset($row['ibexa_content_tree_node_id'])) {
+                // The version is only stored together with the location of the item
+                unset($row['ibexa_content_current_version']);
+            }
 
             $relationItem = $doc->createElement('relation-item');
             foreach (self::dbAttributeMap() as $domAttrKey => $propertyKey) {
@@ -292,12 +296,12 @@ class RelationListConverter implements Converter
         $query
             ->select(
                 'c.id',
-                'c.remote_id',
-                'c.current_version',
-                'c.content_type_id',
-                't.node_id',
-                't.parent_node_id',
-                'ct.identifier',
+                'c.remote_id AS ibexa_content_remote_id',
+                'c.current_version AS ibexa_content_current_version',
+                'c.content_type_id AS ibexa_content_content_type_id',
+                't.node_id AS ibexa_content_tree_node_id',
+                't.parent_node_id AS ibexa_content_tree_parent_node_id',
+                'ct.identifier AS ibexa_content_type_identifier',
             )
             ->from(ContentGateway::CONTENT_ITEM_TABLE, 'c')
             ->leftJoin(

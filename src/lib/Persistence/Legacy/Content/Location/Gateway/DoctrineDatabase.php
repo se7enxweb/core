@@ -852,7 +852,7 @@ final class DoctrineDatabase extends Gateway
                     'is_hidden' => ParameterType::INTEGER,
                 ]
             );
-        $query->executeQuery();
+        $query->executeStatement();
     }
 
     public function deleteNodeAssignment(
