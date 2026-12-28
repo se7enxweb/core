@@ -2078,7 +2078,7 @@ final class DoctrineDatabase extends Gateway
             ->setParameter('contentId', $contentId)
         ;
 
-        $rowCount = $query->executeQuery();
+        $rowCount = $query->executeStatement();
 
         // no rows updated means that most likely somehow it was the last remaining translation
         if ($rowCount === 0) {
