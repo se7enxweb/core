@@ -459,6 +459,9 @@ class LegacyTest extends TestCase
         self::assertSame($expected, $this->service->getFileInputStream($binaryFile));
     }
 
+    /**
+     * @return iterable<string, array{int, string}>
+     */
     public function provideFilesOfBothDirectories(): iterable
     {
         yield 'loaded from the published images' => [20, 'published'];
