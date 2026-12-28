@@ -660,10 +660,13 @@ class CoreInstaller extends DbBasedInstaller implements Installer
 
         if ($platform instanceof SqlitePlatform) {
             $relativeSchemaFile = 'tests/_fixtures/schema/schema.sqlite.sql';
+            $relativeSeedFile = '/data/sqlite/nglayouts_cleandata.sql';
         } elseif ($platform instanceof PostgreSqlPlatform) {
-            $relativeSchemaFile = 'resources/data/schema.pgsql.sql';
+            $relativeSchemaFile = 'tests/_fixtures/schema/schema.pgsql.sql';
+            $relativeSeedFile = '/data/postgresql/nglayouts_cleandata.sql';
         } else {
             $relativeSchemaFile = 'resources/data/schema.mysql.sql';
+            $relativeSeedFile = null; // the schema file has the data
         }
 
         $packages = \array_filter(
@@ -677,8 +680,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $schemaFile = \reset($packages) . '/' . $relativeSchemaFile;
         if (!\is_readable($schemaFile)) {
             $this->output->writeln(\sprintf(
-                '<comment>The tables of Exponential Platform Layouts were not created, %s does not exist. '
-                . 'Run the migrations of the package to create them.</comment>',
+                '<comment>The tables of Exponential Platform Layouts were not created, %s does not exist.</comment>',
                 $schemaFile
             ));
 
@@ -691,8 +693,8 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         ));
         $this->runQueriesFromFile($schemaFile);
 
-        if ($platform instanceof SqlitePlatform) {
-            $seedFile = \dirname(__DIR__, 4) . '/data/sqlite/nglayouts_cleandata.sql';
+        if ($relativeSeedFile !== null) {
+            $seedFile = \dirname(__DIR__, 4) . $relativeSeedFile;
             if (\is_readable($seedFile)) {
                 $this->runQueriesFromFile(\realpath($seedFile));
             }
