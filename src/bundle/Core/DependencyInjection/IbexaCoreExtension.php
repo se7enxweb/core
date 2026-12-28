@@ -30,6 +30,7 @@ use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder as Filt
 use Ibexa\Core\IO\Flysystem\Adapter\SharedDirectoryFilesystemAdapter;
 use Ibexa\Core\MVC\Symfony\MVCEvents;
 use Ibexa\Core\MVC\Symfony\Routing\ChainRouter;
+use Ibexa\Core\Persistence\Cache\UserHandler;
 use Ibexa\Core\QueryType\QueryType;
 use InvalidArgumentException;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -451,6 +452,9 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
                 ->getDefinition('ibexa.core.io.flysystem.adapter.site_access_aware')
                 ->setClass(SharedDirectoryFilesystemAdapter::class);
         }
+        if ($container->getParameter('ibexa.shared_database.exponential_settings') !== null) {
+            $this->registerExponentialChangeCheck($config['shared_database'], $container);
+        }
         $container->setParameter(
             OpaqueFieldTypesPass::PARAMETER,
             $config['shared_database']['opaque_field_types']
@@ -463,6 +467,25 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
             'ibexa.shared_database.node_or_subtree_policies',
             $config['shared_database']['node_or_subtree_policies']
         );
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function registerExponentialChangeCheck(
+        array $config,
+        ContainerBuilder $container
+    ): void {
+        $interval = $config['change_check_interval'];
+        $container->setParameter('ibexa.shared_database.change_check_interval', $interval);
+        $container->setParameter('ibexa.shared_database.content_check_interval', $config['content_check_interval']);
+        if ($interval > 0) {
+            // Exponential leaves no trace of a new password
+            $container->getDefinition(UserHandler::class)->addMethodCall('setUserLifetime', [$interval]);
+        }
+
+        $loader = new Loader\YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
+        $loader->load('exponential_changes.yml');
     }
 
     /**

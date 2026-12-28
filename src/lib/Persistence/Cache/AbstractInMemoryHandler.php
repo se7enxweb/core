@@ -64,6 +64,7 @@ abstract class AbstractInMemoryHandler
      * @param callable $cacheTagger Gets cache object as argument, return array of cache tags.
      * @param callable $cacheIndexes Gets cache object as argument, return array of cache keys.
      * @param string $keySuffix Optional, e.g "-by-identifier"
+     * @param int|null $lifetime Optional, seconds, by default that of the cache pool
      *
      * @return object
      */
@@ -74,7 +75,8 @@ abstract class AbstractInMemoryHandler
         callable $cacheTagger,
         callable $cacheIndexes,
         string $keySuffix = '',
-        array $arguments = []
+        array $arguments = [],
+        ?int $lifetime = null
     ) {
         $key = $keyPrefix . $id . $keySuffix;
         // In-memory
@@ -104,6 +106,9 @@ abstract class AbstractInMemoryHandler
         }
 
         $this->inMemory->setMulti([$object], $cacheIndexes);
+        if ($lifetime !== null) {
+            $cacheItem->expiresAfter($lifetime);
+        }
         $this->cache->save(
             $cacheItem
                 ->set($object)
@@ -125,6 +130,7 @@ abstract class AbstractInMemoryHandler
      * @param callable $cacheIndexes Gets cache object as argument, return array of cache keys.
      * @param callable $listTags Optional, global tags for the list cache.
      * @param array $arguments Optional, arguments when parnt method takes arguments that key varies on.
+     * @param int|null $lifetime Optional, seconds, by default that of the cache pool
      *
      * @return array
      */
@@ -134,7 +140,8 @@ abstract class AbstractInMemoryHandler
         callable $cacheTagger,
         callable $cacheIndexes,
         ?callable $listTags = null,
-        array $arguments = []
+        array $arguments = [],
+        ?int $lifetime = null
     ) {
         // In-memory
         if ($objects = $this->inMemory->get($key)) {
@@ -168,6 +175,9 @@ abstract class AbstractInMemoryHandler
             $tagSet[] = $cacheTagger($object);
         }
 
+        if ($lifetime !== null) {
+            $cacheItem->expiresAfter($lifetime);
+        }
         $this->cache->save(
             $cacheItem
                 ->set($objects)

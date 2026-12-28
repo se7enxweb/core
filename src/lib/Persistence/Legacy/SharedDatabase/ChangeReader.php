@@ -1,0 +1,197 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Core\Persistence\Legacy\SharedDatabase;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
+
+/**
+ * Reads from the shared database what the Exponential kernel leaves behind when it changes something.
+ *
+ * @internal
+ */
+class ChangeReader
+{
+    /** More changed locations than this are not told apart. */
+    public const MAX_LOCATIONS = 900;
+
+    /**
+     * Small tables as "kind, text, number, number, number". Exponential records no time for these changes; it gives new
+     * IDs to the policies and limitations of a role that is edited.
+     */
+    private const SMALL_TABLES = [
+        'ezsection' => "SELECT 'section', identifier, id, 0, 0 FROM ezsection",
+        'ezsection.name' => "SELECT 'section_name', name, id, 0, 0 FROM ezsection",
+        'ezcobj_state_group' => "SELECT 'state_group', identifier, id, 0, 0 FROM ezcobj_state_group",
+        'ezcobj_state_group_language' => "SELECT 'state_group_name', name, contentobject_state_group_id, 0, 0 " .
+            'FROM ezcobj_state_group_language',
+        'ezcobj_state' => "SELECT 'state', identifier, id, group_id, priority FROM ezcobj_state",
+        'ezcobj_state_language' => "SELECT 'state_name', name, contentobject_state_id, 0, 0 FROM ezcobj_state_language",
+        'ezcontent_language' => "SELECT 'language', locale, id, disabled, 0 FROM ezcontent_language",
+        'ezcontent_language.name' => "SELECT 'language_name', name, id, 0, 0 FROM ezcontent_language",
+        'ezrole' => "SELECT 'role', name, id, version, 0 FROM ezrole",
+        'ezpolicy' => "SELECT 'policy', '', COUNT(*), MAX(id), SUM(id) FROM ezpolicy",
+        'ezpolicy_limitation' => "SELECT 'limitation', '', COUNT(*), MAX(id), SUM(id) FROM ezpolicy_limitation",
+        'ezpolicy_limitation_value' => "SELECT 'limitation_value', '', COUNT(*), MAX(id), SUM(id) " .
+            'FROM ezpolicy_limitation_value',
+        'ezuser_role' => "SELECT 'role_assignment', '', COUNT(*), MAX(id), SUM(id) FROM ezuser_role",
+        'ezcontentclass' => "SELECT 'class', '', COUNT(*), MAX(modified), SUM(id) FROM ezcontentclass WHERE version = 0",
+        'ezcontentclassgroup' => "SELECT 'class_group', '', COUNT(*), MAX(modified), SUM(id) FROM ezcontentclassgroup",
+        'ezcontentclass_classgroup' => "SELECT 'class_in_group', '', COUNT(*), SUM(contentclass_id), SUM(group_id) " .
+            'FROM ezcontentclass_classgroup',
+        'ezurlwildcard' => "SELECT 'url_wildcard', '', COUNT(*), MAX(id), SUM(id) FROM ezurlwildcard",
+        'eztags' => "SELECT 'tag', '', COUNT(*), MAX(modified), SUM(id) FROM eztags",
+    ];
+
+    /** Tables that belong to an extension. */
+    private const OPTIONAL_TABLES = ['eztags'];
+
+    /**
+     * Name of the ID and what is added up, of the values Exponential changes without leaving a trace. The remainder
+     * keeps the sum small enough for an integer.
+     */
+    private const SUMS = [
+        'ezcontentobject' => ['id', '(%1$s * (section_id + 1)) %% 1000003'],
+        'ezcobj_state_link' => ['contentobject_id', '(%1$s * (contentobject_state_id + 1)) %% 1000003'],
+        'ezcontentobject_tree' => [
+            'node_id', '(%1$s * (COALESCE(main_node_id, 0) + 3 * parent_node_id + 1)) %% 1000003',
+        ],
+    ];
+
+    /** @var Connection */
+    private $connection;
+
+    public function __construct(Connection $connection)
+    {
+        $this->connection = $connection;
+    }
+
+    /**
+     * Whether a query would become part of a transaction, which a failure could end.
+     */
+    public function isInTransaction(): bool
+    {
+        return $this->connection->isTransactionActive();
+    }
+
+    /**
+     * Tells apart the databases one project may use, without giving anything away.
+     */
+    public function getDatabaseId(): string
+    {
+        return hash('sha256', serialize(array_intersect_key(
+            $this->connection->getParams(),
+            array_flip(['host', 'port', 'unix_socket', 'dbname', 'path'])
+        )));
+    }
+
+    /**
+     * @return string[] the optional tables this database has
+     */
+    public function findOptionalTables(): array
+    {
+        return array_values(array_filter(self::OPTIONAL_TABLES, function (string $table): bool {
+            return $this->connection->getSchemaManager()->tablesExist([$table]);
+        }));
+    }
+
+    /**
+     * Time of the latest change of a location, not counting the ones after the given time.
+     */
+    public function findLatestTime(int $notAfter): int
+    {
+        return (int)$this->connection->fetchOne(
+            'SELECT MAX(modified_subnode) FROM ezcontentobject_tree WHERE modified_subnode <= ?',
+            [$notAfter]
+        );
+    }
+
+    /**
+     * One statement: the locations changed after a time, the newest first, and the state of the small tables.
+     *
+     * @param string[] $optionalTables
+     *
+     * @return array{locations: array<int, array{content: int, path: string, time: int}>, small: string, alias: int}
+     */
+    public function readChanges(
+        int $after,
+        array $optionalTables
+    ): array {
+        $tables = array_diff_key(self::SMALL_TABLES, array_flip(array_diff(self::OPTIONAL_TABLES, $optionalTables)));
+        $rows = $this->connection->fetchAllNumeric(
+            'SELECT * FROM (SELECT \'location\' AS kind, path_string AS t, node_id AS a, contentobject_id AS b, ' .
+            'modified_subnode AS c FROM ezcontentobject_tree WHERE modified_subnode > ' . $after .
+            ' ORDER BY modified_subnode DESC LIMIT ' . (self::MAX_LOCATIONS + 1) . ') changed' .
+            ' UNION ALL SELECT \'alias\', \'\', MAX(id), 0, 0 FROM ezurlalias_ml_incr UNION ALL ' .
+            implode(' UNION ALL ', $tables)
+        );
+
+        $locations = [];
+        $small = [];
+        $alias = 0;
+        foreach ($rows as [$kind, $text, $a, $b, $c]) {
+            if ($kind === 'location') {
+                $locations[(int)$a] = ['content' => (int)$b, 'path' => (string)$text, 'time' => (int)$c];
+            } elseif ($kind === 'alias') {
+                $alias = (int)$a;
+            } else {
+                $small[] = implode("\t", [$kind, $text, $a, $b, $c]);
+            }
+        }
+        sort($small);
+
+        return ['locations' => $locations, 'small' => hash('sha256', implode("\n", $small)), 'alias' => $alias];
+    }
+
+    /**
+     * Content the given content is related to, also in earlier versions.
+     *
+     * @param int[] $contentIds
+     *
+     * @return int[]
+     */
+    public function findRelatedContent(array $contentIds): array
+    {
+        return array_map('intval', $this->connection->fetchFirstColumn(
+            'SELECT DISTINCT to_contentobject_id FROM ezcontentobject_link WHERE from_contentobject_id IN (?)',
+            [$contentIds],
+            [Connection::PARAM_INT_ARRAY]
+        ));
+    }
+
+    /**
+     * Adds up sections, states and main locations. What was created since the last time is left out of the first sum, to
+     * compare it with the second one of the last time.
+     *
+     * @param array<string, int> $lastIds highest IDs of the last time by table
+     *
+     * @return array<string, array{last: int, known: string, all: string}>
+     */
+    public function readSums(array $lastIds): array
+    {
+        $isPostgreSql = $this->connection->getDatabasePlatform() instanceof PostgreSqlPlatform;
+        $sums = [];
+        foreach (self::SUMS as $table => [$id, $value]) {
+            // PostgreSQL multiplies in the type of the columns
+            $value = sprintf($value, $isPostgreSql ? "CAST($id AS BIGINT)" : $id);
+            $lastId = $lastIds[$table] ?? 0;
+            $row = $this->connection->fetchNumeric(
+                "SELECT MAX($id), SUM(CASE WHEN $id <= $lastId THEN 1 ELSE 0 END), " .
+                "SUM(CASE WHEN $id <= $lastId THEN $value ELSE 0 END), COUNT(*), SUM($value) FROM $table"
+            ) ?: [0, 0, 0, 0, 0];
+            $sums[$table] = [
+                'last' => (int)$row[0],
+                'known' => (int)$row[1] . '/' . (int)$row[2],
+                'all' => (int)$row[3] . '/' . (int)$row[4],
+            ];
+        }
+
+        return $sums;
+    }
+}

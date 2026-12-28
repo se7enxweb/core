@@ -14,6 +14,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Configuration\ComplexSettings\ComplexS
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Parser;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\IbexaCoreExtension;
+use Ibexa\Bundle\Core\EventListener\ExponentialChangeListener;
 use Ibexa\Core\IO\Flysystem\Adapter\SharedDirectoryFilesystemAdapter;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
@@ -230,6 +231,7 @@ final class ExponentialSettingsTest extends TestCase
 
         self::assertSame(['own'], $container->getParameter('ibexa.site_access.list'));
         self::assertNull($container->getParameter('ibexa.shared_database.exponential_settings'));
+        self::assertFalse($container->hasDefinition(ExponentialChangeListener::class));
         self::assertSame(LocalFilesystemAdapter::class, $container->getDefinition(self::STORAGE_ADAPTER)->getClass());
         self::assertFalse($container->hasParameter(OpaqueFieldTypesPass::DATA_TYPES_PARAMETER));
         self::assertStringNotContainsString($this->installation->getRoot(), serialize($container->getParameterBag()->all()));
@@ -404,6 +406,22 @@ final class ExponentialSettingsTest extends TestCase
         yield 'new included file' => ['settings/siteaccess/shop__fre/shared/c.ini', "[FileSettings]\nVarDir=var/other\n", false];
         yield 'environment' => ['config.env.php', "<?php define('EXP_ENV', 'dev');", false];
         yield 'another file' => ['settings/override/shop.ini.append.php', "[A]\n", true];
+    }
+
+    public function testChangesOfExponentialAreLookedFor(): void
+    {
+        $container = $this->build();
+        self::assertSame(2, $container->getParameter('ibexa.shared_database.change_check_interval'));
+        self::assertSame(30, $container->getParameter('ibexa.shared_database.content_check_interval'));
+        self::assertTrue($container->hasDefinition(ExponentialChangeListener::class));
+        $listener = $container->getDefinition(ExponentialChangeListener::class);
+        self::assertTrue($listener->hasTag('kernel.event_subscriber'));
+
+        $container = $this->build([
+            ['shared_database' => ['change_check_interval' => 0, 'content_check_interval' => 5]],
+        ]);
+        self::assertSame(0, $container->getParameter('ibexa.shared_database.change_check_interval'));
+        self::assertSame(5, $container->getParameter('ibexa.shared_database.content_check_interval'));
     }
 
     /**
