@@ -16,7 +16,7 @@ on:
 env:
     COMPOSER_ROOT_VERSION: 6.0.x-dev
     # See exponential-ci.yaml
-    DOCTRINE_SCHEMA_VERSION: 6.x-dev as 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: 6.x-dev
     DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
 
 concurrency:
