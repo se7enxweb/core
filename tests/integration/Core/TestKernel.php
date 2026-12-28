@@ -60,6 +60,10 @@ final class TestKernel extends BaseIbexaTestKernel
                     ],
                 ],
             ]);
+            // Runs the tests on tables with the names of Exponential
+            if (getenv('IBEXA_TEST_EXPONENTIAL_NAMES') === '1') {
+                $container->loadFromExtension('ibexa', ['shared_database' => ['names' => 'exponential']]);
+            }
         });
     }
 

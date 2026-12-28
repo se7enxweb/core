@@ -14,6 +14,7 @@ use Ibexa\Contracts\Core\SiteAccess\ConfigProcessor;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\Base\Container\Compiler;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessService;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Tests\Integration\Core\Repository\Container\Compiler\SetAllServicesPublicPass;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Config\FileLocator;
@@ -59,6 +60,10 @@ final class LegacyTestContainerBuilder extends ContainerBuilder
         $this->registerCompilerPasses();
 
         $this->registerCoreBundleServices();
+
+        if (getenv('IBEXA_TEST_EXPONENTIAL_NAMES') === '1') {
+            $this->register(ExponentialNames::class, ExponentialNames::class);
+        }
     }
 
     /**
