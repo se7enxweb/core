@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\LanguageIds;
 
 /**
  * Base criterion handler for field criteria.
@@ -74,6 +75,7 @@ abstract class FieldBase extends CriterionHandler
         }
 
         // 2. Otherwise use prioritized languages
+        $languageIds = LanguageIds::get($this->languageHandler, $languageSettings['languages']);
         $leftSide = $this->dbPlatform->getBitAndComparisonExpression(
             sprintf(
                 'c.language_mask - %s',
@@ -90,13 +92,12 @@ abstract class FieldBase extends CriterionHandler
         );
 
         for (
-            $index = count($languageSettings['languages']) - 1,
+            $index = count($languageIds) - 1,
             $multiplier = 2;
             $index >= 0;
             $index--, $multiplier *= 2
         ) {
-            $languageId = $this->languageHandler
-                ->loadByLanguageCode($languageSettings['languages'][$index])->id;
+            $languageId = $languageIds[$index];
 
             $addToLeftSide = $this->dbPlatform->getBitAndComparisonExpression(
                 sprintf(
