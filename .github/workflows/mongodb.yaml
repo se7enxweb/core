@@ -124,4 +124,19 @@ jobs:
                 env:
                     DATABASE_URL: mongodb://127.0.0.1:27017/repository
                     setupFactory: \Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory
-                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/integration/Core/Repository
+                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --display-skipped --display-incomplete tests/integration/Core/Repository
+
+            -   name: Run the other tests that boot a kernel on MongoDB
+                if: always()
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/kernel
+                    setupFactory: \Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory
+                run: |
+                    for tests in tests/integration/Core/BasicKernelTest.php tests/integration/Core/MVC tests/integration/Core/IO; do
+                        vendor/bin/phpunit -c phpunit-integration-legacy.xml --display-skipped "$tests" || failed=1
+                    done
+                    exit "${failed:-0}"
+
+            -   name: Run the tests that boot a kernel on SQLite
+                if: always()
+                run: vendor/bin/phpunit -c phpunit-integration.xml
