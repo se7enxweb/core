@@ -43,7 +43,7 @@ final class SetupFactory extends Legacy
         $importer->import($this->getInitialDataFixture());
     }
 
-    private function createImporter(): MongoDbImporter
+    public function createImporter(): MongoDbImporter
     {
         return new MongoDbImporter(
             $this->getService(Connection::class),

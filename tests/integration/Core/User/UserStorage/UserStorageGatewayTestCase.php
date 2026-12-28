@@ -7,8 +7,6 @@
 
 namespace Ibexa\Tests\Integration\Core\User\UserStorage;
 
-use Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter;
-use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
 use Ibexa\Core\FieldType\User\UserStorage\Gateway;
 use Ibexa\Core\Repository\Values\User\User;
 use Ibexa\Tests\Integration\Core\BaseCoreFieldTypeIntegrationTestCase;
@@ -72,8 +70,7 @@ abstract class UserStorageGatewayTestCase extends BaseCoreFieldTypeIntegrationTe
         ?string $fixtureFilePath
     ): void {
         if (null !== $fixtureFilePath) {
-            $importer = new FixtureImporter($this->getDatabaseConnection());
-            $importer->import(new YamlFixture($fixtureFilePath));
+            $this->importFixture($fixtureFilePath);
         }
 
         $actualCount = $this->getGateway()->countUsersWithUnsupportedHashType(User::SUPPORTED_PASSWORD_HASHES);

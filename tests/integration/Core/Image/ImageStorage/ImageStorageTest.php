@@ -15,7 +15,9 @@ use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\FieldType\Image\AliasCleanerInterface;
 use Ibexa\Core\FieldType\Image\ImageStorage;
+use Ibexa\Core\FieldType\Image\ImageStorage\Gateway;
 use Ibexa\Core\FieldType\Image\ImageStorage\Gateway\DoctrineStorage;
+use Ibexa\Core\FieldType\Image\ImageStorage\Gateway\MongoDbStorage;
 use Ibexa\Core\FieldType\Image\PathGenerator;
 use Ibexa\Core\FieldType\Validator\FileExtensionBlackListValidator;
 use Ibexa\Core\IO\Exception\InvalidBinaryFileIdException;
@@ -32,7 +34,7 @@ use PHPUnit\Framework\MockObject\Stub;
 
 final class ImageStorageTest extends BaseCoreFieldTypeIntegrationTestCase
 {
-    private DoctrineStorage $gateway;
+    private Gateway $gateway;
 
     private UrlRedecoratorInterface & MockObject $redecorator;
 
@@ -53,7 +55,10 @@ final class ImageStorageTest extends BaseCoreFieldTypeIntegrationTestCase
         parent::setUp();
 
         $this->redecorator = $this->createMock(UrlRedecoratorInterface::class);
-        $this->gateway = new DoctrineStorage($this->redecorator, $this->getDatabaseConnection());
+        $storage = $this->getMongoDbStorage();
+        $this->gateway = $storage === null
+            ? new DoctrineStorage($this->redecorator, $this->getDatabaseConnection())
+            : new MongoDbStorage($this->redecorator, $storage);
         $this->pathGenerator = self::createStub(PathGenerator::class);
         $this->aliasCleaner = self::createStub(AliasCleanerInterface::class);
         $this->filePathNormalizer = $this->createMock(FilePathNormalizerInterface::class);
