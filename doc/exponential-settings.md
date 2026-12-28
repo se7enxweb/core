@@ -35,6 +35,9 @@ setting. The user that runs the platform needs read access to `settings/`, the e
 
 `shared_database.node_or_subtree_policies` is switched on.
 
+As in Exponential, content below the tree root has its address with and without the path of the root: with the prefix
+`site-a`, `/site-a/news` shows the same page as `/news`, and `/site-a` the start page. Links are written without it.
+
 The values are the ones Exponential itself uses, in its own order: the defaults, extensions of the siteaccess, the
 siteaccess, active extensions, `settings/override`, and the additional files of its environment (`EXP_ENV`). Settings
 given to Exponential as `EXP_INI__...` environment variables or in PHP code are not seen. Only the settings of this
@@ -158,6 +161,13 @@ location ~ ^/var/site/storage/original/image/.+\.(png|jpe?g|gif|webp)$ {
 Never publish anything else of `storage/original`: the files of file fields are in it, and the platform and Exponential
 check the permission to read them before a download. Never publish `var/cache` or `var/log` either. Use no symbolic link to the
 whole `var` directory for the same reason.
+
+## Tags for visitors
+
+Exponential shows tags to everybody, the platform only to users with the policy `tags/read` (`tags/view` is not enough).
+Without it, lists by topic are empty for visitors. `exponential:settings:show` and `exponential:database:adopt` say so when
+the database has the tables of the tags and none of the roles of the anonymous user has the policy. Add it in the
+administration of Exponential under *Roles and policies*; the commands never change roles.
 
 ## Changes made in Exponential
 

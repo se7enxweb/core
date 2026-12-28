@@ -18,6 +18,7 @@ services:
         public: false
         arguments:
             $connection: '@ibexa.persistence.connection'
+            $anonymousUserId: '%ibexa.site_access.config.default.anonymous_user_id%'
 
     Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector:
         public: false
