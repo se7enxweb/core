@@ -49,9 +49,9 @@ final class FieldHandler implements SortClauseHandler
         if ($sortClause instanceof SortClause\Field) {
             $definitionId = $this->getDefinitionId($target->typeIdentifier, $target->fieldIdentifier);
 
-            // Contents without the field come first in both directions
+            // Contents without the field come last in both directions
             return SortKey::values(
-                [1, $direction, $direction],
+                [-1, $direction, $direction],
                 function (array $contentIds) use ($definitionId, $context): array {
                     $fields = $this->loadFields($contentIds, $definitionId, $context);
 

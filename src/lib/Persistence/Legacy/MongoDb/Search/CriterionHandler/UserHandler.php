@@ -9,15 +9,16 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler;
 
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
-use Ibexa\Core\Persistence\TransformationProcessor;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Core\FieldType\User\UserStorage\Gateway\DoctrineStorage as UserStorage;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Context;
 use Ibexa\Core\Persistence\Legacy\User\Gateway as UserGateway;
+use Ibexa\Core\Persistence\TransformationProcessor;
 use RuntimeException;
 
 /**
@@ -61,7 +62,7 @@ final class UserHandler extends BaseHandler
         }
         if ($criterion instanceof Criterion\IsUserEnabled) {
             $userIds = $context->findIds(
-                UserGateway::USER_SETTING_TABLE,
+                UserStorage::USER_SETTING_TABLE,
                 'user_id',
                 ['is_enabled' => (int)$this->getValues($criterion)[0]],
                 'user_id'
