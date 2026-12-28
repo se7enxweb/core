@@ -11,6 +11,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Adoption;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 
 /**
  * Tells what a database holds before a command changes its tables: nothing, a repository with the table names of
@@ -20,7 +21,6 @@ final class DatabaseContentInspector
 {
     private const CONTENT_TABLE = 'ezcontentobject';
     private const RENAMED_CONTENT_TABLE = 'ibexa_content';
-    private const SITE_DATA_TABLE = 'ezsite_data';
 
     private Connection $connection;
 
@@ -67,19 +67,11 @@ final class DatabaseContentInspector
     }
 
     /**
-     * True when an Exponential installation created the content of this database. Exponential records its version as
-     * "ezpublish-version", the platform records "ibexa-release" ("ezplatform-release" before version 4).
+     * True when an Exponential installation created the content of this database.
      */
     public function hasExponentialContent(): bool
     {
-        if ($this->countContentItems() === 0 || !in_array(self::SITE_DATA_TABLE, $this->getTableNames(), true)) {
-            return false;
-        }
-
-        $names = $this->connection->fetchFirstColumn('SELECT name FROM ' . self::SITE_DATA_TABLE);
-
-        return in_array('ezpublish-version', $names, true)
-            && array_intersect(['ibexa-release', 'ezplatform-release'], $names) === [];
+        return $this->countContentItems() !== 0 && ExponentialDatabase::isUsedBy($this->connection);
     }
 
     /**
