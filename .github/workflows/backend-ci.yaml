@@ -10,7 +10,7 @@ on:
 jobs:
     cs-fix:
         name: Run code style check
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: ${{ github.repository_owner == 'ibexa' && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
         strategy:
             matrix:
                 php:
@@ -36,7 +36,7 @@ jobs:
 
     deptrac:
         name: Deptrac
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: ${{ github.repository_owner == 'ibexa' && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
         strategy:
             fail-fast: false
             matrix:
@@ -58,7 +58,7 @@ jobs:
 
     tests:
         name: Unit tests & SQLite integration tests (${{ matrix.php }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: ${{ github.repository_owner == 'ibexa' && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
         timeout-minutes: 15
 
         strategy:
@@ -118,7 +118,7 @@ jobs:
                     --health-timeout 5s
                     --health-retries 5
                     --tmpfs /var/lib/postgres
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: ${{ github.repository_owner == 'ibexa' && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
         timeout-minutes: 60
 
         strategy:
@@ -181,7 +181,7 @@ jobs:
                     --health-timeout=5s
                     --health-retries=5
                     --tmpfs=/var/lib/mysql
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: ${{ github.repository_owner == 'ibexa' && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
         timeout-minutes: 60
 
         strategy:
@@ -231,7 +231,7 @@ jobs:
 
     solr-integration:
         name: "Solr integration tests"
-        runs-on: "blacksmith-4vcpu-ubuntu-2604"
+        runs-on: ${{ github.repository_owner == 'ibexa' && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
         timeout-minutes: 30
         permissions:
             packages: read
