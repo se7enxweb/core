@@ -49,6 +49,9 @@ services:
     Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform:
         autowire: true
 
+    Ibexa\DoctrineSchema\Database\DbPlatform\OracleDbPlatform:
+        autowire: true
+
     Ibexa\Tests\Core\Persistence\DatabaseConnectionFactory:
         autowire: true
         arguments:
