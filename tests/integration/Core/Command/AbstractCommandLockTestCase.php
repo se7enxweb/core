@@ -79,7 +79,7 @@ abstract class AbstractCommandLockTestCase extends IbexaKernelTestCase
     {
         $rows = [];
         foreach ($queries as $query) {
-            $rows[$query] = $this->other->fetchAllAssociative($query);
+            $rows[$query] = array_values($this->other->fetchAllAssociative($query));
         }
 
         return $rows;

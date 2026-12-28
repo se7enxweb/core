@@ -41,7 +41,8 @@ final class DeleteContentTranslationCommandTest extends AbstractCommandLockTestC
         $content = $this->createContent();
         $before = $this->fetchContentRows($content);
 
-        $answers[count($answers) - 1] = false;
+        array_pop($answers);
+        $answers[] = false;
         $tester = $this->runCommand($content, $languageCode, $answers, function (): void {
             $this->saveBesideTheCommand();
         });

@@ -67,13 +67,10 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
                 $this->whileWriting = $whileWriting;
             }
 
-            /**
-             * @return void
-             */
             protected function doWrite(
                 string $message,
                 bool $newline
-            ) {
+            ): void {
                 ($this->whileWriting)();
                 parent::doWrite($message, $newline);
             }
