@@ -59,9 +59,10 @@ final class ServicesTest extends TestCase
     public function testTheStorageEngineCanBeCreated(string $address): void
     {
         $container = $this->createContainer($address);
+        $container->setAlias('test.persistence_handler', Handler::class)->setPublic(true);
         $container->compile();
 
-        self::assertInstanceOf(Handler::class, $container->get(Handler::class));
+        self::assertInstanceOf(Handler::class, $container->get('test.persistence_handler'));
     }
 
     private function createContainer(string $address): LegacyTestContainerBuilder

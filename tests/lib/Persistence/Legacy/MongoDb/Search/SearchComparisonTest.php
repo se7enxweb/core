@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb\Search;
 
 use ArrayObject;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
@@ -70,15 +72,6 @@ final class SearchComparisonTest extends AbstractTestCase
         );
         $versions = $sql->fetchAllKeyValue('SELECT id, current_version FROM ibexa_content');
 
-        // The search reads the languages of the content, the filter those of its version; a real site has the same in both
-        foreach ($sql->fetchAllAssociative('SELECT id, current_version, language_mask FROM ibexa_content') as $content) {
-            $sql->update(
-                'ibexa_content_version',
-                ['language_mask' => $content['language_mask']],
-                ['contentobject_id' => $content['id'], 'version' => $content['current_version']]
-            );
-        }
-
         // Field 193 is the keywords of an article, field 301 the place of an article about a place
         foreach ([193 => self::KEYWORD_FIELDS, 301 => self::PLACE_FIELDS] as $definitionId => $fieldIds) {
             foreach ($fieldIds as $i => $fieldId) {
@@ -95,10 +88,10 @@ final class SearchComparisonTest extends AbstractTestCase
                 ]);
             }
         }
-        foreach (['Music', 'music hall', 'Films'] as $i => $keyword) {
+        foreach (['music', 'music hall', 'films', 'Jazz'] as $i => $keyword) {
             $sql->insert('ibexa_keyword', ['id' => $i + 1, 'keyword' => $keyword, 'class_id' => 2]);
         }
-        foreach ([[0, 1], [0, 3], [1, 2]] as [$field, $keywordId]) {
+        foreach ([[0, 1], [0, 3], [1, 2], [1, 4]] as [$field, $keywordId]) {
             $sql->insert('ibexa_keyword_field_link', [
                 'keyword_id' => $keywordId,
                 'objectattribute_id' => self::KEYWORD_FIELDS[$field],
@@ -114,6 +107,14 @@ final class SearchComparisonTest extends AbstractTestCase
                 'address' => '',
             ]);
         }
+
+        $sql->insert('ibexa_user', [
+            'contentobject_id' => $folders[2],
+            'login' => 'Editor',
+            'email' => 'Editor@example.com',
+            'password_hash' => 'unknown',
+            'password_hash_type' => 7,
+        ]);
 
         // Field 289 is the image of a gallery
         foreach ([[0, 4], [0, 10], [1, 4]] as [$folder, $target]) {
@@ -299,23 +300,69 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * As on MySQL and in Exponential. SQLite compares exactly, so it is not asked.
+     * The SQL databases do not agree about upper and lower case. MongoDB finds what all of them find, and otherwise
+     * what Exponential finds on MongoDB: logins and addresses in any case, keywords as they were written.
+     *
+     * @param array{int, int, int} $expectedInSql on MySQL, PostgreSQL and SQLite
      */
-    public function testLoginsAndKeywordsAreFoundInAnyCase(): void
-    {
+    #[DataProvider('provideSpellings')]
+    public function testUpperAndLowerCase(
+        Criterion $criterion,
+        array $expectedInSql,
+        int $expected
+    ): void {
         $services = $this->createServices();
-        $gateway = new ContentGateway\MongoDb(
+        $mongoDb = new ContentGateway\MongoDb(
             $services->storage,
             $services->createFinder(),
             $services->languageMaskGenerator
         );
-        foreach ([
-            [1, new Criterion\UserLogin('ADMIN')],
-            [1, new Criterion\Field('tags', Operator::EQ, 'MUSIC')],
-            [2, new Criterion\Field('tags', Operator::IN, ['films', 'MUSIC HALL'])],
-        ] as [$expected, $criterion]) {
-            self::assertSame($expected, $gateway->find($criterion, 0, 10, [new SortClause\ContentId()], [])['count']);
-        }
+        $handlers = 'src/lib/Search/Legacy/Content/';
+        $sql = new ContentGateway\DoctrineDatabase(
+            $this->getDatabaseConnection(),
+            new CriteriaConverter($this->createAll([
+                $handlers . 'Common/Gateway/CriterionHandler/*.php',
+                $handlers . 'Gateway/CriterionHandler/*.php',
+            ], [new JoinedTablesTracker()])),
+            new SortClauseConverter($this->createAll([$handlers . 'Common/Gateway/SortClauseHandler/*.php'])),
+            $this->getLanguageHandler()
+        );
+        $platform = $this->getDatabaseConnection()->getDatabasePlatform();
+        $expectedInSql = $expectedInSql[match (true) {
+            $platform instanceof AbstractMySQLPlatform => 0,
+            $platform instanceof PostgreSQLPlatform => 1,
+            default => 2,
+        }];
+
+        $sort = [new SortClause\ContentId()];
+        self::assertSame(
+            ['SQL' => $expectedInSql, 'MongoDB' => $expected],
+            [
+                'SQL' => $sql->find($criterion, 0, 10, $sort, [])['count'],
+                'MongoDB' => $mongoDb->find($criterion, 0, 10, $sort, [])['count'],
+            ]
+        );
+    }
+
+    /**
+     * @return iterable<string, array{Criterion, array{int, int, int}, int}>
+     */
+    public static function provideSpellings(): iterable
+    {
+        yield 'login' => [new Criterion\UserLogin('Editor'), [1, 1, 1], 1];
+        yield 'login, other case' => [new Criterion\UserLogin('EDITOR'), [1, 0, 0], 1];
+        yield 'login with wildcard' => [new Criterion\UserLogin('Edit*', Operator::LIKE), [1, 0, 1], 1];
+        yield 'address' => [new Criterion\UserEmail('Editor@example.com'), [1, 1, 1], 1];
+        yield 'address, other case' => [new Criterion\UserEmail('editor@example.com'), [1, 0, 0], 1];
+        yield 'keyword' => [new Criterion\Field('tags', Operator::EQ, 'Jazz'), [1, 0, 0], 1];
+        yield 'keyword, other case' => [new Criterion\Field('tags', Operator::EQ, 'jazz'), [1, 0, 0], 0];
+        yield 'keyword in lower case' => [new Criterion\Field('tags', Operator::EQ, 'MUSIC'), [1, 1, 1], 1];
+        yield 'keyword with wildcard' => [new Criterion\Field('tags', Operator::LIKE, 'Ja*'), [1, 0, 1], 1];
+        yield 'keyword with wildcard, other case' => [
+            new Criterion\Field('tags', Operator::LIKE, 'ja*'),
+            [1, 0, 1],
+            0,
+        ];
     }
 
     /**

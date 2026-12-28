@@ -21,6 +21,8 @@ final class UrlAliasGatewayTest extends BaseGatewayComparisonTestCase
     {
         parent::insertFixtures();
         $this->insertDatabaseFixture(__DIR__ . '/../Content/UrlAlias/Gateway/_fixtures/urlaliases_multilang.php');
+        // The test data empties the table that counts the addresses, but not every database starts to count again
+        $this->getDatabaseConnection()->insert(Gateway::INCR_TABLE, ['id' => 100]);
     }
 
     /**

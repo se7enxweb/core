@@ -13,7 +13,11 @@ use Ibexa\Contracts\Core\Persistence\User\UserTokenUpdateStruct;
 use Ibexa\Core\Persistence\Legacy\User\Gateway;
 use Ibexa\Core\Persistence\Legacy\User\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\User\Gateway\MongoDb;
+use Ibexa\Core\Persistence\Legacy\User\Handler;
+use Ibexa\Core\Persistence\Legacy\User\Mapper;
 use Ibexa\Core\Persistence\Legacy\User\Role\Gateway as RoleGateway;
+use Ibexa\Core\Persistence\Legacy\User\Role\LimitationConverter;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -34,6 +38,45 @@ final class UserGatewayTest extends BaseGatewayComparisonTestCase
             static fn (): mixed => $call($mongoDb),
             [Gateway::USER_TABLE, Gateway::USER_ACCOUNTKEY_TABLE, RoleGateway::USER_ROLE_TABLE]
         );
+    }
+
+    /**
+     * SQL compares addresses as the database does; on MongoDB they are found in any case, as in Exponential.
+     */
+    public function testAddressIsFoundInAnyCase(): void
+    {
+        $gateway = new MongoDb($this->storage);
+        $user = $gateway->load(14);
+
+        self::assertSame($user, $gateway->loadByEmail(strtoupper($user[0]['email'])));
+    }
+
+    /**
+     * Exponential on MongoDB, PostgreSQL and SQLite accepts both logins. Neither user may get in as the other one.
+     */
+    public function testLoginsThatDifferInCaseOnlyAreRefused(): void
+    {
+        $sql = $this->getDatabaseConnection();
+        $row = ['login' => 'ADMIN', 'email' => 'other@example.com', 'password_hash' => 'other'];
+        $sql->insert(Gateway::USER_TABLE, ['contentobject_id' => 4711] + $row);
+        $this->storage->insert(Gateway::USER_TABLE, ['contentobject_id' => 4711] + $row);
+
+        foreach ([new DoctrineDatabase($sql), new MongoDb($this->storage)] as $gateway) {
+            $handler = new Handler(
+                $gateway,
+                self::createStub(RoleGateway::class),
+                new Mapper(),
+                new LimitationConverter()
+            );
+            foreach (['admin', 'ADMIN', 'Admin'] as $login) {
+                try {
+                    $user = $handler->loadByLogin($login);
+                    self::fail(sprintf('"%s" gives user %d with %s', $login, $user->id, get_class($gateway)));
+                } catch (LogicException $e) {
+                    self::assertStringContainsString('more then one user', $e->getMessage());
+                }
+            }
+        }
     }
 
     /**

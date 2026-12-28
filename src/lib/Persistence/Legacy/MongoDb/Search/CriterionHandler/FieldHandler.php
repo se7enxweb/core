@@ -198,39 +198,56 @@ final class FieldHandler extends BaseHandler
         string $operator,
         $value
     ): array {
-        // The keys for sorting are written in lower case, keywords are not
-        $like = $column === 'keyword' ? 'likeText' : 'like';
         if ($kind === self::SINGLE && ($operator === Operator::CONTAINS
             || ($operator === Operator::LIKE && $column === 'sort_key_int'))
         ) {
             return [$column => ['in' => [$this->lowerCase($value)]]];
         }
         if ($operator === Operator::LIKE || $operator === Operator::CONTAINS) {
-            $text = (string)$this->lowerCase($value);
-            $parts = $operator === Operator::LIKE ? explode('*', $text) : [$text];
-            if ($kind === self::SINGLE || $kind === self::TEXT) {
-                return [$column => [
-                    $like => $operator === Operator::LIKE ? $parts : array_merge([''], $parts, ['']),
-                ]];
+            $filters = [];
+            foreach ($this->getSpellings($column, (string)$value) as $text) {
+                $parts = $operator === Operator::LIKE ? explode('*', $text) : [$text];
+                if ($kind === self::SINGLE || $kind === self::TEXT) {
+                    $filters[] = [$column => [
+                        'like' => $operator === Operator::LIKE ? $parts : array_merge([''], $parts, ['']),
+                    ]];
+                } else {
+                    $filters[] = $this->getListFilter($column, $kind, $parts);
+                }
             }
 
-            return $this->getListFilter($column, $like, $kind, $parts);
+            return count($filters) === 1 ? $filters[0] : ['or' => $filters];
         }
 
-        $value = is_array($value) ? array_map([$this, 'lowerCase'], $value) : $this->lowerCase($value);
         if ($value === []) {
             throw new InvalidArgumentException('$values', 'Array cannot be empty');
         }
         if ($column === 'keyword' && ($operator === Operator::IN || $operator === Operator::EQ)) {
-            $filters = [];
+            $texts = [];
             foreach ((array)$value as $text) {
-                $filters[] = [$column => ['sameText' => (string)$text]];
+                array_push($texts, ...$this->getSpellings($column, (string)$text));
             }
 
-            return ['or' => $filters];
+            return [$column => ['in' => $texts]];
         }
+        $value = is_array($value) ? array_map([$this, 'lowerCase'], $value) : $this->lowerCase($value);
 
         return [$column => $this->compare($operator, $value)];
+    }
+
+    /**
+     * The keys for sorting are written in lower case, keywords are not. SQL looks for a keyword in lower case; whether
+     * that finds "Music" depends on the database. Exponential finds a keyword as it was written, so both count here.
+     *
+     * @return string[]
+     */
+    private function getSpellings(
+        string $column,
+        string $text
+    ): array {
+        $lowerCase = (string)$this->lowerCase($text);
+
+        return $column === 'keyword' && $lowerCase !== $text ? [$text, $lowerCase] : [$lowerCase];
     }
 
     /**
@@ -242,7 +259,6 @@ final class FieldHandler extends BaseHandler
      */
     private function getListFilter(
         string $column,
-        string $like,
         string $separator,
         array $parts
     ): array {
@@ -258,7 +274,7 @@ final class FieldHandler extends BaseHandler
 
         $filters = [];
         foreach ([$parts, $before, $after, $between] as $pattern) {
-            $filters[] = [$column => [$like => $pattern]];
+            $filters[] = [$column => ['like' => $pattern]];
         }
 
         return ['or' => $filters];

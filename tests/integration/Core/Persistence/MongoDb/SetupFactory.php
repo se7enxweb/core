@@ -41,6 +41,10 @@ final class SetupFactory extends Legacy
         $this->cleanupVarDir($this->getInitialVarDir());
 
         $connection = $this->getService(Connection::class);
+        // A test that failed can leave its transaction open
+        while ($connection->isTransactionActive()) {
+            $connection->rollBack();
+        }
         $storage = $this->getService(Storage::class);
         $definitions = $this->getService(CollectionDefinitions::class);
         $names = $this->getService('ibexa.mongodb.names', ExponentialNames::class);
