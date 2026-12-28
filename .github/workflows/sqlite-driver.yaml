@@ -1,0 +1,69 @@
+name: SQLite driver
+
+# The unit and SQLite integration tests with the state of doctrine-schema for its next release.
+
+on:
+    push:
+        branches:
+            - ci/4.6-sqlite-first-statement
+
+permissions:
+    contents: read
+
+jobs:
+    tests:
+        name: Unit tests & SQLite integration tests
+        runs-on: "ubuntu-24.04"
+        timeout-minutes: 15
+
+        strategy:
+            fail-fast: false
+            matrix:
+                php:
+                    - '7.4'
+                    - '8.0'
+                    - '8.1'
+                    - '8.6'
+
+        steps:
+            - uses: actions/checkout@v2
+
+            - name: Setup PHP Action
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: pdo_sqlite, gd
+                  tools: cs2pr
+
+            - name: 7x backport forks on PHP versions without a fixed upstream release
+              run: |
+                  if php -r 'exit(PHP_VERSION_ID < 80002 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80200 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/graphql-php:^14.11.12"; fi
+                  if php -r 'exit(PHP_VERSION_ID < 80100 ? 0 : 1);'; then composer require --no-update --no-interaction "se7enxweb/twig:~3.11.7 || ~3.19.4"; fi
+
+            - name: Take the branch of the SQLite driver
+              run: |
+                  composer config repositories.doctrine-schema vcs https://github.com/se7enxweb/doctrine-schema
+                  composer config -g github-oauth.github.com "${{ github.token }}"
+                  composer require --no-update --no-interaction "se7enxweb/doctrine-schema:dev-sqlite-lock-at-first-statement as 4.6.33.3"
+
+            - uses: "ramsey/composer-install@v1"
+              with:
+                  dependency-versions: "highest"
+
+            - name: Setup problem matchers for PHPUnit
+              run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+
+            - name: The package under test
+              run: composer show se7enxweb/doctrine-schema | grep -E '^(versions|source)'
+
+            - name: Two connections in one process
+              run: php vendor/bin/phpunit -c phpunit-integration.xml --filter PreviewControllerScopeRestoreTest
+
+            - name: Run unit test suite
+              run: composer run-script unit
+
+            - name: Run integration test suite
+              run: composer run-script integration
