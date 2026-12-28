@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Target\FieldTarget;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\LanguageIds;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler;
 
 /**
@@ -173,6 +174,7 @@ class Field extends SortClauseHandler
         }
 
         // 2. Otherwise use prioritized languages
+        $languageIds = LanguageIds::get($this->languageHandler, $languageSettings['languages']);
         $leftSide = $this->dbPlatform->getBitAndComparisonExpression(
             sprintf(
                 'c.language_mask - %s',
@@ -188,11 +190,8 @@ class Field extends SortClauseHandler
             $query->createNamedParameter(1, ParameterType::INTEGER)
         );
 
-        for ($index = count(
-            $languageSettings['languages']
-        ) - 1, $multiplier = 2; $index >= 0; $index--, $multiplier *= 2) {
-            $languageId = $this->languageHandler
-                ->loadByLanguageCode($languageSettings['languages'][$index])->id;
+        for ($index = count($languageIds) - 1, $multiplier = 2; $index >= 0; $index--, $multiplier *= 2) {
+            $languageId = $languageIds[$index];
 
             $addToLeftSide = $this->dbPlatform->getBitAndComparisonExpression(
                 sprintf(

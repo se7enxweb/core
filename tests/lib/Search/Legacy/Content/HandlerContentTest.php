@@ -822,6 +822,32 @@ class HandlerContentTest extends AbstractTestCase
         );
     }
 
+    public function testLanguageTheDatabaseDoesNotHaveIsLeftOut(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $query = new Query([
+            'filter' => new Criterion\Field('name', Criterion\Operator::EQ, 'members'),
+            'limit' => 10,
+        ]);
+
+        $known = $handler->findContent($query, ['languages' => ['eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+        $other = $handler->findContent($query, ['languages' => ['pol-PL', 'eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+
+        self::assertSame(1, $known->totalCount);
+        $this->assertSearchResults($this->getIds($known), $other);
+    }
+
+    public function testNothingIsFoundWhenTheDatabaseHasNoneOfTheLanguages(): void
+    {
+        $result = $this->getContentSearchHandler()->findContent(
+            new Query(['filter' => new Criterion\MatchAll(), 'limit' => 10]),
+            ['languages' => ['pol-PL'], 'useAlwaysAvailable' => false]
+        );
+
+        self::assertSame(0, $result->totalCount);
+        self::assertSame([], $result->searchHits);
+    }
+
     public function testFieldFilterIn()
     {
         $this->assertSearchResults(

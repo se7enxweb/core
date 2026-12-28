@@ -1300,6 +1300,32 @@ class HandlerLocationTest extends AbstractTestCase
         );
     }
 
+    public function testLanguageTheDatabaseDoesNotHaveIsLeftOut(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $query = new LocationQuery([
+            'filter' => new Criterion\Field('name', Criterion\Operator::EQ, 'members'),
+            'limit' => 10,
+        ]);
+
+        $known = $handler->findLocations($query, ['languages' => ['eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+        $other = $handler->findLocations($query, ['languages' => ['pol-PL', 'eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+
+        self::assertSame(1, $known->totalCount);
+        $this->assertSearchResults($this->getIds($known), $other);
+    }
+
+    public function testNothingIsFoundWhenTheDatabaseHasNoneOfTheLanguages(): void
+    {
+        $result = $this->getContentSearchHandler()->findLocations(
+            new LocationQuery(['filter' => new Criterion\MatchAll(), 'limit' => 10]),
+            ['languages' => ['pol-PL'], 'useAlwaysAvailable' => false]
+        );
+
+        self::assertSame(0, $result->totalCount);
+        self::assertSame([], $result->searchHits);
+    }
+
     public function testFieldFilterIn()
     {
         $this->assertSearchResults(
