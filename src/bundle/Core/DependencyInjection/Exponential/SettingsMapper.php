@@ -360,9 +360,11 @@ final class SettingsMapper
     {
         $page = $this->settings->getString($siteAccess, 'site.ini', 'SiteSettings', 'IndexPage');
         $prefix = $this->settings->getString($siteAccess, 'site.ini', 'SiteAccessSettings', 'PathPrefix');
-        $locationId = preg_match('#^/?content/view/[^/]+/(\d+)#', $page, $match) === 1
-            ? (int)$match[1]
-            : (int)$this->settings->getString($siteAccess, 'content.ini', 'NodeSettings', 'RootNode');
+        $locationId = preg_match('#^/?content/view/[^/]+/(\d+)#', $page, $match) === 1 ? (int)$match[1] : 0;
+        if ($locationId <= 2) {
+            // An index page set for all siteaccesses names the root of all content, the path prefix does the rest
+            $locationId = (int)$this->settings->getString($siteAccess, 'content.ini', 'NodeSettings', 'RootNode');
+        }
         if ($locationId <= 2) {
             if ($prefix !== '') {
                 $this->notes[] = sprintf(

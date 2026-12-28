@@ -305,6 +305,19 @@ final class ExponentialSettingsTest extends TestCase
         self::assertStringContainsString('The container has the current settings', $display);
     }
 
+    /**
+     * With an index page for all siteaccesses, the root node tells what a siteaccess shows.
+     */
+    public function testTreeRootIsTheRootNodeWhenTheIndexPageIsTheContentRoot(): void
+    {
+        $this->installation->write('settings/siteaccess/eng/content.ini.append.php', "[NodeSettings]\nRootNode=77\n");
+        $this->installation->write('settings/siteaccess/ger/content.ini.append.php', "[NodeSettings]\nRootNode=78\n");
+        $container = $this->build();
+
+        self::assertSame(77, $container->getParameter(self::PREFIX . 'eng.content.tree_root.location_id'));
+        self::assertSame(60, $container->getParameter(self::PREFIX . 'ger.content.tree_root.location_id'));
+    }
+
     public function testCommandTellsThatSettingsHaveChanged(): void
     {
         $container = $this->build();
