@@ -46,7 +46,7 @@ final class RenamePostgreSqlPrimaryKeysMigration extends AbstractSqlMigration im
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
 
         if (!$this->isPostgreSQL()) {
             return;
