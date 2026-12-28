@@ -48,7 +48,10 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
         $this->storage = new Storage($connection, $definitions, new IdGenerator($connection), new ExponentialNames());
 
         $connection->delete('ezsequence', []);
-        foreach ((new ExponentialNames())->getTables() as $table => $collection) {
+        // Tables that only the Platform has keep their names
+        $ownTables = ['ibexa_setting', 'ibexa_token', 'ibexa_token_type'];
+        $tables = (new ExponentialNames())->getTables() + array_combine($ownTables, $ownTables);
+        foreach ($tables as $table => $collection) {
             if (!$definitions->has($collection)) {
                 continue;
             }

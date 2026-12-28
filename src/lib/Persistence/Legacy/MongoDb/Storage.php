@@ -116,16 +116,39 @@ final class Storage
         string $column,
         array $filter = []
     ): array {
-        $collection = $this->getCollection($table);
-        $field = $this->names->getStoredColumn($table, $column);
-        $options = ['projection' => [$field => 1]];
+        return array_column($this->findColumns($table, [$column], $filter), $column);
+    }
 
-        $values = [];
-        foreach ($this->connection->find($collection, $this->getQuery($table, $filter), $options) as $document) {
-            $values[] = $this->toRow($table, $document)[$column];
+    /**
+     * Some columns only, for tables with long texts.
+     *
+     * @param string[] $columns
+     * @param array<string, mixed> $filter
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findColumns(
+        string $table,
+        array $columns,
+        array $filter = []
+    ): array {
+        $fields = [];
+        foreach ($columns as $column) {
+            $fields[$this->names->getStoredColumn($table, $column)] = 1;
+        }
+        $documents = $this->connection->find(
+            $this->getCollection($table),
+            $this->getQuery($table, $filter),
+            ['projection' => $fields]
+        );
+
+        $wanted = array_flip($columns);
+        $rows = [];
+        foreach ($documents as $document) {
+            $rows[] = array_intersect_key($this->toRow($table, $document), $wanted);
         }
 
-        return $values;
+        return $rows;
     }
 
     /**

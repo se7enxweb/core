@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
+use Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase as BookmarkGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway;
@@ -464,6 +465,8 @@ final class MongoDb extends Gateway
     public function removeLocation(mixed $locationId): void
     {
         $this->storage->delete(self::CONTENT_TREE_TABLE, ['node_id' => (int)$locationId]);
+        // In SQL, a foreign key does this
+        $this->storage->delete(BookmarkGateway::TABLE_BOOKMARKS, ['node_id' => (int)$locationId]);
     }
 
     public function getFallbackMainNodeData(
