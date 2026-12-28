@@ -28,6 +28,7 @@ use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
 use Ibexa\DoctrineSchema\Database\DbPlatform\OracleDbPlatform;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
+use Ibexa\DoctrineSchema\Database\DbPlatform\SqlServerDbPlatform;
 use Ibexa\Tests\Core\Persistence\DatabaseConnectionFactory;
 use Ibexa\Tests\Core\Repository\LegacySchemaImporter;
 use InvalidArgumentException;
@@ -95,7 +96,7 @@ abstract class TestCase extends BaseTestCase
     {
         if (!$this->connection) {
             $connectionFactory = new DatabaseConnectionFactory(
-                [new SqliteDbPlatform(), new OracleDbPlatform()]
+                [new SqliteDbPlatform(), new OracleDbPlatform(), new SqlServerDbPlatform()]
             );
 
             try {

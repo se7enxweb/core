@@ -30,6 +30,7 @@ class DatabaseConnectionFactory
         'postgresql' => 'pdo_pgsql',
         'pgsql' => 'pdo_pgsql',
         'oci8' => 'oci8',
+        'sqlsrv' => 'sqlsrv',
     ];
 
     /**
