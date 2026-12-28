@@ -8,10 +8,12 @@
 namespace Ibexa\Bundle\IO\EventListener;
 
 use Ibexa\Bundle\IO\BinaryStreamResponse;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\IO\IOConfigProvider;
 use Ibexa\Core\IO\IOServiceInterface;
 use Ibexa\Core\IO\Values\MissingBinaryFile;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -22,18 +24,40 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 class StreamFileListener implements EventSubscriberInterface
 {
+    /**
+     * The files of storage/original that Exponential serves without a permission check: its rule in .htaccess_root,
+     * case-sensitive like there. All others are downloads, which check the permission.
+     */
+    private const ORIGINAL_IMAGE = '#^original/image/.+\.(png|jpe?g|gif|webp|svg)$#D';
+
+    /** The headers Exponential's server rules send with SVG images: opened directly, they run and load nothing */
+    private const SVG_HEADERS = [
+        'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+        'X-Content-Type-Options' => 'nosniff',
+    ];
+
     /** @var IOServiceInterface */
     private $ioService;
 
     /** @var IOConfigProvider */
     private $ioConfigResolver;
 
+    /** @var IOServiceInterface|null */
+    private $originalFileIOService;
+
+    /** @var ConfigResolverInterface|null */
+    private $configResolver;
+
     public function __construct(
         IOServiceInterface $ioService,
-        IOConfigProvider $ioConfigResolver
+        IOConfigProvider $ioConfigResolver,
+        ?IOServiceInterface $originalFileIOService = null,
+        ?ConfigResolverInterface $configResolver = null
     ) {
         $this->ioService = $ioService;
         $this->ioConfigResolver = $ioConfigResolver;
+        $this->originalFileIOService = $originalFileIOService;
+        $this->configResolver = $configResolver;
     }
 
     public static function getSubscribedEvents()
@@ -68,7 +92,14 @@ class StreamFileListener implements EventSubscriberInterface
             throw new NotFoundHttpException("Could not find 'BinaryFile' with identifier '$uri'");
         }
 
-        $binaryFile = $this->ioService->loadBinaryFileByUri($uri);
+        $ioService = $this->ioService;
+        $headers = [];
+        if ($this->originalFileIOService !== null && $this->isOriginalImage($uri, $urlPrefix)) {
+            $ioService = $this->originalFileIOService;
+            $headers = substr($uri, -4) === '.svg' ? self::SVG_HEADERS : [];
+        }
+
+        $binaryFile = $ioService->loadBinaryFileByUri($uri);
         if ($binaryFile instanceof MissingBinaryFile) {
             throw new NotFoundHttpException("Could not find 'BinaryFile' with identifier '$uri'");
         }
@@ -76,7 +107,9 @@ class StreamFileListener implements EventSubscriberInterface
         $event->setResponse(
             new BinaryStreamResponse(
                 $binaryFile,
-                $this->ioService
+                $ioService,
+                Response::HTTP_OK,
+                $headers
             )
         );
     }
@@ -94,6 +127,21 @@ class StreamFileListener implements EventSubscriberInterface
         $urlPrefix
     ) {
         return strpos(ltrim($uri, '/'), $urlPrefix) === 0;
+    }
+
+    /**
+     * Tests if $uri is an image Exponential serves from storage/original, and its storage is the one in use.
+     */
+    private function isOriginalImage(
+        string $uri,
+        string $urlPrefix
+    ): bool {
+        $path = ltrim(substr(ltrim($uri, '/'), strlen($urlPrefix)), '/');
+
+        return preg_match(self::ORIGINAL_IMAGE, $path) === 1
+            && $this->configResolver !== null
+            && $this->configResolver->hasParameter('io.serve_original_images')
+            && $this->configResolver->getParameter('io.serve_original_images') === true;
     }
 }
 

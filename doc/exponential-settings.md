@@ -115,8 +115,48 @@ location ^~ /var/site/storage/images/ {
 }
 ```
 
-Never publish `storage/original`: the files of file fields are in it, and the platform and Exponential check the
-permission to read them before a download. Never publish `var/cache` or `var/log` either. Use no symbolic link to the
+Exponential also shows images from `storage/original/image`, SVG images for example, and its own server rules serve them
+to everybody. The platform does the same for the siteaccesses that share the storage: names below
+`storage/original/image/` that end in `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.svg`, in lower case. SVG images get
+the headers Exponential sends, so that they run and load nothing when they are opened directly. To switch it off, set
+the parameter `ibexa.site_access.config.<siteaccess or group>.io.serve_original_images` to `false`.
+
+To let the web server do it, publish these names only. Apache, with `mod_headers`:
+
+```apache
+AliasMatch "^/var/site/storage/original/image/(.+\.(png|jpe?g|gif|webp|svg))$" "/var/www/exponential/var/site/storage/original/image/$1"
+<Directory "/var/www/exponential/var/site/storage/original/image">
+    Options None
+    AllowOverride None
+    Require all denied
+    <FilesMatch "\.(png|jpe?g|gif|webp|svg)$">
+        Require all granted
+        SetHandler none
+    </FilesMatch>
+    <FilesMatch "\.svg$">
+        Header always set Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+        Header always set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</Directory>
+```
+
+nginx:
+
+```nginx
+location ~ ^/var/site/storage/original/image/.+\.svg$ {
+    root /var/www/exponential;
+    add_header Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    try_files $uri =404;
+}
+location ~ ^/var/site/storage/original/image/.+\.(png|jpe?g|gif|webp)$ {
+    root /var/www/exponential;
+    try_files $uri =404;
+}
+```
+
+Never publish anything else of `storage/original`: the files of file fields are in it, and the platform and Exponential
+check the permission to read them before a download. Never publish `var/cache` or `var/log` either. Use no symbolic link to the
 whole `var` directory for the same reason.
 
 ## What has no counterpart
