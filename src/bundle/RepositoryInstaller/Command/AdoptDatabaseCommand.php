@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector;
@@ -39,12 +40,19 @@ final class AdoptDatabaseCommand extends Command implements BackwardCompatibleCo
 
     private ?MigrationRecorder $migrationRecorder;
 
+    /** @var array<string, mixed>|null */
+    private ?array $exponentialSettings;
+
+    /**
+     * @param array<string, mixed>|null $exponentialSettings what is read from the Exponential installation, if anything
+     */
     public function __construct(
         DatabaseContentInspector $databaseContentInspector,
         SchemaAdopter $schemaAdopter,
         FieldTypeInspector $fieldTypeInspector,
         CacheItemPoolInterface $cachePool,
-        ?MigrationRecorder $migrationRecorder = null
+        ?MigrationRecorder $migrationRecorder = null,
+        ?array $exponentialSettings = null
     ) {
         parent::__construct();
 
@@ -53,6 +61,7 @@ final class AdoptDatabaseCommand extends Command implements BackwardCompatibleCo
         $this->fieldTypeInspector = $fieldTypeInspector;
         $this->cachePool = $cachePool;
         $this->migrationRecorder = $migrationRecorder;
+        $this->exponentialSettings = $exponentialSettings;
     }
 
     protected function configure(): void
@@ -119,6 +128,20 @@ EOT
             return self::FAILURE;
         }
 
+        $result = $this->adopt($io, $input, $output);
+        $advice = StorageAdvice::get($this->exponentialSettings);
+        if ($result === self::SUCCESS && $advice !== []) {
+            $io->note($advice);
+        }
+
+        return $result;
+    }
+
+    private function adopt(
+        SymfonyStyle $io,
+        InputInterface $input,
+        OutputInterface $output
+    ): int {
         $plan = $this->schemaAdopter->plan();
         $this->showDifferences($io, $plan);
         $this->showSettings($io);
