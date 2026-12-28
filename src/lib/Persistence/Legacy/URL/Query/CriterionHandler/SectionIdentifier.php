@@ -36,12 +36,14 @@ class SectionIdentifier extends Base
         $this->joinContentObjectAttribute($queryBuilder);
         $this->joinContentObject($queryBuilder);
 
-        $queryBuilder->innerJoin(
-            'c',
-            SectionGateway::CONTENT_SECTION_TABLE,
-            's',
-            'c.section_id = s.id'
-        );
+        if ($this->markTableAsJoined($queryBuilder, SectionGateway::CONTENT_SECTION_TABLE)) {
+            $queryBuilder->innerJoin(
+                'c',
+                SectionGateway::CONTENT_SECTION_TABLE,
+                's',
+                'c.section_id = s.id'
+            );
+        }
 
         return $queryBuilder->expr()->in(
             's.identifier',
