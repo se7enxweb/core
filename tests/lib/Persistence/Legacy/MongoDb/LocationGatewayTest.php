@@ -234,6 +234,53 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
         $gateway->moveSubtreeNodes($gateway->getBasicNodeData($locationId), $gateway->getBasicNodeData($parentId));
     }
 
+    public function testLargeSubtreesAreRemovedInParts(): void
+    {
+        $gateway = new MongoDb(
+            $this->storage,
+            $this->getLanguageMaskGenerator(),
+            new Finder($this->storage, new Search\CriteriaConverter([]), new Search\SortClauseConverter([])),
+            2
+        );
+        $size = $gateway->getSubtreeSize('/1/2/');
+        self::assertGreaterThan(4, $size);
+
+        $depth = PHP_INT_MAX;
+        $removed = 0;
+        while (($ids = $gateway->findLocationsToRemoveFirst(2)) !== []) {
+            self::assertLessThanOrEqual(2, count($ids));
+            foreach ($ids as $id) {
+                $location = $gateway->getBasicNodeData($id);
+                self::assertLessThanOrEqual($depth, $location['depth']);
+                self::assertSame([], $gateway->getChildren($id), 'What is left has to be a complete subtree');
+                $depth = $location['depth'];
+                $gateway->removeLocation($id);
+                ++$removed;
+            }
+        }
+
+        self::assertGreaterThan(0, $removed);
+        self::assertSame($size - $removed, $gateway->getSubtreeSize('/1/2/'));
+        self::assertLessThanOrEqual(2, $size - $removed);
+        self::assertSame(2, (int)$gateway->getBasicNodeData(2)['node_id']);
+    }
+
+    public function testASurroundingTransactionIsNotDivided(): void
+    {
+        $gateway = new MongoDb(
+            $this->storage,
+            $this->getLanguageMaskGenerator(),
+            new Finder($this->storage, new Search\CriteriaConverter([]), new Search\SortClauseConverter([])),
+            2
+        );
+        $connection = $this->storage->getConnection();
+
+        $connection->beginTransaction();
+        self::assertSame([], $gateway->findLocationsToRemoveFirst(2));
+        $connection->rollBack();
+        self::assertCount(2, $gateway->findLocationsToRemoveFirst(2));
+    }
+
     /**
      * Keeps the order, which the comparison of lists does not look at.
      *

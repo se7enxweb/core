@@ -10,5 +10,7 @@ parameters:
 
     ibexa.spi.persistence.cache.inmemory.ttl: 0
     ibexa.io.dir.storage: var/ibexa_demo_site/storage
+    # So the tests on MongoDB remove subtrees in parts, too
+    ibexa.mongodb.locations_removed_at_once: 3
     ibexa.url_prefix: var/ibexa_demo_site/storage
     ibexa.legacy.url_prefix: var/ibexa_demo_site/storage

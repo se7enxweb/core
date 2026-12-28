@@ -45,6 +45,7 @@ use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
+use Ibexa\Core\Persistence\PartialSubtreeRemoval;
 use Ibexa\Core\Repository\Mapper\ContentDomainMapper;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -806,6 +807,8 @@ class LocationService implements LocationServiceInterface
             }
         }
 
+        $this->removeLargeSubtreeInParts($location->id);
+
         $this->repository->beginTransaction();
         try {
             $this->persistenceHandler->locationHandler()->removeSubtree($location->id);
@@ -814,6 +817,31 @@ class LocationService implements LocationServiceInterface
         } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
+        }
+    }
+
+    /**
+     * Some databases limit the time of a transaction. There, the locations far down go first, some at a time.
+     */
+    private function removeLargeSubtreeInParts(int $locationId): void
+    {
+        $locationHandler = $this->persistenceHandler->locationHandler();
+        if (!$locationHandler instanceof PartialSubtreeRemoval) {
+            return;
+        }
+
+        while (($ids = $locationHandler->findLocationsToRemoveFirst($locationId)) !== []) {
+            $this->repository->beginTransaction();
+            try {
+                foreach ($ids as $id) {
+                    $locationHandler->removeSubtree($id);
+                    $this->persistenceHandler->urlAliasHandler()->locationDeleted($id);
+                }
+                $this->repository->commit();
+            } catch (Throwable $e) {
+                $this->repository->rollback();
+                throw $e;
+            }
         }
     }
 

@@ -21,11 +21,12 @@ use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Handler as ObjectStateHandler;
 use Ibexa\Core\Persistence\Legacy\Content\TreeHandler;
+use Ibexa\Core\Persistence\PartialSubtreeRemoval;
 
 /**
  * The Location Handler interface defines operations on Location elements in the storage engine.
  */
-class Handler implements BaseLocationHandler
+class Handler implements BaseLocationHandler, PartialSubtreeRemoval
 {
     /**
      * Gateway for handling location data.
@@ -344,6 +345,11 @@ class Handler implements BaseLocationHandler
         }
 
         return $copiedSubtreeRootLocation;
+    }
+
+    public function findLocationsToRemoveFirst(int $locationId): array
+    {
+        return $this->locationGateway->findLocationsToRemoveFirst($locationId);
     }
 
     public function getSubtreeSize(
