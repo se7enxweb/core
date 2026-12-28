@@ -139,6 +139,32 @@ final class Storage
     }
 
     /**
+     * The numbers in a column. The table may be one that no installed package declares, or not exist.
+     *
+     * @return array<int, array{0: int, 1: int}> each number and how many rows have it
+     */
+    public function countValues(
+        string $table,
+        string $column
+    ): array {
+        $collection = $this->getCollection($table);
+        $field = $this->names->getStoredColumn($table, $column);
+        $default = $this->definitions->has($collection)
+            ? $this->definitions->getDefaults($collection)[$field]
+            : null;
+        $groups = $this->connection->aggregate($collection, [
+            ['$group' => ['_id' => ['$ifNull' => ['$' . $field, $default]], 'rows' => ['$sum' => 1]]],
+        ]);
+
+        return array_map(
+            static function (array $group): array {
+                return [(int)$group['_id'], (int)$group['rows']];
+            },
+            $groups
+        );
+    }
+
+    /**
      * @param array<string, mixed> $row columns that are left out get their default
      *
      * @return int|null the new id, null when the table has no column for one

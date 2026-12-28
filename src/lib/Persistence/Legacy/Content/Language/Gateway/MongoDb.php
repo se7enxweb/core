@@ -11,6 +11,8 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\DoctrineSchema\MongoDb\Exception\DuplicateKeyException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use RuntimeException;
 
 /**
@@ -24,15 +26,16 @@ final class MongoDb extends Gateway
 
     public function insertLanguage(Language $language): int
     {
-        $last = $this->storage->findOne(self::CONTENT_LANGUAGE_TABLE, [], ['id' => -1]);
-        $lastId = $last['id'] ?? 0;
-        // One bit is the sign, a second one the "always available" flag
-        if ($lastId === 2 ** (8 * PHP_INT_SIZE - 2)) {
-            throw new RuntimeException('Maximum number of languages reached.');
+        $nextId = LanguagePlaces::findFree(
+            array_column($this->loadAllLanguagesData(), 'id'),
+            fn (string $tableName, string $column): array => $this->storage->countValues($tableName, $column)
+        );
+        try {
+            $this->storage->insert(self::CONTENT_LANGUAGE_TABLE, ['id' => $nextId] + $this->getValues($language));
+        } catch (DuplicateKeyException | TransactionConflictException $e) {
+            // While the other transaction is still open, the unique index reports a conflict instead of a duplicate
+            throw new RuntimeException('Another language was added at the same time. Please try again.', 0, $e);
         }
-
-        $nextId = $lastId !== 0 ? $lastId << 1 : 2;
-        $this->storage->insert(self::CONTENT_LANGUAGE_TABLE, ['id' => $nextId] + $this->getValues($language));
 
         return $nextId;
     }
