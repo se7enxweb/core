@@ -24,6 +24,7 @@ use function iterator_to_array;
  * Integration BC check for legacy location sort clauses wired through the container.
  */
 #[Group('repository')]
+#[Group('sql')]
 final class LegacyContentFilteringTest extends RepositoryTestCase
 {
     /**

@@ -1,0 +1,10 @@
+services:
+    test.ibexa.mongodb_importer:
+        class: Ibexa\Tests\Core\Repository\MongoDbImporter
+        public: true
+        arguments:
+            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+            - '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\DoctrineSchema\MongoDb\IdGenerator'
+            - '@ibexa.mongodb.names'
