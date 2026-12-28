@@ -90,6 +90,9 @@ group on new directories, set the setgid bit once on the storage directory.
 If Exponential keeps its files in a cluster (`file.ini`, `FileHandler`), only the names of the directories are taken.
 Set `io.metadata_handler` and `io.binarydata_handler` to the same storage.
 
+Both can use one cluster table, `ezdfsfile`. On PostgreSQL let Exponential create it, before `exponential:database:adopt`
+if it is in the same database: in the table of the platform `expired` is a boolean, which Exponential cannot write.
+
 ### Serving the images
 
 The platform serves images from the storage itself when the web server has no file for the request. This needs no setup,
