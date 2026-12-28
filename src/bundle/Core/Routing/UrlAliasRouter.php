@@ -19,9 +19,21 @@ class UrlAliasRouter extends BaseUrlAliasRouter
     /** @var ConfigResolverInterface */
     protected $configResolver;
 
+    /** @var bool */
+    private $isPathPrefixAccepted = false;
+
     public function setConfigResolver(ConfigResolverInterface $configResolver)
     {
         $this->configResolver = $configResolver;
+    }
+
+    /**
+     * Exponential serves the content below the tree root with and without the path of the root: "/site-a/news" and
+     * "/news" are the same page. Addresses with it exist in content, search engines and bookmarks.
+     */
+    public function setPathPrefixAccepted(bool $isPathPrefixAccepted): void
+    {
+        $this->isPathPrefixAccepted = $isPathPrefixAccepted;
     }
 
     public function matchRequest(Request $request)
@@ -51,12 +63,37 @@ class UrlAliasRouter extends BaseUrlAliasRouter
         if (
             $this->rootLocationId === null ||
             $this->generator->isUriPrefixExcluded($pathinfo) ||
-            $pathPrefix === '/'
+            $pathPrefix === '/' ||
+            $this->hasAcceptedPathPrefix($pathinfo, $pathPrefix)
         ) {
             return parent::getUrlAlias($pathinfo);
         }
 
         return $this->urlAliasService->lookup($pathPrefix . $pathinfo);
+    }
+
+    protected function needsCaseRedirect(
+        URLAlias $loadedUrlAlias,
+        $requestedPath,
+        $pathPrefix
+    ) {
+        if ($this->hasAcceptedPathPrefix($requestedPath, $pathPrefix)) {
+            return $loadedUrlAlias->path !== rtrim($requestedPath, '/');
+        }
+
+        return parent::needsCaseRedirect($loadedUrlAlias, $requestedPath, $pathPrefix);
+    }
+
+    /**
+     * True when the path starts with the whole path of the tree root, in any case: "/Site-A/news", not "/site-another".
+     */
+    private function hasAcceptedPathPrefix(
+        string $path,
+        ?string $pathPrefix
+    ): bool {
+        return $this->isPathPrefixAccepted
+            && trim((string)$pathPrefix, '/') !== ''
+            && mb_stripos(rtrim($path, '/') . '/', rtrim((string)$pathPrefix, '/') . '/') === 0;
     }
 }
 
