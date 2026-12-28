@@ -10,8 +10,6 @@ namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
 
 /**
  * One thing a result is sorted by: a column, or values that have to be read for every item.
- *
- * @internal
  */
 final class SortKey
 {

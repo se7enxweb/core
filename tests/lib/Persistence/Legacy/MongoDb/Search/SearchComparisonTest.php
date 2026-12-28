@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb\Search;
 use ArrayObject;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
@@ -31,6 +32,7 @@ use Ibexa\Core\Persistence\Legacy\Filter\Query\LimitedCountQueryBuilder;
 use Ibexa\Core\Persistence\Legacy\Filter\SortClauseVisitor;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter as MongoDbCriteriaConverter;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Order;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue;
@@ -42,6 +44,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use ReflectionNamedType;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -728,6 +731,11 @@ final class SearchComparisonTest extends AbstractTestCase
         foreach ([$sql, $mongoDb] as $ask) {
             try {
                 $answers[] = $ask();
+            } catch (MissingHandlerException $e) {
+                // SQL has a general error for a criterion and another one for a sort clause
+                $answers[] = (str_ends_with(is_string($answers[0]) ? $answers[0] : '', 'RuntimeException')
+                    ? RuntimeException::class
+                    : NotImplementedException::class) . ': ' . $e->getMessage();
             } catch (Throwable $e) {
                 $answers[] = get_class($e) . ($answers === [] ? '' : ': ' . $e->getMessage());
             }

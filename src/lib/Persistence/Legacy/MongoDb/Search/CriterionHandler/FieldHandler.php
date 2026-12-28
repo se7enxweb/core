@@ -9,6 +9,9 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler;
 
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers;
 use Ibexa\Core\Persistence\TransformationProcessor;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\FieldTypeService;
@@ -78,6 +81,9 @@ final class FieldHandler extends BaseHandler
     /** @var array<string, string> */
     private $fieldTypes;
 
+    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers */
+    private $sqlHandlers;
+
     /**
      * @param array<string, string> $fieldTypes how the values of further field types are compared
      */
@@ -87,7 +93,8 @@ final class FieldHandler extends BaseHandler
         FieldTypeService $fieldTypeService,
         TransformationProcessor $transformationProcessor,
         FieldLanguages $languages,
-        array $fieldTypes = []
+        array $fieldTypes = [],
+        ?SqlHandlers $sqlHandlers = null
     ) {
         $this->contentTypeHandler = $contentTypeHandler;
         $this->converterRegistry = $converterRegistry;
@@ -95,6 +102,7 @@ final class FieldHandler extends BaseHandler
         $this->transformationProcessor = $transformationProcessor;
         $this->languages = $languages;
         $this->fieldTypes = $fieldTypes + self::FIELD_TYPES;
+        $this->sqlHandlers = $sqlHandlers ?? new SqlHandlers();
     }
 
     public function getCondition(
@@ -134,6 +142,15 @@ final class FieldHandler extends BaseHandler
         $filters = $versions = [];
         $definitions = $this->getDefinitions($criterion);
         foreach ($definitions as $fieldType => $ids) {
+            $sqlHandler = $this->sqlHandlers->findForFieldType($fieldType);
+            if ($sqlHandler !== null) {
+                throw MissingHandlerException::create(
+                    sprintf('%s" for the field type "%s', get_class($criterion), $fieldType),
+                    CriterionHandler::class,
+                    CriteriaConverter::HANDLER_TAG,
+                    $sqlHandler
+                );
+            }
             $kind = $this->fieldTypes[$fieldType] ?? self::TEXT;
             $column = $this->converterRegistry->getConverter($fieldType)->getIndexColumn();
             if ($kind === self::KEYWORDS) {

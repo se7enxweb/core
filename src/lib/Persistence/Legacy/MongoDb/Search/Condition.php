@@ -12,8 +12,6 @@ namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
  * What a criterion asks of the content, and what it asks of the location. Both have to be true.
  *
  * A condition that is not exact lets everything through that belongs to the result, and possibly more.
- *
- * @internal
  */
 final class Condition
 {

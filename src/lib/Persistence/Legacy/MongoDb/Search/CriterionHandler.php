@@ -11,7 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 
 /**
- * @internal
+ * Translates a criterion for MongoDB. A site can write its own, its service needs the tag of CriteriaConverter.
  */
 interface CriterionHandler
 {
