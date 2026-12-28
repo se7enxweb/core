@@ -147,13 +147,13 @@ class LegacyDFSCluster implements IOMetadataHandler
             ->execute()
         ;
 
-        if ($result->rowCount() === 0) {
+        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
+        $row = $result->fetchAssociative();
+        if ($row === false) {
             throw new BinaryFileNotFoundException($path);
         }
 
-        $row = $result->fetchAssociative() + ['id' => $spiBinaryFileId];
-
-        return $this->mapArrayToSPIBinaryFile($row);
+        return $this->mapArrayToSPIBinaryFile($row + ['id' => $spiBinaryFileId]);
     }
 
     /**
@@ -191,7 +191,7 @@ class LegacyDFSCluster implements IOMetadataHandler
             ->execute()
         ;
 
-        return $result->rowCount() === 1;
+        return $result->fetchAssociative() !== false;
     }
 
     /**
@@ -268,11 +268,10 @@ class LegacyDFSCluster implements IOMetadataHandler
             ->execute()
         ;
 
-        if ($result->rowCount() == 0) {
+        $row = $result->fetchAssociative();
+        if ($row === false) {
             throw new BinaryFileNotFoundException($spiBinaryFileId);
         }
-
-        $row = $result->fetchAssociative();
 
         return $row['datatype'];
     }

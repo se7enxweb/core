@@ -49,7 +49,11 @@ abstract class LegacyStorageFileRowReader implements FileRowReaderInterface
 
     final public function getCount()
     {
-        return $this->statement->rowCount();
+        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
+        $countQuery = $this->connection->createQueryBuilder();
+        $countQuery->select('COUNT(*)')->from($this->getStorageTable());
+
+        return (int)$this->connection->fetchOne($countQuery->getSQL());
     }
 
     /**
