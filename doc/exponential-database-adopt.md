@@ -100,9 +100,10 @@ Missing columns
 
 ## Afterwards
 
-- **Content edited in Exponential.** The platform keeps content in its persistence cache and does not notice edits made
-  in Exponential. Set `CACHE_POOL=ibexa.cache_pool.none` in the environment to read all content from the database, or
-  clear the cache pool `ibexa.cache_pool` after such edits.
+- **Content edited in Exponential.** The platform keeps content in its persistence cache. With `exponential_root` (next
+  point) it [notices edits made in Exponential](exponential-settings.md#changes-made-in-exponential) by itself. Without
+  it, set `CACHE_POOL=ibexa.cache_pool.none` in the environment to read all content from the database, or clear the cache
+  pool `ibexa.cache_pool` after such edits.
 - **Siteaccesses, languages, images and files.** Set
   [`ibexa.shared_database.exponential_root`](exponential-settings.md) to take them from Exponential.
 - **Going back.** Stop using the platform. What the command added does not disturb Exponential and can stay. To

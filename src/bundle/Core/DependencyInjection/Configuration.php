@@ -651,6 +651,23 @@ EOT;
                             )
                             ->defaultFalse()
                         ->end()
+                        ->integerNode('change_check_interval')
+                            ->info(
+                                'Seconds between two looks for changes made in Exponential, with "exponential_root". Users are ' .
+                                'cached as long. 0 switches it off.'
+                            )
+                            ->defaultValue(2)
+                            ->min(0)
+                        ->end()
+                        ->integerNode('content_check_interval')
+                            ->info(
+                                'Seconds between two looks for content that got another section, object state or main location in ' .
+                                'Exponential, which reads whole tables. Longer on large sites, to take 1% of the time at most. ' .
+                                '0 switches it off.'
+                            )
+                            ->defaultValue(30)
+                            ->min(0)
+                        ->end()
                     ->end()
                 ->end()
             ->end();

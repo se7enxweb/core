@@ -35,6 +35,9 @@ setting. The user that runs the platform needs read access to `settings/`, the e
 
 `shared_database.node_or_subtree_policies` is switched on.
 
+As in Exponential, content below the tree root has its address with and without the path of the root: with the prefix
+`site-a`, `/site-a/news` shows the same page as `/news`, and `/site-a` the start page. Links are written without it.
+
 The values are the ones Exponential itself uses, in its own order: the defaults, extensions of the siteaccess, the
 siteaccess, active extensions, `settings/override`, and the additional files of its environment (`EXP_ENV`). Settings
 given to Exponential as `EXP_INI__...` environment variables or in PHP code are not seen. Only the settings of this
@@ -165,6 +168,78 @@ Exponential shows tags to everybody, the platform only to users with the policy 
 Without it, lists by topic are empty for visitors. `exponential:settings:show` and `exponential:database:adopt` say so when
 the database has the tables of the tags and none of the roles of the anonymous user has the policy. Add it in the
 administration of Exponential under *Roles and policies*; the commands never change roles.
+
+## Changes made in Exponential
+
+What is changed in Exponential shows in the platform without clearing a cache. The platform looks for changes in the
+shared database, with any Exponential 6 kernel; nothing has to be installed there, and no cron job is needed. Every
+server of the platform does this for itself.
+
+```yaml
+ibexa:
+    shared_database:
+        exponential_root: /var/www/exponential
+        change_check_interval: 2     # seconds, 0 switches the check off
+        content_check_interval: 30   # seconds, 0 switches the check off
+```
+
+| Changed in Exponential | Shows with the first request after |
+| --- | --- |
+| Content published, moved, hidden, shown, sorted, swapped, moved to the trash or deleted; locations added or removed | 2 seconds |
+| Roles, policies and their assignments | 2 seconds |
+| Sections, object states, languages, content types and tags themselves | 2 seconds |
+| Passwords, and users enabled or disabled | 2 seconds |
+| **Another section, object state or main location for existing content** | **30 seconds** |
+
+> **Sections and object states decide who may see content.** Exponential leaves no trace when it assigns them, so the
+> platform has to compare whole tables, every 30 seconds. Until then it goes on showing the content to visitors who may
+> not see it any more. To take content away from visitors at once, hide it.
+
+On a large site the second check runs less often: it takes at most 1% of the time, so a comparison of one second is
+made every 100 seconds. It runs after the response was sent. Set `content_check_interval` lower for a shorter delay.
+
+A change of content clears what belongs to it, its relations and its locations. The other changes are rare and clear the
+whole persistence and HTTP cache. A deletion can also do this once, with the second check. Changes made in the platform
+look the same to the check, and are cleared once more a few seconds later.
+
+### With a proxy in front
+
+A page that Varnish or the built-in HTTP cache has stored does not reach the check. As soon as any other request does,
+the pages concerned are purged. On a site where nearly everything comes from the proxy, let something ask for this
+address, which is never cached and answers with status 204:
+
+```
+/exponential/check-changes
+```
+
+With Varnish, the health check of the backend is the simplest way:
+
+```vcl
+backend platform {
+    .host = "127.0.0.1";
+    .port = "8080";
+    .probe = {
+        .url = "/exponential/check-changes";
+        .expected_response = 204;
+        .interval = 2s;
+    }
+}
+```
+
+The address looks for changes no more often than the interval, however often it is called. Where the siteaccess is part
+of the address, put it in front only if the address does not work without it. With the built-in HTTP cache, any monitoring
+that calls the address does the same.
+
+### Limits
+
+- The clocks of the servers must agree within two minutes.
+- A change in Exponential that takes longer than two minutes from its first to its last write (a large import in one
+  transaction) can be missed. Clear the cache pool `ibexa.cache_pool` after it.
+- A URL alias that is only removed, without any change of the content, works until the cache expires.
+- Solr: an edit in Exponential does not update the search index of the platform. The search in the database, which is the
+  default, does not need this.
+- When the check fails, for example because `var/cache` is not writable, an error is logged once and pages are served as
+  without the check.
 
 ## What has no counterpart
 
