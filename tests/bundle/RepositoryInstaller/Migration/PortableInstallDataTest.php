@@ -50,15 +50,18 @@ final class PortableInstallDataTest extends TestCase
         $tables = $database->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
         self::assertNotFalse($tables);
         foreach ($tables->fetchAll(PDO::FETCH_COLUMN) as $table) {
-            $rows = $database->query(sprintf('SELECT * FROM "%s"', $table));
-            self::assertNotFalse($rows);
-            $rows = $rows->fetchAll(PDO::FETCH_ASSOC);
+            $result = $database->query(sprintf('SELECT * FROM "%s"', $table));
+            self::assertNotFalse($result);
+            /** @var list<array<string, scalar|null>> $rows */
+            $rows = $result->fetchAll(PDO::FETCH_ASSOC);
             if ($rows !== []) {
                 $expected[$table] = $this->normalize($rows);
             }
         }
 
-        $data = array_map($this->normalize(...), Yaml::parseFile(self::SQL_DIRECTORY . 'import-data.yaml'));
+        /** @var array<string, list<array<string, scalar|null>>> $data */
+        $data = Yaml::parseFile(self::SQL_DIRECTORY . 'import-data.yaml');
+        $data = array_map($this->normalize(...), $data);
         ksort($expected);
         ksort($data);
 
