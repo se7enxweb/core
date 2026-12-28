@@ -17,6 +17,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Core\FieldType\BinaryBase\BinaryBaseStorage;
 use Ibexa\Core\FieldType\BinaryBase\BinaryBaseStorage\Gateway;
 use Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage\Gateway\DoctrineStorage;
+use Ibexa\Core\FieldType\Media\MediaStorage;
 use Ibexa\Core\FieldType\Validator\FileExtensionBlackListValidator;
 use Ibexa\Core\IO\IOServiceInterface;
 use Ibexa\Core\IO\Values\BinaryFile;
@@ -134,6 +135,40 @@ class BinaryBaseStorageTest extends BaseCoreFieldTypeIntegrationTest
         $flag = $this->storage->copyLegacyField($versionInfo, $field, $originalField, $this->getContext());
 
         self::assertFalse($flag);
+    }
+
+    /**
+     * @dataProvider provideReferencesWithoutFile
+     *
+     * @param array<string, mixed>|null $reference
+     */
+    public function testFieldWithoutFileIsEmpty(?array $reference): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('getFileReferenceData')->willReturn($reference);
+        $this->ioServiceMock->expects(self::never())->method('loadBinaryFile');
+        $storage = new MediaStorage(
+            $gateway,
+            $this->ioServiceMock,
+            $this->pathGeneratorMock,
+            $this->createMock(MimeTypeDetector::class),
+            $this->fileExtensionBlackListValidatorMock
+        );
+        $field = new Field(['id' => 124, 'value' => new FieldValue()]);
+
+        $storage->getFieldData(new VersionInfo(['versionNo' => 1]), $field, $this->getContext());
+
+        self::assertNull($field->value->externalData);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>|null}>
+     */
+    public function provideReferencesWithoutFile(): iterable
+    {
+        yield 'no row' => [null];
+        yield 'row of Exponential without a file name' => [['id' => '/', 'fileName' => '', 'mimeType' => '']];
+        yield 'empty name' => [['id' => '', 'fileName' => '']];
     }
 
     public function providerOfFieldData(): array
