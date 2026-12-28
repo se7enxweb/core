@@ -4,6 +4,7 @@ on:
     push:
         branches:
             - '6.x'
+            - 'mongodb-collected-test'
     pull_request: ~
     workflow_dispatch: ~
 
@@ -64,3 +65,11 @@ jobs:
 
             -   name: Run the MongoDB tests
                 run: vendor/bin/phpunit -c phpunit.xml --fail-on-skipped tests/lib/Persistence/Legacy/MongoDb
+
+            -   name: Run the tests of the classes that were changed for it
+                if: always()
+                run: |
+                    for tests in tests/bundle/Core/Command tests/bundle/Core/Imagine tests/bundle/IO tests/lib/IO tests/lib/FieldType tests/lib/Search tests/lib/Persistence/Legacy; do
+                        vendor/bin/phpunit -c phpunit.xml "$tests" || failed=1
+                    done
+                    exit "${failed:-0}"
