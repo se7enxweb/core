@@ -35,6 +35,9 @@ setting. The user that runs the platform needs read access to `settings/`, the e
 
 `shared_database.node_or_subtree_policies` is switched on.
 
+As in Exponential, content below the tree root has its address with and without the path of the root: with the prefix
+`site-a`, `/site-a/news` shows the same page as `/news`, and `/site-a` the start page. Links are written without it.
+
 The values are the ones Exponential itself uses, in its own order: the defaults, extensions of the siteaccess, the
 siteaccess, active extensions, `settings/override`, and the additional files of its environment (`EXP_ENV`). Settings
 given to Exponential as `EXP_INI__...` environment variables or in PHP code are not seen. Only the settings of this

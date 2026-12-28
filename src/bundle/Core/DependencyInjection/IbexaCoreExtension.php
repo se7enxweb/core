@@ -452,6 +452,10 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
                 ->setClass(SharedDirectoryFilesystemAdapter::class);
         }
         $container->setParameter(
+            'ibexa.shared_database.path_prefix_accepted',
+            $container->getParameter('ibexa.shared_database.exponential_settings') !== null
+        );
+        $container->setParameter(
             OpaqueFieldTypesPass::PARAMETER,
             $config['shared_database']['opaque_field_types']
         );

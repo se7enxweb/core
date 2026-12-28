@@ -136,6 +136,7 @@ final class ExponentialSettingsTest extends TestCase
         self::assertSame(SharedDirectoryFilesystemAdapter::class, $container->getDefinition(self::STORAGE_ADAPTER)->getClass());
 
         self::assertTrue($container->getParameter('ibexa.shared_database.node_or_subtree_policies'));
+        self::assertTrue($container->getParameter('ibexa.shared_database.path_prefix_accepted'));
         self::assertSame(
             ['ezstring', 'ezcountry', 'mydatatype'],
             $container->getParameter(OpaqueFieldTypesPass::DATA_TYPES_PARAMETER)
