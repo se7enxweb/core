@@ -1,0 +1,68 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
+
+use Doctrine\DBAL\Connection as SqlConnection;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
+use Ibexa\DoctrineSchema\MongoDb\Connection;
+use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
+use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
+use Ibexa\DoctrineSchema\MongoDb\SchemaInstaller;
+use RuntimeException;
+
+/**
+ * The database in the environment variable MONGODB_URL. It is emptied and gets the rows of an SQL database.
+ */
+final class MongoDbDatabase
+{
+    /** Tables that only the Platform has; they keep their names. */
+    private const array OWN_TABLES = ['ibexa_setting', 'ibexa_token', 'ibexa_token_type'];
+
+    private static bool $isInstalled = false;
+
+    public static function getUrl(): ?string
+    {
+        $url = getenv('MONGODB_URL');
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    public static function fill(SqlConnection $sql): Storage
+    {
+        $url = self::getUrl() ?? throw new RuntimeException('MONGODB_URL names no server');
+        $connection = new Connection(ConnectionSettings::fromUrl($url));
+        $definitions = new CollectionDefinitions();
+        if (!self::$isInstalled) {
+            $connection->runOutsideTransaction(['dropDatabase' => 1]);
+            $messages = (new SchemaInstaller($connection, $definitions))->install();
+            if ($messages !== []) {
+                throw new RuntimeException(implode("\n", $messages));
+            }
+            self::$isInstalled = true;
+        }
+        $names = new ExponentialNames();
+        $storage = new Storage($connection, $definitions, new IdGenerator($connection), $names);
+
+        $connection->delete('ezsequence', []);
+        foreach ($names->getTables() + array_combine(self::OWN_TABLES, self::OWN_TABLES) as $table => $collection) {
+            if (!$definitions->has($collection)) {
+                continue;
+            }
+            $connection->delete($collection, []);
+            $connection->insertMany($collection, array_map(
+                static fn (array $row): array => $storage->toDocument($table, $row),
+                $sql->fetchAllAssociative('SELECT * FROM ' . $table)
+            ));
+        }
+
+        return $storage;
+    }
+}

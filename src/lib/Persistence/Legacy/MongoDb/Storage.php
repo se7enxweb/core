@@ -124,28 +124,44 @@ final class Storage
      *
      * @param string[] $columns
      * @param array<string, mixed> $filter
+     * @param array<string, int> $order column => 1 or -1
      *
      * @return array<int, array<string, mixed>>
      */
     public function findColumns(
         string $table,
         array $columns,
-        array $filter = []
+        array $filter = [],
+        array $order = [],
+        int $limit = 0
     ): array {
+        $collection = $this->getCollection($table);
+        $defaults = $this->definitions->getDefaults($collection);
         $fields = [];
         foreach ($columns as $column) {
-            $fields[$this->names->getStoredColumn($table, $column)] = 1;
+            $fields[$column] = $this->names->getStoredColumn($table, $column);
         }
-        $documents = $this->connection->find(
-            $this->getCollection($table),
-            $this->getQuery($table, $filter),
-            ['projection' => $fields]
-        );
+        $options = ['projection' => array_fill_keys(array_values($fields), 1)];
+        foreach ($order as $column => $direction) {
+            $options['sort'][$this->names->getStoredColumn($table, $column)] = $direction;
+        }
+        if ($limit > 0) {
+            $options['limit'] = $limit;
+        }
 
-        $wanted = array_flip($columns);
         $rows = [];
-        foreach ($documents as $document) {
-            $rows[] = array_intersect_key($this->toRow($table, $document), $wanted);
+        foreach ($this->connection->find($collection, $this->getQuery($table, $filter), $options) as $document) {
+            $row = [];
+            foreach ($fields as $column => $field) {
+                $row[$column] = array_key_exists($field, $document)
+                    ? $this->toPlatformValue(
+                        $table,
+                        $column,
+                        $this->definitions->toStored($collection, $field, $document[$field])
+                    )
+                    : $defaults[$field];
+            }
+            $rows[] = $row;
         }
 
         return $rows;
@@ -203,7 +219,7 @@ final class Storage
     }
 
     /**
-     * For tables whose rows get no id of their own.
+     * Many rows in one call. Rows without an id get one.
      *
      * @param array<int, array<string, mixed>> $rows
      */
@@ -211,15 +227,24 @@ final class Storage
         string $table,
         array $rows
     ): void {
-        $collection = $this->getCollection($table);
-        if ($this->definitions->getCounterField($collection) !== null) {
-            throw new InvalidArgumentException(sprintf('The rows of "%s" need an id each', $table));
+        if ($rows === []) {
+            return;
         }
+        $collection = $this->getCollection($table);
+        $counter = $this->definitions->getCounterField($collection);
+        $ids = $counter === null ? [] : $this->idGenerator->reserve($collection, $counter, count($rows));
 
         $defaults = $this->definitions->getDefaults($collection);
         $documents = [];
-        foreach ($rows as $row) {
-            $documents[] = $this->toDocument($table, $row) + $defaults;
+        foreach (array_values($rows) as $i => $row) {
+            $document = $this->toDocument($table, $row) + $defaults;
+            if ($counter !== null) {
+                if ($document[$counter] !== null) {
+                    throw new InvalidArgumentException(sprintf('The rows of "%s" get their id here', $table));
+                }
+                $document[$counter] = $ids[$i];
+            }
+            $documents[] = $document;
         }
         $this->connection->insertMany($collection, $documents);
     }
@@ -257,6 +282,22 @@ final class Storage
         }
 
         return $this->connection->updateEach($this->getCollection($table), $changes);
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     */
+    public function increment(
+        string $table,
+        array $filter,
+        string $column,
+        int $by
+    ): int {
+        return $this->connection->update(
+            $this->getCollection($table),
+            $this->getQuery($table, $filter),
+            ['$inc' => [$this->names->getStoredColumn($table, $column) => $by]]
+        );
     }
 
     /**
@@ -435,6 +476,9 @@ final class Storage
         switch ($operator) {
             case 'in':
                 return [$field => ['$in' => $this->getEquivalentValues($table, $column, $value)]];
+            case 'ids':
+                // Integers that were just read from the database; there can be many thousands
+                return [$field => ['$in' => $value]];
             case 'not':
             case 'notIn':
                 $values = $this->getEquivalentValues($table, $column, $operator === 'not' ? [$value] : $value);
@@ -457,6 +501,12 @@ final class Storage
                 return [$field => ['$regex' => preg_quote((string)$value)]];
             case 'sameText':
                 return [$field => ['$regex' => '^' . preg_quote((string)$value) . '\\z', '$options' => 'i']];
+            case 'like':
+            case 'likeText':
+                // The parts of the text; anything may stand between two of them
+                $pattern = '^' . implode('.*', array_map('preg_quote', $value)) . '\\z';
+
+                return [$field => ['$regex' => $pattern, '$options' => $operator === 'like' ? 's' : 'is']];
             case 'containsText':
                 return [$field => ['$regex' => preg_quote((string)$value), '$options' => 'i']];
             default:

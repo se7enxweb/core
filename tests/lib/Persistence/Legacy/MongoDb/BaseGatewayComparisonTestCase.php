@@ -9,12 +9,6 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
-use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
-use Ibexa\DoctrineSchema\MongoDb\Connection;
-use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
-use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
-use Ibexa\DoctrineSchema\MongoDb\SchemaInstaller;
 use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 use Throwable;
 
@@ -25,42 +19,16 @@ use Throwable;
  */
 abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
 {
-    private static bool $isInstalled = false;
-
     protected Storage $storage;
 
     protected function setUp(): void
     {
-        $url = getenv('MONGODB_URL');
-        if (!is_string($url) || $url === '') {
+        if (MongoDbDatabase::getUrl() === null) {
             self::markTestSkipped('The environment variable MONGODB_URL names no server');
         }
         parent::setUp();
         $this->insertFixtures();
-
-        $connection = new Connection(ConnectionSettings::fromUrl($url));
-        $definitions = new CollectionDefinitions();
-        if (!self::$isInstalled) {
-            $connection->runOutsideTransaction(['dropDatabase' => 1]);
-            self::assertSame([], (new SchemaInstaller($connection, $definitions))->install());
-            self::$isInstalled = true;
-        }
-        $this->storage = new Storage($connection, $definitions, new IdGenerator($connection), new ExponentialNames());
-
-        $connection->delete('ezsequence', []);
-        // Tables that only the Platform has keep their names
-        $ownTables = ['ibexa_setting', 'ibexa_token', 'ibexa_token_type'];
-        $tables = (new ExponentialNames())->getTables() + array_combine($ownTables, $ownTables);
-        foreach ($tables as $table => $collection) {
-            if (!$definitions->has($collection)) {
-                continue;
-            }
-            $connection->delete($collection, []);
-            $connection->insertMany(
-                $collection,
-                array_map(fn (array $row): array => $this->storage->toDocument($table, $row), $this->loadSqlRows($table))
-            );
-        }
+        $this->storage = MongoDbDatabase::fill($this->getDatabaseConnection());
     }
 
     /**

@@ -1,0 +1,59 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
+
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
+
+/**
+ * Which translation of a field counts for a search: the first of the wanted languages that the content has.
+ *
+ * @internal
+ */
+final class FieldLanguages
+{
+    /** @var \Ibexa\Contracts\Core\Persistence\Content\Language\Handler */
+    private $languageHandler;
+
+    public function __construct(LanguageHandler $languageHandler)
+    {
+        $this->languageHandler = $languageHandler;
+    }
+
+    /**
+     * The same calculation as in SQL: every language weighs as much as its place in the list, "always available"
+     * weighs least. The field counts when nothing the content has besides weighs more.
+     *
+     * @param array{language_mask: int, initial_language_id: int} $content
+     * @param int $fieldLanguageId can have the bit for "always available"
+     * @param array{languages?: string[], useAlwaysAvailable?: bool} $languageSettings
+     */
+    public function isWanted(
+        array $content,
+        int $fieldLanguageId,
+        array $languageSettings
+    ): bool {
+        if (empty($languageSettings['languages'])) {
+            return ($content['initial_language_id'] & $fieldLanguageId) > 0;
+        }
+
+        $mask = $content['language_mask'];
+        $others = $mask - ($mask & $fieldLanguageId);
+        $weightOfOthers = $others & 1;
+        $weight = $fieldLanguageId & 1;
+        $place = 2;
+        foreach (array_reverse($languageSettings['languages']) as $languageCode) {
+            $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+            $weightOfOthers += ($others & $languageId) !== 0 ? $place : 0;
+            $weight += ($fieldLanguageId & $languageId) !== 0 ? $place : 0;
+            $place *= 2;
+        }
+
+        return ($mask & $fieldLanguageId) > 0 && $weightOfOthers < $weight;
+    }
+}
