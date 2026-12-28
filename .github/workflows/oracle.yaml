@@ -54,7 +54,7 @@ jobs:
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
                     && composer remove --dev --no-update ibexa/test-core
                     && composer require --dev --no-update --no-interaction "se7enxweb/test-core:${TEST_CORE_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
                     php-extensions: oci8
