@@ -9,9 +9,14 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\Core\Persistence\MongoDb;
 
 use Ibexa\Contracts\Core\Persistence\Handler;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers;
 use Ibexa\Core\Persistence\Legacy\MongoDb\ServiceSwitch;
 use Ibexa\Tests\Integration\Core\LegacyTestContainerBuilder;
+use Ibexa\Tests\Integration\Core\Repository\Filtering\Fixtures\LegacyLocationSortClause;
+use Ibexa\Tests\Integration\Core\Repository\Filtering\Fixtures\LegacyLocationSortQueryBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -63,6 +68,22 @@ final class ServicesTest extends TestCase
         $container->compile();
 
         self::assertInstanceOf(Handler::class, $container->get('test.persistence_handler'));
+    }
+
+    public function testHandlersForSqlOfOtherPackagesAreKnown(): void
+    {
+        $container = $this->createContainer('mongodb://127.0.0.1:27017/never_asked');
+        $container->register(LegacyLocationSortQueryBuilder::class)->addTag('ibexa.filter.sort_clause.query.builder');
+        $container->compile();
+        $handlers = $container->get(SqlHandlers::class);
+
+        self::assertInstanceOf(SqlHandlers::class, $handlers);
+        self::assertSame(
+            LegacyLocationSortQueryBuilder::class,
+            $handlers->findForSortClause(new LegacyLocationSortClause(Query::SORT_ASC), true)
+        );
+        self::assertNull($handlers->findForSortClause(new LegacyLocationSortClause(Query::SORT_ASC), false));
+        self::assertNull($handlers->findForSortClause(new SortClause\ContentName(), true));
     }
 
     private function createContainer(string $address): LegacyTestContainerBuilder

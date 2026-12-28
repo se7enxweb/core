@@ -18,15 +18,23 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
  */
 final class CriteriaConverter
 {
+    public const HANDLER_TAG = 'ibexa.mongodb.search.criterion_handler';
+
     /** @var iterable<\Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler> */
     private $handlers;
+
+    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers */
+    private $sqlHandlers;
 
     /**
      * @param iterable<\Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler> $handlers
      */
-    public function __construct(iterable $handlers)
-    {
+    public function __construct(
+        iterable $handlers,
+        ?SqlHandlers $sqlHandlers = null
+    ) {
         $this->handlers = $handlers;
+        $this->sqlHandlers = $sqlHandlers ?? new SqlHandlers();
     }
 
     public function getCondition(
@@ -34,7 +42,7 @@ final class CriteriaConverter
         Context $context
     ): Condition {
         if (!$context->getTarget()->accepts($criterion)) {
-            throw $this->createNotImplementedException($criterion);
+            throw new NotImplementedException('No visitor available for: ' . get_class($criterion));
         }
         if ($criterion instanceof Criterion\MatchAll) {
             return new Condition();
@@ -60,19 +68,24 @@ final class CriteriaConverter
                 return $this->negate($conditions[0], $context);
             }
         }
+        $sqlHandler = $this->sqlHandlers->findForCriterion($criterion, $context->getTarget()->isFiltering());
         foreach ($this->handlers as $handler) {
+            if ($sqlHandler !== null && SqlHandlers::isFromCore(get_class($handler))) {
+                // Core would answer with something else than the handler written for SQL
+                continue;
+            }
             $condition = $handler->getCondition($criterion, $context);
             if ($condition !== null) {
                 return $condition;
             }
         }
 
-        throw $this->createNotImplementedException($criterion);
-    }
-
-    private function createNotImplementedException(CriterionInterface $criterion): NotImplementedException
-    {
-        return new NotImplementedException('No visitor available for: ' . get_class($criterion));
+        throw MissingHandlerException::create(
+            get_class($criterion),
+            CriterionHandler::class,
+            self::HANDLER_TAG,
+            $sqlHandler
+        );
     }
 
     /**

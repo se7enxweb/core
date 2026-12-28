@@ -11,7 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 
 /**
- * @internal
+ * Translates a sort clause for MongoDB. A site can write its own, its service needs the tag of SortClauseConverter.
  */
 interface SortClauseHandler
 {

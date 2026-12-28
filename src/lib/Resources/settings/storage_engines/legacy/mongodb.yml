@@ -65,6 +65,8 @@ services:
             - '@ibexa.api.service.field_type'
             - '@Ibexa\Core\Persistence\TransformationProcessor\PreprocessedBased'
             - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages'
+            - []
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers'
         tags: [ibexa.mongodb.search.criterion_handler]
 
     Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler\CommonHandler:
@@ -78,13 +80,18 @@ services:
             - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages'
         tags: [ibexa.mongodb.search.sort_clause_handler]
 
+    # MongoDbServicesPass gives it the handlers for SQL that are not from core
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers: ~
+
     Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter:
         arguments:
             - !tagged_iterator ibexa.mongodb.search.criterion_handler
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers'
 
     Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseConverter:
         arguments:
             - !tagged_iterator ibexa.mongodb.search.sort_clause_handler
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers'
 
     Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder:
         arguments:

@@ -10,10 +10,13 @@ namespace Ibexa\Tests\Integration\Core\Repository\Filtering;
 
 use DAMA\DoctrineTestBundle\DAMADoctrineTestBundle;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
+use Ibexa\Tests\Integration\Core\Persistence\MongoDb\TestDataTrait;
 use Symfony\Component\Config\Loader\LoaderInterface;
 
 final class LegacyTestKernel extends IbexaTestKernel
 {
+    use TestDataTrait;
+
     public function registerBundles(): iterable
     {
         yield from parent::registerBundles();

@@ -14,8 +14,6 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 /**
  * Reads what a criterion needs to know from other tables: for everything, for the given contents only, or as long as
  * it is little.
- *
- * @internal
  */
 final class Context
 {
