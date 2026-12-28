@@ -132,6 +132,8 @@ class DoctrineStorage extends Gateway
     /**
      * Create link to URL with $urlId for field with $fieldId in $versionNo.
      *
+     * A version is stored several times while it is edited; a link it already has is not added again.
+     *
      * @param int $urlId
      * @param int $fieldId
      * @param int $versionNo
@@ -141,6 +143,10 @@ class DoctrineStorage extends Gateway
         $fieldId,
         $versionNo
     ) {
+        if ($this->isUrlLinked((int)$urlId, (int)$fieldId, (int)$versionNo)) {
+            return;
+        }
+
         $query = $this->connection->createQueryBuilder();
 
         $query
@@ -158,6 +164,25 @@ class DoctrineStorage extends Gateway
         ;
 
         $query->executeStatement();
+    }
+
+    private function isUrlLinked(
+        int $urlId,
+        int $fieldId,
+        int $versionNo
+    ): bool {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('COUNT(*)')
+            ->from($this->connection->quoteSingleIdentifier(self::URL_LINK_TABLE))
+            ->where($query->expr()->eq('contentobject_attribute_id', ':contentobject_attribute_id'))
+            ->andWhere($query->expr()->eq('contentobject_attribute_version', ':contentobject_attribute_version'))
+            ->andWhere($query->expr()->eq('url_id', ':url_id'))
+            ->setParameter('contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('contentobject_attribute_version', $versionNo, ParameterType::INTEGER)
+            ->setParameter('url_id', $urlId, ParameterType::INTEGER);
+
+        return (int)$query->executeQuery()->fetchOne() > 0;
     }
 
     /**
