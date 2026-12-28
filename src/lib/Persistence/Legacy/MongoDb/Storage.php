@@ -21,8 +21,8 @@ use InvalidArgumentException;
  * settled here, so a gateway cannot store a value in a form Exponential would not find again.
  *
  * A filter is a list of conditions that must all be met: column => value, or column => [operator => value] with the
- * operators in, notIn, not, gt, gte, lt, lte, prefix and bits (one of the bits is set). The key "or" takes a list of
- * filters of which one must be met.
+ * operators in, notIn, not, gt, gte, lt, lte, prefix and bits (one of the bits is set). The keys "and", "or" and "nor"
+ * take a list of filters of which all, one or none must be met.
  */
 final class Storage
 {
@@ -155,6 +155,8 @@ final class Storage
         if ($counter !== null) {
             if ($document[$counter] === null) {
                 $document[$counter] = $this->idGenerator->next($collection, $counter);
+            } else {
+                $this->idGenerator->notice($collection, $counter, $document[$counter]);
             }
             $id = $document[$counter];
         }
@@ -274,13 +276,17 @@ final class Storage
     ): array {
         $conditions = [];
         foreach ($filter as $column => $condition) {
-            if ($column === 'or') {
-                $alternatives = [];
-                foreach ($condition as $alternative) {
-                    $alternatives[] = (object)$this->getQuery($table, $alternative);
+            if (in_array($column, ['and', 'or', 'nor'], true)) {
+                $filters = [];
+                foreach ($condition as $part) {
+                    $filters[] = (object)$this->getQuery($table, $part);
                 }
-                // Nothing to choose from is never met; MongoDB refuses an empty list
-                $conditions[] = $alternatives === [] ? ['_id' => ['$in' => []]] : ['$or' => $alternatives];
+                if ($filters !== []) {
+                    $conditions[] = ['$' . $column => $filters];
+                } elseif ($column === 'or') {
+                    // Nothing to choose from is never met; MongoDB refuses an empty list
+                    $conditions[] = ['_id' => ['$in' => []]];
+                }
                 continue;
             }
             $operations = is_array($condition) ? $condition : ['in' => [$condition]];
