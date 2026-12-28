@@ -194,7 +194,7 @@ class LegacyDFSClusterTest extends TestCase
     /**
      * @param array<mixed>|false $result
      */
-    private function setupQueryBuilderLoad(array|false $result): void
+    private function setupQueryBuilderLoad(array | false $result): void
     {
         $resultMock = $this->createMock(Result::class);
         $resultMock
