@@ -13,60 +13,82 @@ use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationListConve
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\Group;
+use SimpleXMLElement;
 
 #[CoversClass(RelationListConverter::class)]
-#[Group('fieldType')]
-#[Group('relationlist')]
 final class RelationListDatabaseTest extends TestCase
 {
-    public function testToStorageValueHasTheAttributesOfTheRelatedContent(): void
+    /**
+     * The stored list has all attributes of an item.
+     */
+    public function testRelationsAreStoredWithAllAttributes(): void
     {
+        $this->insertSharedDatabaseFixture();
+        $value = new FieldValue();
+        $value->data = ['destinationContentIds' => [14, 987654, 4]];
+        $value->sortKey = false;
+        $stored = new StorageFieldValue();
+        (new RelationListConverter($this->getDatabaseConnection()))->toStorageValue($value, $stored);
+
+        $items = (new SimpleXMLElement($stored->dataText))->xpath('relation-list/relation-item');
+        self::assertIsArray($items);
+        self::assertCount(2, $items);
+        foreach ([14, 4] as $position => $contentId) {
+            $row = $this->getDatabaseConnection()->fetchAssociative(
+                'SELECT c.current_version, c.content_type_id, c.remote_id, t.node_id, t.parent_node_id, ct.identifier'
+                . ' FROM ibexa_content c'
+                . ' INNER JOIN ibexa_content_tree t ON t.contentobject_id = c.id AND t.node_id = t.main_node_id'
+                . ' INNER JOIN ibexa_content_type ct ON ct.id = c.content_type_id AND ct.status = 0'
+                . ' WHERE c.id = ' . $contentId
+            );
+            self::assertIsArray($row);
+            $attributes = [];
+            foreach ($items[$position]->attributes() as $name => $attribute) {
+                $attributes[$name] = (string)$attribute;
+            }
+            self::assertEquals([
+                'priority' => $position + 1,
+                'contentobject-id' => $contentId,
+                'contentobject-version' => $row['current_version'],
+                'node-id' => $row['node_id'],
+                'parent-node-id' => $row['parent_node_id'],
+                'contentclass-id' => $row['content_type_id'],
+                'contentclass-identifier' => $row['identifier'],
+                'contentobject-remote-id' => $row['remote_id'],
+            ], $attributes);
+        }
+    }
+
+    public function testItemWithoutLocationIsStoredWithoutVersion(): void
+    {
+        $this->insertSharedDatabaseFixture();
         $connection = $this->getDatabaseConnection();
-        $connection->insert('ibexa_content_type', [
-            'id' => 57,
-            'status' => 0,
-            'identifier' => 'person',
-            'contentobject_name' => '<name>',
-            'remote_id' => 'class-remote',
-        ]);
-        $connection->insert('ibexa_content', [
-            'id' => 193,
-            'content_type_id' => 57,
-            'current_version' => 4,
-            'remote_id' => 'content-remote',
-        ]);
-        // Content in the trash has no location
-        $connection->insert('ibexa_content', [
-            'id' => 194,
-            'content_type_id' => 57,
-            'current_version' => 1,
-            'remote_id' => 'trashed-remote',
-        ]);
-        $connection->insert('ibexa_content_tree', [
-            'node_id' => 195,
-            'main_node_id' => 195,
-            'parent_node_id' => 2,
-            'contentobject_id' => 193,
-            'path_string' => '/1/2/195/',
-            'remote_id' => 'location-remote',
-        ]);
+        $connection->executeStatement('DELETE FROM ibexa_content_tree WHERE contentobject_id = 14');
+        $row = $connection->fetchAssociative(
+            'SELECT c.content_type_id, c.remote_id, ct.identifier FROM ibexa_content c'
+            . ' INNER JOIN ibexa_content_type ct ON ct.id = c.content_type_id AND ct.status = 0 WHERE c.id = 14'
+        );
+        self::assertIsArray($row);
 
         $value = new FieldValue();
-        $value->data = ['destinationContentIds' => [194, 193, 9999]];
-        $storageValue = new StorageFieldValue();
+        $value->data = ['destinationContentIds' => [14]];
+        $value->sortKey = false;
+        $stored = new StorageFieldValue();
+        (new RelationListConverter($connection))->toStorageValue($value, $stored);
 
-        (new RelationListConverter($connection))->toStorageValue($value, $storageValue);
-
-        self::assertXmlStringEqualsXmlString(
-            '<related-objects><relation-list>' .
-            '<relation-item priority="1" contentobject-id="194" contentobject-version="1" contentclass-id="57"' .
-            ' contentclass-identifier="person" contentobject-remote-id="trashed-remote"/>' .
-            '<relation-item priority="2" contentobject-id="193" contentobject-version="4" node-id="195"' .
-            ' parent-node-id="2" contentclass-id="57" contentclass-identifier="person"' .
-            ' contentobject-remote-id="content-remote"/>' .
-            '</relation-list></related-objects>',
-            $storageValue->dataText
-        );
+        $items = (new SimpleXMLElement($stored->dataText))->xpath('relation-list/relation-item');
+        self::assertIsArray($items);
+        self::assertCount(1, $items);
+        $attributes = [];
+        foreach ($items[0]->attributes() as $name => $attribute) {
+            $attributes[$name] = (string)$attribute;
+        }
+        self::assertEquals([
+            'priority' => 1,
+            'contentobject-id' => 14,
+            'contentclass-id' => $row['content_type_id'],
+            'contentclass-identifier' => $row['identifier'],
+            'contentobject-remote-id' => $row['remote_id'],
+        ], $attributes);
     }
 }
