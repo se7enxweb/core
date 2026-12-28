@@ -254,7 +254,7 @@ abstract class SearchBaseIntegrationTestCase extends BaseIntegrationTestCase
 
     protected function checkCustomFieldsSupport()
     {
-        if (get_class($this->getSetupFactory()) === Legacy::class) {
+        if (self::isLegacySearchEngineSetup()) {
             self::markTestSkipped('Legacy Search Engine does not support custom fields');
         }
     }

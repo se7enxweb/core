@@ -14,6 +14,7 @@ use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 use Jenner\SimpleFork\Process;
+use Throwable;
 
 abstract class BaseParallelTestCase extends BaseTestCase
 {
@@ -39,16 +40,16 @@ abstract class BaseParallelTestCase extends BaseTestCase
         $connection = $this->getRawDatabaseConnection();
         if (MongoDbDriver::getUrl($connection) !== null) {
             // The extension opens connections of its own in a new process
-            $list->addProcess(new Process($callback));
+            $list->addProcess(new Process(self::endWithProcess($callback)));
 
             return;
         }
 
-        $process = new Process(static function () use ($callback, $connection): void {
+        $process = new Process(self::endWithProcess(static function () use ($callback, $connection): void {
             $connection->executeQuery('SELECT 1');
             $callback();
             $connection->close();
-        });
+        }));
 
         $list->addProcess($process);
     }
@@ -73,5 +74,24 @@ abstract class BaseParallelTestCase extends BaseTestCase
         if ($isSql) {
             $connection->executeQuery('SELECT 1');
         }
+
+        foreach ($list as $process) {
+            self::assertSame(0, $process->errno(), 'A parallel process failed, its error was printed above');
+        }
+    }
+
+    /**
+     * An error must not leave the process: PHPUnit would catch it there and run all the other tests a second time.
+     */
+    private static function endWithProcess(callable $callback): callable
+    {
+        return static function () use ($callback): void {
+            try {
+                $callback();
+            } catch (Throwable $e) {
+                fwrite(STDERR, $e . PHP_EOL);
+                exit(1);
+            }
+        };
     }
 }

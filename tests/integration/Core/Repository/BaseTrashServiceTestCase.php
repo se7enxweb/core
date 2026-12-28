@@ -7,7 +7,6 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
-use Doctrine\DBAL\ParameterType;
 use Ibexa\Contracts\Core\Repository\Values\Content\TrashItem;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway;
 
@@ -52,14 +51,10 @@ abstract class BaseTrashServiceTestCase extends BaseTestCase
         int $locationId,
         int $newTimestamp
     ): void {
-        $connection = $this->getRawDatabaseConnection();
-        $query = $connection->createQueryBuilder();
-        $query
-            ->update(Gateway::TRASH_TABLE)
-            ->set('trashed', ':trashed_timestamp')
-            ->where('node_id = :location_id')
-            ->setParameter('trashed_timestamp', $newTimestamp, ParameterType::INTEGER)
-            ->setParameter('location_id', $locationId, ParameterType::INTEGER);
-        $query->executeStatement();
+        $this->getStoredRows()->update(
+            Gateway::TRASH_TABLE,
+            ['node_id' => $locationId],
+            ['trashed' => $newTimestamp]
+        );
     }
 }

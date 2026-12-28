@@ -7,8 +7,6 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Exception;
 use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
@@ -22,6 +20,7 @@ use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
 use Ibexa\Core\Repository\URLAliasService;
 use Ibexa\Tests\Integration\Core\Repository\Common\SlugConverter as TestSlugConverter;
+use Ibexa\Tests\Integration\Core\StoredRows;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\Attributes\Group;
@@ -1282,28 +1281,10 @@ class URLAliasServiceTest extends BaseTestCase
 
         // corrupt database by removing original entry, keeping its history
         $this->performRawDatabaseOperation(
-            static function (Connection $connection) use ($folderLocation): int | string {
-                $queryBuilder = $connection->createQueryBuilder();
-                $expr = $queryBuilder->expr();
-                $queryBuilder
-                    ->delete(Gateway::TABLE)
-                    ->where(
-                        $expr->and(
-                            $expr->eq(
-                                'action',
-                                $queryBuilder->createPositionalParameter(
-                                    "eznode:{$folderLocation->id}"
-                                )
-                            ),
-                            $expr->eq(
-                                'is_original',
-                                $queryBuilder->createPositionalParameter(1)
-                            )
-                        )
-                    );
-
-                return $queryBuilder->executeStatement();
-            }
+            fn (): int => $this->getStoredRows()->delete(
+                Gateway::TABLE,
+                ['action' => "eznode:{$folderLocation->id}", 'is_original' => 1]
+            )
         );
 
         // perform sanity check
@@ -1364,33 +1345,11 @@ class URLAliasServiceTest extends BaseTestCase
 
         // corrupt database by breaking link to the original URL alias
         $this->performRawDatabaseOperation(
-            static function (Connection $connection) use ($nestedFolderLocation): int | string {
-                $queryBuilder = $connection->createQueryBuilder();
-                $expr = $queryBuilder->expr();
-                $queryBuilder
-                    ->update(Gateway::TABLE)
-                    ->set('link', $queryBuilder->createPositionalParameter(666, ParameterType::INTEGER))
-                    ->where(
-                        $expr->eq(
-                            'action',
-                            $queryBuilder->createPositionalParameter(
-                                "eznode:{$nestedFolderLocation->id}"
-                            )
-                        )
-                    )
-                    ->andWhere(
-                        $expr->eq(
-                            'is_original',
-                            $queryBuilder->createPositionalParameter(0, ParameterType::INTEGER)
-                        )
-                    )
-                    ->andWhere(
-                        $expr->eq('text', $queryBuilder->createPositionalParameter('folder'))
-                    )
-                ;
-
-                return $queryBuilder->executeStatement();
-            }
+            fn (): int => $this->getStoredRows()->update(
+                Gateway::TABLE,
+                ['action' => "eznode:{$nestedFolderLocation->id}", 'is_original' => 0, 'text' => 'folder'],
+                ['link' => 666]
+            )
         );
 
         $urlAliasService->refreshSystemUrlAliasesForLocation($nestedFolderLocation);
@@ -1573,23 +1532,21 @@ class URLAliasServiceTest extends BaseTestCase
     {
         $repository = $this->getRepository();
         $urlAliasService = $repository->getURLAliasService();
-        $connection = $this->getRawDatabaseConnection();
-
-        $query = $connection->createQueryBuilder()->select('*')->from(Gateway::TABLE);
-        $originalRows = $query->executeQuery()->fetchAllAssociative();
+        $storedRows = $this->getStoredRows();
+        $originalRows = $storedRows->find(Gateway::TABLE);
 
         $expectedCount = count($originalRows);
-        $expectedCount += $this->insertBrokenUrlAliasTableFixtures($connection);
+        $expectedCount += $this->insertBrokenUrlAliasTableFixtures($storedRows);
 
         // sanity check
-        $updatedRows = $query->executeQuery()->fetchAllAssociative();
+        $updatedRows = $storedRows->find(Gateway::TABLE);
         self::assertCount($expectedCount, $updatedRows, 'Found unexpected number of new rows');
 
         // BEGIN API use case
         $urlAliasService->deleteCorruptedUrlAliases();
         // END API use case
 
-        $updatedRows = $query->executeQuery()->fetchAllAssociative();
+        $updatedRows = $storedRows->find(Gateway::TABLE);
         self::assertCount(
             // API should also remove already broken pre-existing URL aliases
             count($originalRows) - 4,
@@ -1703,11 +1660,9 @@ class URLAliasServiceTest extends BaseTestCase
      *
      * @see testDeleteCorruptedUrlAliases
      *
-     * @param Connection $connection
-     *
      * @return int Number of new rows
      */
-    private function insertBrokenUrlAliasTableFixtures(Connection $connection): int
+    private function insertBrokenUrlAliasTableFixtures(StoredRows $storedRows): int
     {
         $rows = [
             // link to non-existent location
@@ -1754,14 +1709,8 @@ class URLAliasServiceTest extends BaseTestCase
             ],
         ];
 
-        $query = $connection->createQueryBuilder()->insert(Gateway::TABLE);
-
         foreach ($rows as $row) {
-            foreach ($row as $columnName => $value) {
-                $row[$columnName] = $query->createNamedParameter($value);
-            }
-            $query->values($row);
-            $query->executeStatement();
+            $storedRows->insert(Gateway::TABLE, $row);
         }
 
         return count($rows);

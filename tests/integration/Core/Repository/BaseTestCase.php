@@ -33,8 +33,12 @@ use Ibexa\Contracts\Core\Repository\Values\User\UserReference;
 use Ibexa\Contracts\Core\Repository\Values\ValueObject;
 use Ibexa\Contracts\Core\Test\Repository\SetupFactory;
 use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy as LegacySetupFactory;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Solr\Handler;
 use Ibexa\Tests\Core\Repository\PHPUnitConstraint;
+use Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory as MongoDbSetupFactory;
+use Ibexa\Tests\Integration\Core\StoredRows;
 use PDOException;
 use PHPUnit\Framework\Attributes\UsesMethod;
 use PHPUnit\Framework\TestCase;
@@ -589,7 +593,12 @@ abstract class BaseTestCase extends TestCase
 
     protected static function isLegacySearchEngineSetup(): bool
     {
-        return get_class(self::resolveSetupFactory()) === LegacySetupFactory::class;
+        // The search in MongoDB offers what the one in SQL does
+        return in_array(
+            get_class(self::resolveSetupFactory()),
+            [LegacySetupFactory::class, MongoDbSetupFactory::class],
+            true
+        );
     }
 
     /**
@@ -697,6 +706,16 @@ abstract class BaseTestCase extends TestCase
         }
 
         return $connection;
+    }
+
+    protected function getStoredRows(): StoredRows
+    {
+        $connection = $this->getRawDatabaseConnection();
+        $storage = MongoDbDriver::getUrl($connection) === null
+            ? null
+            : $this->getSetupFactory()->getServiceContainer()->get(Storage::class);
+
+        return new StoredRows($connection, $storage instanceof Storage ? $storage : null);
     }
 
     /**
