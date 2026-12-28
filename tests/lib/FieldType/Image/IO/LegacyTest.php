@@ -438,6 +438,33 @@ class LegacyTest extends TestCase
         self::assertSame('resource', $this->service->getFileInputStream($binaryFile));
     }
 
+    /**
+     * Both kernels make the variations of an image: the same file can be in both directories, with other contents.
+     *
+     * @dataProvider provideFilesOfBothDirectories
+     */
+    public function testContentIsOfTheFileTheSizeWasReadFrom(int $size, string $expected): void
+    {
+        $id = 'path/file_large.png';
+        $binaryFile = new BinaryFile(['id' => $id, 'size' => $size]);
+
+        $this->publishedIoServiceMock->method('loadBinaryFile')->with($id)->willReturn(new BinaryFile(['id' => $id, 'size' => 20]));
+        foreach (['published' => $this->publishedIoServiceMock, 'draft' => $this->draftIoServiceMock] as $name => $mock) {
+            $mock->method('exists')->with($id)->willReturn(true);
+            $mock->method('getFileContents')->with($binaryFile)->willReturn($name);
+            $mock->method('getFileInputStream')->with($binaryFile)->willReturn($name);
+        }
+
+        self::assertSame($expected, $this->service->getFileContents($binaryFile));
+        self::assertSame($expected, $this->service->getFileInputStream($binaryFile));
+    }
+
+    public function provideFilesOfBothDirectories(): iterable
+    {
+        yield 'loaded from the published images' => [20, 'published'];
+        yield 'loaded from the images of drafts' => [10, 'draft'];
+    }
+
     public function testDeleteBinaryFile()
     {
         $binaryFile = new BinaryFile();
