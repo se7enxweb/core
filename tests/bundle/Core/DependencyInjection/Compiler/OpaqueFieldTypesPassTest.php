@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Bundle\Core\DependencyInjection\Compiler;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\PriceParameterProvider;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -54,6 +55,28 @@ final class OpaqueFieldTypesPassTest extends TestCase
         self::assertSame(
             [['alias' => 'ezmultiprice']],
             $storage->getTag('ibexa.field_type.storage.external.handler')
+        );
+    }
+
+    /**
+     * The stored data can be confidential, so a field type is shown only when it is known to be public.
+     */
+    public function testOnlyKnownFieldTypesAreShown(): void
+    {
+        $container = $this->createContainer(['ezprice', 'ezmultioption', 'sevenxauthentication2fa']);
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertFalse($container->hasDefinition('ibexa.opaque_field_type.sevenxauthentication2fa.parameter_provider'));
+        $provider = $container->getDefinition('ibexa.opaque_field_type.ezprice.parameter_provider');
+        self::assertSame(PriceParameterProvider::class, $provider->getClass());
+        self::assertSame(
+            [['alias' => 'ezprice']],
+            $provider->getTag('ibexa.field_type.view.parameter.provider')
+        );
+        self::assertSame(
+            'ezmultioption',
+            $container->getDefinition('ibexa.opaque_field_type.ezmultioption.parameter_provider')->getArgument(0)
         );
     }
 

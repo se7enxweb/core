@@ -22,6 +22,8 @@ class FieldBlockRenderer implements FieldBlockRendererInterface
     public const VIEW = 1;
     public const EDIT = 2;
 
+    private const OPAQUE_SUFFIX = '_opaque';
+
     public const FIELD_VIEW_SUFFIX = '_field';
     public const FIELD_EDIT_SUFFIX = '_field_edit';
     public const FIELD_DEFINITION_VIEW_SUFFIX = '_settings';
@@ -116,7 +118,12 @@ class FieldBlockRenderer implements FieldBlockRendererInterface
         $type
     ): string {
         if ($field->value instanceof OpaqueValue) {
-            return '';
+            if ($type !== self::VIEW || !isset($params['parameters']['display'])) {
+                return '';
+            }
+
+            // A block of its own: the one of the field type, if there is an implementation, expects another value
+            $fieldTypeIdentifier .= self::OPAQUE_SUFFIX;
         }
 
         $localTemplate = null;

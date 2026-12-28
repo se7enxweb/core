@@ -11,6 +11,11 @@ namespace Ibexa\Bundle\Core\DependencyInjection\Compiler;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
 use Ibexa\Core\FieldType\Unindexed;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\CurrencyFormatter;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\MatrixParameterProvider;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\OptionParameterProvider;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\PriceParameterProvider;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\RatingParameterProvider;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -48,6 +53,19 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
         ],
     ];
 
+    /**
+     * The field types that are shown, read only, with the additional arguments of their parameter providers.
+     */
+    private const PARAMETER_PROVIDERS = [
+        'ezmatrix' => [MatrixParameterProvider::class, []],
+        'ezmultioption' => [OptionParameterProvider::class, ['ezmultioption', CurrencyFormatter::class]],
+        'ezoption' => [OptionParameterProvider::class, ['ezoption', CurrencyFormatter::class]],
+        'ezprice' => [PriceParameterProvider::class, [self::CONNECTION, CurrencyFormatter::class]],
+        'ezsrrating' => [RatingParameterProvider::class, [self::CONNECTION]],
+    ];
+
+    private const CONNECTION = 'ibexa.persistence.connection';
+    private const PARAMETER_PROVIDER_TAG = 'ibexa.field_type.view.parameter.provider';
     private const EXTERNAL_STORAGE_TAG = 'ibexa.field_type.storage.external.handler';
     private const FIELD_TYPE_TAG = 'ibexa.field_type';
     private const CONVERTER_TAG = 'ibexa.field_type.storage.legacy.converter';
@@ -90,11 +108,20 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
                 $id . '.indexable',
                 (new Definition(Unindexed::class))->addTag(self::INDEXABLE_TAG, $attributes)
             );
+            if (isset(self::PARAMETER_PROVIDERS[$identifier])) {
+                [$class, $arguments] = self::PARAMETER_PROVIDERS[$identifier];
+                $container->setDefinition(
+                    $id . '.parameter_provider',
+                    (new Definition($class, array_map(static function (string $argument) use ($identifier) {
+                        return $argument === $identifier ? $argument : new Reference($argument);
+                    }, $arguments)))->addTag(self::PARAMETER_PROVIDER_TAG, $attributes)
+                );
+            }
             if (isset(self::VERSION_TABLES[$identifier])) {
                 $container->setDefinition(
                     $id . '.storage',
                     (new Definition(VersionTableStorage::class, [
-                        new Reference('ibexa.persistence.connection'),
+                        new Reference(self::CONNECTION),
                         ...self::VERSION_TABLES[$identifier],
                     ]))->addTag(self::EXTERNAL_STORAGE_TAG, $attributes)
                 );
