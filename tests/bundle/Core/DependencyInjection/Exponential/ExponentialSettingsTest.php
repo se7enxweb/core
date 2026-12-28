@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\Core\DependencyInjection\Exponential;
 
+use Doctrine\DBAL\DriverManager;
 use Ibexa\Bundle\Core\Command\ShowExponentialSettingsCommand;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\ComplexSettings\ComplexSettingParser;
@@ -351,6 +352,14 @@ final class ExponentialSettingsTest extends TestCase
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
         self::assertStringContainsString('is not set', $tester->getDisplay());
+    }
+
+    public function testCommandWithoutADatabase(): void
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => '/dev/null/missing.db']);
+        $tester = new CommandTester(new ShowExponentialSettingsCommand(null, [], $connection));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
     }
 
     /**

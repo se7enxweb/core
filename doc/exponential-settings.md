@@ -119,6 +119,13 @@ Never publish `storage/original`: the files of file fields are in it, and the pl
 permission to read them before a download. Never publish `var/cache` or `var/log` either. Use no symbolic link to the
 whole `var` directory for the same reason.
 
+## Tags for visitors
+
+Exponential shows tags to everybody, the platform only to users with the policy `tags/read` (`tags/view` is not enough).
+Without it, lists by topic are empty for visitors. `exponential:settings:show` and `exponential:database:adopt` say so when
+the database has the tables of the tags and none of the roles of the anonymous user has the policy. Add it in the
+administration of Exponential under *Roles and policies*; the commands never change roles.
+
 ## What has no counterpart
 
 `exponential:settings:show` lists it: host matching by a part of the name (`HostMatchMethod` other than `strict`) or

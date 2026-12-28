@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\TagAccessAdvice;
 
 /**
  * Tells what a database holds before a command changes its tables: nothing, a repository with the table names of
@@ -24,9 +25,14 @@ final class DatabaseContentInspector
 
     private Connection $connection;
 
-    public function __construct(Connection $connection)
-    {
+    private int $anonymousUserId;
+
+    public function __construct(
+        Connection $connection,
+        int $anonymousUserId = 10
+    ) {
         $this->connection = $connection;
+        $this->anonymousUserId = $anonymousUserId;
     }
 
     public function isEmpty(): bool
@@ -107,6 +113,16 @@ final class DatabaseContentInspector
             . ' WHERE r.version = 0'
             . ' ORDER BY r.name'
         )));
+    }
+
+    /**
+     * What to tell when the platform shows no tags to visitors, because their roles lack "tags/read".
+     *
+     * @return string[] paragraphs, empty when nothing is missing
+     */
+    public function getTagAccessAdvice(): array
+    {
+        return TagAccessAdvice::get($this->connection, $this->anonymousUserId);
     }
 
     /**
