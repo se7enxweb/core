@@ -8,6 +8,7 @@ services:
         arguments:
             - '@doctrine.dbal.default_connection'
             - !php/const Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions::AS_ARRAY
+            - !service_closure '@test.ibexa.mongodb_importer'
 
     Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter:
         alias: 'test.ibexa.fixture_importer'
@@ -17,3 +18,20 @@ services:
         public: true
         arguments:
             - '@doctrine.dbal.default_connection'
+            - !service_closure '@test.ibexa.mongodb_importer'
+
+    test.ibexa.mongodb_importer:
+        class: Ibexa\Tests\Core\Repository\MongoDbImporter
+        public: true
+        arguments:
+            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+            - '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\DoctrineSchema\MongoDb\IdGenerator'
+            - '@ibexa.mongodb.names'
+
+    # The kernel does not load DoctrineSchemaBundle, whose service this repeats: it accepts the address of a MongoDB
+    Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory:
+        decorates: doctrine.dbal.connection_factory
+        arguments:
+            $innerFactory: '@.inner'
