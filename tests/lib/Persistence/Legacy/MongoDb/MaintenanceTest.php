@@ -150,6 +150,7 @@ final class MaintenanceTest extends BaseGatewayComparisonTestCase
 
         foreach ([$sql, $mongoDb] as $gateway) {
             self::assertCount($before + 1, $gateway->findDuplicateFields());
+            self::assertSame($before + 1, $gateway->countDuplicateFields());
             self::assertCount(1, $gateway->findDuplicateFields(1));
             self::assertSame([90001, 90002], $gateway->findDuplicateFieldIds($key));
             self::assertSame(2, $gateway->deleteFields([90001, 90002]));

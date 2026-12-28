@@ -103,6 +103,11 @@ final class MongoDb extends Gateway
         );
     }
 
+    public function countDuplicateFields(): int
+    {
+        return count($this->findDuplicateFields());
+    }
+
     public function findDuplicateFieldIds(array $field): array
     {
         $ids = array_column(

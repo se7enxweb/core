@@ -92,16 +92,19 @@ final class DoctrineDatabase extends Gateway
 
     public function findDuplicateFields(int $limit = 0): array
     {
-        $query = $this->connection->createQueryBuilder()
-            ->select('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
-            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
-            ->from(ContentGateway::CONTENT_FIELD_TABLE)
-            ->having('COUNT(id) > 1');
+        $query = $this->createQueryForDuplicateFields();
         if ($limit > 0) {
             $query->setMaxResults($limit);
         }
 
         return $query->executeQuery()->fetchAllAssociative();
+    }
+
+    public function countDuplicateFields(): int
+    {
+        return (int)$this->connection->fetchOne(
+            sprintf('SELECT COUNT(*) FROM (%s) duplicates', $this->createQueryForDuplicateFields()->getSQL())
+        );
     }
 
     public function findDuplicateFieldIds(array $field): array
@@ -130,6 +133,15 @@ final class DoctrineDatabase extends Gateway
             ->delete(ContentGateway::CONTENT_FIELD_TABLE)
             ->andWhere($query->expr()->in('id', array_map('strval', $ids)))
             ->executeStatement();
+    }
+
+    private function createQueryForDuplicateFields(): QueryBuilder
+    {
+        return $this->connection->createQueryBuilder()
+            ->select('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+            ->from(ContentGateway::CONTENT_FIELD_TABLE)
+            ->having('COUNT(id) > 1');
     }
 
     /**
