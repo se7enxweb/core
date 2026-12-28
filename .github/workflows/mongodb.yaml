@@ -16,7 +16,7 @@ jobs:
     tests:
         name: Tests on MongoDB ${{ matrix.mongodb }}
         runs-on: "ubuntu-24.04"
-        timeout-minutes: 45
+        timeout-minutes: 90
         strategy:
             fail-fast: false
             matrix:
@@ -57,7 +57,7 @@ jobs:
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
                     php-version: '8.5'
-                    php-extensions: mongodb, pdo_sqlite, gd
+                    php-extensions: mongodb, pdo_sqlite, pdo_mysql, pdo_pgsql, gd
 
             -   name: Show the version of the extension
                 run: |
@@ -65,6 +65,47 @@ jobs:
 
             -   name: Run the MongoDB tests
                 run: vendor/bin/phpunit -c phpunit.xml tests/lib/Persistence/Legacy/MongoDb
+
+            -   name: Run the tests of the database layer
+                if: always()
+                run: |
+                    docker run -d --name single -p 27018:27017 mongo:${{ matrix.mongodb }}
+                    git clone -q --depth 1 -b mongodb-connection https://github.com/se7enxweb/doctrine-schema.git /tmp/doctrine-schema
+                    cd /tmp/doctrine-schema
+                    composer update --no-interaction --no-progress -q
+                    MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27018 vendor/bin/phpunit -c phpunit.xml tests/lib/MongoDb
+
+            -   name: Compare upper and lower case with MySQL and PostgreSQL
+                if: always()
+                run: |
+                    docker run -d --name mysql -p 3306:3306 -e MYSQL_RANDOM_ROOT_PASSWORD=true -e MYSQL_USER=mysql \
+                        -e MYSQL_PASSWORD=mysql -e MYSQL_DATABASE=testdb mysql:8.4
+                    docker run -d --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb postgres:18
+                    for try in $(seq 1 90); do
+                        docker exec mysql mysql -h 127.0.0.1 -umysql -pmysql testdb -e 'SELECT 1' >/dev/null 2>&1 && break
+                        sleep 1
+                    done
+                    for database in mysql://mysql:mysql@127.0.0.1:3306/testdb?serverVersion=8.4 pgsql://postgres:postgres@127.0.0.1:5432/testdb; do
+                        echo "== ${database%%:*}"
+                        DATABASE="$database" vendor/bin/phpunit -c phpunit.xml tests/lib/Persistence/Legacy/MongoDb \
+                            --filter 'testUpperAndLowerCase|testLoginsThatDifferInCaseOnlyAreRefused' || failed=1
+                    done
+                    exit "${failed:-0}"
+
+            -   name: Test the filter for content that is always available, without and with its correction
+                if: always()
+                run: |
+                    file=src/lib/Persistence/Legacy/Filter/CriterionQueryBuilder/Content/LanguageCodeQueryBuilder.php
+                    run() {
+                        vendor/bin/phpunit -c phpunit-integration-legacy.xml --filter testAlwaysAvailableIsReadFromTheContent \
+                            tests/integration/Core/Repository/Filtering/ContentFilteringTest.php
+                    }
+                    sed -i 's/content.language_mask & 1/version.language_mask \& 1/' "$file"
+                    grep -q 'version.language_mask & 1' "$file"
+                    if run; then echo "::error::The test does not fail without the correction"; failed=1; fi
+                    sed -i 's/version.language_mask & 1/content.language_mask \& 1/' "$file"
+                    run || failed=1
+                    exit "${failed:-0}"
 
             -   name: Test that the address of the database chooses the services
                 if: always()
