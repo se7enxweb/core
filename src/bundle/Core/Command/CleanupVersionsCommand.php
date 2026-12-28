@@ -8,6 +8,7 @@
 namespace Ibexa\Bundle\Core\Command;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Exception;
 use Ibexa\Bundle\Core\ApiLoader\RepositoryConfigurationProvider;
 use Ibexa\Contracts\Core\Repository\Repository;
@@ -259,7 +260,8 @@ EOT
                 ->join('c', 'ezcontentclass', 'cl', 'cl.id = c.contentclass_id')
                 ->groupBy('c.id', 'v.status')
                 ->having('count(c.id) > :keep');
-        $query->setParameter('keep', $keep);
+        // As text, the number would be larger than every count on SQLite
+        $query->setParameter('keep', (int)$keep, ParameterType::INTEGER);
 
         if ($status !== self::VERSION_ALL) {
             $query->where('v.status = :status');
