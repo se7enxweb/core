@@ -27,6 +27,9 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
 {
     public const string PARAMETER = 'ibexa.shared_database.opaque_field_types';
 
+    /** Data types of Exponential; the ones without an implementation are added. */
+    public const string DATA_TYPES_PARAMETER = 'ibexa.shared_database.exponential_data_types';
+
     /**
      * Name, field ID column and version column of the tables Exponential data types keep rows per version in.
      */
@@ -58,6 +61,9 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
 
         /** @var list<string> $identifiers */
         $identifiers = $container->getParameter(self::PARAMETER);
+        $identifiers = array_merge($identifiers, $this->findMissingFieldTypes($container));
+        $identifiers = array_values(array_unique($identifiers));
+        $container->setParameter(self::PARAMETER, $identifiers);
         if ($identifiers === []) {
             return;
         }
@@ -133,6 +139,31 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
         }
 
         return $fieldTypes;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function findMissingFieldTypes(ContainerBuilder $container): array
+    {
+        if (!$container->hasParameter(self::DATA_TYPES_PARAMETER)) {
+            return [];
+        }
+
+        $registered = [];
+        foreach ($container->findTaggedServiceIds(self::FIELD_TYPE_TAG) as $tags) {
+            foreach ($tags as $attributes) {
+                // Exponential knows a renamed field type under its earlier identifier
+                foreach (['alias', 'legacy_alias'] as $name) {
+                    $registered[] = $container->getParameterBag()->resolveValue($attributes[$name] ?? '');
+                }
+            }
+        }
+        /** @var string[] $dataTypes */
+        $dataTypes = $container->getParameter(self::DATA_TYPES_PARAMETER);
+        $container->getParameterBag()->remove(self::DATA_TYPES_PARAMETER);
+
+        return array_diff($dataTypes, $registered);
     }
 
     /**

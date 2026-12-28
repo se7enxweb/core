@@ -105,6 +105,20 @@ final class OpaqueFieldTypesPassTest extends TestCase
         );
     }
 
+    public function testDataTypesOfExponentialWithAnImplementationAreNotReplaced(): void
+    {
+        $container = $this->createContainer([]);
+        $container->setParameter(OpaqueFieldTypesPass::DATA_TYPES_PARAMETER, ['ezstring', 'mydatatype']);
+        $container->setDefinition('type', (new Definition())
+            ->addTag(self::FIELD_TYPE_TAG, ['alias' => 'ibexa_string', 'legacy_alias' => 'ezstring']));
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertSame(['mydatatype'], $container->getParameter(OpaqueFieldTypesPass::PARAMETER));
+        self::assertTrue($container->getDefinition('type')->hasTag(self::FIELD_TYPE_TAG));
+        self::assertTrue($container->hasDefinition('ibexa.opaque_field_type.mydatatype'));
+    }
+
     public function testDoesNothingWithoutNamedFieldTypes(): void
     {
         $container = $this->createContainer([]);

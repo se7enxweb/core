@@ -19,6 +19,8 @@ use Ibexa\Bundle\Core\DependencyInjection\Configuration\SiteAccessAware\Configur
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Suggestion\Collector\SuggestionCollector;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Suggestion\Collector\SuggestionCollectorAwareInterface;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Suggestion\Formatter\YamlSuggestionFormatter;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsMapper;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsReader;
 use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\PoliciesConfigBuilder;
 use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\PolicyProviderInterface;
 use Ibexa\Bundle\Core\SiteAccess\SiteAccessConfigurationFilter;
@@ -26,6 +28,7 @@ use Ibexa\Contracts\Core\MVC\EventSubscriber\ConfigScopeChangeSubscriber;
 use Ibexa\Contracts\Core\Repository\Values\Filter\CriterionQueryBuilder as FilteringCriterionQueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder as FilteringSortClauseQueryBuilder;
 use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
+use Ibexa\Core\IO\Flysystem\Adapter\SharedDirectoryFilesystemAdapter;
 use Ibexa\Core\MVC\Symfony\MVCEvents;
 use Ibexa\Core\MVC\Symfony\Routing\ChainRouter;
 use Ibexa\Core\Persistence\Doctrine\Query\JsonTextFunction;
@@ -36,6 +39,7 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
+use Symfony\Component\DependencyInjection\Exception\ParameterNotFoundException;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader;
 use Symfony\Component\DependencyInjection\Loader\FileLoader;
@@ -209,14 +213,79 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
 
     public function prepend(ContainerBuilder $container): void
     {
+        // Before the default settings are added to them
+        $projectParameters = $container->getParameterBag()->all();
+
         $this->prependTranslatorConfiguration($container);
         $this->prependDoctrineConfiguration($container);
         $this->prependJMSTranslation($container);
 
         // Default settings
         $this->handleDefaultSettingsLoading($container);
+        $this->prependExponentialSettings($container, $projectParameters);
 
         $this->configureGenericSetup($container);
+    }
+
+    /**
+     * Adds the settings of the Exponential installation the project points to. Without that setting nothing changes.
+     *
+     * @param array<string, mixed> $projectParameters
+     */
+    private function prependExponentialSettings(
+        ContainerBuilder $container,
+        array $projectParameters
+    ): void {
+        $root = null;
+        $configs = [];
+        foreach ($container->getExtensionConfig(self::EXTENSION_NAME) as $config) {
+            $configs[] = $config = $this->resolveParameters($container, $config);
+            $root = $config['shared_database']['exponential_root'] ?? $root;
+        }
+        if ($root === null) {
+            return;
+        }
+
+        $settings = new SettingsReader((string)$container->resolveEnvPlaceholders($root, true));
+        $mapper = new SettingsMapper($settings, $configs, $projectParameters, $container->getParameterBag()->all());
+        $container->prependExtensionConfig(self::EXTENSION_NAME, $mapper->getConfig());
+        foreach ($mapper->getParameters() as $name => $value) {
+            $container->setParameter($name, $value);
+        }
+        $container->setParameter(OpaqueFieldTypesPass::DATA_TYPES_PARAMETER, $mapper->getDataTypes());
+        $container->setParameter('ibexa.shared_database.exponential_settings', $mapper->getReport());
+        // Last, when every file is known that was read or looked for
+        foreach ($settings->getResources() as $resource) {
+            $container->addResource($resource);
+        }
+    }
+
+    /**
+     * Resolves the parameters that are known already, also in the keys.
+     *
+     * @param mixed $value
+     *
+     * @return mixed
+     */
+    private function resolveParameters(
+        ContainerBuilder $container,
+        $value
+    ) {
+        if (is_array($value)) {
+            $resolved = [];
+            foreach ($value as $key => $item) {
+                $key = is_string($key) ? $this->resolveParameters($container, $key) : $key;
+                $resolved[$key] = $this->resolveParameters($container, $item);
+            }
+
+            return $resolved;
+        }
+
+        try {
+            return is_string($value) ? $container->getParameterBag()->resolveValue($value) : $value;
+        } catch (ParameterNotFoundException $e) {
+            return $value;
+        }
     }
 
     /**
@@ -348,6 +417,14 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         array $config,
         ContainerBuilder $container
     ): void {
+        if (!$container->hasParameter('ibexa.shared_database.exponential_settings')) {
+            $container->setParameter('ibexa.shared_database.exponential_settings', null);
+        } elseif ($container->hasDefinition('ibexa.core.io.flysystem.adapter.site_access_aware')) {
+            // Exponential has to be able to change and remove what is stored in its directory
+            $container
+                ->getDefinition('ibexa.core.io.flysystem.adapter.site_access_aware')
+                ->setClass(SharedDirectoryFilesystemAdapter::class);
+        }
         $container->setParameter(
             OpaqueFieldTypesPass::PARAMETER,
             $config['shared_database']['opaque_field_types']
