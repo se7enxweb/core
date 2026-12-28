@@ -146,6 +146,29 @@ class DoctrineStorageTest extends TestCase
     }
 
     /**
+     * @covers \Ibexa\Core\FieldType\Url\UrlStorage\Gateway\DoctrineStorage::linkUrl
+     */
+    public function testLinkUrlAddsEachLinkOnce(): void
+    {
+        $gateway = $this->getStorageGateway();
+
+        $gateway->linkUrl(12, 10, 1);
+        $gateway->linkUrl(12, 10, 1);
+        // another URL, another version and another field are links of their own
+        $gateway->linkUrl(13, 10, 1);
+        $gateway->linkUrl(12, 10, 2);
+        $gateway->linkUrl(12, 11, 1);
+
+        $rows = $this->connection->fetchAllNumeric(
+            'SELECT url_id, contentobject_attribute_id, contentobject_attribute_version FROM ezurl_object_link'
+            . ' WHERE contentobject_attribute_id IN (10, 11)'
+            . ' ORDER BY contentobject_attribute_id, contentobject_attribute_version, url_id'
+        );
+
+        self::assertEquals([[12, 10, 1], [13, 10, 1], [12, 10, 2], [12, 11, 1]], $rows);
+    }
+
+    /**
      * @covers \Ibexa\Core\FieldType\Url\UrlStorage\Gateway\DoctrineStorage::unlinkUrl
      */
     public function testUnlinkUrl()
