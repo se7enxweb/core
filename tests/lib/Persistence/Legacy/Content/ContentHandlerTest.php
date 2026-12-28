@@ -20,6 +20,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type;
 use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Persistence\TransactionHandler;
+use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Legacy\Content\FieldHandler;
@@ -34,6 +35,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -291,6 +293,32 @@ class ContentHandlerTest extends TestCase
             ->with(23, 1);
 
         $handler->publish(23, 1, $metadataUpdateStruct);
+    }
+
+    public function testPublishAtTheSameTimeIsABadState(): void
+    {
+        $handler = $this->getPartlyMockedHandler(['loadVersionInfo']);
+        $handler->method('loadVersionInfo')->willReturn(new VersionInfo([
+            'contentInfo' => new ContentInfo([
+                'currentVersionNo' => 1,
+                'mainLanguageCode' => 'eng-GB',
+            ]),
+            'names' => ['eng-GB' => ''],
+        ]));
+        $conflict = new TransactionConflictException('Write conflict');
+        $this->getGatewayMock()
+            ->expects($this->once())
+            ->method('setStatus')
+            ->with(23, 1, VersionInfo::STATUS_ARCHIVED)
+            ->willThrowException($conflict);
+
+        try {
+            $handler->publish(23, 2, new MetadataUpdateStruct());
+            self::fail('The publication was stored');
+        } catch (BadStateException $e) {
+            self::assertSame($conflict, $e->getPrevious());
+            self::assertStringContainsString('Content item 23 at the same time', $e->getMessage());
+        }
     }
 
     public function testPublish(): void

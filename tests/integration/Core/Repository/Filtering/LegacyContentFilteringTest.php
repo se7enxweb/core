@@ -73,8 +73,14 @@ final class LegacyContentFilteringTest extends RepositoryTestCase
             self::markTestSkipped('The database is an SQL one');
         }
 
+        $locationIds = [];
+        foreach (['legacy-folder-first', 'legacy-folder-second'] as $remoteId) {
+            $folder = $this->createFolderWithRemoteId($remoteId, $remoteId);
+            $locationIds[] = (int)$folder->getContentInfo()->getMainLocationId();
+        }
+
         try {
-            $this->findRemoteIdsSortedByDepth([2], Query::SORT_ASC);
+            $this->findRemoteIdsSortedByDepth($locationIds, Query::SORT_ASC);
             self::fail('The search answered');
         } catch (MissingHandlerException $e) {
             self::assertStringContainsString(LegacyLocationSortClause::class, $e->getMessage());

@@ -25,10 +25,12 @@ use Ibexa\Contracts\Core\Persistence\TransactionHandler;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
+use Ibexa\Core\Base\Exceptions\BadStateException as BadState;
 use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
@@ -237,6 +239,25 @@ class Handler implements BaseContentHandler
         $versionNo,
         MetadataUpdateStruct $metaDataUpdateStruct
     ) {
+        try {
+            $this->storePublication((int)$contentId, (int)$versionNo, $metaDataUpdateStruct);
+        } catch (TransactionConflictException $e) {
+            // SQL lets the second of two publications wait and refuses it then, MongoDB refuses it at once
+            throw new BadState(
+                '$contentId',
+                "Another program changed Content item {$contentId} at the same time, nothing was saved. Try again.",
+                $e
+            );
+        }
+
+        return $this->load($contentId, $versionNo);
+    }
+
+    private function storePublication(
+        int $contentId,
+        int $versionNo,
+        MetadataUpdateStruct $metaDataUpdateStruct
+    ): void {
         // Archive currently published version
         $versionInfo = $this->loadVersionInfo($contentId, $versionNo);
         if ($versionInfo->contentInfo->currentVersionNo != $versionNo) {
@@ -258,8 +279,6 @@ class Handler implements BaseContentHandler
 
         $this->locationGateway->updateLocationsContentVersionNo($contentId, $versionNo);
         $this->contentGateway->setPublishedStatus($contentId, $versionNo);
-
-        return $this->load($contentId, $versionNo);
     }
 
     /**
