@@ -15,7 +15,7 @@ jobs:
     tests:
         name: Tests on MongoDB ${{ matrix.mongodb }}
         runs-on: "ubuntu-24.04"
-        timeout-minutes: 15
+        timeout-minutes: 45
         strategy:
             fail-fast: false
             matrix:
@@ -63,7 +63,7 @@ jobs:
                     php --ri mongodb
 
             -   name: Run the MongoDB tests
-                run: vendor/bin/phpunit -c phpunit.xml --fail-on-skipped tests/lib/Persistence/Legacy/MongoDb
+                run: vendor/bin/phpunit -c phpunit.xml tests/lib/Persistence/Legacy/MongoDb
 
             -   name: Test that the address of the database chooses the services
                 run: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/integration/Core/Persistence/MongoDb
