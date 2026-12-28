@@ -77,3 +77,11 @@ services:
     # Dedicated services for commands
     Ibexa\Bundle\Core\Command\Indexer\ContentIdList\ContentTypeInputGeneratorStrategy:
         autowire: true
+
+    Ibexa\Bundle\Core\Command\ShowExponentialSettingsCommand:
+        class: Ibexa\Bundle\Core\Command\ShowExponentialSettingsCommand
+        arguments:
+            $report: '%ibexa.shared_database.exponential_settings%'
+            $opaqueFieldTypes: '%ibexa.shared_database.opaque_field_types%'
+        tags:
+            - { name: console.command }

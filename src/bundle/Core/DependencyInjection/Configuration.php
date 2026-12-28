@@ -619,6 +619,15 @@ EOT;
                 ->arrayNode('shared_database')
                     ->addDefaultsIfNotSet()
                     ->children()
+                        ->scalarNode('exponential_root')
+                            ->info(
+                                'Root directory of the Exponential installation sharing the database. Its settings are read when the ' .
+                                'container is built: siteaccesses, languages, tree root, storage and image aliases. ' .
+                                'What is configured here for the same purpose wins. Run exponential:settings:show to see the result.'
+                            )
+                            ->example('/var/www/exponential')
+                            ->defaultNull()
+                        ->end()
                         ->arrayNode('opaque_field_types')
                             ->info(
                                 'Identifiers of field types that only the Exponential kernel sharing the database implements. ' .
