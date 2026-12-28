@@ -142,6 +142,26 @@ abstract class Gateway
         return [];
     }
 
+    /**
+     * @see \Ibexa\Core\Persistence\PartialSubtreeRemoval
+     *
+     * @return int[]
+     */
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array
+    {
+        return [];
+    }
+
+    /**
+     * @see \Ibexa\Core\Persistence\PartialTrashRemoval
+     *
+     * @return int[] SQL empties the trash in one step
+     */
+    public function findTrashItemsToDeleteFirst(): array
+    {
+        return [];
+    }
+
     abstract public function getSubtreeSize(
         string $path,
         ?int $limit = null

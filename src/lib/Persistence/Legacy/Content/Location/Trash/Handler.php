@@ -18,11 +18,12 @@ use Ibexa\Core\Persistence\Legacy\Content\Handler as ContentHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Handler as LocationHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
+use Ibexa\Core\Persistence\PartialTrashRemoval;
 
 /**
  * The Location Handler interface defines operations on Location elements in the storage engine.
  */
-class Handler implements BaseTrashHandler
+class Handler implements BaseTrashHandler, PartialTrashRemoval
 {
     private const EMPTY_TRASH_BULK_SIZE = 100;
 
@@ -204,6 +205,11 @@ class Handler implements BaseTrashHandler
         $this->locationGateway->cleanupTrash();
 
         return $resultList;
+    }
+
+    public function findTrashItemsToDeleteFirst(): array
+    {
+        return $this->locationGateway->findTrashItemsToDeleteFirst();
     }
 
     /**

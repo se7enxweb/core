@@ -352,6 +352,11 @@ class Handler implements BaseLocationHandler, PartialSubtreeRemoval
         return $this->locationGateway->findLocationsToRemoveFirst($locationId);
     }
 
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array
+    {
+        return $this->locationGateway->findLocationsOfContentToRemoveFirst($contentId);
+    }
+
     public function getSubtreeSize(
         string $path,
         ?int $limit = null

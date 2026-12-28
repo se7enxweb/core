@@ -37,6 +37,8 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Trash\TrashItemDeleteResultLi
 use Ibexa\Contracts\Core\Repository\Values\Content\TrashItem as APITrashItem;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
+use Ibexa\Core\Persistence\PartialTrashRemoval;
+use Ibexa\Core\Repository\Helper\PartialRemover;
 use Ibexa\Core\Repository\ProxyFactory\ProxyDomainMapperInterface;
 use Ibexa\Core\Repository\Values\Content\TrashItem;
 use Throwable;
@@ -148,6 +150,9 @@ class TrashService implements TrashServiceInterface
             throw new UnauthorizedException('content', 'remove');
         }
 
+        $trashedFirst = (new PartialRemover($this->repository, $this->persistenceHandler))
+            ->trashBelowLocation($location->id);
+
         $this->repository->beginTransaction();
         try {
             $this->persistenceHandler->locationHandler()->deleteChildrenDrafts($location->id);
@@ -157,6 +162,10 @@ class TrashService implements TrashServiceInterface
         } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
+        }
+
+        if (isset($spiTrashItem)) {
+            $spiTrashItem->removedLocationContentIdMap += $trashedFirst;
         }
 
         // Use internalLoadContent() as we want a trash item regardless of user access to the trash or not.
@@ -254,17 +263,49 @@ class TrashService implements TrashServiceInterface
             throw new UnauthorizedException('content', 'cleantrash');
         }
 
+        $deletedFirst = $this->deleteLargeTrashInParts();
+
         $this->repository->beginTransaction();
         try {
             // Persistence layer takes care of deleting content objects
             $result = $this->persistenceHandler->trashHandler()->emptyTrash();
             $this->repository->commit();
+            $result->items = [...$deletedFirst, ...$result->items];
 
             return $result;
         } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
         }
+    }
+
+    /**
+     * Some databases limit the time of a transaction. There, most of a large trash goes first, some items at a time.
+     *
+     * @return TrashItemDeleteResult[]
+     */
+    private function deleteLargeTrashInParts(): array
+    {
+        $trashHandler = $this->persistenceHandler->trashHandler();
+        if (!$trashHandler instanceof PartialTrashRemoval) {
+            return [];
+        }
+
+        $results = [];
+        while (($ids = $trashHandler->findTrashItemsToDeleteFirst()) !== []) {
+            $this->repository->beginTransaction();
+            try {
+                foreach ($ids as $id) {
+                    $results[] = $trashHandler->deleteTrashItem($id);
+                }
+                $this->repository->commit();
+            } catch (Throwable $e) {
+                $this->repository->rollback();
+                throw $e;
+            }
+        }
+
+        return $results;
     }
 
     /**

@@ -64,6 +64,7 @@ use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\FieldType\FieldTypeRegistry;
 use Ibexa\Core\Repository\Collector\ContentCollector;
+use Ibexa\Core\Repository\Helper\PartialRemover;
 use Ibexa\Core\Repository\Helper\RelationProcessor;
 use Ibexa\Core\Repository\Mapper\ContentDomainMapper;
 use Ibexa\Core\Repository\Mapper\ContentMapper;
@@ -73,6 +74,7 @@ use Ibexa\Core\Repository\Values\Content\ContentCreateStruct;
 use Ibexa\Core\Repository\Values\Content\ContentUpdateStruct;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Throwable;
 
@@ -84,6 +86,8 @@ use function sprintf;
  */
 class ContentService implements ContentServiceInterface
 {
+    private const int PUBLISH_ATTEMPTS = 5;
+
     /** @var Repository */
     protected $repository;
 
@@ -1086,17 +1090,7 @@ class ContentService implements ContentServiceInterface
      */
     public function deleteContent(ContentInfo $contentInfo): array
     {
-        $contentInfo = $this->internalLoadContentInfoById($contentInfo->id);
-        $versionInfo = $this->persistenceHandler->contentHandler()->loadVersionInfo(
-            $contentInfo->id,
-            $contentInfo->currentVersionNo
-        );
-        $translations = $versionInfo->languageCodes;
-        $target = (new Target\Version())->deleteTranslations($translations);
-
-        if (!$this->permissionResolver->canUser('content', 'remove', $contentInfo, [$target])) {
-            throw new UnauthorizedException('content', 'remove', ['contentId' => $contentInfo->id]);
-        }
+        $contentInfo = $this->internalPrepareDeletion($contentInfo->id);
 
         $affectedLocations = [];
         $this->repository->beginTransaction();
@@ -1116,6 +1110,33 @@ class ContentService implements ContentServiceInterface
         }
 
         return $affectedLocations;
+    }
+
+    /**
+     * Checks that the content may be deleted. With a database that limits the time of a transaction, most of a large
+     * subtree is deleted here, so call this before a transaction is started.
+     *
+     * @internal
+     *
+     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     */
+    public function internalPrepareDeletion(int $contentId): ContentInfo
+    {
+        $contentInfo = $this->internalLoadContentInfoById($contentId);
+        $versionInfo = $this->persistenceHandler->contentHandler()->loadVersionInfo(
+            $contentInfo->id,
+            $contentInfo->currentVersionNo
+        );
+        $translations = $versionInfo->languageCodes;
+        $target = (new Target\Version())->deleteTranslations($translations);
+
+        if (!$this->permissionResolver->canUser('content', 'remove', $contentInfo, [$target])) {
+            throw new UnauthorizedException('content', 'remove', ['contentId' => $contentInfo->id]);
+        }
+
+        (new PartialRemover($this->repository, $this->persistenceHandler))->removeBelowContent($contentInfo->id);
+
+        return $contentInfo;
     }
 
     public function createContentDraft(
@@ -1524,18 +1545,27 @@ class ContentService implements ContentServiceInterface
             );
         }
 
-        $this->repository->beginTransaction();
-        try {
-            $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
-            $this->copyNonTranslatableFieldsFromPublishedVersion($content);
-            $content = $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+        for ($attempt = 1; ; ++$attempt) {
+            $this->repository->beginTransaction();
+            try {
+                $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
+                $this->copyNonTranslatableFieldsFromPublishedVersion($content);
+                $publishedContent = $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
+                $this->repository->commit();
 
-        return $content;
+                return $publishedContent;
+            } catch (TransactionConflictException $e) {
+                // Another content got the same address at the same time. SQL waits for it, MongoDB stored nothing here
+                $this->repository->rollback();
+                if ($attempt === self::PUBLISH_ATTEMPTS) {
+                    throw $e;
+                }
+                usleep(random_int(50000, 150000) * $attempt);
+            } catch (Throwable $e) {
+                $this->repository->rollback();
+                throw $e;
+            }
+        }
     }
 
     /**

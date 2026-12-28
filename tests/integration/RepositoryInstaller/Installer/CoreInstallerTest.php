@@ -11,8 +11,10 @@ namespace Ibexa\Tests\Integration\Installer\RepositoryInstaller;
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
 use Ibexa\Tests\Integration\RepositoryInstaller\TestCase;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Console\Output\BufferedOutput;
 
+#[Group('sql')]
 final class CoreInstallerTest extends TestCase
 {
     private CoreInstaller $installer;

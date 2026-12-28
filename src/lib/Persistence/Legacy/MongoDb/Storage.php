@@ -360,7 +360,8 @@ final class Storage
     }
 
     /**
-     * Makes sure that no other transaction changes these rows before this one ends; one of the two is refused.
+     * Makes sure that no other transaction changes these rows before this one ends. Waits for another that did,
+     * when this one has written nothing yet; otherwise one of the two is refused.
      *
      * MongoDB has no SELECT ... FOR UPDATE. A write is needed, and writing the same value again does nothing. So the
      * number is written in its other form, 32 or 64 bits wide, which every reader takes for the same number.
@@ -375,7 +376,7 @@ final class Storage
     ): void {
         $field = $this->names->getStoredColumn($table, $column);
         $path = '$' . $field;
-        $this->connection->update(
+        $this->connection->updateWhenFree(
             $this->getCollection($table),
             $this->getQuery($table, $filter),
             [['$set' => [$field => ['$cond' => [
