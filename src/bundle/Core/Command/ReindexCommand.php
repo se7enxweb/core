@@ -9,11 +9,11 @@ namespace Ibexa\Bundle\Core\Command;
 
 use DateTime;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Ibexa\Bundle\Core\Command\Indexer\ContentIdListGeneratorStrategyInterface;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Location\Handler;
 use Ibexa\Contracts\Core\Search\Content\IndexerGateway;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Search\Common\IncrementalIndexer;
 use Ibexa\Core\Search\Common\Indexer;
@@ -497,7 +497,8 @@ class ReindexCommand extends Command
     /**
      * Number of child processes for --processes=auto: the number of CPU cores - 1.
      *
-     * One process when the legacy search engine writes the index into an SQLite database. Every
+     * One process when the legacy search engine writes the index into a database that takes one
+     * writer at a time (SQLite). Every
      * child process writes to the same database file, which takes one writer at a time, so the
      * children spend their time waiting for each other's write lock (the media demo's 290 items
      * took over two minutes with three children, and more than the installer's 300 second limit
@@ -507,7 +508,7 @@ class ReindexCommand extends Command
     {
         if ($this->connection !== null
             && $this->searchIndexer instanceof LegacySearchIndexer
-            && $this->connection->getDatabasePlatform() instanceof SQLitePlatform
+            && !DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsParallelWriters()
         ) {
             return 1;
         }

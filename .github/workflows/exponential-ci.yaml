@@ -18,7 +18,7 @@ env:
     COMPOSER_ROOT_VERSION: 6.0.x-dev
     # The packages every Exponential Platform 6 project installs, instead of the ibexa/* originals they replace.
     # A branch that needs a change in one of them names it here: 'dev-<branch> as 6.0.x-dev'.
-    DOCTRINE_SCHEMA_VERSION: 6.x-dev
+    DOCTRINE_SCHEMA_VERSION: dev-database-capabilities as 6.0.x-dev
     DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
 
 concurrency:
