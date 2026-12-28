@@ -12,7 +12,10 @@ import sys
 import xml.etree.ElementTree as ElementTree
 
 # Part of the reason => why the test cannot run on MongoDB
-KNOWN_REASONS = {}
+KNOWN_REASONS = {
+    'The sort clause is written with Doctrine':
+        'MongoDB refuses such a clause with a message, testDoctrineSortClauseIsRefusedOnMongoDb checks it',
+}
 
 
 def read(directory, suite):
