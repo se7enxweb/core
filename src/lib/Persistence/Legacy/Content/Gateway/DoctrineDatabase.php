@@ -1892,7 +1892,7 @@ final class DoctrineDatabase extends Gateway
 
         $statement = $query->executeQuery();
 
-        return array_map('intval', $statement->fetchAllAssociative());
+        return array_map('intval', $statement->fetchFirstColumn());
     }
 
     public function loadVersionedNameData(array $rows): array
