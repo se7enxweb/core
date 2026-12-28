@@ -35,10 +35,6 @@ trait IbexaKernelTestTrait
 {
     final protected static function loadSchema(): void
     {
-        if (str_starts_with((string)($_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL')), 'mongodb')) {
-            self::markTestSkipped('The test kernel fills SQL databases only');
-        }
-
         $schemaImporter = self::getContainer()->get(LegacySchemaImporter::class);
         foreach (static::getSchemaFiles() as $schemaFile) {
             $schemaImporter->importSchema($schemaFile);
