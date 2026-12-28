@@ -8,6 +8,10 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
 
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Repository\Values\Trash\Query\Criterion as TrashCriterion;
+use Ibexa\Contracts\Core\Repository\Values\Trash\Query\SortClause as TrashSortClause;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 
@@ -81,6 +85,19 @@ final class Target
     public function isContent(): bool
     {
         return $this->key === 'id';
+    }
+
+    /**
+     * The trash can be searched by a part of the criteria only, those marked for it. The same ones work in SQL.
+     */
+    public function accepts(CriterionInterface $criterion): bool
+    {
+        return $this->table !== LocationGateway::TRASH_TABLE || $criterion instanceof TrashCriterion;
+    }
+
+    public function acceptsOrder(SortClause $sortClause): bool
+    {
+        return $this->table !== LocationGateway::TRASH_TABLE || $sortClause instanceof TrashSortClause;
     }
 
     public function isFiltering(): bool

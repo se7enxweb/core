@@ -10,6 +10,8 @@ namespace Ibexa\Tests\Integration\Core;
 
 use Ibexa\Contracts\Test\Core\Schema\AbstractSchemaAlignmentTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Group;
 
 #[CoversNothing]
+#[Group('sql')]
 final class SchemaAlignmentTest extends AbstractSchemaAlignmentTestCase {}

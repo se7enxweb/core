@@ -7,7 +7,6 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
-use Doctrine\DBAL\Connection;
 use Exception;
 use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
@@ -834,17 +833,14 @@ class RoleServiceTest extends BaseTestCase
         $roleService->publishRoleDraft($roleDraft);
 
         // Also clears the persistence cache
-        $this->performRawDatabaseOperation(static function (Connection $connection) use ($roleDraft): void {
-            $policyId = $connection->fetchOne(
-                'SELECT id FROM ibexa_policy WHERE role_id = ?',
-                [$roleDraft->id]
-            );
-            $connection->insert('ibexa_policy_limitation', [
+        $this->performRawDatabaseOperation(function () use ($roleDraft): void {
+            $rows = $this->getStoredRows();
+            $limitationId = $rows->insert('ibexa_policy_limitation', [
                 'identifier' => 'PersonalizationAccess',
-                'policy_id' => $policyId,
-            ]);
-            $connection->insert('ibexa_policy_limitation_value', [
-                'limitation_id' => $connection->lastInsertId(),
+                'policy_id' => $rows->find('ibexa_policy', ['role_id' => $roleDraft->id])[0]['id'],
+            ], true);
+            $rows->insert('ibexa_policy_limitation_value', [
+                'limitation_id' => $limitationId,
                 'value' => '1',
             ]);
         });

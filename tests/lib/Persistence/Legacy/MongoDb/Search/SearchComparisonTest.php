@@ -257,6 +257,7 @@ final class SearchComparisonTest extends AbstractTestCase
             'trashed' => new Criterion\DateMetadata(Criterion\DateMetadata::TRASHED, Operator::GTE, 1700000200),
             'owner' => new Criterion\UserMetadata(Criterion\UserMetadata::OWNER, Operator::EQ, 14),
             'name' => new Criterion\ContentName('*e*'),
+            'not for the trash' => new Criterion\LogicalNot(new Criterion\RemoteId('unknown')),
             'several' => new Criterion\LogicalAnd([
                 new Criterion\SectionId([1, 2, 3]),
                 new Criterion\DateMetadata(
@@ -283,6 +284,7 @@ final class SearchComparisonTest extends AbstractTestCase
                 'path' => new SortClause\Location\Path(),
                 'depth' => new SortClause\Location\Depth(),
                 'priority' => new SortClause\Location\Priority(),
+                'not for the trash' => new SortClause\ContentId(),
             ]) as $sortName => $sortClause) {
                 foreach ([[0, null], [2, 5]] as [$offset, $limit]) {
                     $sort = [$sortClause, new SortClause\Location\Path()];
@@ -354,9 +356,15 @@ final class SearchComparisonTest extends AbstractTestCase
         yield 'login with wildcard' => [new Criterion\UserLogin('Edit*', Operator::LIKE), [1, 0, 1], 1];
         yield 'address' => [new Criterion\UserEmail('Editor@example.com'), [1, 1, 1], 1];
         yield 'address, other case' => [new Criterion\UserEmail('editor@example.com'), [1, 0, 0], 1];
-        yield 'keyword' => [new Criterion\Field('tags', Operator::EQ, 'Jazz'), [1, 0, 0], 1];
+        yield 'keyword' => [new Criterion\Field('tags', Operator::EQ, 'Jazz'), [1, 1, 1], 1];
         yield 'keyword, other case' => [new Criterion\Field('tags', Operator::EQ, 'jazz'), [1, 0, 0], 0];
-        yield 'keyword in lower case' => [new Criterion\Field('tags', Operator::EQ, 'MUSIC'), [1, 1, 1], 1];
+        yield 'keyword in capitals' => [new Criterion\Field('tags', Operator::EQ, 'MUSIC'), [1, 0, 0], 0];
+        yield 'keywords in a list' => [new Criterion\Field('tags', Operator::IN, ['Jazz']), [1, 0, 0], 1];
+        yield 'keywords in a list, in capitals' => [
+            new Criterion\Field('tags', Operator::IN, ['MUSIC']),
+            [1, 1, 1],
+            1,
+        ];
         yield 'keyword with wildcard' => [new Criterion\Field('tags', Operator::LIKE, 'Ja*'), [1, 0, 1], 1];
         yield 'keyword with wildcard, other case' => [
             new Criterion\Field('tags', Operator::LIKE, 'ja*'),

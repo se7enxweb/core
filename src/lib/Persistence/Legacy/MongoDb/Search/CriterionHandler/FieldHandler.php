@@ -222,9 +222,13 @@ final class FieldHandler extends BaseHandler
         if ($value === []) {
             throw new InvalidArgumentException('$values', 'Array cannot be empty');
         }
-        if ($column === 'keyword' && ($operator === Operator::IN || $operator === Operator::EQ)) {
+        if ($column === 'keyword' && $operator === Operator::EQ) {
+            // SQL changes the case of the words in a list and in a pattern, but not of a single word
+            return [$column => ['in' => [(string)$value]]];
+        }
+        if ($column === 'keyword' && $operator === Operator::IN) {
             $texts = [];
-            foreach ((array)$value as $text) {
+            foreach ($value as $text) {
                 array_push($texts, ...$this->getSpellings($column, (string)$text));
             }
 
@@ -236,8 +240,9 @@ final class FieldHandler extends BaseHandler
     }
 
     /**
-     * The keys for sorting are written in lower case, keywords are not. SQL looks for a keyword in lower case; whether
-     * that finds "Music" depends on the database. Exponential finds a keyword as it was written, so both count here.
+     * The keys for sorting are written in lower case, keywords are not. SQL looks for the keywords of a list or a
+     * pattern in lower case; whether that finds "Music" depends on the database. Exponential finds a keyword as it was
+     * written, so both count here.
      *
      * @return string[]
      */

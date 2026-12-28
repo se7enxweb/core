@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\MongoDb;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use InvalidArgumentException;
 
@@ -431,6 +432,8 @@ final class Storage
      * @param array<string, mixed> $row
      *
      * @return array<string, mixed>
+     *
+     * @throws \Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException where SQL refuses NULL
      */
     public function toDocument(
         string $table,
@@ -440,6 +443,9 @@ final class Storage
         $document = [];
         foreach ($row as $column => $value) {
             $field = $this->names->getStoredColumn($table, $column);
+            if ($value === null && !$this->definitions->allowsNull($collection, $field)) {
+                throw MissingValueException::create($collection, $field);
+            }
             $document[$field] = $this->definitions->toStored(
                 $collection,
                 $field,

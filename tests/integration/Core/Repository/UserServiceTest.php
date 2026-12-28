@@ -10,7 +10,6 @@ namespace Ibexa\Tests\Integration\Core\Repository;
 use DateInterval;
 use DateTime;
 use DateTimeImmutable;
-use Doctrine\DBAL\ParameterType;
 use Exception;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
@@ -3264,16 +3263,11 @@ class UserServiceTest extends BaseTestCase
         int $userId,
         int $newHashType
     ): void {
-        $connection = $this->getRawDatabaseConnection();
-        $queryBuilder = $connection->createQueryBuilder();
-        $queryBuilder
-            ->update(Gateway::USER_TABLE)
-            ->set('password_hash_type', ':wrong_hash_type')
-            ->where('contentobject_id = :user_id')
-            ->setParameter('wrong_hash_type', $newHashType, ParameterType::INTEGER)
-            ->setParameter('user_id', $userId);
-
-        $queryBuilder->executeStatement();
+        $this->getStoredRows()->update(
+            Gateway::USER_TABLE,
+            ['contentobject_id' => $userId],
+            ['password_hash_type' => $newHashType]
+        );
     }
 
     private function assertIsSameUser(

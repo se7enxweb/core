@@ -1,3 +1,6 @@
+imports:
+    - { resource: mongodb-services.yaml }
+
 services:
     Ibexa\Tests\Core\Repository\LegacySchemaImporter:
         alias: 'test.ibexa.schema_importer'
@@ -19,16 +22,6 @@ services:
         arguments:
             - '@doctrine.dbal.default_connection'
             - !service_closure '@test.ibexa.mongodb_importer'
-
-    test.ibexa.mongodb_importer:
-        class: Ibexa\Tests\Core\Repository\MongoDbImporter
-        public: true
-        arguments:
-            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
-            - '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
-            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
-            - '@Ibexa\DoctrineSchema\MongoDb\IdGenerator'
-            - '@ibexa.mongodb.names'
 
     # The kernel does not load DoctrineSchemaBundle, whose service this repeats: it accepts the address of a MongoDB
     Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory:

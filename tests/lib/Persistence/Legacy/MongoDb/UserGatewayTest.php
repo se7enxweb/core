@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Ibexa\Contracts\Core\Persistence\User;
 use Ibexa\Contracts\Core\Persistence\User\UserTokenUpdateStruct;
 use Ibexa\Core\Persistence\Legacy\User\Gateway;
@@ -57,6 +58,9 @@ final class UserGatewayTest extends BaseGatewayComparisonTestCase
     public function testLoginsThatDifferInCaseOnlyAreRefused(): void
     {
         $sql = $this->getDatabaseConnection();
+        if ($sql->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            self::markTestSkipped('MySQL does not store two logins that differ in case only');
+        }
         $row = ['login' => 'ADMIN', 'email' => 'other@example.com', 'password_hash' => 'other'];
         $sql->insert(Gateway::USER_TABLE, ['contentobject_id' => 4711] + $row);
         $this->storage->insert(Gateway::USER_TABLE, ['contentobject_id' => 4711] + $row);
