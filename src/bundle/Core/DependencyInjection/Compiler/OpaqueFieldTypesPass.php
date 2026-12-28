@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\Core\DependencyInjection\Compiler;
 
+use Ibexa\Core\FieldType\Null\Type as NullType;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
 use Ibexa\Core\FieldType\Unindexed;
@@ -47,6 +48,9 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
             'ezmultipricedata', 'contentobject_attr_id', 'contentobject_attr_version',
         ],
     ];
+
+    /** Stores a matrix as JSON, Exponential as XML. */
+    private const MATRIX_NAMESPACE = 'Ibexa\\FieldTypeMatrix\\';
 
     private const EXTERNAL_STORAGE_TAG = 'ibexa.field_type.storage.external.handler';
     private const FIELD_TYPE_TAG = 'ibexa.field_type';
@@ -103,6 +107,8 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
     }
 
     /**
+     * The data types of Exponential without a field type that reads and keeps what Exponential stores.
+     *
      * @return string[]
      */
     private function findMissingFieldTypes(ContainerBuilder $container): array
@@ -112,7 +118,13 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
         }
 
         $registered = [];
-        foreach ($container->findTaggedServiceIds(self::FIELD_TYPE_TAG) as $tags) {
+        foreach ($container->findTaggedServiceIds(self::FIELD_TYPE_TAG) as $id => $tags) {
+            $class = $container->getDefinition($id)->getClass() ?? $id;
+            $class = (string)$container->getParameterBag()->resolveValue($class);
+            if (is_a($class, NullType::class, true) || strpos($class, self::MATRIX_NAMESPACE) === 0) {
+                // They would empty what Exponential stores as soon as the content is edited
+                continue;
+            }
             foreach ($tags as $attributes) {
                 $registered[] = $container->getParameterBag()->resolveValue($attributes['alias'] ?? '');
             }

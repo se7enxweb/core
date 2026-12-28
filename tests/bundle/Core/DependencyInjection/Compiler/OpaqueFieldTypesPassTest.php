@@ -9,8 +9,10 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Bundle\Core\DependencyInjection\Compiler;
 
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
+use Ibexa\Core\FieldType\Null\Type as NullType;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
+use Ibexa\Core\FieldType\TextLine\Type as TextLineType;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -88,6 +90,42 @@ final class OpaqueFieldTypesPassTest extends TestCase
 
         self::assertSame($ids, array_keys($container->getDefinitions()));
         self::assertTrue($container->getDefinition('type')->hasTag(self::FIELD_TYPE_TAG));
+    }
+
+    /**
+     * A field type that is there, but does not keep what Exponential stores, would empty the field with an edit.
+     */
+    public function testAddsDataTypesOfExponentialThatWouldLoseTheirData(): void
+    {
+        $container = $this->createContainer([]);
+        $container->setParameter(
+            OpaqueFieldTypesPass::DATA_TYPES_PARAMETER,
+            ['ezstring', 'ezprice', 'ezoption', 'ezmatrix', 'eztags']
+        );
+        $matrixType = 'Ibexa\FieldTypeMatrix\FieldType\Type';
+        $services = [
+            ['text', TextLineType::class, 'ezstring'],
+            ['option', NullType::class, 'ezoption'],
+            ['null_matrix', NullType::class, 'ezmatrix'],
+            [$matrixType, null, 'ezmatrix'],
+            // The type of a bundle counts, also next to the placeholder of the core
+            ['null_tags', NullType::class, 'eztags'],
+            ['tags', TextLineType::class, 'eztags'],
+        ];
+        foreach ($services as [$id, $class, $alias]) {
+            $container->setDefinition($id, (new Definition($class))->addTag(self::FIELD_TYPE_TAG, ['alias' => $alias]));
+        }
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertSame(
+            ['ezprice', 'ezoption', 'ezmatrix'],
+            $container->getParameter(OpaqueFieldTypesPass::PARAMETER)
+        );
+        self::assertFalse($container->getDefinition('option')->hasTag(self::FIELD_TYPE_TAG));
+        self::assertFalse($container->getDefinition($matrixType)->hasTag(self::FIELD_TYPE_TAG));
+        self::assertTrue($container->getDefinition('text')->hasTag(self::FIELD_TYPE_TAG));
+        self::assertTrue($container->getDefinition('tags')->hasTag(self::FIELD_TYPE_TAG));
     }
 
     /**
