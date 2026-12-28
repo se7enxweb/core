@@ -37,7 +37,11 @@ class LegacyStorageImageFileRowReader implements ImageFileRowReader
 
     public function getCount()
     {
-        return $this->statement->rowCount();
+        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
+        $countQuery = $this->connection->createQueryBuilder();
+        $countQuery->select('COUNT(*)')->from('ezimagefile');
+
+        return (int)$this->connection->fetchOne($countQuery->getSQL());
     }
 }
 
