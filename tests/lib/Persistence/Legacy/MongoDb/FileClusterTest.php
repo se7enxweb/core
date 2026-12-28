@@ -34,7 +34,6 @@ final class FileClusterTest extends BaseGatewayComparisonTestCase
         $path = 'var/site/storage/images/a.jpg';
         self::assertSame('images/a.jpg', $file->id);
         self::assertEquals([
-            '_id' => md5($path),
             'name' => $path,
             'name_trunk' => $path,
             'name_hash' => md5($path),

@@ -55,6 +55,19 @@ services:
         tags:
             - { name: ibexa.installer, type: exponential-media }
 
+    Ibexa\Bundle\RepositoryInstaller\Installer\MongoDbInstaller:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+            - '@Ibexa\DoctrineSchema\MongoDb\IdGenerator'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller' }
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller' }
+
+    Ibexa\Bundle\RepositoryInstaller\Installer\MongoDbMediaInstaller:
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller' }
+
     Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand:
         arguments:
             $connection: '@ibexa.persistence.connection'

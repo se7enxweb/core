@@ -48,23 +48,6 @@ final class ExponentialNamesPass extends AbstractFieldTypeBasedPass
     }
 
     /**
-     * @return array<string, string> platform identifier => stored identifier
-     */
-    private function getStoredFieldTypes(ContainerBuilder $container): array
-    {
-        $fieldTypes = [];
-        foreach ($this->getFieldTypeServiceIds($container) as $tags) {
-            foreach ($tags as $tag) {
-                if (isset($tag['legacy_alias'])) {
-                    $fieldTypes[$tag['alias']] = $tag['legacy_alias'];
-                }
-            }
-        }
-
-        return $fieldTypes;
-    }
-
-    /**
      * @return string[] names of the connections the repositories store and search content with
      */
     private function getConnections(ContainerBuilder $container): array

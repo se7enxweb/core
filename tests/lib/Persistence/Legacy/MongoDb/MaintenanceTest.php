@@ -113,7 +113,7 @@ final class MaintenanceTest extends BaseGatewayComparisonTestCase
             }
         }
         // The data has no dates, so other fields with numbers stand in for them
-        $types = ['ezboolean', 'ezinteger', 'ezuser', 'ezselection'];
+        $types = ['ibexa_boolean', 'ibexa_integer', 'ibexa_user', 'ibexa_selection'];
         foreach ([[null, null], [1033920000, null], [null, 1033920830], [1033920000, 1100000000]] as [$from, $to]) {
             yield sprintf('dates %d to %d', $from, $to) => [static fn (Gateway $g): array => [
                 $g->countDates($types, $from, $to),
@@ -150,6 +150,7 @@ final class MaintenanceTest extends BaseGatewayComparisonTestCase
 
         foreach ([$sql, $mongoDb] as $gateway) {
             self::assertCount($before + 1, $gateway->findDuplicateFields());
+            self::assertSame($before + 1, $gateway->countDuplicateFields());
             self::assertCount(1, $gateway->findDuplicateFields(1));
             self::assertSame([90001, 90002], $gateway->findDuplicateFieldIds($key));
             self::assertSame(2, $gateway->deleteFields([90001, 90002]));

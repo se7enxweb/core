@@ -17,6 +17,8 @@ use Doctrine\DBAL\Tools\DsnParser;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFactory;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
+use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 
 /**
  * Database connection factory for integration tests.
@@ -80,6 +82,13 @@ class DatabaseConnectionFactory
     {
         if (isset(self::$connectionPool[$databaseURL])) {
             return self::$connectionPool[$databaseURL];
+        }
+
+        if (ConnectionSettings::supports($databaseURL)) {
+            return self::$connectionPool[$databaseURL] = DriverManager::getConnection([
+                'driverClass' => MongoDbDriver::class,
+                MongoDbDriver::URL_PARAMETER => $databaseURL,
+            ]);
         }
 
         $params = (new DsnParser(self::DSN_SCHEME_MAP))->parse(self::normalizeDsn($databaseURL));

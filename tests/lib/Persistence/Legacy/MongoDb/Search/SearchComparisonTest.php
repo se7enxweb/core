@@ -70,6 +70,15 @@ final class SearchComparisonTest extends AbstractTestCase
         );
         $versions = $sql->fetchAllKeyValue('SELECT id, current_version FROM ibexa_content');
 
+        // The search reads the languages of the content, the filter those of its version; a real site has the same in both
+        foreach ($sql->fetchAllAssociative('SELECT id, current_version, language_mask FROM ibexa_content') as $content) {
+            $sql->update(
+                'ibexa_content_version',
+                ['language_mask' => $content['language_mask']],
+                ['contentobject_id' => $content['id'], 'version' => $content['current_version']]
+            );
+        }
+
         // Field 193 is the keywords of an article, field 301 the place of an article about a place
         foreach ([193 => self::KEYWORD_FIELDS, 301 => self::PLACE_FIELDS] as $definitionId => $fieldIds) {
             foreach ($fieldIds as $i => $fieldId) {
@@ -290,6 +299,26 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
+     * As on MySQL and in Exponential. SQLite compares exactly, so it is not asked.
+     */
+    public function testLoginsAndKeywordsAreFoundInAnyCase(): void
+    {
+        $services = $this->createServices();
+        $gateway = new ContentGateway\MongoDb(
+            $services->storage,
+            $services->createFinder(),
+            $services->languageMaskGenerator
+        );
+        foreach ([
+            [1, new Criterion\UserLogin('ADMIN')],
+            [1, new Criterion\Field('tags', Operator::EQ, 'MUSIC')],
+            [2, new Criterion\Field('tags', Operator::IN, ['films', 'MUSIC HALL'])],
+        ] as [$expected, $criterion]) {
+            self::assertSame($expected, $gateway->find($criterion, 0, 10, [new SortClause\ContentId()], [])['count']);
+        }
+    }
+
+    /**
      * SQL ignores the group here, so this is not compared.
      */
     public function testStatesOfAnotherGroupAreNotFound(): void
@@ -348,7 +377,7 @@ final class SearchComparisonTest extends AbstractTestCase
             'modifier' => new Criterion\UserMetadata(Criterion\UserMetadata::MODIFIER, Operator::IN, [226, 10]),
             'group of the owner' => new Criterion\UserMetadata(Criterion\UserMetadata::GROUP, Operator::EQ, 12),
             'user' => new Criterion\UserId([10, 14, 4]),
-            'login' => new Criterion\UserLogin('ADMIN'),
+            'login' => new Criterion\UserLogin('admin'),
             'login with wildcard' => new Criterion\UserLogin('a*m*', Operator::LIKE),
             'email' => new Criterion\UserEmail(['admin@link.invalid', 'nobody']),
             'enabled user' => new Criterion\IsUserEnabled(),
@@ -393,10 +422,10 @@ final class SearchComparisonTest extends AbstractTestCase
             'full text' => new Criterion\FullText('ibexa planet'),
             'full text with wildcard' => new Criterion\FullText('con*'),
             'full text, end of the word' => new Criterion\FullText('*ing'),
-            'keyword' => new Criterion\Field('tags', Operator::EQ, 'MUSIC'),
-            'keywords' => new Criterion\Field('tags', Operator::IN, ['films', 'music hall']),
+            'keyword' => new Criterion\Field('tags', Operator::EQ, 'Music'),
+            'keywords' => new Criterion\Field('tags', Operator::IN, ['Films', 'music hall']),
             'keyword with wildcard' => new Criterion\Field('tags', Operator::LIKE, 'mus*'),
-            'keyword contains' => new Criterion\Field('tags', Operator::CONTAINS, 'films'),
+            'keyword contains' => new Criterion\Field('tags', Operator::CONTAINS, 'Films'),
             'empty field' => new Criterion\IsFieldEmpty('short_name'),
             'filled field' => new Criterion\IsFieldEmpty('name', false),
             'one of the relations' => new Criterion\FieldRelation('image', Operator::IN, [4, 10]),
@@ -682,7 +711,8 @@ final class SearchComparisonTest extends AbstractTestCase
         $lines = [];
         foreach ($rows as $row) {
             foreach ($row as $column => $value) {
-                if (str_starts_with($column, 'sort_column_')) {
+                if (preg_match('/^(sort_column_|ibexa_filter_sort_|trashed_by$|trashed_via$)/', $column) === 1) {
+                    // Help columns of SQL, and what Exponential notes about the trash
                     unset($row[$column]);
                 } elseif (is_array($value)) {
                     $row[$column] = $this->toSortedText($value);

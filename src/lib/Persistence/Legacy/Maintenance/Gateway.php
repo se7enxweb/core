@@ -68,6 +68,8 @@ abstract class Gateway
      */
     abstract public function findDuplicateFields(int $limit = 0): array;
 
+    abstract public function countDuplicateFields(): int;
+
     /**
      * All but the first of them.
      *

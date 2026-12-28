@@ -12,6 +12,7 @@ use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use LogicException;
 use Psr\Cache\CacheItemPoolInterface;
 use Sensio\Bundle\DistributionBundle\Composer\ScriptHandler;
@@ -95,7 +96,9 @@ final class InstallPlatformCommand extends Command
         $this->checkCreateDatabase($output);
 
         $io = new SymfonyStyle($input, $output);
-        if (!empty($this->connection->createSchemaManager()->listTables())) {
+        // On MongoDB, the installer removes nothing
+        $isMongoDb = ConnectionProvider::isMongoDb($this->connection);
+        if (!$isMongoDb && !empty($this->connection->createSchemaManager()->listTables())) {
             if (!$io->confirm('Running this command will delete data in all Ibexa generated tables. Continue?')) {
                 return self::SUCCESS;
             }
@@ -146,6 +149,12 @@ final class InstallPlatformCommand extends Command
 
     private function checkCreateDatabase(OutputInterface $output): void
     {
+        if (ConnectionProvider::isMongoDb($this->connection)) {
+            $output->writeln('MongoDB creates the database with the first collection.');
+
+            return;
+        }
+
         // SQLite creates the database file on the first connection; it has no
         // CREATE DATABASE, so doctrine:database:create cannot be used for it.
         if (!DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsCreateDatabase()) {

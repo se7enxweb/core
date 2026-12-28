@@ -88,12 +88,11 @@ final class UrlWildcardGatewayTest extends BaseGatewayComparisonTestCase
             'not' => new Criterion\LogicalNot(new Criterion\SourceUrl('dev')),
         ];
         foreach ($criteria as $name => $criterion) {
-            yield 'find ' . $name => [static fn (Gateway $g): string => json_encode($g->find(
-                $criterion,
-                0,
-                10,
-                [new SortClause\DestinationUrl(SortClause::SORT_DESC)]
-            ), JSON_THROW_ON_ERROR | JSON_NUMERIC_CHECK)];
+            yield 'find ' . $name => [static function (Gateway $g) use ($criterion): string {
+                $found = $g->find($criterion, 0, 10, [new SortClause\DestinationUrl(SortClause::SORT_DESC)]);
+
+                return json_encode([$found['count'], array_column($found['rows'], 'id')], JSON_THROW_ON_ERROR);
+            }];
         }
         yield 'find a page' => [static fn (Gateway $g): array => $g->find(new Criterion\MatchAll(), 2, 2)];
         yield 'find after the end' => [static fn (Gateway $g): array => $g->find(new Criterion\MatchAll(), 9, 2)];

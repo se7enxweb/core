@@ -1,0 +1,39 @@
+# Used when the address of the database is one of MongoDB. Nothing here is created on an SQL database.
+services:
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler\FullTextHandler:
+        arguments:
+            - '@Ibexa\Core\Persistence\TransformationProcessor\PreprocessedBased'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+            - '%ibexa.search.legacy.criterion_handler.full_text.configuration%'
+        tags: [ibexa.mongodb.search.criterion_handler]
+
+    Ibexa\Core\Search\Legacy\Content\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Search\Legacy\Content\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Search\Legacy\Content\Location\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Search\Legacy\Content\Location\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\TransformationProcessor\PreprocessedBased'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+            - '%ibexa.search.legacy.criterion_handler.full_text.configuration%'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway\DoctrineDatabase' }
+
+    Ibexa\Core\Search\Legacy\Content\IndexerGateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Search\Legacy\Content\IndexerGateway' }

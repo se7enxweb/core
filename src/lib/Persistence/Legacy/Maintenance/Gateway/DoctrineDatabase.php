@@ -10,6 +10,7 @@ namespace Ibexa\Core\Persistence\Legacy\Maintenance\Gateway;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
@@ -35,7 +36,8 @@ final class DoctrineDatabase extends Gateway
             ->join('c', ContentTypeGateway::CONTENT_TYPE_TABLE, 'cl', 'cl.id = c.content_type_id')
             ->groupBy('c.id', 'v.status')
             ->having('count(c.id) > :keep')
-            ->setParameter('keep', $keep)
+            // As text, the number would be larger than every count on SQLite
+            ->setParameter('keep', $keep, ParameterType::INTEGER)
             ->where($status !== null ? 'v.status = :status' : 'v.status != :status')
             ->setParameter('status', $status ?? VersionInfo::STATUS_PUBLISHED);
 
@@ -92,16 +94,19 @@ final class DoctrineDatabase extends Gateway
 
     public function findDuplicateFields(int $limit = 0): array
     {
-        $query = $this->connection->createQueryBuilder()
-            ->select('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
-            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
-            ->from(ContentGateway::CONTENT_FIELD_TABLE)
-            ->having('COUNT(id) > 1');
+        $query = $this->createQueryForDuplicateFields();
         if ($limit > 0) {
             $query->setMaxResults($limit);
         }
 
         return $query->executeQuery()->fetchAllAssociative();
+    }
+
+    public function countDuplicateFields(): int
+    {
+        return (int)$this->connection->fetchOne(
+            sprintf('SELECT COUNT(*) FROM (%s) duplicates', $this->createQueryForDuplicateFields()->getSQL())
+        );
     }
 
     public function findDuplicateFieldIds(array $field): array
@@ -130,6 +135,15 @@ final class DoctrineDatabase extends Gateway
             ->delete(ContentGateway::CONTENT_FIELD_TABLE)
             ->andWhere($query->expr()->in('id', array_map('strval', $ids)))
             ->executeStatement();
+    }
+
+    private function createQueryForDuplicateFields(): QueryBuilder
+    {
+        return $this->connection->createQueryBuilder()
+            ->select('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+            ->from(ContentGateway::CONTENT_FIELD_TABLE)
+            ->having('COUNT(id) > 1');
     }
 
     /**

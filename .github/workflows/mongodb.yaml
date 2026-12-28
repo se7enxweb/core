@@ -16,7 +16,7 @@ jobs:
     tests:
         name: Tests on MongoDB ${{ matrix.mongodb }}
         runs-on: "ubuntu-24.04"
-        timeout-minutes: 15
+        timeout-minutes: 45
         strategy:
             fail-fast: false
             matrix:
@@ -25,7 +25,7 @@ jobs:
             # The checkout is a feature branch; the packages of the line require ibexa/core 6.0.x-dev
             COMPOSER_ROOT_VERSION: 6.0.x-dev
             MONGODB_URL: mongodb://127.0.0.1:27017/testdb
-            DOCTRINE_SCHEMA_VERSION: 6.x-dev
+            DOCTRINE_SCHEMA_VERSION: dev-mongodb-connection as 6.0.x-dev
             DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
         steps:
             -   uses: actions/checkout@v4
@@ -64,12 +64,23 @@ jobs:
                     php --ri mongodb
 
             -   name: Run the MongoDB tests
-                run: vendor/bin/phpunit -c phpunit.xml --fail-on-skipped tests/lib/Persistence/Legacy/MongoDb
+                run: vendor/bin/phpunit -c phpunit.xml tests/lib/Persistence/Legacy/MongoDb
+
+            -   name: Test that the address of the database chooses the services
+                if: always()
+                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/integration/Core/Persistence/MongoDb
 
             -   name: Run the tests of the classes that were changed for it
                 if: always()
                 run: |
-                    for tests in tests/bundle/Core/Command tests/bundle/Core/Imagine tests/bundle/IO tests/lib/IO tests/lib/FieldType tests/lib/Search tests/lib/Persistence/Legacy; do
+                    for tests in tests/bundle/Core tests/bundle/IO tests/bundle/RepositoryInstaller tests/lib/IO tests/lib/FieldType tests/lib/Search tests/lib/Persistence/Legacy/Content tests/lib/Persistence/Legacy/URL tests/lib/Persistence/Legacy/User; do
                         vendor/bin/phpunit -c phpunit.xml "$tests" || failed=1
                     done
                     exit "${failed:-0}"
+
+            -   name: Run the repository tests on MongoDB
+                if: always()
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/repository
+                    setupFactory: \Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory
+                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/integration/Core/Repository

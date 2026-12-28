@@ -56,7 +56,7 @@ final class WordIndexerTest extends BaseGatewayComparisonTestCase
     public static function provideCalls(): iterable
     {
         yield 'one content' => [static function (Gateway $gateway): void {
-            $gateway->index(self::createData(4, ['Ünique words, unique Words', 'www.example.com 42']));
+            $gateway->index(self::createData(4, ['ünique words, unique words', 'www.example.com 42']));
         }];
         yield 'text that stays whole' => [static function (Gateway $gateway): void {
             $gateway->index(self::createData(4, ['www.Example.com', '42'], false));

@@ -141,9 +141,13 @@ services:
             - '@ibexa.core.io.default_url_decorator'
             - '@Ibexa\Core\IO\UrlDecorator\Prefix'
 
+    Ibexa\Core\IO\IOMetadataHandler\ClusterFactory:
+        arguments: ['@Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider']
+
     Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster:
         abstract: true
-        class: Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster
+        class: Ibexa\Core\IO\IOMetadataHandler
+        factory: ['@Ibexa\Core\IO\IOMetadataHandler\ClusterFactory', create]
         arguments:
             - ~
             - '@Ibexa\Core\IO\UrlDecorator\Prefix'

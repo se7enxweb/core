@@ -47,8 +47,7 @@ class SectionIdentifier extends Base
             's.identifier',
             $queryBuilder->createNamedParameter(
                 $criterion->sectionIdentifiers,
-                ArrayParameterType::STRING,
-                ':section_identifiers'
+                ArrayParameterType::STRING
             )
         );
     }

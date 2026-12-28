@@ -575,9 +575,9 @@ final class MongoDb extends Gateway
         string $languageCode
     ): void {
         $language = $this->languageHandler->loadByLanguageCode($languageCode);
-        $content = $this->storage->findOne(self::CONTENT_ITEM_TABLE, ['id' => $contentId]);
-        $isMainLanguage = $content !== null
-            && $content['initial_language_id'] === $language->id
+        $content = $this->storage->findOne(self::CONTENT_ITEM_TABLE, ['id' => $contentId])
+            ?? throw new NotFoundException('content', $contentId);
+        $isMainLanguage = $content['initial_language_id'] === $language->id
             && ($content['language_mask'] & $language->id) !== 0;
 
         $key = [

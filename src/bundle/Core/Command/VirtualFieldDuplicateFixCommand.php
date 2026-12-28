@@ -164,7 +164,7 @@ final class VirtualFieldDuplicateFixCommand extends Command
         Stopwatch $stopwatch
     ): int {
         $stopwatch->start('total_count', 'sql');
-        $count = count($this->gateway->findDuplicateFields());
+        $count = $this->gateway->countDuplicateFields();
 
         if ($count > 0) {
             $style->warning(

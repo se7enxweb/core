@@ -290,6 +290,7 @@ services:
             $repository: '@Ibexa\Core\Event\Repository'
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
             $connection: '@ibexa.persistence.connection'
+            $gateway: '@Ibexa\Core\Persistence\Legacy\Maintenance\Gateway'
         tags:
             - { name: console.command }
 

@@ -68,6 +68,18 @@ services:
         class: Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageMediaFileRowReader
         parent: Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageFileRowReader
 
+    ibexa.mongodb.file_row_reader.ibexa_binary_file:
+        class: Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\MongoDbFileRowReader
+        arguments: ['@Ibexa\Core\Persistence\Legacy\MongoDb\Storage', ibexa_binary_file]
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageBinaryFileRowReader' }
+
+    ibexa.mongodb.file_row_reader.ibexa_media:
+        class: Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\MongoDbFileRowReader
+        arguments: ['@Ibexa\Core\Persistence\Legacy\MongoDb\Storage', ibexa_media]
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageMediaFileRowReader' }
+
     Ibexa\Bundle\IO\Migration\FileMigrator\FileMigrator:
         class: Ibexa\Bundle\IO\Migration\FileMigrator\FileMigrator
         parent: Ibexa\Bundle\IO\Migration\MigrationHandler
