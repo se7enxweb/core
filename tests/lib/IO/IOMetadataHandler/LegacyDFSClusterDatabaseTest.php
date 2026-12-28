@@ -1,0 +1,72 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Core\IO\IOMetadataHandler;
+
+use DateTime;
+use Doctrine\DBAL\DriverManager;
+use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
+use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
+use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Runs the file cluster on a real database: SQLite does not report how many rows a SELECT found.
+ */
+final class LegacyDFSClusterDatabaseTest extends TestCase
+{
+    /** @var LegacyDFSCluster */
+    private $handler;
+
+    protected function setUp(): void
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection->executeStatement(
+            'CREATE TABLE ibexa_dfs_file (name_hash VARCHAR(34) PRIMARY KEY NOT NULL, name TEXT NOT NULL, '
+            . 'name_trunk TEXT NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL, '
+            . 'size BIGINT NOT NULL DEFAULT 0, mtime INTEGER NOT NULL DEFAULT 0, expired BOOLEAN NOT NULL DEFAULT 0, '
+            . 'status BOOLEAN NOT NULL DEFAULT 0)'
+        );
+        $this->handler = new LegacyDFSCluster($connection);
+
+        $file = new BinaryFileCreateStruct();
+        $file->id = 'images/a.png';
+        $file->mimeType = 'image/png';
+        $file->size = 123;
+        $file->mtime = new DateTime('@1307155200');
+        $this->handler->create($file);
+    }
+
+    public function testAStoredFileIsFound(): void
+    {
+        self::assertTrue($this->handler->exists('images/a.png'));
+        self::assertSame('image/png', $this->handler->getMimeType('images/a.png'));
+
+        $file = $this->handler->load('images/a.png');
+        self::assertSame('images/a.png', $file->id);
+        self::assertEquals(123, $file->size);
+        self::assertEquals(new DateTime('@1307155200'), $file->mtime);
+    }
+
+    public function testAMissingFileDoesNotExist(): void
+    {
+        self::assertFalse($this->handler->exists('images/b.png'));
+    }
+
+    public function testLoadingAMissingFileFails(): void
+    {
+        $this->expectException(BinaryFileNotFoundException::class);
+        $this->handler->load('images/b.png');
+    }
+
+    public function testMimeTypeOfAMissingFileFails(): void
+    {
+        $this->expectException(BinaryFileNotFoundException::class);
+        $this->handler->getMimeType('images/b.png');
+    }
+}
