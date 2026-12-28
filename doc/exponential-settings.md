@@ -104,8 +104,12 @@ location ^~ /var/site/storage/images/ {
 }
 ```
 
-Never publish `storage/original`: the files of file fields are in it, and the platform and Exponential check the
-permission to read them before a download. Never publish `var/cache` or `var/log` either. Use no symbolic link to the
+SVG images of file fields (the icons and logos of components) are in `storage/original/image`. The platform serves them
+too, and only them, as the web server configurations of the platform and of Exponential do. They are public to everybody
+who knows the address.
+
+Never publish the rest of `storage/original`: the files of file fields are in it, and the platform and Exponential check
+the permission to read them before a download. Never publish `var/cache` or `var/log` either. Use no symbolic link to the
 whole `var` directory for the same reason.
 
 ## What has no counterpart

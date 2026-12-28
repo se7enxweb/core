@@ -126,6 +126,13 @@ services:
         arguments:
             - '@Ibexa\Core\IO\IOConfigProvider'
 
+    Ibexa\Bundle\IO\EventListener\StreamSvgFileListener:
+        arguments:
+            - '@ibexa.field_type.ezbinaryfile.io_service'
+            - '@Ibexa\Core\IO\IOConfigProvider'
+        tags:
+            - { name: kernel.event_subscriber }
+
     Ibexa\Bundle\IO\EventListener\StreamFileListener:
         class: Ibexa\Bundle\IO\EventListener\StreamFileListener
         arguments:
