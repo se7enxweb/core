@@ -54,7 +54,9 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::$installation = new ExponentialInstallation();
         CachingTestKernel::$exponentialRoot = self::$installation->getRoot();
         self::bootKernel();
-        (new ExponentialDatabase(self::getConnection(), $directory))->create();
+        $database = new ExponentialDatabase(self::getConnection(), $directory);
+        $database->create();
+        $database->mixCollations();
         $application = new Application(self::$kernel);
         $command = new CommandTester(
             $application->find('exponential:database:adopt')
@@ -258,9 +260,9 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::assertSame('Standard', $this->loadSectionName());
         self::assertFalse($folder->isContainer === false);
 
-        $this->getConnection()->update('ezsection', ['name' => 'Renamed'], ['id' => 1]);
+        $this->getConnection()->update('ezsection', ['name' => 'Öffentlich, geändert'], ['id' => 1]);
         $this->check();
-        self::assertSame('Renamed', $this->loadSectionName());
+        self::assertSame('Öffentlich, geändert', $this->loadSectionName());
 
         $this->getConnection()->update(
             'ezcontentclass',

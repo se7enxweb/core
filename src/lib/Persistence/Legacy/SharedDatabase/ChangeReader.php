@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 
 /**
@@ -23,19 +24,19 @@ class ChangeReader
 
     /**
      * Small tables as "kind, text, number, number, number". Exponential records no time for these changes; it gives new
-     * IDs to the policies and limitations of a role that is edited.
+     * IDs to the policies and limitations of a role that is edited. {Text columns} are read as bytes, see asBytes().
      */
     private const SMALL_TABLES = [
-        'ezsection' => "SELECT 'section', identifier, id, 0, 0 FROM ezsection",
-        'ezsection.name' => "SELECT 'section_name', name, id, 0, 0 FROM ezsection",
-        'ezcobj_state_group' => "SELECT 'state_group', identifier, id, 0, 0 FROM ezcobj_state_group",
-        'ezcobj_state_group_language' => "SELECT 'state_group_name', name, contentobject_state_group_id, 0, 0 " .
+        'ezsection' => "SELECT 'section', {identifier}, id, 0, 0 FROM ezsection",
+        'ezsection.name' => "SELECT 'section_name', {name}, id, 0, 0 FROM ezsection",
+        'ezcobj_state_group' => "SELECT 'state_group', {identifier}, id, 0, 0 FROM ezcobj_state_group",
+        'ezcobj_state_group_language' => "SELECT 'state_group_name', {name}, contentobject_state_group_id, 0, 0 " .
             'FROM ezcobj_state_group_language',
-        'ezcobj_state' => "SELECT 'state', identifier, id, group_id, priority FROM ezcobj_state",
-        'ezcobj_state_language' => "SELECT 'state_name', name, contentobject_state_id, 0, 0 FROM ezcobj_state_language",
-        'ezcontent_language' => "SELECT 'language', locale, id, disabled, 0 FROM ezcontent_language",
-        'ezcontent_language.name' => "SELECT 'language_name', name, id, 0, 0 FROM ezcontent_language",
-        'ezrole' => "SELECT 'role', name, id, version, 0 FROM ezrole",
+        'ezcobj_state' => "SELECT 'state', {identifier}, id, group_id, priority FROM ezcobj_state",
+        'ezcobj_state_language' => "SELECT 'state_name', {name}, contentobject_state_id, 0, 0 FROM ezcobj_state_language",
+        'ezcontent_language' => "SELECT 'language', {locale}, id, disabled, 0 FROM ezcontent_language",
+        'ezcontent_language.name' => "SELECT 'language_name', {name}, id, 0, 0 FROM ezcontent_language",
+        'ezrole' => "SELECT 'role', {name}, id, version, 0 FROM ezrole",
         'ezpolicy' => "SELECT 'policy', '', COUNT(*), MAX(id), SUM(id) FROM ezpolicy",
         'ezpolicy_limitation' => "SELECT 'limitation', '', COUNT(*), MAX(id), SUM(id) FROM ezpolicy_limitation",
         'ezpolicy_limitation_value' => "SELECT 'limitation_value', '', COUNT(*), MAX(id), SUM(id) " .
@@ -124,13 +125,13 @@ class ChangeReader
         array $optionalTables
     ): array {
         $tables = array_diff_key(self::SMALL_TABLES, array_flip(array_diff(self::OPTIONAL_TABLES, $optionalTables)));
-        $rows = $this->connection->fetchAllNumeric(
-            'SELECT * FROM (SELECT \'location\' AS kind, path_string AS t, node_id AS a, contentobject_id AS b, ' .
+        $rows = $this->connection->fetchAllNumeric($this->asBytes(
+            'SELECT * FROM (SELECT \'location\' AS kind, {path_string} AS t, node_id AS a, contentobject_id AS b, ' .
             'modified_subnode AS c FROM ezcontentobject_tree WHERE modified_subnode > ' . $after .
             ' ORDER BY modified_subnode DESC LIMIT ' . (self::MAX_LOCATIONS + 1) . ') changed' .
             ' UNION ALL SELECT \'alias\', \'\', MAX(id), 0, 0 FROM ezurlalias_ml_incr UNION ALL ' .
             implode(' UNION ALL ', $tables)
-        );
+        ));
 
         $locations = [];
         $small = [];
@@ -147,6 +148,17 @@ class ChangeReader
         sort($small);
 
         return ['locations' => $locations, 'small' => hash('sha256', implode("\n", $small)), 'alias' => $alias];
+    }
+
+    /**
+     * Databases that were upgraded over the years have tables with different character sets and collations. MySQL and
+     * MariaDB refuse a UNION of their texts, but not of their bytes.
+     */
+    private function asBytes(string $sql): string
+    {
+        $isMySql = $this->connection->getDatabasePlatform() instanceof MySqlPlatform;
+
+        return (string)preg_replace('/\{(\w+)\}/', $isMySql ? 'CAST($1 AS BINARY)' : '$1', $sql);
     }
 
     /**
