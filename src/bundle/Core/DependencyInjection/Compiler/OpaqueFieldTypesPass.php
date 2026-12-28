@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\Core\DependencyInjection\Compiler;
 
+use Ibexa\Core\FieldType\Null\Type as NullType;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
 use Ibexa\Core\FieldType\Unindexed;
@@ -32,7 +33,7 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
 {
     public const PARAMETER = 'ibexa.shared_database.opaque_field_types';
 
-    /** Data types of Exponential; the ones without an implementation are added. */
+    /** Data types of Exponential; the ones without an implementation for its data are added. */
     public const DATA_TYPES_PARAMETER = 'ibexa.shared_database.exponential_data_types';
 
     /**
@@ -63,6 +64,11 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
         'ezprice' => [PriceParameterProvider::class, [self::CONNECTION, CurrencyFormatter::class]],
         'ezsrrating' => [RatingParameterProvider::class, [self::CONNECTION]],
     ];
+
+    /**
+     * The platform has a field type of this name, but it does not read what Exponential stores.
+     */
+    private const OTHER_FORMAT = ['ezmatrix'];
 
     private const CONNECTION = 'ibexa.persistence.connection';
     private const PARAMETER_PROVIDER_TAG = 'ibexa.field_type.view.parameter.provider';
@@ -139,7 +145,11 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
         }
 
         $registered = [];
-        foreach ($container->findTaggedServiceIds(self::FIELD_TYPE_TAG) as $tags) {
+        foreach ($container->findTaggedServiceIds(self::FIELD_TYPE_TAG) as $id => $tags) {
+            if ($container->getDefinition($id)->getClass() === NullType::class) {
+                // Only keeps the content readable, it has no value and no template
+                continue;
+            }
             foreach ($tags as $attributes) {
                 $registered[] = $container->getParameterBag()->resolveValue($attributes['alias'] ?? '');
             }
@@ -148,7 +158,7 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
         $dataTypes = $container->getParameter(self::DATA_TYPES_PARAMETER);
         $container->getParameterBag()->remove(self::DATA_TYPES_PARAMETER);
 
-        return array_diff($dataTypes, $registered);
+        return array_diff($dataTypes, array_diff($registered, self::OTHER_FORMAT));
     }
 
     /**
