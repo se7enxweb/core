@@ -293,12 +293,12 @@ class RelationListConverter implements Converter
         $query
             ->select(
                 'c.id',
-                'c.remote_id',
-                'c.current_version',
-                'c.contentclass_id',
-                't.node_id',
-                't.parent_node_id',
-                'ct.identifier',
+                'c.remote_id AS ezcontentobject_remote_id',
+                'c.current_version AS ezcontentobject_current_version',
+                'c.contentclass_id AS ezcontentobject_contentclass_id',
+                't.node_id AS ezcontentobject_tree_node_id',
+                't.parent_node_id AS ezcontentobject_tree_parent_node_id',
+                'ct.identifier AS ezcontentclass_identifier',
             )
             ->from(ContentGateway::CONTENT_ITEM_TABLE, 'c')
             ->leftJoin(
