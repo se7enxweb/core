@@ -133,6 +133,10 @@ EOT
         if ($result === self::SUCCESS && $advice !== []) {
             $io->note($advice);
         }
+        $tagAdvice = $result === self::SUCCESS ? $this->databaseContentInspector->getTagAccessAdvice() : [];
+        if ($tagAdvice !== []) {
+            $io->note($tagAdvice);
+        }
 
         return $result;
     }
