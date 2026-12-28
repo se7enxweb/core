@@ -16,7 +16,8 @@
 composer require se7enxweb/exponential-platform-dxp-core:^4.6.33.1
 ```
 
-A project that shares the database of an Exponential 6 installation can also use its settings, see
+A project can share the database of an Exponential 6 installation, see
+[Using the database of an Exponential installation](doc/exponential-database-adopt.md), and use its settings, see
 [Settings from an Exponential installation](doc/exponential-settings.md).
 
 Issues and pull requests: https://github.com/se7enxweb/core. The upstream README follows unchanged.
