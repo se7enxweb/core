@@ -192,6 +192,22 @@ final class NamesMiddlewareTest extends TestCase
         )));
     }
 
+    /**
+     * As "doctrine:database:drop" does it, also for a file that does not exist.
+     */
+    public function testDropsTheDatabaseFile(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'names');
+        self::assertIsString($file);
+
+        $schemaManager = $this->connection->createSchemaManager();
+        $schemaManager->dropDatabase($file);
+        self::assertFileDoesNotExist($file);
+
+        $schemaManager->dropDatabase($file);
+        self::assertFileDoesNotExist($file);
+    }
+
     public function testIsUsedBy(): void
     {
         self::assertTrue(NamesMiddleware::isUsedBy($this->connection));
