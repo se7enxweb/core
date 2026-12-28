@@ -57,7 +57,7 @@ jobs:
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
                     php-version: '8.5'
-                    php-extensions: mongodb, pdo_sqlite, pdo_mysql, pdo_pgsql, gd
+                    php-extensions: mongodb, pcntl, posix, pdo_sqlite, pdo_mysql, pdo_pgsql, gd
 
             -   name: Show the version of the extension
                 run: |
@@ -73,7 +73,7 @@ jobs:
                     git clone -q --depth 1 -b mongodb-connection https://github.com/se7enxweb/doctrine-schema.git /tmp/doctrine-schema
                     cd /tmp/doctrine-schema
                     composer update --no-interaction --no-progress -q
-                    MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27018 vendor/bin/phpunit -c phpunit.xml tests/lib/MongoDb
+                    MONGODB_URL=mongodb://127.0.0.1:27017/ MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27018 vendor/bin/phpunit -c phpunit.xml tests/lib/MongoDb
 
             -   name: Compare upper and lower case with MySQL and PostgreSQL
                 if: always()
@@ -119,24 +119,87 @@ jobs:
                     done
                     exit "${failed:-0}"
 
-            -   name: Run the repository tests on MongoDB
-                if: always()
-                env:
-                    DATABASE_URL: mongodb://127.0.0.1:27017/repository
-                    setupFactory: \Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory
-                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --display-skipped --display-incomplete tests/integration/Core/Repository
+    integration:
+        name: Integration tests on ${{ matrix.database }}
+        runs-on: "ubuntu-24.04"
+        timeout-minutes: 90
+        strategy:
+            fail-fast: false
+            matrix:
+                database: ['sqlite', 'mongodb']
+        env:
+            COMPOSER_ROOT_VERSION: 6.0.x-dev
+            DOCTRINE_SCHEMA_VERSION: dev-mongodb-connection as 6.0.x-dev
+            DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
+        steps:
+            -   uses: actions/checkout@v4
 
-            -   name: Run the other tests that boot a kernel on MongoDB
-                if: always()
-                env:
-                    DATABASE_URL: mongodb://127.0.0.1:27017/kernel
-                    setupFactory: \Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory
+            -   name: Start a replica set with one member
+                if: matrix.database == 'mongodb'
                 run: |
-                    for tests in tests/integration/Core/BasicKernelTest.php tests/integration/Core/MVC tests/integration/Core/IO; do
-                        vendor/bin/phpunit -c phpunit-integration-legacy.xml --display-skipped "$tests" || failed=1
+                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+                    for server in replica; do
+                        for try in $(seq 1 60); do
+                            docker exec "$server" mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break
+                            sleep 1
+                        done
                     done
-                    exit "${failed:-0}"
+                    docker exec replica mongosh --quiet --eval \
+                        'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+                    for try in $(seq 1 60); do
+                        [ "$(docker exec replica mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && exit 0
+                        sleep 1
+                    done
+                    echo "::error::The replica set has no primary"
+                    exit 1
 
-            -   name: Run the tests that boot a kernel on SQLite
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with:
+                    php-version: '8.5'
+                    php-extensions: mongodb, pcntl, posix, pdo_sqlite, pdo_mysql, pdo_pgsql, gd
+
+            -   name: Use MongoDB
+                if: matrix.database == 'mongodb'
+                run: |
+                    echo 'DATABASE_URL=mongodb://127.0.0.1:27017/integration' >> "$GITHUB_ENV"
+                    echo 'setupFactory=\Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory' >> "$GITHUB_ENV"
+
+            -   name: Run the tests that boot a kernel
+                run: |
+                    mkdir -p results
+                    set -o pipefail
+                    vendor/bin/phpunit -c phpunit-integration.xml --colors=never --exclude-group sql \
+                        --display-skipped --log-junit results/kernel.xml | tee results/kernel.log
+
+            -   name: Run the repository tests
                 if: always()
-                run: vendor/bin/phpunit -c phpunit-integration.xml
+                run: |
+                    set -o pipefail
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --testsuite integration_core --colors=never \
+                        --exclude-group sql --display-skipped --display-incomplete \
+                        --log-junit results/repository.xml | tee results/repository.log
+
+            -   uses: actions/upload-artifact@v4
+                if: always()
+                with:
+                    name: results-${{ matrix.database }}
+                    path: results
+
+    compare:
+        name: Compare the skipped tests
+        needs: integration
+        if: always()
+        runs-on: "ubuntu-24.04"
+        timeout-minutes: 5
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: actions/download-artifact@v4
+                with:
+                    path: results
+            -   run: .github/scripts/compare_skipped_tests.py results/results-sqlite results/results-mongodb
