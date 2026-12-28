@@ -74,6 +74,7 @@ use Ibexa\Core\Repository\Values\Content\ContentCreateStruct;
 use Ibexa\Core\Repository\Values\Content\ContentUpdateStruct;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Throwable;
 
@@ -85,6 +86,8 @@ use function sprintf;
  */
 class ContentService implements ContentServiceInterface
 {
+    private const int PUBLISH_ATTEMPTS = 5;
+
     /** @var Repository */
     protected $repository;
 
@@ -1542,18 +1545,27 @@ class ContentService implements ContentServiceInterface
             );
         }
 
-        $this->repository->beginTransaction();
-        try {
-            $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
-            $this->copyNonTranslatableFieldsFromPublishedVersion($content);
-            $content = $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+        for ($attempt = 1; ; ++$attempt) {
+            $this->repository->beginTransaction();
+            try {
+                $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
+                $this->copyNonTranslatableFieldsFromPublishedVersion($content);
+                $publishedContent = $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
+                $this->repository->commit();
 
-        return $content;
+                return $publishedContent;
+            } catch (TransactionConflictException $e) {
+                // Another content got the same address at the same time. SQL waits for it, MongoDB stored nothing here
+                $this->repository->rollback();
+                if ($attempt === self::PUBLISH_ATTEMPTS) {
+                    throw $e;
+                }
+                usleep(random_int(50000, 150000) * $attempt);
+            } catch (Throwable $e) {
+                $this->repository->rollback();
+                throw $e;
+            }
+        }
     }
 
     /**

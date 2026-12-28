@@ -239,8 +239,20 @@ class Handler implements BaseContentHandler
         $versionNo,
         MetadataUpdateStruct $metaDataUpdateStruct
     ) {
+        $versionInfo = $this->loadVersionInfo($contentId, $versionNo);
+        // Set always available name for the content
+        $metaDataUpdateStruct->name = $versionInfo->names[$versionInfo->contentInfo->mainLanguageCode];
+
         try {
-            $this->storePublication((int)$contentId, (int)$versionNo, $metaDataUpdateStruct);
+            // Archive currently published version
+            if ($versionInfo->contentInfo->currentVersionNo != $versionNo) {
+                $this->setStatus(
+                    $contentId,
+                    VersionInfo::STATUS_ARCHIVED,
+                    $versionInfo->contentInfo->currentVersionNo
+                );
+            }
+            $this->contentGateway->updateContent($contentId, $metaDataUpdateStruct, $versionInfo);
         } catch (TransactionConflictException $e) {
             // SQL lets the second of two publications wait and refuses it then, MongoDB refuses it at once
             throw new BadState(
@@ -249,29 +261,6 @@ class Handler implements BaseContentHandler
                 $e
             );
         }
-
-        return $this->load($contentId, $versionNo);
-    }
-
-    private function storePublication(
-        int $contentId,
-        int $versionNo,
-        MetadataUpdateStruct $metaDataUpdateStruct
-    ): void {
-        // Archive currently published version
-        $versionInfo = $this->loadVersionInfo($contentId, $versionNo);
-        if ($versionInfo->contentInfo->currentVersionNo != $versionNo) {
-            $this->setStatus(
-                $contentId,
-                VersionInfo::STATUS_ARCHIVED,
-                $versionInfo->contentInfo->currentVersionNo
-            );
-        }
-
-        // Set always available name for the content
-        $metaDataUpdateStruct->name = $versionInfo->names[$versionInfo->contentInfo->mainLanguageCode];
-
-        $this->contentGateway->updateContent($contentId, $metaDataUpdateStruct, $versionInfo);
         $this->locationGateway->createLocationsFromNodeAssignments(
             $contentId,
             $versionNo
@@ -279,6 +268,8 @@ class Handler implements BaseContentHandler
 
         $this->locationGateway->updateLocationsContentVersionNo($contentId, $versionNo);
         $this->contentGateway->setPublishedStatus($contentId, $versionNo);
+
+        return $this->load($contentId, $versionNo);
     }
 
     /**

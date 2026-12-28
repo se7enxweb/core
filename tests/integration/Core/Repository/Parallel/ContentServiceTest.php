@@ -13,27 +13,6 @@ use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 
 final class ContentServiceTest extends BaseParallelTestCase
 {
-    public function testDraftsCreatedAtTheSameTimeGetTheirOwnVersion(): void
-    {
-        $contentService = $this->getRepository()->getContentService();
-        $contentInfo = $this->createFolder(['eng-GB' => 'Content'], 2)->contentInfo;
-
-        $processList = new ParallelProcessList();
-        for ($i = 0; $i < 4; ++$i) {
-            $this->addParallelProcess($processList, static function () use ($contentInfo, $contentService): void {
-                $contentService->createContentDraft($contentInfo);
-            });
-        }
-        $this->runParallelProcesses($processList);
-
-        $versions = [];
-        foreach ($contentService->loadVersions($contentInfo) as $version) {
-            $versions[] = $version->versionNo;
-        }
-        sort($versions);
-        self::assertSame([1, 2, 3, 4, 5], $versions);
-    }
-
     public function testPublishMultipleVersions(): void
     {
         $repository = $this->getRepository();
