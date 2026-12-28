@@ -31,7 +31,7 @@ final class LanguagePlaces
      *
      * @return int the lowest place no language has and no row uses
      *
-     * @throws \RuntimeException if there is no such place
+     * @throws RuntimeException if there is no such place
      */
     public static function findFree(
         array $languageIds,

@@ -74,8 +74,10 @@ class DoctrineDatabaseTest extends TestCase
      * @param array<string, int|string> $row
      */
     #[DataProvider('provideRowsLeftByARemovedLanguage')]
-    public function testInsertLanguageSkipsAPlaceWithContentOfARemovedLanguage(string $tableName, array $row): void
-    {
+    public function testInsertLanguageSkipsAPlaceWithContentOfARemovedLanguage(
+        string $tableName,
+        array $row
+    ): void {
         $gateway = $this->getDatabaseGateway();
         $this->addLanguageRow(16, 'fre-FR');
         $this->getDatabaseConnection()->insert($tableName, $row);
@@ -204,8 +206,10 @@ class DoctrineDatabaseTest extends TestCase
         }
     }
 
-    private function addLanguageRow(int $id, string $languageCode): void
-    {
+    private function addLanguageRow(
+        int $id,
+        string $languageCode
+    ): void {
         $this->getDatabaseConnection()->insert(
             Gateway::CONTENT_LANGUAGE_TABLE,
             ['id' => $id, 'locale' => $languageCode, 'name' => $languageCode, 'disabled' => 0]
