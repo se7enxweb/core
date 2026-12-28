@@ -22,7 +22,7 @@ use InvalidArgumentException;
  *
  * A filter is a list of conditions that must all be met: column => value, or column => [operator => value] with the
  * operators in, notIn, not, gt, gte, lt, lte, prefix, contains, bits (one of the bits is set), sameAs and differsFrom
- * (another column of the row). The keys "and", "or" and "nor" take a list of filters of which all, one or none must be met.
+ * (another column of the row), sameText and containsText (upper and lower case count as the same). The keys "and", "or" and "nor" take a list of filters of which all, one or none must be met.
  */
 final class Storage
 {
@@ -163,6 +163,20 @@ final class Storage
         $this->connection->insert($collection, $document);
 
         return $id;
+    }
+
+    /**
+     * An id nobody else gets, for rows whose id has to be known before they are written.
+     */
+    public function getNextId(string $table): int
+    {
+        $collection = $this->getCollection($table);
+        $counter = $this->definitions->getCounterField($collection);
+        if ($counter === null) {
+            throw new InvalidArgumentException(sprintf('The rows of "%s" have no id', $table));
+        }
+
+        return $this->idGenerator->next($collection, $counter);
     }
 
     /**
@@ -418,6 +432,10 @@ final class Storage
                 return [$field => ['$regex' => '^' . preg_quote((string)$value)]];
             case 'contains':
                 return [$field => ['$regex' => preg_quote((string)$value)]];
+            case 'sameText':
+                return [$field => ['$regex' => '^' . preg_quote((string)$value) . '\\z', '$options' => 'i']];
+            case 'containsText':
+                return [$field => ['$regex' => preg_quote((string)$value), '$options' => 'i']];
             default:
                 throw new InvalidArgumentException(sprintf('The operator "%s" is not known', $operator));
         }
