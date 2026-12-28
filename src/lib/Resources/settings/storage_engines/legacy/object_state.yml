@@ -4,6 +4,7 @@ services:
         arguments:
             - '@ibexa.api.storage_engine.legacy.connection'
             - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+            - '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
 
     Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\ExceptionConversion:
         class: Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\ExceptionConversion

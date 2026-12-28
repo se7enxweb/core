@@ -40,6 +40,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase\QueryBuilder;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
 use LogicException;
 use RuntimeException;
@@ -66,7 +67,8 @@ final class DoctrineDatabase extends Gateway
         protected QueryBuilder $queryBuilder,
         protected LanguageHandler $languageHandler,
         protected LanguageMaskGenerator $languageMaskGenerator,
-        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver
+        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver,
+        private readonly ?ExponentialNames $exponentialNames = null
     ) {}
 
     public function insertContentObject(
@@ -617,7 +619,11 @@ final class DoctrineDatabase extends Gateway
                 ParameterType::INTEGER
             )
             ->setParameter('field_definition_id', $field->fieldDefinitionId, ParameterType::INTEGER)
-            ->setParameter('data_type_string', $field->type, ParameterType::STRING)
+            ->setParameter(
+                'data_type_string',
+                $this->exponentialNames?->getStoredFieldType($field->type) ?? $field->type,
+                ParameterType::STRING
+            )
             ->setParameter('language_code', $field->languageCode, ParameterType::STRING)
             ->setParameter('version_no', $field->versionNo, ParameterType::INTEGER)
             ->setParameter('data_float', $value->dataFloat)
