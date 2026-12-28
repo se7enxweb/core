@@ -179,7 +179,9 @@ final class FixtureImporter
     private function findAutoincrementColumn(array $columns): ?Column
     {
         foreach ($columns as $column) {
-            if ($column->getAutoincrement()) {
+            // Doctrine reports only identity columns. The ids in the tables of Exponential are SERIAL columns.
+            $default = $column->getDefault();
+            if ($column->getAutoincrement() || (is_string($default) && str_starts_with($default, 'nextval('))) {
                 return $column;
             }
         }

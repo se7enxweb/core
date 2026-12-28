@@ -32,12 +32,12 @@ class Pattern implements CriterionHandler
         Criterion $criterion
     ) {
         /** @var Criterion\Pattern $criterion */
+        // The parameter has no name of its own: a second pattern would take the place of the first
         return $queryBuilder->expr()->like(
             'url',
             $queryBuilder->createNamedParameter(
                 '%' . $criterion->pattern . '%',
-                ParameterType::STRING,
-                ':pattern'
+                ParameterType::STRING
             )
         );
     }

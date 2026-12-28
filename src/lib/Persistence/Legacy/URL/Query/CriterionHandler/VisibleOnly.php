@@ -34,15 +34,17 @@ class VisibleOnly extends Base
         $this->joinContentObjectLink($queryBuilder);
         $this->joinContentObjectAttribute($queryBuilder);
 
-        $queryBuilder->innerJoin(
-            'f_def',
-            Gateway::CONTENT_TREE_TABLE,
-            't',
-            $queryBuilder->expr()->and(
-                't.contentobject_id = f_def.contentobject_id',
-                't.contentobject_version = f_def.version'
-            )
-        );
+        if ($this->markTableAsJoined($queryBuilder, Gateway::CONTENT_TREE_TABLE)) {
+            $queryBuilder->innerJoin(
+                'f_def',
+                Gateway::CONTENT_TREE_TABLE,
+                't',
+                $queryBuilder->expr()->and(
+                    't.contentobject_id = f_def.contentobject_id',
+                    't.contentobject_version = f_def.version'
+                )
+            );
+        }
 
         return $queryBuilder->expr()->eq(
             't.is_invisible',
