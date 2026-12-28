@@ -17,11 +17,13 @@ use Doctrine\DBAL\Platforms\MySQL84Platform;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\AbstractRandom;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\Random\MySqlRandom;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\Random\OracleRandom;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\Random\PgSqlRandom;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\Random\SqlServerRandom;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\Random\SqlLiteRandom;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,6 +32,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(MySqlRandom::class)]
 #[CoversClass(OracleRandom::class)]
 #[CoversClass(PgSqlRandom::class)]
+#[CoversClass(SqlServerRandom::class)]
 #[CoversClass(SqlLiteRandom::class)]
 final class RandomSortClauseHandlerPlatformSupportTest extends TestCase
 {
@@ -66,6 +69,9 @@ final class RandomSortClauseHandlerPlatformSupportTest extends TestCase
 
         yield 'Oracle' => [OracleRandom::class, new OraclePlatform(), true];
         yield 'Oracle handler rejects MySQL' => [OracleRandom::class, new MySQLPlatform(), false];
+
+        yield 'SqlServer' => [SqlServerRandom::class, new SQLServerPlatform(), true];
+        yield 'SqlServer handler rejects MySQL' => [SqlServerRandom::class, new MySQLPlatform(), false];
 
         yield 'SQLite' => [SqlLiteRandom::class, new SQLitePlatform(), true];
         yield 'SQLite handler rejects MySQL' => [SqlLiteRandom::class, new MySQLPlatform(), false];
