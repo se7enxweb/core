@@ -29,6 +29,7 @@ class DatabaseConnectionFactory
         'postgres' => 'pdo_pgsql',
         'postgresql' => 'pdo_pgsql',
         'pgsql' => 'pdo_pgsql',
+        'oci8' => 'oci8',
     ];
 
     /**
@@ -80,9 +81,8 @@ class DatabaseConnectionFactory
 
         $params = (new DsnParser(self::DSN_SCHEME_MAP))->parse(self::normalizeDsn($databaseURL));
 
-        // set DbPlatform based on a database url scheme
-        $scheme = parse_url($databaseURL, PHP_URL_SCHEME);
-        $driverName = 'pdo_' . $scheme;
+        // set DbPlatform based on the driver of the database url
+        $driverName = $params['driver'] ?? '';
         $config = new Configuration();
         if (isset($this->databasePlatforms[$driverName])) {
             $this->databasePlatforms[$driverName]->configure($config);

@@ -1,0 +1,69 @@
+name: Oracle
+
+on:
+    push:
+        branches:
+            - oracle
+    schedule:
+        - cron: '30 1 * * *'
+    workflow_dispatch: ~
+
+concurrency:
+    group: oracle-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: dev-oracle as 6.0.x-dev
+    DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
+    COMPOSER_PROCESS_TIMEOUT: 0
+    COMPOSER_NO_INTERACTION: 1
+    COMPOSER_NO_AUDIT: 1
+
+jobs:
+    integration-tests-oracle:
+        name: Oracle integration (${{ matrix.php }}, ${{ matrix.suite }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 120
+        services:
+            oracle:
+                image: gvenzl/oracle-free:23-slim-faststart
+                ports:
+                    - 1521/tcp
+                env:
+                    ORACLE_PASSWORD: oracle
+                    APP_USER: testdb
+                    APP_USER_PASSWORD: testdb
+                options: >-
+                    --health-cmd="healthcheck.sh"
+                    --health-interval=10s
+                    --health-timeout=5s
+                    --health-retries=30
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.5']
+                suite: [phpunit-integration-legacy.xml]
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with:
+                    php-version: ${{ matrix.php }}
+                    php-extensions: oci8
+            -   name: The Oracle extension is there
+                run: php --ri oci8
+            -   name: Run integration test suite vs Oracle
+                run: vendor/bin/phpunit -c ${{ matrix.suite }} --log-junit junit.xml
+                env:
+                    DATABASE_URL: "oci8://testdb:testdb@127.0.0.1:${{ job.services.oracle.ports[1521] }}/FREEPDB1"
+                    DATABASE: "oci8://testdb:testdb@127.0.0.1:${{ job.services.oracle.ports[1521] }}/FREEPDB1"
+            -   uses: actions/upload-artifact@v4
+                if: always()
+                with:
+                    name: junit-${{ matrix.suite }}
+                    path: junit.xml

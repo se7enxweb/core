@@ -505,7 +505,7 @@ final class DoctrineDatabase extends Gateway
                 SELECT 1 FROM (
                     SELECT 1 FROM ibexa_content_version
                     WHERE contentobject_id = :contentId AND status = :status
-                ) as V
+                ) V
             )
             SQL;
 

@@ -14,6 +14,8 @@ use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Schema\Column;
 use Ibexa\Contracts\Core\Test\Persistence\AppendOnlyFixture;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 
 /**
  * Database fixture importer.
@@ -57,8 +59,11 @@ final class FixtureImporter
             }
         }
 
-        if ($this->connection->getDatabasePlatform()->supportsSequences()) {
+        $capabilities = DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform());
+        if ($capabilities->getName() === DatabasePlatformName::PostgreSQL) {
             $this->resetSequences($tablesList);
+        } else {
+            $capabilities->resetIdCounters($this->connection);
         }
     }
 
