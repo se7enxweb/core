@@ -5,6 +5,11 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: Only files of the requested directory are streamed. When the web
+  server does not serve a file of the storage itself, the platform streams it,
+  images only. A request path with `..`, `.` or a backslash instead of a slash
+  is answered with 404 now, before the storage resolves it. File names that
+  contain dots are not affected.
 - Updated: `exponential:reindex --processes=auto` (the default, and what
   `exponential:install` runs) reindexes in one process when the legacy search
   engine writes the index into an SQLite database. The parallel child
