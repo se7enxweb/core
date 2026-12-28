@@ -24,6 +24,8 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
  */
 final class RemoveStateAssignLocationLimitationsMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use ExponentialDatabaseTrait;
+
     public function getDescription(): string
     {
         return 'Removes the Location and Subtree limitations from "state/assign" policies';
@@ -47,6 +49,7 @@ final class RemoveStateAssignLocationLimitationsMigration extends AbstractSqlMig
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUsedByExponential();
 
         if (!$schema->hasTable('ezpolicy_limitation')) {
             return;
