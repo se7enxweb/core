@@ -95,6 +95,7 @@ services:
             $fieldTypeInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector'
             $cachePool: '@ibexa.cache_pool'
             $migrationRecorder: '@?Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder'
+            $exponentialSettings: '%ibexa.shared_database.exponential_settings%'
         tags:
             - { name: console.command }
 
