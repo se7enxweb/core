@@ -22,12 +22,16 @@ final class StorageTest extends BaseGatewayComparisonTestCase
 
     public function testFindsWhatAnOlderExponentialStored(): void
     {
-        // a number where text belongs, and no field for the identifier
+        // a number where text belongs, and fields that are missing
         $this->storage->getConnection()->insert('ezsection', ['id' => 90, 'name' => 2024]);
 
         self::assertSame('2024', $this->storage->findOne(self::TABLE, ['name' => '2024'])['name'] ?? null);
-        self::assertSame([90], $this->storage->findColumn(self::TABLE, 'id', ['identifier' => '']));
-        self::assertSame([90], $this->storage->findColumn(self::TABLE, 'id', ['identifier' => ['lt' => 'a']]));
+        // a missing field counts as one with its default, and one without a default as NULL
+        $isFound = fn (array $filter): bool => $this->storage->count(self::TABLE, ['id' => 90] + $filter) === 1;
+        self::assertTrue($isFound(['navigation_part_identifier' => 'ezcontentnavigationpart']));
+        self::assertTrue($isFound(['navigation_part_identifier' => ['lt' => 'f']]));
+        self::assertFalse($isFound(['navigation_part_identifier' => ['gt' => 'f']]));
+        self::assertFalse($isFound(['identifier' => '']));
         self::assertNotContains(90, $this->storage->findColumn(self::TABLE, 'id', ['name' => ['not' => '2024']]));
     }
 
