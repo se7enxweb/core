@@ -74,6 +74,7 @@ abstract class Gateway
      * version or a URL alias left behind by a removed language.
      *
      * @throws \RuntimeException if there is no such place, or another language took it at the same time
+     * @throws \Doctrine\DBAL\Exception
      */
     abstract public function insertLanguage(Language $language): int;
 
