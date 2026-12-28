@@ -16,6 +16,8 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
 
 final class InstallSchemaMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use CurrentSchemaInstallTrait;
+
     public function getDescription(): string
     {
         return 'Creates the core Ibexa database schema';
@@ -33,7 +35,7 @@ final class InstallSchemaMigration extends AbstractSqlMigration implements Ibexa
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
 
         // Checks the final, post-rename table name (not "ezcontentobject", which this
         // migration creates): an install that built its schema via schema.yaml (rather than
@@ -43,7 +45,9 @@ final class InstallSchemaMigration extends AbstractSqlMigration implements Ibexa
             return;
         }
 
-        if ($this->isMariaDB()) {
+        if ($this->startsWithCurrentSchema()) {
+            $this->addCurrentSchema();
+        } elseif ($this->isMariaDB()) {
             // Same DDL as MySQL: Doctrine DBAL 4 creates JSON columns the same way on MariaDB
             $this->addSqlFile(__DIR__ . '/sql/install-schema-json-tables.mariadb.sql');
             $this->addSqlFile(__DIR__ . '/sql/install-schema-mysql.sql');
