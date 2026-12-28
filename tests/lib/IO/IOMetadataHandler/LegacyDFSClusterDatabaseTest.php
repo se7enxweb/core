@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class LegacyDFSClusterDatabaseTest extends TestCase
 {
-    /** @var \Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster */
+    /** @var LegacyDFSCluster */
     private $handler;
 
     protected function setUp(): void

@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Bundle\IO\Migration\FileLister\FileRowReader;
 
 use Doctrine\DBAL\DriverManager;
 use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageBinaryFileRowReader;
+use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageFileRowReader;
 use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageMediaFileRowReader;
 use PHPUnit\Framework\TestCase;
 
@@ -21,10 +22,12 @@ final class LegacyStorageFileRowReaderTest extends TestCase
     /**
      * @dataProvider provideReaders
      *
-     * @param class-string<\Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageFileRowReader> $class
+     * @param class-string<LegacyStorageFileRowReader> $class
      */
-    public function testRowsAreCountedAndRead(string $class, string $table): void
-    {
+    public function testRowsAreCountedAndRead(
+        string $class,
+        string $table
+    ): void {
         $connection = DriverManager::getConnection(['url' => 'sqlite:///:memory:']);
         $connection->executeStatement("CREATE TABLE $table (filename TEXT NOT NULL, mime_type TEXT NOT NULL)");
 
