@@ -47,6 +47,12 @@ services:
         lazy: true
         public: true # @todo should be private
 
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard:
+        class: Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard
+        arguments:
+            - '@ibexa.api.storage_engine.legacy.connection'
+            - '@?ibexa.cache_pool'
+
     ibexa.api.storage_engine.legacy.connection: '@ibexa.persistence.connection'
 
     Ibexa\Core\Persistence\Legacy\TransactionHandler:
