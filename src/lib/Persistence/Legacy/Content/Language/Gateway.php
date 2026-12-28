@@ -44,7 +44,27 @@ abstract class Gateway
     ];
 
     /**
+     * More columns with a language bit, read in addition to MULTILINGUAL_TABLES_COLUMNS when a place for a new language
+     * is chosen. Together they are the columns Exponential reads for the same purpose (expContentLanguagePlaces).
+     */
+    public const LANGUAGE_USAGE_COLUMNS = [
+        'ezcobj_state_group_language' => ['real_language_id'],
+        'eztags' => ['language_mask', 'main_language_id'],
+        'eztags_keyword' => ['language_id'],
+    ];
+
+    /**
+     * Tables of LANGUAGE_USAGE_COLUMNS which exist only where tags are installed.
+     */
+    public const OPTIONAL_LANGUAGE_TABLES = ['eztags', 'eztags_keyword'];
+
+    /**
      * Insert the given $language.
+     *
+     * The language gets the lowest place (bit) which no other language has and no row uses, also not a draft, an old
+     * version or a URL alias left behind by a removed language.
+     *
+     * @throws \RuntimeException if there is no such place, or another language took it at the same time
      */
     abstract public function insertLanguage(Language $language): int;
 
