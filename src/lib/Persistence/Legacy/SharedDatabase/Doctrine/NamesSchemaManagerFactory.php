@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\SchemaManagerFactory;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
@@ -26,7 +27,7 @@ final readonly class NamesSchemaManagerFactory implements SchemaManagerFactory
     ) {}
 
     /**
-     * @return AbstractSchemaManager<\Doctrine\DBAL\Platforms\AbstractPlatform>
+     * @return AbstractSchemaManager<AbstractPlatform>
      */
     public function createSchemaManager(Connection $connection): AbstractSchemaManager
     {

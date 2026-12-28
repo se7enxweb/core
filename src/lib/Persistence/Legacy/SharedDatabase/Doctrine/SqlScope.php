@@ -125,7 +125,7 @@ final class SqlScope
 
     private static function findInTable(
         ExponentialNames $names,
-        string|self $table,
+        string | self $table,
         string $column
     ): ?string {
         if (!$table instanceof self) {

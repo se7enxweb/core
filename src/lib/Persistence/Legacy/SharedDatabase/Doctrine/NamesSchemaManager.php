@@ -280,7 +280,7 @@ final class NamesSchemaManager extends AbstractSchemaManager
         $configuration = $this->connection->getConfiguration();
         $filter = $configuration->getSchemaAssetsFilter();
         $configuration->setSchemaAssetsFilter(
-            fn (string|AbstractAsset $name): bool => (bool)$filter(
+            fn (string | AbstractAsset $name): bool => (bool)$filter(
                 $this->getPlatformName(is_string($name) ? $name : $name->getName())
             )
         );
