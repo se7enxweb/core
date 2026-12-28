@@ -36,8 +36,7 @@ class Validity implements CriterionHandler
             'is_valid',
             $queryBuilder->createNamedParameter(
                 (int)$criterion->isValid,
-                ParameterType::INTEGER,
-                ':is_valid'
+                ParameterType::INTEGER
             )
         );
     }

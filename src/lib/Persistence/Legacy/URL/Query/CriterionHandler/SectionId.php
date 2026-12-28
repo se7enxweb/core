@@ -39,8 +39,7 @@ class SectionId extends Base
             'c.section_id',
             $queryBuilder->createNamedParameter(
                 $criterion->sectionIds,
-                Connection::PARAM_INT_ARRAY,
-                ':section_ids'
+                Connection::PARAM_INT_ARRAY
             )
         );
     }
