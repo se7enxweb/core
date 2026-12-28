@@ -8,8 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\Core\Command;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DBALException;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsReader;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\TagAccessAdvice;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -32,16 +35,26 @@ final class ShowExponentialSettingsCommand extends Command
     /** @var string[] */
     private $opaqueFieldTypes;
 
+    /** @var Connection|null */
+    private $connection;
+
+    /** @var int */
+    private $anonymousUserId;
+
     /**
      * @param array<string, mixed>|null $report
      * @param string[] $opaqueFieldTypes
      */
     public function __construct(
         ?array $report,
-        array $opaqueFieldTypes
+        array $opaqueFieldTypes,
+        ?Connection $connection = null,
+        int $anonymousUserId = 10
     ) {
         $this->report = $report;
         $this->opaqueFieldTypes = $opaqueFieldTypes;
+        $this->connection = $connection;
+        $this->anonymousUserId = $anonymousUserId;
 
         parent::__construct();
     }
@@ -62,6 +75,7 @@ final class ShowExponentialSettingsCommand extends Command
         $io = new SymfonyStyle($input, $output);
         if ($this->report === null) {
             $io->note(sprintf('No settings are read from an Exponential installation, "%s" is not set.', SettingsReader::SETTING));
+            $this->showTagAccess($io);
 
             return self::SUCCESS;
         }
@@ -92,6 +106,7 @@ final class ShowExponentialSettingsCommand extends Command
             $io->section('Differences from Exponential');
             $io->listing($this->report['notes']);
         }
+        $this->showTagAccess($io);
 
         return $this->showState($io);
     }
@@ -113,6 +128,22 @@ final class ShowExponentialSettingsCommand extends Command
         $advice = StorageAdvice::get($this->report);
         if ($advice !== []) {
             $io->warning($advice);
+        }
+    }
+
+    private function showTagAccess(SymfonyStyle $io): void
+    {
+        if ($this->connection === null) {
+            return;
+        }
+        try {
+            $advice = TagAccessAdvice::get($this->connection, $this->anonymousUserId);
+        } catch (DBALException $e) {
+            // The settings can be shown without a database
+            return;
+        }
+        if ($advice !== []) {
+            $io->note($advice);
         }
     }
 
