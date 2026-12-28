@@ -60,7 +60,7 @@ final class RecordingMiddleware implements Middleware
                         return parent::query($sql);
                     }
 
-                    public function exec(string $sql): int|string
+                    public function exec(string $sql): int | string
                     {
                         $this->recorder->statements[] = $sql;
 

@@ -14,8 +14,10 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\AddUrlAliasMlLinkIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
+use Ibexa\Bundle\RepositoryInstaller\Migration\RenameSchemaTo5_0Migration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\AbstractSqlMigration;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\ApplicationTester;
@@ -55,12 +57,17 @@ final class MigrateExponentialDatabaseTest extends TestCase
         unlink($this->file);
     }
 
+    /**
+     * @param array<string, mixed> $input
+     */
     #[DataProvider('provideCommands')]
-    public function testRefusesWithoutTheSetting(string $command): void
-    {
+    public function testRefusesWithoutTheSetting(
+        string $command,
+        array $input
+    ): void {
         $before = $this->getContents();
 
-        $tester = $this->runCommand('platform', $command);
+        $tester = $this->runCommand('platform', $command, $input);
 
         $this->assertRefused($tester);
         self::assertSame($before, $this->getContents());
@@ -69,10 +76,14 @@ final class MigrateExponentialDatabaseTest extends TestCase
     /**
      * A project of version 4.6 that shared the database has the first migrations on record, so the upgrade to this
      * version starts with the one that renames.
+     *
+     * @param array<string, mixed> $input
      */
     #[DataProvider('provideCommands')]
-    public function testRefusesWhenTheFirstMigrationsAreOnRecord(string $command): void
-    {
+    public function testRefusesWhenTheFirstMigrationsAreOnRecord(
+        string $command,
+        array $input
+    ): void {
         foreach (
             [
                 InstallSchemaMigration::class,
@@ -85,18 +96,33 @@ final class MigrateExponentialDatabaseTest extends TestCase
         }
         $before = $this->getContents();
 
-        $tester = $this->runCommand('platform', $command);
+        $tester = $this->runCommand('platform', $command, $input);
 
         $this->assertRefused($tester);
         self::assertSame($before, $this->getContents());
     }
 
-    #[DataProvider('provideCommands')]
-    public function testChangesNothingWithTheNamesOfExponential(string $command): void
+    /**
+     * The command of Doctrine is for the migrations of the project. It does not know the ones of the platform, and
+     * cannot create them when the project gives it their directory.
+     */
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testCommandOfDoctrineChangesNothing(bool $isDirectoryConfigured): void
     {
         $before = $this->getContents();
 
-        $tester = $this->runCommand('exponential', $command);
+        $tester = $this->runCommand('platform', 'doctrine:migrations:migrate', [], $isDirectoryConfigured);
+
+        self::assertNotSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame($before, $this->getContents());
+    }
+
+    public function testChangesNothingWithTheNamesOfExponential(): void
+    {
+        $before = $this->getContents();
+
+        $tester = $this->runCommand('exponential', 'ibexa:doctrine:migrations:migrate');
 
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         $after = $this->getContents();
@@ -104,12 +130,13 @@ final class MigrateExponentialDatabaseTest extends TestCase
         self::assertSame([], preg_grep('/^(ez|ibexa_(content|user|url|object))/', array_keys(array_diff_key($after, $before))));
     }
 
-    #[DataProvider('provideCommands')]
-    public function testUpgradesTheDatabaseOfThePlatform(string $command): void
+    public function testUpgradesTheDatabaseOfThePlatform(): void
     {
         $this->connection->executeStatement("UPDATE ezsite_data SET name = 'ibexa-release', value = '4.6'");
+        $this->record(InstallSchemaMigration::class);
+        $this->record(ImportDataMigration::class);
 
-        $tester = $this->runCommand('platform', $command);
+        $tester = $this->runCommand('platform', 'ibexa:doctrine:migrations:migrate');
 
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         $tables = array_keys($this->getContents());
@@ -118,12 +145,15 @@ final class MigrateExponentialDatabaseTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, array<string, mixed>}>
      */
     public static function provideCommands(): iterable
     {
-        yield 'Doctrine' => ['doctrine:migrations:migrate'];
-        yield 'platform' => ['ibexa:doctrine:migrations:migrate'];
+        yield 'all migrations' => ['ibexa:doctrine:migrations:migrate', []];
+        yield 'only the one that renames' => [
+            'ibexa:doctrine:migrations:execute',
+            ['versions' => [RenameSchemaTo5_0Migration::class], '--up' => true],
+        ];
     }
 
     private function assertRefused(ApplicationTester $tester): void
@@ -143,7 +173,7 @@ final class MigrateExponentialDatabaseTest extends TestCase
         $tester = $this->runCommand(
             'platform',
             'ibexa:doctrine:migrations:version',
-            ['versions' => $migration, '--add' => true]
+            ['version' => $migration, '--add' => true]
         );
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
     }
@@ -154,11 +184,13 @@ final class MigrateExponentialDatabaseTest extends TestCase
     private function runCommand(
         string $names,
         string $command,
-        array $input = []
+        array $input = [],
+        bool $isDirectoryConfigured = false
     ): ApplicationTester {
-        $kernel = new SharedDatabaseKernel($names);
+        $kernel = new SharedDatabaseKernel($names, $isDirectoryConfigured);
         $application = new Application($kernel);
         $application->setAutoExit(false);
+        $application->setCatchErrors(true);
         $tester = new ApplicationTester($application);
         $tester->run(['command' => $command, '--no-interaction' => true] + $input, ['interactive' => false]);
         $kernel->shutdown();
@@ -184,10 +216,11 @@ final class MigrateExponentialDatabaseTest extends TestCase
     private function getContents(): array
     {
         $contents = [];
+        // The records of the migrations are tables of their own, which Exponential does not have
         /** @var array<string, string> $tables */
         $tables = $this->connection->fetchAllKeyValue(
             "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%'"
-            . " AND name <> 'doctrine_migration_versions' ORDER BY name"
+            . " AND name NOT LIKE '%doctrine_migration_versions' ORDER BY name"
         );
         foreach ($tables as $name => $definition) {
             $rows = $this->connection->fetchAllNumeric(sprintf('SELECT * FROM "%s"', $name));

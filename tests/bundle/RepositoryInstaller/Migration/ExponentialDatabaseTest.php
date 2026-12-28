@@ -15,6 +15,7 @@ use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\Migrations\Exception\AbortMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddContentVersionUniqueIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddUrlAliasMlLinkIndexMigration;
+use Ibexa\Bundle\RepositoryInstaller\Migration\ExponentialDatabaseTrait;
 use Ibexa\Bundle\RepositoryInstaller\Migration\FixLegacyIdentifiersMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
@@ -35,7 +36,7 @@ use Psr\Log\NullLogger;
  * No migration changes the tables of Exponential, with and without the setting of the shared database.
  */
 #[CoversClass(ExponentialDatabase::class)]
-#[CoversTrait(\Ibexa\Bundle\RepositoryInstaller\Migration\ExponentialDatabaseTrait::class)]
+#[CoversTrait(ExponentialDatabaseTrait::class)]
 final class ExponentialDatabaseTest extends TestCase
 {
     /**
