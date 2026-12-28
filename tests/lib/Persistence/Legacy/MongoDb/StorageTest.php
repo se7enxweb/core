@@ -1,0 +1,89 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
+
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\CoversClass;
+
+/**
+ * Data an Exponential installation can have written, and queries that must find it.
+ */
+#[CoversClass(Storage::class)]
+final class StorageTest extends BaseGatewayComparisonTestCase
+{
+    private const string TABLE = 'ibexa_section';
+
+    public function testFindsWhatAnOlderExponentialStored(): void
+    {
+        // a number where text belongs, and no field for the identifier
+        $this->storage->getConnection()->insert('ezsection', ['id' => 90, 'name' => 2024]);
+
+        self::assertSame('2024', $this->storage->findOne(self::TABLE, ['name' => '2024'])['name'] ?? null);
+        self::assertSame([90], $this->storage->findColumn(self::TABLE, 'id', ['identifier' => '']));
+        self::assertSame([90], $this->storage->findColumn(self::TABLE, 'id', ['identifier' => ['lt' => 'a']]));
+        self::assertNotContains(90, $this->storage->findColumn(self::TABLE, 'id', ['name' => ['not' => '2024']]));
+    }
+
+    public function testUpdateKeepsFieldsOnlyExponentialKnows(): void
+    {
+        $this->storage->getConnection()->insert('ezsection', ['id' => 91, 'name' => 'A', 'extra' => 'kept']);
+
+        self::assertSame(1, $this->storage->update(self::TABLE, ['id' => 91], ['name' => 'B']));
+        self::assertSame(
+            ['id' => 91, 'name' => 'B', 'extra' => 'kept'],
+            $this->storage->getConnection()->findOne('ezsection', ['id' => 91])
+        );
+    }
+
+    public function testColumnsAndFieldTypesHaveTheNamesOfExponential(): void
+    {
+        $filter = ['content_type_id' => 1, 'status' => 0, 'data_type_string' => 'ibexa_string'];
+        $rows = $this->storage->find('ibexa_content_type_field_definition', $filter, ['placement' => 1]);
+
+        self::assertNotEmpty($rows);
+        self::assertSame('ibexa_string', $rows[0]['data_type_string']);
+        self::assertSame(
+            count($rows),
+            $this->storage->getConnection()->count(
+                'ezcontentclass_attribute',
+                ['contentclass_id' => 1, 'version' => 0, 'data_type_string' => 'ezstring']
+            )
+        );
+    }
+
+    public function testConditions(): void
+    {
+        $ids = fn (array $filter): array => $this->sorted($this->storage->findColumn('ibexa_content_tree', 'node_id', $filter));
+
+        self::assertSame($ids(['depth' => ['gte' => 2]]), $ids(['or' => [['depth' => 2], ['depth' => ['gt' => 2]]]]));
+        self::assertSame([], $ids(['or' => []]));
+        self::assertSame([], $ids(['node_id' => ['in' => []]]));
+        self::assertSame($ids(['path_string' => ['prefix' => '/1/5/']]), $ids(['path_string' => ['gte' => '/1/5/', 'lt' => '/1/50']]));
+        self::assertContains(5, $ids(['path_string' => ['prefix' => '/1/5/']]));
+    }
+
+    public function testEveryRowIsNeverDeleted(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->storage->delete(self::TABLE, []);
+    }
+
+    /**
+     * @param array<int, mixed> $values
+     *
+     * @return array<int, mixed>
+     */
+    private function sorted(array $values): array
+    {
+        sort($values);
+
+        return $values;
+    }
+}
