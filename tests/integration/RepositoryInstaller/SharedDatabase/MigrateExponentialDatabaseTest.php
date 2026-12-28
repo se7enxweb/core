@@ -170,6 +170,8 @@ final class MigrateExponentialDatabaseTest extends TestCase
      */
     private function record(string $migration): void
     {
+        $tester = $this->runCommand('platform', 'ibexa:doctrine:migrations:sync-metadata-storage');
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         $tester = $this->runCommand(
             'platform',
             'ibexa:doctrine:migrations:version',
