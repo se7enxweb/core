@@ -21,8 +21,8 @@ use InvalidArgumentException;
  * settled here, so a gateway cannot store a value in a form Exponential would not find again.
  *
  * A filter is a list of conditions that must all be met: column => value, or column => [operator => value] with the
- * operators in, notIn, not, gt, gte, lt, lte, prefix and bits (one of the bits is set). The keys "and", "or" and "nor"
- * take a list of filters of which all, one or none must be met.
+ * operators in, notIn, not, gt, gte, lt, lte, prefix, contains, bits (one of the bits is set), sameAs and differsFrom
+ * (another column of the row). The keys "and", "or" and "nor" take a list of filters of which all, one or none must be met.
  */
 final class Storage
 {
@@ -206,6 +206,70 @@ final class Storage
     }
 
     /**
+     * Many different changes in one call.
+     *
+     * @param array<int, array{array<string, mixed>, array<string, mixed>}> $updates filter and values of each change
+     */
+    public function updateEach(
+        string $table,
+        array $updates
+    ): int {
+        $changes = [];
+        foreach ($updates as list($filter, $values)) {
+            $changes[] = [$this->getQuery($table, $filter), ['$set' => $this->toDocument($table, $values)]];
+        }
+
+        return $this->connection->updateEach($this->getCollection($table), $changes);
+    }
+
+    /**
+     * Sets the bits of $bits in the column, or keeps only these.
+     *
+     * @param array<string, mixed> $filter
+     * @param string $operation "or" or "and"
+     */
+    public function updateBits(
+        string $table,
+        array $filter,
+        string $column,
+        string $operation,
+        int $bits
+    ): int {
+        return $this->connection->update(
+            $this->getCollection($table),
+            $this->getQuery($table, $filter),
+            ['$bit' => [$this->names->getStoredColumn($table, $column) => [$operation => $bits]]]
+        );
+    }
+
+    /**
+     * Makes sure that no other transaction changes these rows before this one ends; one of the two is refused.
+     *
+     * MongoDB has no SELECT ... FOR UPDATE. A write is needed, and writing the same value again does nothing. So the
+     * number is written in its other form, 32 or 64 bits wide, which every reader takes for the same number.
+     *
+     * @param array<string, mixed> $filter
+     * @param string $column a column with an integer
+     */
+    public function lock(
+        string $table,
+        array $filter,
+        string $column
+    ): void {
+        $field = $this->names->getStoredColumn($table, $column);
+        $path = '$' . $field;
+        $this->connection->update(
+            $this->getCollection($table),
+            $this->getQuery($table, $filter),
+            [['$set' => [$field => ['$cond' => [
+                ['$eq' => [['$type' => $path], 'int']],
+                ['$toLong' => $path],
+                ['$toInt' => $path],
+            ]]]]]
+        );
+    }
+
+    /**
      * @param array<string, mixed> $filter
      */
     public function delete(
@@ -217,6 +281,11 @@ final class Storage
         }
 
         return $this->connection->delete($this->getCollection($table), $this->getQuery($table, $filter));
+    }
+
+    public function deleteAll(string $table): int
+    {
+        return $this->connection->delete($this->getCollection($table), []);
     }
 
     public function getCollection(string $table): string
@@ -340,8 +409,15 @@ final class Storage
                 return [$field => ['$nin' => $values]];
             case 'bits':
                 return [$field => ['$bitsAnySet' => (int)$value]];
+            case 'sameAs':
+            case 'differsFrom':
+                $other = $this->names->getStoredColumn($table, (string)$value);
+
+                return ['$expr' => [$operator === 'sameAs' ? '$eq' : '$ne' => ['$' . $field, '$' . $other]]];
             case 'prefix':
                 return [$field => ['$regex' => '^' . preg_quote((string)$value)]];
+            case 'contains':
+                return [$field => ['$regex' => preg_quote((string)$value)]];
             default:
                 throw new InvalidArgumentException(sprintf('The operator "%s" is not known', $operator));
         }

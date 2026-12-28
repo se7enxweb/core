@@ -36,7 +36,7 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
             self::markTestSkipped('The environment variable MONGODB_URL names no server');
         }
         parent::setUp();
-        $this->insertSharedDatabaseFixture();
+        $this->insertFixtures();
 
         $connection = new Connection(ConnectionSettings::fromUrl($url));
         $definitions = new CollectionDefinitions();
@@ -58,6 +58,14 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
                 array_map(fn (array $row): array => $this->storage->toDocument($table, $row), $this->loadSqlRows($table))
             );
         }
+    }
+
+    /**
+     * Fills the SQL database; MongoDB gets the same rows afterwards.
+     */
+    protected function insertFixtures(): void
+    {
+        $this->insertSharedDatabaseFixture();
     }
 
     /**
@@ -109,6 +117,11 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
         $lines = [];
         foreach ($rows as $row) {
             if (is_array($row)) {
+                // The two gateways are asked one after the other, so the current time can differ by a second
+                $row = array_map(
+                    static fn (mixed $value): mixed => is_int($value) && abs(time() - $value) < 60 ? 'now' : $value,
+                    $row
+                );
                 array_is_list($row) ? $row = $this->normalize($row) : ksort($row);
             }
             $lines[] = var_export($row, true);
