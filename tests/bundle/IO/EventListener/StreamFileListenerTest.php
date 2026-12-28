@@ -107,7 +107,7 @@ final class StreamFileListenerTest extends TestCase
     public function testDoesNotResolveRelativePaths(string $path): void
     {
         $this->configureIoUrlPrefix('var/test/storage');
-        $this->ioServiceMock->expects(self::never())->method('loadBinaryFileByUri');
+        $this->ioServiceMock->expects($this->never())->method('loadBinaryFileByUri');
 
         $this->expectException(NotFoundHttpException::class);
 
@@ -134,7 +134,7 @@ final class StreamFileListenerTest extends TestCase
         $this->configureIoUrlPrefix('var/test/storage');
         $event = $this->createEvent($this->createRequest($uri));
         $this->ioServiceMock
-            ->expects(self::once())
+            ->expects($this->once())
             ->method('loadBinaryFileByUri')
             ->with($uri)
             ->willReturn(new BinaryFile(['mtime' => new DateTime()]));
