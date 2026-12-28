@@ -165,7 +165,10 @@ EOT
         $processedUsersCount = 0;
         $processedContentTypes = [];
 
-        $this->repository->beginTransaction();
+        // A trial run writes nothing, so it needs no transaction
+        if ($force) {
+            $this->repository->beginTransaction();
+        }
         try {
             do {
                 $filter
@@ -188,7 +191,9 @@ EOT
                 $processedUsersCount += count($contentList->getIterator());
             } while ($processedUsersCount < $totalCount);
         } catch (Throwable $e) {
-            $this->repository->rollback();
+            if ($force) {
+                $this->repository->rollback();
+            }
             $output->writeln(
                 '<error>Something went wrong. See the exception below, '
                 . 'fix the issue and rerun this command</error>'
@@ -207,8 +212,6 @@ EOT
         if ($force) {
             $this->repository->commit();
         } else {
-            $this->repository->rollback();
-
             $output->writeln(
                 '<info>No changes made. If you want to proceed rerun '
                 . 'this command with --force flag.</info>'
@@ -286,7 +289,7 @@ EOT
      */
     private function processContentList(
         ContentList $contentList,
-        array $processedContentTypes,
+        array &$processedContentTypes,
         int $processedUsersCount,
         InputInterface $input,
         OutputInterface $output,
@@ -309,9 +312,11 @@ EOT
             }
 
             $spiUser = $this->userHandler->load($content->id);
-            $updatedUser = clone $spiUser;
-            $updatedUser->passwordUpdatedAt = 1;
-            $this->userHandler->updatePassword($updatedUser);
+            if ($input->getOption('force')) {
+                $updatedUser = clone $spiUser;
+                $updatedUser->passwordUpdatedAt = 1;
+                $this->userHandler->updatePassword($updatedUser);
+            }
 
             $output->writeln(sprintf(
                 '<info>Processed user %d/%d: %s</info>',
@@ -365,6 +370,10 @@ EOT
                 $fieldSettings['PasswordTTL'],
                 $passwordTTL
             ));
+        }
+
+        if (!$input->getOption('force')) {
+            return;
         }
 
         //  enforce CT to use password expiration feature
