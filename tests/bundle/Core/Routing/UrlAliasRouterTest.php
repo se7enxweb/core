@@ -154,6 +154,7 @@ class UrlAliasRouterTest extends BaseUrlAliasRouterTest
         ?string $redirect
     ): void {
         $this->router->setRootLocationId(123);
+        self::assertInstanceOf(UrlAliasRouter::class, $this->router);
         $this->router->setPathPrefixAccepted(true);
         $this->urlALiasGenerator->method('getPathPrefixByRootLocationId')->willReturn('/site-a');
         $this->urlALiasGenerator
