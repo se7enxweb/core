@@ -189,7 +189,7 @@ abstract class DoctrineStorage extends Gateway
             ->setParameter('versionNo', $versionInfo->versionNo, ParameterType::INTEGER)
         ;
 
-        $updateQuery->executeQuery();
+        $updateQuery->executeStatement();
     }
 
     /**
