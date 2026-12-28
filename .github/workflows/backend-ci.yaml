@@ -7,6 +7,11 @@ on:
     pull_request: ~
     workflow_dispatch: ~
 
+env:
+    # The packages every Exponential Platform 6 project installs, as in exponential-ci.yaml.
+    DOCTRINE_SCHEMA_VERSION: dev-database-capabilities as 6.0.x-dev
+    DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
+
 jobs:
     cs-fix:
         name: Run code style check
@@ -19,6 +24,12 @@ jobs:
             -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/setup-composer-root-version@main
+
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
@@ -45,6 +56,12 @@ jobs:
         steps:
             -   uses: actions/checkout@v4
             -   uses: ibexa/gh-workflows/actions/setup-composer-root-version@main
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+
             -   name: Install Composer dependencies
                 uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
@@ -78,6 +95,12 @@ jobs:
             -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/setup-composer-root-version@main
+
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
@@ -142,6 +165,12 @@ jobs:
             -   uses: actions/checkout@v4
 
             -   uses: ibexa/gh-workflows/actions/setup-composer-root-version@main
+
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
 
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
@@ -211,6 +240,12 @@ jobs:
 
             -   uses: ibexa/gh-workflows/actions/setup-composer-root-version@main
 
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
                     php-version: ${{ matrix.php }}
@@ -269,6 +304,12 @@ jobs:
                 run: |
                     VERSION=$(jq -r '.extra | ."branch-alias" | ."dev-main"' < composer.json)
                     composer require --no-update "ibexa/solr:$VERSION"
+
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
 
             -   name: Install Composer dependencies
                 uses: ibexa/gh-workflows/actions/composer-install@main
