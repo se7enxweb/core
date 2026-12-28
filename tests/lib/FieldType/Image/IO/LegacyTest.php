@@ -443,8 +443,10 @@ class LegacyTest extends TestCase
      *
      * @dataProvider provideFilesOfBothDirectories
      */
-    public function testContentIsOfTheFileTheSizeWasReadFrom(int $size, string $expected): void
-    {
+    public function testContentIsOfTheFileTheSizeWasReadFrom(
+        int $size,
+        string $expected
+    ): void {
         $id = 'path/file_large.png';
         $binaryFile = new BinaryFile(['id' => $id, 'size' => $size]);
 
