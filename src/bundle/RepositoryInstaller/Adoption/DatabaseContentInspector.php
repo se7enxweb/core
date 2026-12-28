@@ -14,6 +14,7 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 
 /**
  * Tells what a database holds before a command changes its tables: nothing, a repository with the table names of
@@ -91,6 +92,14 @@ final class DatabaseContentInspector
         }
 
         return $count;
+    }
+
+    /**
+     * True when an Exponential installation created the content of this database.
+     */
+    public function hasExponentialContent(): bool
+    {
+        return $this->countContentItems() !== 0 && ExponentialDatabase::isUsedBy($this->connection);
     }
 
     /**

@@ -67,6 +67,8 @@ jobs:
                     docker logs db; exit 1
             -   name: Unit tests of the names
                 run: vendor/bin/phpunit -c phpunit.xml --filter 'SharedDatabase|Exponential(Names|Database)'
+                env:
+                    IBEXA_TEST_EXPONENTIAL_NAMES: '1'
             -   name: Get the SQL files of Exponential 6
                 uses: actions/checkout@v4
                 with:

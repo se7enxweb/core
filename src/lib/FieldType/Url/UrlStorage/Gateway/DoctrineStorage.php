@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
 
 class DoctrineStorage extends Gateway
@@ -262,7 +263,9 @@ class DoctrineStorage extends Gateway
      *
      * That could be avoided if the feature is implemented there.
      *
-     * URL is orphaned if it is not linked to a content attribute through ibexa_url_content_link table.
+     * URL is orphaned if it is not linked to a content attribute through ibexa_url_content_link table. That is not known
+     * in a database of Exponential: its fields can have the ID of a URL in their own data without a link, so there an
+     * unused URL is kept.
      *
      * @param int[] $potentiallyOrphanedUrls
      */
@@ -291,7 +294,7 @@ class DoctrineStorage extends Gateway
         $statement = $query->executeQuery();
 
         $ids = $statement->fetchFirstColumn();
-        if (empty($ids)) {
+        if (empty($ids) || ExponentialDatabase::isUsedBy($this->connection)) {
             return;
         }
 
