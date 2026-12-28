@@ -9,8 +9,10 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Bundle\Core\DependencyInjection\Compiler;
 
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
+use Ibexa\Core\FieldType\Null\Type as NullType;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\PriceParameterProvider;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -57,6 +59,28 @@ final class OpaqueFieldTypesPassTest extends TestCase
         );
     }
 
+    /**
+     * The stored data can be confidential, so a field type is shown only when it is known to be public.
+     */
+    public function testOnlyKnownFieldTypesAreShown(): void
+    {
+        $container = $this->createContainer(['ezprice', 'ezmultioption', 'sevenxauthentication2fa']);
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertFalse($container->hasDefinition('ibexa.opaque_field_type.sevenxauthentication2fa.parameter_provider'));
+        $provider = $container->getDefinition('ibexa.opaque_field_type.ezprice.parameter_provider');
+        self::assertSame(PriceParameterProvider::class, $provider->getClass());
+        self::assertSame(
+            [['alias' => 'ezprice']],
+            $provider->getTag('ibexa.field_type.view.parameter.provider')
+        );
+        self::assertSame(
+            'ezmultioption',
+            $container->getDefinition('ibexa.opaque_field_type.ezmultioption.parameter_provider')->getArgument(0)
+        );
+    }
+
     public function testReplacesTheImplementationOfNamedFieldTypesOnly(): void
     {
         $container = $this->createContainer(['ezmatrix', 'ezprice']);
@@ -76,6 +100,31 @@ final class OpaqueFieldTypesPassTest extends TestCase
         self::assertSame([], $container->getDefinition('form')->getTags());
         self::assertSame([], $container->getDefinition('graphql')->getTag('ibexa.graphql.field_type.input.handler'));
         self::assertTrue($container->getDefinition('other')->hasTag('other.tag'));
+    }
+
+    public function testDataTypesOfExponentialWithoutAnImplementationForTheirDataAreAdded(): void
+    {
+        $container = $this->createContainer([]);
+        $container->setParameter(
+            OpaqueFieldTypesPass::DATA_TYPES_PARAMETER,
+            ['ezoption', 'ezmatrix', 'eztext', 'ezsrrating']
+        );
+        $types = ['ezoption' => NullType::class, 'ezmatrix' => \stdClass::class, 'eztext' => \stdClass::class];
+        foreach ($types as $alias => $class) {
+            $container->setDefinition(
+                'type.' . $alias,
+                (new Definition($class))->addTag(self::FIELD_TYPE_TAG, ['alias' => $alias])
+            );
+        }
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertSame(
+            ['ezoption', 'ezmatrix', 'ezsrrating'],
+            $container->getParameter(OpaqueFieldTypesPass::PARAMETER)
+        );
+        self::assertSame([], $container->getDefinition('type.ezoption')->getTag(self::FIELD_TYPE_TAG));
+        self::assertNotSame([], $container->getDefinition('type.eztext')->getTag(self::FIELD_TYPE_TAG));
     }
 
     public function testDoesNothingWithoutNamedFieldTypes(): void
