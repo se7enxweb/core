@@ -175,6 +175,42 @@ final class MongoDb extends Gateway
         return array_map('intval', array_column($rows, 'node_id'));
     }
 
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array
+    {
+        $locationIds = $this->storage->findColumn(
+            self::CONTENT_TREE_TABLE,
+            'node_id',
+            ['contentobject_id' => $contentId]
+        );
+        foreach ($locationIds as $locationId) {
+            $first = $this->findLocationsToRemoveFirst((int)$locationId);
+            if ($first !== []) {
+                return $first;
+            }
+        }
+
+        return [];
+    }
+
+    public function findTrashItemsToDeleteFirst(): array
+    {
+        if (
+            $this->storage->getConnection()->isTransactionActive()
+            || $this->storage->count(self::TRASH_TABLE) <= $this->removedAtOnce
+        ) {
+            return [];
+        }
+        $rows = $this->storage->findColumns(
+            self::TRASH_TABLE,
+            ['node_id'],
+            [],
+            ['node_id' => 1],
+            $this->removedAtOnce
+        );
+
+        return array_map('intval', array_column($rows, 'node_id'));
+    }
+
     public function getSubtreeSize(
         string $path,
         ?int $limit = null

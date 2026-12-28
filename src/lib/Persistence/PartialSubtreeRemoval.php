@@ -22,4 +22,11 @@ interface PartialSubtreeRemoval
      * @return int[] from the deepest up; none when what is left is removed in one step
      */
     public function findLocationsToRemoveFirst(int $locationId): array;
+
+    /**
+     * The same below all locations of a content.
+     *
+     * @return int[]
+     */
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array;
 }

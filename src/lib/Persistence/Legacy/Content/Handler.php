@@ -245,7 +245,7 @@ class Handler implements BaseContentHandler
             // SQL lets the second of two publications wait and refuses it then, MongoDB refuses it at once
             throw new BadState(
                 '$contentId',
-                "Another program changed Content item {$contentId} at the same time, nothing was saved. Try again.",
+                "Content item {$contentId} was not published. {$e->getMessage()}",
                 $e
             );
         }

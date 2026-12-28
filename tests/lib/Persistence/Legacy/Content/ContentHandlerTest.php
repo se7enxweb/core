@@ -317,7 +317,7 @@ class ContentHandlerTest extends TestCase
             self::fail('The publication was stored');
         } catch (BadStateException $e) {
             self::assertSame($conflict, $e->getPrevious());
-            self::assertStringContainsString('Content item 23 at the same time', $e->getMessage());
+            self::assertStringContainsString('Content item 23 was not published. Write conflict', $e->getMessage());
         }
     }
 

@@ -64,6 +64,7 @@ use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\FieldType\FieldTypeRegistry;
 use Ibexa\Core\Repository\Collector\ContentCollector;
+use Ibexa\Core\Repository\Helper\PartialRemover;
 use Ibexa\Core\Repository\Helper\RelationProcessor;
 use Ibexa\Core\Repository\Mapper\ContentDomainMapper;
 use Ibexa\Core\Repository\Mapper\ContentMapper;
@@ -1086,17 +1087,7 @@ class ContentService implements ContentServiceInterface
      */
     public function deleteContent(ContentInfo $contentInfo): array
     {
-        $contentInfo = $this->internalLoadContentInfoById($contentInfo->id);
-        $versionInfo = $this->persistenceHandler->contentHandler()->loadVersionInfo(
-            $contentInfo->id,
-            $contentInfo->currentVersionNo
-        );
-        $translations = $versionInfo->languageCodes;
-        $target = (new Target\Version())->deleteTranslations($translations);
-
-        if (!$this->permissionResolver->canUser('content', 'remove', $contentInfo, [$target])) {
-            throw new UnauthorizedException('content', 'remove', ['contentId' => $contentInfo->id]);
-        }
+        $contentInfo = $this->internalPrepareDeletion($contentInfo->id);
 
         $affectedLocations = [];
         $this->repository->beginTransaction();
@@ -1116,6 +1107,33 @@ class ContentService implements ContentServiceInterface
         }
 
         return $affectedLocations;
+    }
+
+    /**
+     * Checks that the content may be deleted. With a database that limits the time of a transaction, most of a large
+     * subtree is deleted here, so call this before a transaction is started.
+     *
+     * @internal
+     *
+     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     */
+    public function internalPrepareDeletion(int $contentId): ContentInfo
+    {
+        $contentInfo = $this->internalLoadContentInfoById($contentId);
+        $versionInfo = $this->persistenceHandler->contentHandler()->loadVersionInfo(
+            $contentInfo->id,
+            $contentInfo->currentVersionNo
+        );
+        $translations = $versionInfo->languageCodes;
+        $target = (new Target\Version())->deleteTranslations($translations);
+
+        if (!$this->permissionResolver->canUser('content', 'remove', $contentInfo, [$target])) {
+            throw new UnauthorizedException('content', 'remove', ['contentId' => $contentInfo->id]);
+        }
+
+        (new PartialRemover($this->repository, $this->persistenceHandler))->removeBelowContent($contentInfo->id);
+
+        return $contentInfo;
     }
 
     public function createContentDraft(

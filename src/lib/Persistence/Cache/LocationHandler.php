@@ -285,6 +285,16 @@ class LocationHandler extends AbstractInMemoryPersistenceHandler implements Loca
         return $handler instanceof PartialSubtreeRemoval ? $handler->findLocationsToRemoveFirst($locationId) : [];
     }
 
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array
+    {
+        $this->logger->logCall(__METHOD__, ['content' => $contentId]);
+        $handler = $this->persistenceHandler->locationHandler();
+
+        return $handler instanceof PartialSubtreeRemoval
+            ? $handler->findLocationsOfContentToRemoveFirst($contentId)
+            : [];
+    }
+
     public function getSubtreeSize(
         string $path,
         ?int $limit = null
