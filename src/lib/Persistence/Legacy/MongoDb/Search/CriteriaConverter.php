@@ -33,6 +33,9 @@ final class CriteriaConverter
         CriterionInterface $criterion,
         Context $context
     ): Condition {
+        if (!$context->getTarget()->accepts($criterion)) {
+            throw $this->createNotImplementedException($criterion);
+        }
         if ($criterion instanceof Criterion\MatchAll) {
             return new Condition();
         }
@@ -64,7 +67,12 @@ final class CriteriaConverter
             }
         }
 
-        throw new NotImplementedException('Searching on MongoDB for the criterion ' . get_class($criterion));
+        throw $this->createNotImplementedException($criterion);
+    }
+
+    private function createNotImplementedException(CriterionInterface $criterion): NotImplementedException
+    {
+        return new NotImplementedException('No visitor available for: ' . get_class($criterion));
     }
 
     /**

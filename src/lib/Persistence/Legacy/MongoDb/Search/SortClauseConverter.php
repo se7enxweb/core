@@ -46,7 +46,8 @@ final class SortClauseConverter
         SortClause $sortClause,
         Context $context
     ): SortKey {
-        foreach ($this->handlers as $handler) {
+        $handlers = $context->getTarget()->acceptsOrder($sortClause) ? $this->handlers : [];
+        foreach ($handlers as $handler) {
             $key = $handler->getSortKey($sortClause, $context);
             if ($key !== null) {
                 return $key;

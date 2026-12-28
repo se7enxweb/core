@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Location\UpdateStruct;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase as BookmarkGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
@@ -153,9 +154,12 @@ final class MongoDb extends Gateway
         string $path,
         ?int $limit = null
     ): int {
+        if ($limit !== null && $limit <= 0) {
+            throw new InvalidArgumentException('$limit', 'Limit must be greater than 0');
+        }
         $size = $this->storage->count(self::CONTENT_TREE_TABLE, ['path_string' => ['prefix' => $path]]);
 
-        return $limit === null || $limit <= 0 ? $size : min($size, $limit);
+        return $limit === null ? $size : min($size, $limit);
     }
 
     public function getChildren(int $locationId): array

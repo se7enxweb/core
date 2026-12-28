@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
+use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
@@ -22,6 +23,7 @@ use Ibexa\Core\FieldType\Url\UrlStorage;
 use Ibexa\Core\FieldType\User\UserStorage;
 use Ibexa\Core\IO\UrlRedecoratorInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -295,6 +297,33 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
             $g->countUsersWithUnsupportedHashType([7]),
             $g->countUsersWithUnsupportedHashType([1, 2, 6]),
         ]];
+    }
+
+    public function testUserWithoutLoginIsRefused(): void
+    {
+        $data = [
+            'login' => null,
+            'email' => 'editor@example.com',
+            'passwordHash' => 'hash',
+            'passwordHashType' => 7,
+            'passwordUpdatedAt' => null,
+            'enabled' => true,
+            'maxLogin' => 5,
+        ];
+        $refused = [];
+        foreach ([
+            new UserStorage\Gateway\DoctrineStorage($this->getDatabaseConnection()),
+            new UserStorage\Gateway\MongoDbStorage($this->storage),
+        ] as $gateway) {
+            try {
+                $gateway->storeFieldData(self::createVersion(14, 1), self::createField(30, 1, $data));
+            } catch (NotNullConstraintViolationException | MissingValueException $e) {
+                $refused[] = get_class($e);
+            }
+            self::assertSame('admin', $gateway->getFieldData(30, 14)['login']);
+        }
+
+        self::assertSame([NotNullConstraintViolationException::class, MissingValueException::class], $refused);
     }
 
     public function testImages(): void

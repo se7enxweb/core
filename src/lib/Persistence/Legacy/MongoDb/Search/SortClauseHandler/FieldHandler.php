@@ -45,8 +45,8 @@ final class FieldHandler implements SortClauseHandler
         Context $context
     ): ?SortKey {
         $direction = $sortClause->direction === Query::SORT_ASC ? 1 : -1;
-        $target = $sortClause->targetData;
         if ($sortClause instanceof SortClause\Field) {
+            $target = $sortClause->targetData;
             $definitionId = $this->getDefinitionId($target->typeIdentifier, $target->fieldIdentifier);
 
             // Contents without the field come last in both directions
@@ -68,6 +68,7 @@ final class FieldHandler implements SortClauseHandler
         }
 
         /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Target\MapLocationTarget $target */
+        $target = $sortClause->targetData;
         $definitionId = $this->getDefinitionId($target->typeIdentifier, $target->fieldIdentifier);
 
         return SortKey::values([$direction], function (array $contentIds) use (
