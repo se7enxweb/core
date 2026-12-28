@@ -127,7 +127,7 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
                 $container->setDefinition(
                     $id . '.parameter_provider',
                     (new Definition($class, array_map(
-                        static fn (string $argument): string|Reference => $argument === $exponentialIdentifier
+                        static fn (string $argument): string | Reference => $argument === $exponentialIdentifier
                             ? $argument
                             : new Reference($argument),
                         $arguments

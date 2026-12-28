@@ -154,11 +154,11 @@ final class StreamFileListenerTest extends TestCase
         $uri = '/var/test/storage/original/image/' . $name;
         $originalFileIOService = $this->createMock(IOServiceInterface::class);
         $originalFileIOService
-            ->expects(self::once())
+            ->expects($this->once())
             ->method('loadBinaryFileByUri')
             ->with($uri)
             ->willReturn(new BinaryFile(['mtime' => new DateTime()]));
-        $this->ioServiceMock->expects(self::never())->method('loadBinaryFileByUri');
+        $this->ioServiceMock->expects($this->never())->method('loadBinaryFileByUri');
 
         $response = $this->requestOriginal($uri, $originalFileIOService, true)->getResponse();
 
@@ -189,7 +189,7 @@ final class StreamFileListenerTest extends TestCase
     ): void {
         $uri = '/var/test/storage/' . $path;
         $originalFileIOService = $this->createMock(IOServiceInterface::class);
-        $originalFileIOService->expects(self::never())->method('loadBinaryFileByUri');
+        $originalFileIOService->expects($this->never())->method('loadBinaryFileByUri');
         $this->ioServiceMock->method('loadBinaryFileByUri')->willReturn(new MissingBinaryFile());
 
         $this->expectException(NotFoundHttpException::class);

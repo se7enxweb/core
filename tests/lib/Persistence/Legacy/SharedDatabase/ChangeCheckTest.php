@@ -80,14 +80,14 @@ final class ChangeCheckTest extends TestCase
     public function testFailureIsLoggedOnceAndNeverThrown(): void
     {
         $this->reader->method('readChanges')->willReturnOnConsecutiveCalls(
-            self::throwException(new RuntimeException('No such table')),
-            self::throwException(new RuntimeException('No such table')),
-            self::throwException(new RuntimeException('No such table')),
+            $this->throwException(new RuntimeException('No such table')),
+            $this->throwException(new RuntimeException('No such table')),
+            $this->throwException(new RuntimeException('No such table')),
             self::NOTHING,
             self::NOTHING
         );
-        $this->logger->expects(self::once())->method('error')->with(self::stringContains('No such table'));
-        $this->logger->expects(self::once())->method('notice');
+        $this->logger->expects($this->once())->method('error')->with(self::stringContains('No such table'));
+        $this->logger->expects($this->once())->method('notice');
 
         $this->checkChanges(3);
         self::assertSame([], $this->purged);
@@ -100,8 +100,8 @@ final class ChangeCheckTest extends TestCase
     public function testDirectoryThatIsNotWritableIsLoggedOnce(): void
     {
         file_put_contents($this->directory, 'a file');
-        $this->reader->expects(self::never())->method('readChanges');
-        $this->logger->expects(self::once())->method('error');
+        $this->reader->expects($this->never())->method('readChanges');
+        $this->logger->expects($this->once())->method('error');
 
         $check = $this->createCheck();
         $check->checkChanges();
@@ -115,8 +115,8 @@ final class ChangeCheckTest extends TestCase
         $this->reader->method('isInTransaction')->willReturnCallback(static function () use (&$isInTransaction): bool {
             return $isInTransaction;
         });
-        $this->reader->expects(self::once())->method('readChanges')->willReturn(self::NOTHING);
-        $this->reader->expects(self::never())->method('readSums');
+        $this->reader->expects($this->once())->method('readChanges')->willReturn(self::NOTHING);
+        $this->reader->expects($this->never())->method('readSums');
 
         $check = $this->createCheck(2, 0);
         $check->checkChanges();

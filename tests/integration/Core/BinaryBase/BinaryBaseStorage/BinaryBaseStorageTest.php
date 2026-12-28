@@ -141,7 +141,7 @@ class BinaryBaseStorageTest extends BaseCoreFieldTypeIntegrationTestCase
     {
         $gateway = $this->createMock(Gateway::class);
         $gateway->method('getFileReferenceData')->willReturn($reference);
-        $this->ioServiceMock->expects(self::never())->method('loadBinaryFile');
+        $this->ioServiceMock->expects($this->never())->method('loadBinaryFile');
         $storage = new MediaStorage(
             $gateway,
             $this->ioServiceMock,

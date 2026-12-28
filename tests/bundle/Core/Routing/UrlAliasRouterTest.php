@@ -158,7 +158,7 @@ class UrlAliasRouterTest extends BaseUrlAliasRouterTest
             ->method('loadLocation')
             ->willReturn(new Location(['contentInfo' => new ContentInfo(['id' => 456])]));
         $this->urlAliasService
-            ->expects(self::once())
+            ->expects($this->once())
             ->method('lookup')
             ->with($expectedLookup)
             ->willReturn(new URLAlias(['path' => $aliasPath, 'type' => URLAlias::LOCATION, 'destination' => 789, 'isHistory' => false]));
