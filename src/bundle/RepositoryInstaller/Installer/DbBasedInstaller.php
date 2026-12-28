@@ -8,7 +8,8 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
-use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformResolver;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Contracts\DoctrineSchema\Exception\UnsupportedDatabaseException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Filesystem;
@@ -107,15 +108,10 @@ class DbBasedInstaller
 
     protected function getDBMSDataDirectoryName(): string
     {
-        $platform = $this->db->getDatabasePlatform();
-        $name = DatabasePlatformResolver::resolveName($platform);
-        if ($name === null) {
-            throw new InvalidArgumentException(
-                'platform',
-                sprintf('Unsupported database platform: %s', $platform::class)
-            );
+        try {
+            return DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName()->value;
+        } catch (UnsupportedDatabaseException $e) {
+            throw new InvalidArgumentException('platform', $e->getMessage(), $e);
         }
-
-        return $name->value;
     }
 }

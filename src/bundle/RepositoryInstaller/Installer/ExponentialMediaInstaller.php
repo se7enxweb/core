@@ -8,9 +8,8 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
-use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
-use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use RuntimeException;
 use Symfony\Component\Filesystem\Filesystem;
@@ -92,7 +91,7 @@ class ExponentialMediaInstaller extends CoreInstaller
             self::CORE_TABLES_WITHOUT_MEDIA_DATA
         ));
         $this->runQueriesFromFile($mediaDataFile);
-        $this->resetPostgreSqlSequences();
+        DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->resetIdCounters($this->db);
     }
 
     /**
@@ -220,58 +219,22 @@ class ExponentialMediaInstaller extends CoreInstaller
             count($existing)
         ));
 
-        if ($platform instanceof PostgreSQLPlatform) {
-            $this->db->executeStatement(
-                'TRUNCATE TABLE ' . implode(', ', array_map([$platform, 'quoteIdentifier'], $existing)) . ' CASCADE'
-            );
-
-            return;
-        }
-
-        if ($platform instanceof AbstractMySQLPlatform) {
-            $this->db->executeStatement('SET FOREIGN_KEY_CHECKS = 0');
-        } elseif ($platform instanceof SQLitePlatform) {
-            $this->db->executeStatement('PRAGMA foreign_keys = OFF');
-        }
+        $capabilities = DatabaseCapabilitiesResolver::resolve($platform);
+        $this->executeIfAny($capabilities->getForeignKeyChecksSql(false));
 
         try {
-            foreach ($existing as $table) {
-                $this->db->executeStatement('DELETE FROM ' . $platform->quoteIdentifier($table));
+            foreach ($capabilities->getEmptyTablesSql(array_map([$platform, 'quoteIdentifier'], $existing)) as $statement) {
+                $this->db->executeStatement($statement);
             }
         } finally {
-            if ($platform instanceof AbstractMySQLPlatform) {
-                $this->db->executeStatement('SET FOREIGN_KEY_CHECKS = 1');
-            }
+            $this->executeIfAny($capabilities->getForeignKeyChecksSql(true));
         }
     }
 
-    /**
-     * Resets the PostgreSQL sequences past the highest id the data files inserted, so the first
-     * row the repository creates afterwards does not reuse an existing id. No-op on other platforms.
-     */
-    private function resetPostgreSqlSequences(): void
+    private function executeIfAny(?string $statement): void
     {
-        if (!$this->db->getDatabasePlatform() instanceof PostgreSQLPlatform) {
-            return;
-        }
-
-        $sequences = $this->db->fetchAllAssociative(
-            "SELECT seq.relname AS sequence_name, tab.relname AS table_name, attr.attname AS column_name
-               FROM pg_class seq
-               JOIN pg_depend dep ON dep.objid = seq.oid AND dep.deptype IN ('a', 'i')
-               JOIN pg_class tab ON tab.oid = dep.refobjid
-               JOIN pg_attribute attr ON attr.attrelid = tab.oid AND attr.attnum = dep.refobjsubid
-               JOIN pg_namespace ns ON ns.oid = seq.relnamespace
-              WHERE seq.relkind = 'S' AND ns.nspname = current_schema()"
-        );
-
-        foreach ($sequences as $sequence) {
-            $this->db->executeStatement(sprintf(
-                'SELECT setval(%s, COALESCE((SELECT MAX(%s) FROM %s), 0) + 1, false)',
-                $this->db->quote((string) $sequence['sequence_name']),
-                $this->db->quoteIdentifier((string) $sequence['column_name']),
-                $this->db->quoteIdentifier((string) $sequence['table_name'])
-            ));
+        if ($statement !== null) {
+            $this->db->executeStatement($statement);
         }
     }
 
@@ -287,14 +250,11 @@ class ExponentialMediaInstaller extends CoreInstaller
             return;
         }
 
-        $platform = $this->db->getDatabasePlatform();
-        if ($platform instanceof SQLitePlatform) {
-            $relativeSchemaFile = 'tests/_fixtures/schema/schema.sqlite.sql';
-        } elseif ($platform instanceof PostgreSQLPlatform) {
-            $relativeSchemaFile = 'resources/data/schema.pgsql.sql';
-        } else {
-            $relativeSchemaFile = 'resources/data/schema.mysql.sql';
-        }
+        $relativeSchemaFile = match (DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName()) {
+            DatabasePlatformName::MySQL => 'resources/data/schema.mysql.sql',
+            DatabasePlatformName::PostgreSQL => 'resources/data/schema.pgsql.sql',
+            DatabasePlatformName::SQLite => 'tests/_fixtures/schema/schema.sqlite.sql',
+        };
 
         $candidateFiles = array_map(
             fn (string $package): string => $this->projectDir . '/vendor/' . $package . '/' . $relativeSchemaFile,

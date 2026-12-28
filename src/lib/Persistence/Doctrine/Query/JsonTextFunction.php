@@ -8,14 +8,12 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Doctrine\Query;
 
-use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
-use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\ORM\Query\AST\Functions\FunctionNode;
 use Doctrine\ORM\Query\AST\Node;
 use Doctrine\ORM\Query\Parser;
 use Doctrine\ORM\Query\SqlWalker;
 use Doctrine\ORM\Query\TokenType;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use RuntimeException;
 
 /**
@@ -55,20 +53,9 @@ final class JsonTextFunction extends FunctionNode
         $value = $sqlWalker->walkStringPrimary($this->document);
         $key = $sqlWalker->walkStringPrimary($this->key);
 
-        if ($platform instanceof PostgreSQLPlatform) {
-            return sprintf('%s ->> %s', $value, $key);
-        }
-
-        if ($platform instanceof AbstractMySQLPlatform) {
-            return sprintf(
-                "JSON_UNQUOTE(JSON_EXTRACT(%s, CONCAT('$.\"', %s, '\"')))",
-                $value,
-                $key,
-            );
-        }
-
-        if ($platform instanceof SQLitePlatform) {
-            return sprintf("json_extract(%s, '$.\"' || %s || '\"')", $value, $key);
+        $capabilities = DatabaseCapabilitiesResolver::find($platform);
+        if ($capabilities !== null) {
+            return $capabilities->getJsonTextExpression($value, $key);
         }
 
         throw new RuntimeException(sprintf(

@@ -10,7 +10,8 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use RuntimeException;
 
 /**
@@ -49,13 +50,12 @@ trait LegacySchemaImportTrait
     private function importLegacySchema(): void
     {
         $platform = $this->db->getDatabasePlatform();
-        if ($platform instanceof SQLitePlatform) {
-            $schemaFile = $this->projectDir . '/ezpublish_legacy/kernel/sql/sqlite/schema.sql';
-        } elseif ($platform instanceof PostgreSQLPlatform) {
-            $schemaFile = $this->projectDir . '/ezpublish_legacy/kernel/sql/postgresql/kernel_schema.sql';
-        } else {
-            $schemaFile = $this->projectDir . '/ezpublish_legacy/kernel/sql/mysql/kernel_schema.sql';
-        }
+        $schemaFile = $this->projectDir . '/ezpublish_legacy/kernel/sql/'
+            . match (DatabaseCapabilitiesResolver::resolve($platform)->getName()) {
+                DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
+                DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
+                DatabasePlatformName::SQLite => 'sqlite/schema.sql',
+            };
 
         if (!is_readable($schemaFile)) {
             return;
