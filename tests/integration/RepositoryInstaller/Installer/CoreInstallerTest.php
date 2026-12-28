@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Installer\RepositoryInstaller;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
 use Ibexa\Tests\Integration\RepositoryInstaller\TestCase;
 use Symfony\Component\Console\Output\NullOutput;
@@ -26,5 +28,37 @@ final class CoreInstallerTest extends TestCase
     {
         $this->installer->setOutput(new NullOutput());
         $this->installer->importSchema();
+    }
+
+    /**
+     * Exponential up to 6.0.14 numbers a row after the insert.
+     */
+    public function testRowsCanBeNumberedAfterTheInsertOnSqlite(): void
+    {
+        $connection = self::getServiceByClassName(Connection::class);
+        if (!$connection->getDatabasePlatform() instanceof SqlitePlatform) {
+            self::markTestSkipped('Other databases number the rows themselves.');
+        }
+        $this->installer->setOutput(new NullOutput());
+
+        $this->installer->importSchema();
+        $this->assertIdIsOptionalPartOfTheKey($connection);
+
+        // creates the tables again
+        $this->installer->importData();
+        $this->assertIdIsOptionalPartOfTheKey($connection);
+    }
+
+    private function assertIdIsOptionalPartOfTheKey(Connection $connection): void
+    {
+        foreach (['ezcontentclass', 'ezcontentclass_attribute', 'ezcontentobject_attribute'] as $table) {
+            self::assertSame(
+                ['id 0 1', 'version 1 2'],
+                $connection->fetchFirstColumn(
+                    "SELECT name || ' ' || \"notnull\" || ' ' || pk FROM pragma_table_info('$table') WHERE pk > 0 ORDER BY pk"
+                ),
+                $table
+            );
+        }
     }
 }
