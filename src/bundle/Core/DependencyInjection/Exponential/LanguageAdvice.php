@@ -1,8 +1,8 @@
 <?php
 
 /**
- * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
- * @license GNU General Public License v2.0 (or any later version)
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
 declare(strict_types=1);
 
