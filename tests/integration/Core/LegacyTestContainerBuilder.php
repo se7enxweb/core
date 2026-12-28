@@ -126,6 +126,7 @@ final class LegacyTestContainerBuilder extends ContainerBuilder
             PassConfig::TYPE_OPTIMIZE
         );
 
+        $this->addCompilerPass(new Compiler\Storage\Legacy\MongoDbServicesPass());
         $this->addCompilerPass(new Compiler\Storage\ExternalStorageRegistryPass());
         $this->addCompilerPass(new Compiler\Storage\Legacy\FieldValueConverterRegistryPass());
         $this->addCompilerPass(new Compiler\Storage\Legacy\RoleLimitationConverterPass());

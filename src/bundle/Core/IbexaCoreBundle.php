@@ -47,6 +47,7 @@ use Ibexa\Core\Base\Container\Compiler\Search\AggregateFieldValueMapperPass;
 use Ibexa\Core\Base\Container\Compiler\Search\FieldRegistryPass;
 use Ibexa\Core\Base\Container\Compiler\Storage\ExternalStorageRegistryPass;
 use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\FieldValueConverterRegistryPass;
+use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
 use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\RoleLimitationConverterPass;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
@@ -95,6 +96,7 @@ final class IbexaCoreBundle extends Bundle
         // Before DoctrineBundle's MiddlewaresPass (priority 0), which collects the tag this pass adds
         $container->addCompilerPass(new ExponentialNamesPass(), priority: 10);
         // Legacy Storage passes
+        $container->addCompilerPass(new MongoDbServicesPass());
         $container->addCompilerPass(new FieldValueConverterRegistryPass());
         $container->addCompilerPass(new RoleLimitationConverterPass());
         $container->addCompilerPass(new QueryTypePass());
