@@ -17,6 +17,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCr
 use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
+use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
 use Ibexa\Core\FieldType\FieldTypeAliasResolver;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
@@ -39,7 +40,7 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
         $aliases = new FieldTypeAliasResolver(new FieldTypeAliasRegistry());
         $sql = new DoctrineDatabase(
             $connection,
-            $this->getSharedGateway(),
+            $this->createCountingGateway(),
             new DoctrineDatabase\QueryBuilder($connection),
             $this->getLanguageHandler(),
             $this->getLanguageMaskGenerator(),
@@ -61,8 +62,26 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
                 Gateway::CONTENT_FIELD_TABLE,
                 Gateway::CONTENT_NAME_TABLE,
                 Gateway::CONTENT_RELATION_TABLE,
-            ]
+            ],
+            // SQL copies relations in any order, so the copies get their ids in any order
+            [Gateway::CONTENT_RELATION_TABLE => ['id']]
         );
+    }
+
+    /**
+     * SQL refuses it too, as the row would have no language.
+     */
+    public function testContentThatIsNotThereGetsNoName(): void
+    {
+        $gateway = new MongoDb(
+            $this->storage,
+            $this->getLanguageHandler(),
+            $this->getLanguageMaskGenerator(),
+            new FieldTypeAliasResolver(new FieldTypeAliasRegistry())
+        );
+
+        $this->expectException(NotFoundException::class);
+        $gateway->setName(4711, 1, 'Nobody', 'eng-US');
     }
 
     /**
@@ -268,7 +287,6 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $g->setName(10, 2, 'New name', 'eng-US');
             $g->setName(10, 2, 'Second name', 'eng-GB');
             $g->setName(10, 20, 'Name of a new version', 'eng-US');
-            $g->setName(4711, 1, 'Nobody', 'eng-US');
         }];
         yield 'relations' => [static function (Gateway $g): array {
             $id = self::createRelations($g);

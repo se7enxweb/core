@@ -37,22 +37,39 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
     protected function insertFixtures(): void
     {
         $this->insertSharedDatabaseFixture();
+        // One old name is left in the test data; MongoDB gives the name of the Platform for it
+        $this->getDatabaseConnection()->update(
+            'ibexa_content_type_field_definition',
+            ['data_type_string' => 'ibexa_selection'],
+            ['data_type_string' => 'ezselection']
+        );
+    }
+
+    protected function createCountingGateway(): CountingGateway
+    {
+        return new CountingGateway($this->getDatabaseConnection(), $this->getSharedGateway());
     }
 
     /**
      * @param callable(): mixed $sql
      * @param callable(): mixed $mongoDb
      * @param string[] $tables tables whose rows have to be the same afterwards
+     * @param array<string, string[]> $ignoredColumns columns of a table that may differ
      */
     protected function assertSameBehavior(
         callable $sql,
         callable $mongoDb,
-        array $tables = []
+        array $tables = [],
+        array $ignoredColumns = []
     ): void {
         self::assertSame($this->answer($sql), $this->answer($mongoDb), 'The gateways answer differently');
 
         foreach ($tables as $table) {
-            $rows = $this->loadSqlRows($table);
+            $ignored = array_flip($ignoredColumns[$table] ?? []);
+            $rows = array_map(
+                static fn (array $row): array => array_diff_key($row, $ignored),
+                $this->loadSqlRows($table)
+            );
             $columns = $rows === [] ? [] : array_flip(array_keys($rows[0]));
             $stored = array_map(
                 static fn (array $row): array => array_intersect_key($row, $columns),

@@ -46,7 +46,7 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
         $connection = $this->getDatabaseConnection();
         $sql = new DoctrineDatabase(
             $connection,
-            $this->getSharedGateway(),
+            $this->createCountingGateway(),
             $this->getLanguageMaskGenerator(),
             new CriterionVisitor([
                 new CriterionHandler\ContainsFieldDefinitionId($connection),
