@@ -76,6 +76,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         self::assertStringContainsString('ezuser.password_updated_at', $tester->getDisplay());
         self::assertStringContainsString('ALTER TABLE', $tester->getDisplay());
         self::assertStringNotContainsString('DROP ', $tester->getDisplay());
+        self::assertStringContainsString('"ibexa.shared_database.exponential_root"', $tester->getDisplay());
         self::assertSame($rows, $this->database->countRows());
         self::assertFalse($this->hasColumn('ezuser', 'password_updated_at'));
     }

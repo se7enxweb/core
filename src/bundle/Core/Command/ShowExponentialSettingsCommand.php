@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\Command;
 
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsReader;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -95,10 +96,9 @@ final class ShowExponentialSettingsCommand extends Command
     private function showStorage(SymfonyStyle $io): void
     {
         $shared = [];
-        $own = [];
-        foreach ($this->report['settings'] ?? [] as [$siteAccess, $name, $value, $isMapped]) {
-            if ($name === 'storage') {
-                $isMapped ? $shared[] = $value : $own[] = $siteAccess;
+        foreach ($this->report['settings'] ?? [] as [, $name, $value, $isMapped]) {
+            if ($name === 'storage' && $isMapped) {
+                $shared[] = $value;
             }
         }
         if ($shared !== []) {
@@ -107,11 +107,9 @@ final class ShowExponentialSettingsCommand extends Command
                 array_values(array_unique($shared))
             ));
         }
-        if ($own !== []) {
-            $io->warning(sprintf(
-                'The project sets "var_dir" or "storage_dir" for: %s. Files are not shared with Exponential there.',
-                implode(', ', $own)
-            ));
+        $advice = StorageAdvice::get($this->report);
+        if ($advice !== []) {
+            $io->warning($advice);
         }
     }
 
