@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
@@ -107,6 +108,8 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
      */
     public function testSecondRunHasNothingToDo(): void
     {
+        self::assertTrue((new DatabaseContentInspector($this->connection))->hasExponentialContent());
+
         $rows = $this->database->countRows();
 
         $tester = $this->runCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);

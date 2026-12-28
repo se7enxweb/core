@@ -71,6 +71,44 @@ final class DatabaseContentInspectorTest extends TestCase
         yield 'version 5.0' => ['ibexa_content', true];
     }
 
+    /**
+     * @dataProvider providerForSiteData
+     *
+     * @param list<string> $names
+     */
+    public function testTellsWhoseContentItIs(
+        array $names,
+        int $contentItems,
+        bool $isExponential
+    ): void {
+        self::assertFalse($this->inspector->hasExponentialContent());
+
+        $this->connection->executeStatement('CREATE TABLE ezcontentobject (id INTEGER)');
+        for ($id = 1; $id <= $contentItems; ++$id) {
+            $this->connection->insert('ezcontentobject', ['id' => $id]);
+        }
+        self::assertFalse($this->inspector->hasExponentialContent());
+
+        $this->connection->executeStatement('CREATE TABLE ezsite_data (name TEXT, value TEXT)');
+        foreach ($names as $name) {
+            $this->connection->insert('ezsite_data', ['name' => $name, 'value' => '1']);
+        }
+        self::assertSame($isExponential, $this->inspector->hasExponentialContent());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, int, bool}>
+     */
+    public function providerForSiteData(): iterable
+    {
+        yield 'Exponential' => [['ezpublish-release', 'ezpublish-version'], 2, true];
+        yield 'Exponential without content' => [['ezpublish-release', 'ezpublish-version'], 0, false];
+        yield 'platform' => [['ibexa-release'], 2, false];
+        yield 'platform 3' => [['ezplatform-release'], 2, false];
+        yield 'platform with the kernel of Exponential' => [['ezpublish-version', 'ibexa-release'], 2, false];
+        yield 'unknown' => [[], 2, false];
+    }
+
     public function testFindsRolesThatNeedAttention(): void
     {
         foreach ([
