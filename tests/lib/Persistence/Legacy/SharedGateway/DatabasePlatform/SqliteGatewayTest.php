@@ -152,8 +152,10 @@ final class SqliteGatewayTest extends TestCase
         return DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->file]);
     }
 
-    private function insert(int $id, int $version = 1): void
-    {
+    private function insert(
+        int $id,
+        int $version = 1
+    ): void {
         $this->connection->insert(self::TABLE, ['id' => $id, 'version' => $version]);
     }
 

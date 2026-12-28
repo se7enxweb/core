@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\SharedGateway\DatabasePlatform;
 
+use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 
@@ -31,7 +32,7 @@ final class SqliteGateway extends AbstractGateway
      *
      * Where the largest possible id is taken already, the id comes from the widest free range below it.
      *
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      */
     public function getColumnNextIntegerValue(
         string $tableName,
@@ -57,10 +58,13 @@ final class SqliteGateway extends AbstractGateway
      *
      * @return int|null null if every id up to the limit is taken
      *
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
      */
-    private function getFreeIdBelowLimit(string $table, string $column, int $lastId): ?int
-    {
+    private function getFreeIdBelowLimit(
+        string $table,
+        string $column,
+        int $lastId
+    ): ?int {
         // Go on in the range found before, without looking at the whole table again
         if ($lastId > 0 && $lastId < self::DB_INT_MAX) {
             $isTaken = $this->connection->fetchOne(
