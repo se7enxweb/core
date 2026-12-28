@@ -54,6 +54,10 @@ class RelationListConverter implements Converter
             $row = $data[$id][0];
             $row['ezcontentobject_id'] = $id;
             $row['priority'] = (++$priority);
+            if (!isset($row['ezcontentobject_tree_node_id'])) {
+                // The version is only stored together with the location of the item
+                unset($row['ezcontentobject_current_version']);
+            }
 
             $relationItem = $doc->createElement('relation-item');
             foreach (self::dbAttributeMap() as $domAttrKey => $propertyKey) {
