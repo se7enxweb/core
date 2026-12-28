@@ -131,5 +131,7 @@ services:
         arguments:
             - '@Ibexa\Core\FieldType\Image\IO\Legacy'
             - '@Ibexa\Core\IO\IOConfigProvider'
+            - '@ibexa.field_type.ezbinaryfile.io_service'
+            - '@ibexa.config.resolver'
         tags:
             - { name: kernel.event_subscriber }
