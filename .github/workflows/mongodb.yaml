@@ -168,21 +168,22 @@ jobs:
                 if: matrix.database == 'mongodb'
                 run: |
                     echo 'DATABASE_URL=mongodb://127.0.0.1:27017/integration' >> "$GITHUB_ENV"
+                    echo 'SQL_TESTS=--exclude-group sql' >> "$GITHUB_ENV"
                     echo 'setupFactory=\Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory' >> "$GITHUB_ENV"
 
             -   name: Run the tests that boot a kernel
                 run: |
                     mkdir -p results
                     set -o pipefail
-                    vendor/bin/phpunit -c phpunit-integration.xml --colors=never --exclude-group sql \
+                    vendor/bin/phpunit -c phpunit-integration.xml --colors=never $SQL_TESTS \
                         --display-skipped --log-junit results/kernel.xml | tee results/kernel.log
 
             -   name: Run the repository tests
                 if: always()
                 run: |
                     set -o pipefail
-                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --testsuite integration_core --colors=never \
-                        --exclude-group sql --display-skipped --display-incomplete \
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never \
+                        --testsuite integration_core,integration_repository_installer $SQL_TESTS --display-skipped --display-incomplete \
                         --log-junit results/repository.xml | tee results/repository.log
 
             -   uses: actions/upload-artifact@v4

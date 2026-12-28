@@ -11,11 +11,48 @@ import re
 import sys
 import xml.etree.ElementTree as ElementTree
 
-# Part of the reason => why the test cannot run on MongoDB
-KNOWN_REASONS = {
-    'The sort clause is written with Doctrine':
-        'MongoDB refuses such a clause with a message, testDoctrineSortClauseIsRefusedOnMongoDb checks it',
+# Class, or class::method => (why it cannot run on MongoDB, the test that proves the same behavior there)
+TESTS = r'Ibexa\Tests\Integration\Core'
+MONGODB = r'Ibexa\Tests\Core\Persistence\Legacy\MongoDb'
+SCHEMA = r'Ibexa\Tests\DoctrineSchema'
+SQL_ONLY = {
+    TESTS + r'\Repository\Filtering\LegacyContentFilteringTest::testLegacyLocationSortClause': (
+        'the sort clause is written with Doctrine, MongoDB refuses it with a message',
+        [TESTS + r'\Repository\Filtering\LegacyContentFilteringTest::testDoctrineSortClauseIsRefusedOnMongoDb'],
+    ),
+    TESTS + r'\SchemaAlignmentTest': (
+        'compares SQL tables with the SQL migrations; MongoDB has the collections of Exponential',
+        [SCHEMA + r'\MongoDb\ExponentialSchemaTest', SCHEMA + r'\MongoDb\SchemaInstallerTest'],
+    ),
+    TESTS + r'\Doctrine\SchemaBuilderTablesSchemaListenerTest': (
+        'Doctrine may not drop SQL tables it does not know; on MongoDB it gets no schema at all',
+        [SCHEMA + r'\Database\MongoDb\MongoDbConnectionFactoryTest::testSqlIsRefusedAndTheCallerNamed'],
+    ),
+    TESTS + r'\Persistence\Legacy\UrlAliasGatewayTest': (
+        'an address that exists already must not end the SQL transaction; MongoDB ends it, so publishing is repeated',
+        [TESTS + r'\Persistence\MongoDb\ParallelChangesTest::testContentsWithTheSameNameGetTheirOwnAddress'],
+    ),
+    TESTS + r'\Persistence\Search\Content\IndexerGatewayTest': (
+        'asks the SQL class; the one for MongoDB is compared with it call by call',
+        [
+            MONGODB + r'\MaintenanceTest::testListOfContentForTheIndex',
+            MONGODB + r'\MaintenanceTest::testContentWithTwoLocationsIsListedOnce',
+        ],
+    ),
+    TESTS + r'\Persistence\Legacy\Content\Gateway\DoctrineDatabaseTest': (
+        'tests the row lock of SQL that gives every draft its own version number',
+        [TESTS + r'\Persistence\MongoDb\ParallelChangesTest::testDraftsCreatedAtTheSameTimeGetTheirOwnVersion'],
+    ),
+    r'Ibexa\Tests\Integration\Installer\RepositoryInstaller\CoreInstallerTest': (
+        'runs the SQL migrations of a new installation; MongoDB has an installer of its own',
+        [MONGODB + r'\InstallerTest'],
+    ),
 }
+
+
+def get_reason(name):
+    test = name.split(' with data set')[0]
+    return SQL_ONLY.get(test) or SQL_ONLY.get(test.split('::')[0])
 
 
 def read(directory, suite):
@@ -34,6 +71,9 @@ def read(directory, suite):
 def main():
     sql, mongodb = map(pathlib.Path, sys.argv[1:3])
     failed = False
+    all_ran = set()
+    for result in mongodb.glob('*.xml'):
+        all_ran |= read(mongodb, result.stem)[0]
     for log in sorted(sql.glob('*.xml')):
         suite = log.stem
         if not (mongodb / log.name).is_file():
@@ -49,10 +89,17 @@ def main():
             reason = reasons.get(name, 'skipped, no reason found') if name in skipped else 'not in the run'
             groups[reason].append(name)
         for reason, names in sorted(groups.items(), key=lambda group: -len(group[1])):
-            known = next((why for part, why in KNOWN_REASONS.items() if part in reason), None)
-            failed = failed or known is None
-            print(f'-- ran on SQL only: {len(names)}: {reason}' + (f' (known: {known})' if known else ''))
-            print('\n'.join('   ' + name for name in names))
+            print(f'-- ran on SQL only: {len(names)}: {reason}')
+            for name in names:
+                known = get_reason(name)
+                failed = failed or known is None
+                print('   ' + name)
+                print('      ' + (f'{known[0]}. Proved by: {", ".join(known[1])}' if known else '::error::no reason known'))
+                # A proof of the same run has to have run; the others are in the job "Tests on MongoDB"
+                for proof in known[1] if known else []:
+                    if proof.startswith(TESTS) and not any(test.startswith(proof) for test in all_ran):
+                        print(f'::error::{proof} did not run on MongoDB')
+                        failed = True
         only_mongodb = sorted(ran - sql_ran)
         print(f'-- ran on MongoDB only: {len(only_mongodb)}')
         print('\n'.join('   ' + name for name in only_mongodb))
