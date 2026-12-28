@@ -23,6 +23,7 @@
             <file>tests/integration/Core/Repository/SerializationTest.php</file>
             <file>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</file>
             <file>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</file>
+            <file>tests/integration/Core/IO/ClusterTableTest.php</file>
             <file>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</file>
             <file>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</file>
             <file>tests/integration/Core/Repository/ContentService/CopyTranslationsFromPublishedVersionTest.php</file>
