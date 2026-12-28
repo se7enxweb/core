@@ -37,8 +37,10 @@ class CurrencyFormatter
         $this->currency = $currency;
     }
 
-    public function format(float $amount, Field $field): string
-    {
+    public function format(
+        float $amount,
+        Field $field
+    ): string {
         $locale = $this->getLocale($field);
         $currency = $this->currency ?? $this->getCurrency($locale);
         if ($currency !== null) {

@@ -47,7 +47,10 @@ abstract class StoredDataParameterProvider implements ParameterProviderInterface
      *
      * @return array<string, mixed>|null null when there is nothing to show
      */
-    abstract protected function getDisplay(array $storedData, Field $field): ?array;
+    abstract protected function getDisplay(
+        array $storedData,
+        Field $field
+    ): ?array;
 
     final protected function loadXml(?string $xml): ?DOMElement
     {

@@ -26,8 +26,10 @@ final class RatingParameterProvider extends StoredDataParameterProvider
         $this->connection = $connection;
     }
 
-    protected function getDisplay(array $storedData, Field $field): ?array
-    {
+    protected function getDisplay(
+        array $storedData,
+        Field $field
+    ): ?array {
         try {
             $rating = $this->connection->fetchAssociative(
                 'SELECT rating_average, rating_count FROM ezstarrating WHERE contentobject_attribute_id = ?',

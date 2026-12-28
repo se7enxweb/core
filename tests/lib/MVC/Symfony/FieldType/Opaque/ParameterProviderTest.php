@@ -219,8 +219,10 @@ final class ParameterProviderTest extends TestCase
      *
      * @return array<string, mixed>|null
      */
-    private function getDisplay(ParameterProviderInterface $provider, array $storedData): ?array
-    {
+    private function getDisplay(
+        ParameterProviderInterface $provider,
+        array $storedData
+    ): ?array {
         return $provider->getViewParameters($this->createField($storedData))['display'] ?? null;
     }
 
@@ -232,8 +234,10 @@ final class ParameterProviderTest extends TestCase
         return new Field(['id' => self::FIELD_ID, 'value' => new Value($storedData), 'languageCode' => 'eng-US']);
     }
 
-    private function createCurrencyFormatter(?string $requestLocale = null, ?string $currency = null): CurrencyFormatter
-    {
+    private function createCurrencyFormatter(
+        ?string $requestLocale = null,
+        ?string $currency = null
+    ): CurrencyFormatter {
         $localeConverter = $this->createMock(LocaleConverterInterface::class);
         $localeConverter->method('convertToPOSIX')->with('eng-US')->willReturn('en_US');
         $requestStack = new RequestStack();

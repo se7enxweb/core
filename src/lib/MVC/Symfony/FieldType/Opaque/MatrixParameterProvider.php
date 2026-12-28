@@ -21,8 +21,10 @@ final class MatrixParameterProvider extends StoredDataParameterProvider
         parent::__construct('ezmatrix');
     }
 
-    protected function getDisplay(array $storedData, Field $field): ?array
-    {
+    protected function getDisplay(
+        array $storedData,
+        Field $field
+    ): ?array {
         $matrix = $this->loadXml($storedData['dataText'] ?? null);
         if ($matrix === null) {
             return null;

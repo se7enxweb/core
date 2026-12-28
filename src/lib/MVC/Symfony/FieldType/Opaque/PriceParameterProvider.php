@@ -28,16 +28,20 @@ final class PriceParameterProvider extends StoredDataParameterProvider
 
     private CurrencyFormatter $currencyFormatter;
 
-    public function __construct(Connection $connection, CurrencyFormatter $currencyFormatter)
-    {
+    public function __construct(
+        Connection $connection,
+        CurrencyFormatter $currencyFormatter
+    ) {
         parent::__construct('ezprice');
 
         $this->connection = $connection;
         $this->currencyFormatter = $currencyFormatter;
     }
 
-    protected function getDisplay(array $storedData, Field $field): ?array
-    {
+    protected function getDisplay(
+        array $storedData,
+        Field $field
+    ): ?array {
         if (!is_numeric($storedData['dataFloat'] ?? null)) {
             return null;
         }

@@ -19,15 +19,19 @@ final class OptionParameterProvider extends StoredDataParameterProvider
 {
     private CurrencyFormatter $currencyFormatter;
 
-    public function __construct(string $fieldTypeIdentifier, CurrencyFormatter $currencyFormatter)
-    {
+    public function __construct(
+        string $fieldTypeIdentifier,
+        CurrencyFormatter $currencyFormatter
+    ) {
         parent::__construct($fieldTypeIdentifier);
 
         $this->currencyFormatter = $currencyFormatter;
     }
 
-    protected function getDisplay(array $storedData, Field $field): ?array
-    {
+    protected function getDisplay(
+        array $storedData,
+        Field $field
+    ): ?array {
         $root = $this->loadXml($storedData['dataText'] ?? null);
         if ($root === null) {
             return null;
@@ -59,8 +63,10 @@ final class OptionParameterProvider extends StoredDataParameterProvider
     /**
      * @return list<array{name: string, surcharge: string|null}>
      */
-    private function getOptions(DOMElement $group, Field $field): array
-    {
+    private function getOptions(
+        DOMElement $group,
+        Field $field
+    ): array {
         $options = [];
         foreach ($group->getElementsByTagName('option') as $option) {
             $surcharge = (float)$option->getAttribute('additional_price');
