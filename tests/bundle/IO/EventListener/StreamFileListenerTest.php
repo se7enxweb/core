@@ -19,6 +19,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
@@ -100,6 +101,49 @@ final class StreamFileListenerTest extends TestCase
         $request = $this->createRequest($uri, $host);
 
         $this->assertOnKernelRequestResponse($request, $urlPrefix, sprintf('http://%s%s', $host, $uri));
+    }
+
+    /**
+     * @dataProvider provideRelativePaths
+     */
+    public function testDoesNotResolveRelativePaths(string $path): void
+    {
+        $this->configureIoUrlPrefix('var/test/storage');
+        $this->ioServiceMock->expects(self::never())->method('loadBinaryFileByUri');
+
+        $this->expectException(NotFoundHttpException::class);
+
+        // Not Request::create(), which refuses a backslash; a web server passes it on
+        $request = new Request([], [], [], [], [], ['REQUEST_URI' => $path, 'HTTP_HOST' => 'localhost']);
+        $this->eventListener->onKernelRequest($this->createEvent($request));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideRelativePaths(): iterable
+    {
+        yield 'parent' => ['/var/test/storage/images/../original/text/file.txt'];
+        yield 'parent of a directory' => ['/var/test/storage/images/a/../../original/text/file.txt'];
+        yield 'backslashes' => ['/var/test/storage/images/..\\original/text/file.txt'];
+        yield 'current directory' => ['/var/test/storage/images/./image.png'];
+        yield 'at the end' => ['/var/test/storage/images/..'];
+    }
+
+    public function testRespondsToNamesWithDots(): void
+    {
+        $uri = '/var/test/storage/images/a..b/..image...png';
+        $this->configureIoUrlPrefix('var/test/storage');
+        $event = $this->createEvent($this->createRequest($uri));
+        $this->ioServiceMock
+            ->expects(self::once())
+            ->method('loadBinaryFileByUri')
+            ->with($uri)
+            ->willReturn(new BinaryFile(['mtime' => new DateTime()]));
+
+        $this->eventListener->onKernelRequest($event);
+
+        self::assertTrue($event->hasResponse());
     }
 
     private function configureIoUrlPrefix(string $urlPrefix): void
