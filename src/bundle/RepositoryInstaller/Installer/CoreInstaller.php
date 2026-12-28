@@ -648,9 +648,10 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     }
 
     /**
-     * Load the DBMS-specific Netgen Layouts DDL and create the nglayouts_* tables.
+     * Creates the tables of Exponential Platform Layouts from the file of the database.
      *
-     * Silently skipped if netgen/layouts-core is not installed.
+     * The package is looked up under both names it can be installed as: se7enxweb/layouts-core, which replaces
+     * netgen/layouts-core, and netgen/layouts-core. When no file is found the installer says so.
      */
     private function importNetgenLayoutsSchema(): void
     {
@@ -658,18 +659,37 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $vendorDir = \dirname(__DIR__, 6);
 
         if ($platform instanceof SqlitePlatform) {
-            $schemaFile = $vendorDir . '/netgen/layouts-core/tests/_fixtures/schema/schema.sqlite.sql';
+            $relativeSchemaFile = 'tests/_fixtures/schema/schema.sqlite.sql';
         } elseif ($platform instanceof PostgreSqlPlatform) {
-            $schemaFile = $vendorDir . '/netgen/layouts-core/resources/data/schema.pgsql.sql';
+            $relativeSchemaFile = 'resources/data/schema.pgsql.sql';
         } else {
-            $schemaFile = $vendorDir . '/netgen/layouts-core/resources/data/schema.mysql.sql';
+            $relativeSchemaFile = 'resources/data/schema.mysql.sql';
         }
 
-        if (!\is_readable($schemaFile)) {
+        $packages = \array_filter(
+            [$vendorDir . '/se7enxweb/layouts-core', $vendorDir . '/netgen/layouts-core'],
+            'is_dir'
+        );
+        if ($packages === []) {
             return;
         }
 
-        $this->runQueriesFromFile(\realpath($schemaFile));
+        $schemaFile = \reset($packages) . '/' . $relativeSchemaFile;
+        if (!\is_readable($schemaFile)) {
+            $this->output->writeln(\sprintf(
+                '<comment>The tables of Exponential Platform Layouts were not created, %s does not exist. '
+                . 'Run the migrations of the package to create them.</comment>',
+                $schemaFile
+            ));
+
+            return;
+        }
+
+        $this->output->writeln(\sprintf(
+            '<info>Creating the tables of Exponential Platform Layouts from <comment>%s</comment></info>',
+            $schemaFile
+        ));
+        $this->runQueriesFromFile($schemaFile);
 
         if ($platform instanceof SqlitePlatform) {
             $seedFile = \dirname(__DIR__, 4) . '/data/sqlite/nglayouts_cleandata.sql';
