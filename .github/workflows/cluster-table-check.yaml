@@ -1,0 +1,41 @@
+name: Cluster table check
+
+# One job: the test fails with the class of the released version and passes with the corrected one.
+on:
+    push:
+        branches: [cluster-table-postgresql-check]
+
+jobs:
+    check:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+        env:
+            DATABASE_URL: pgsql://postgres:postgres@127.0.0.1:35432/testdb?server_version=10
+            EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/checkout@v4
+              with:
+                  repository: se7enxweb/exponential
+                  ref: main
+                  path: var/exponential
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  coverage: none
+                  extensions: pdo_pgsql, pdo_sqlite, gd
+            - run: composer update --no-interaction --no-progress
+            - name: Start PostgreSQL
+              run: |
+                  docker run -d --name db -p 35432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb postgres:14
+                  for i in $(seq 30); do docker exec db pg_isready -h 127.0.0.1 -U postgres && exit 0; sleep 2; done; exit 1
+            - name: Released class, has to fail
+              run: |
+                  git fetch --depth 1 origin tag v4.6.33.6
+                  git checkout v4.6.33.6 -- src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php
+                  if vendor/bin/phpunit -c phpunit-integration-shared-database.xml --filter ClusterFilesTest --fail-on-skipped > released.txt 2>&1; then cat released.txt; exit 1; fi
+                  cat released.txt
+                  grep -q 'smallint <> boolean' released.txt
+                  git checkout HEAD -- src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php
+            - name: Corrected class, has to pass
+              run: vendor/bin/phpunit -c phpunit-integration-shared-database.xml --filter ClusterFilesTest --fail-on-skipped
