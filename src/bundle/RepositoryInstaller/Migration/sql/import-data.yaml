@@ -1,0 +1,344 @@
+# The core data of a new installation, in the current schema. For the databases that start with it.
+ibexa_object_state:
+    - {id: 1, default_language_id: 2, group_id: 2, identifier: not_locked, language_mask: 3, priority: 0}
+    - {id: 2, default_language_id: 2, group_id: 2, identifier: locked, language_mask: 3, priority: 1}
+ibexa_object_state_group:
+    - {id: 2, default_language_id: 2, identifier: ibexa_lock, language_mask: 3}
+ibexa_object_state_group_language:
+    - {contentobject_state_group_id: 2, real_language_id: 2, description: '', language_id: 3, name: Lock}
+ibexa_object_state_language:
+    - {contentobject_state_id: 1, language_id: 3, description: '', name: Not locked}
+    - {contentobject_state_id: 2, language_id: 3, description: '', name: Locked}
+ibexa_object_state_link:
+    - {contentobject_id: 1, contentobject_state_id: 1}
+    - {contentobject_id: 4, contentobject_state_id: 1}
+    - {contentobject_id: 10, contentobject_state_id: 1}
+    - {contentobject_id: 11, contentobject_state_id: 1}
+    - {contentobject_id: 12, contentobject_state_id: 1}
+    - {contentobject_id: 13, contentobject_state_id: 1}
+    - {contentobject_id: 14, contentobject_state_id: 1}
+    - {contentobject_id: 41, contentobject_state_id: 1}
+    - {contentobject_id: 42, contentobject_state_id: 1}
+    - {contentobject_id: 49, contentobject_state_id: 1}
+    - {contentobject_id: 50, contentobject_state_id: 1}
+    - {contentobject_id: 51, contentobject_state_id: 1}
+ibexa_content_language:
+    - {id: 2, disabled: 0, locale: eng-GB, name: English (United Kingdom)}
+ibexa_user:
+    - {contentobject_id: 10, email: anonymous@link.invalid, login: anonymous, password_hash: $2y$10$35gOSQs6JK4u4whyERaeUuVeQBi2TUBIZIfP7HEj7sfz.MxvTuOeC, password_hash_type: 7, password_updated_at: null}
+    - {contentobject_id: 14, email: admin@link.invalid, login: admin, password_hash: $2y$10$FDn9NPwzhq85cLLxfD5Wu.L3SL3Z/LNCvhkltJUV0wcJj7ciJg2oy, password_hash_type: 7, password_updated_at: null}
+ibexa_content_tree:
+    - {node_id: 1, contentobject_id: 0, contentobject_is_published: 1, contentobject_version: 1, depth: 0, is_hidden: 0, is_invisible: 0, main_node_id: 1, modified_subnode: 1448999778, parent_node_id: 1, path_identification_string: '', path_string: /1/, priority: 0, remote_id: 629709ba256fe317c3ddcee35453a96a, sort_field: 1, sort_order: 1}
+    - {node_id: 2, contentobject_id: 1, contentobject_is_published: 1, contentobject_version: 9, depth: 1, is_hidden: 0, is_invisible: 0, main_node_id: 2, modified_subnode: 1301073466, parent_node_id: 1, path_identification_string: node_2, path_string: /1/2/, priority: 0, remote_id: f3e90596361e31d496d4026eb624c983, sort_field: 8, sort_order: 1}
+    - {node_id: 5, contentobject_id: 4, contentobject_is_published: 1, contentobject_version: 1, depth: 1, is_hidden: 0, is_invisible: 0, main_node_id: 5, modified_subnode: 1301062024, parent_node_id: 1, path_identification_string: users, path_string: /1/5/, priority: 0, remote_id: 3f6d92f8044aed134f32153517850f5a, sort_field: 1, sort_order: 1}
+    - {node_id: 12, contentobject_id: 11, contentobject_is_published: 1, contentobject_version: 1, depth: 2, is_hidden: 0, is_invisible: 0, main_node_id: 12, modified_subnode: 1081860719, parent_node_id: 5, path_identification_string: users/guest_accounts, path_string: /1/5/12/, priority: 0, remote_id: 602dcf84765e56b7f999eaafd3821dd3, sort_field: 1, sort_order: 1}
+    - {node_id: 13, contentobject_id: 12, contentobject_is_published: 1, contentobject_version: 1, depth: 2, is_hidden: 0, is_invisible: 0, main_node_id: 13, modified_subnode: 1301062024, parent_node_id: 5, path_identification_string: users/administrator_users, path_string: /1/5/13/, priority: 0, remote_id: 769380b7aa94541679167eab817ca893, sort_field: 1, sort_order: 1}
+    - {node_id: 14, contentobject_id: 13, contentobject_is_published: 1, contentobject_version: 1, depth: 2, is_hidden: 0, is_invisible: 0, main_node_id: 14, modified_subnode: 1081860719, parent_node_id: 5, path_identification_string: users/editors, path_string: /1/5/14/, priority: 0, remote_id: f7dda2854fc68f7c8455d9cb14bd04a9, sort_field: 1, sort_order: 1}
+    - {node_id: 15, contentobject_id: 14, contentobject_is_published: 1, contentobject_version: 3, depth: 3, is_hidden: 0, is_invisible: 0, main_node_id: 15, modified_subnode: 1301062024, parent_node_id: 13, path_identification_string: users/administrator_users/administrator_user, path_string: /1/5/13/15/, priority: 0, remote_id: e5161a99f733200b9ed4e80f9c16187b, sort_field: 1, sort_order: 1}
+    - {node_id: 43, contentobject_id: 41, contentobject_is_published: 1, contentobject_version: 1, depth: 1, is_hidden: 0, is_invisible: 0, main_node_id: 43, modified_subnode: 1081860720, parent_node_id: 1, path_identification_string: media, path_string: /1/43/, priority: 0, remote_id: 75c715a51699d2d309a924eca6a95145, sort_field: 9, sort_order: 1}
+    - {node_id: 44, contentobject_id: 42, contentobject_is_published: 1, contentobject_version: 1, depth: 2, is_hidden: 0, is_invisible: 0, main_node_id: 44, modified_subnode: 1081860719, parent_node_id: 5, path_identification_string: users/anonymous_users, path_string: /1/5/44/, priority: 0, remote_id: 4fdf0072da953bb276c0c7e0141c5c9b, sort_field: 9, sort_order: 1}
+    - {node_id: 45, contentobject_id: 10, contentobject_is_published: 1, contentobject_version: 2, depth: 3, is_hidden: 0, is_invisible: 0, main_node_id: 45, modified_subnode: 1081860719, parent_node_id: 44, path_identification_string: users/anonymous_users/anonymous_user, path_string: /1/5/44/45/, priority: 0, remote_id: 2cf8343bee7b482bab82b269d8fecd76, sort_field: 9, sort_order: 1}
+    - {node_id: 51, contentobject_id: 49, contentobject_is_published: 1, contentobject_version: 1, depth: 2, is_hidden: 0, is_invisible: 0, main_node_id: 51, modified_subnode: 1081860720, parent_node_id: 43, path_identification_string: media/images, path_string: /1/43/51/, priority: 0, remote_id: 1b26c0454b09bb49dfb1b9190ffd67cb, sort_field: 9, sort_order: 1}
+    - {node_id: 52, contentobject_id: 50, contentobject_is_published: 1, contentobject_version: 1, depth: 2, is_hidden: 0, is_invisible: 0, main_node_id: 52, modified_subnode: 1081860720, parent_node_id: 43, path_identification_string: media/files, path_string: /1/43/52/, priority: 0, remote_id: 0b113a208f7890f9ad3c24444ff5988c, sort_field: 9, sort_order: 1}
+    - {node_id: 53, contentobject_id: 51, contentobject_is_published: 1, contentobject_version: 1, depth: 2, is_hidden: 0, is_invisible: 0, main_node_id: 53, modified_subnode: 1081860720, parent_node_id: 43, path_identification_string: media/multimedia, path_string: /1/43/53/, priority: 0, remote_id: 4f18b82c75f10aad476cae5adf98c11f, sort_field: 9, sort_order: 1}
+ibexa_content_type:
+    - {id: 1, status: 0, always_available: 1, contentobject_name: <short_name|name>, created: 1024392098, creator_id: 14, identifier: folder, initial_language_id: 2, is_container: 1, language_mask: 2, modified: 1448831672, modifier_id: 14, remote_id: a3d405b81be900468eb153d774f4f0d2, serialized_description_list: 'a:0:{}', serialized_name_list: 'a:1:{s:6:"eng-GB";s:6:"Folder";}', sort_field: 1, sort_order: 1, url_alias_name: null}
+    - {id: 2, status: 0, always_available: 0, contentobject_name: <short_title|title>, created: 1024392098, creator_id: 14, identifier: article, initial_language_id: 2, is_container: 1, language_mask: 3, modified: 1082454989, modifier_id: 14, remote_id: c15b600eb9198b1924063b5a68758232, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:7:"Article";s:16:"always-available";s:6:"eng-GB";}', sort_field: 1, sort_order: 1, url_alias_name: null}
+    - {id: 3, status: 0, always_available: 1, contentobject_name: <name>, created: 1024392098, creator_id: 14, identifier: user_group, initial_language_id: 2, is_container: 1, language_mask: 3, modified: 1048494743, modifier_id: 14, remote_id: 25b4268cdcd01921b808a0d854b877ef, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:10:"User group";s:16:"always-available";s:6:"eng-GB";}', sort_field: 1, sort_order: 1, url_alias_name: null}
+    - {id: 4, status: 0, always_available: 1, contentobject_name: <first_name> <last_name>, created: 1024392098, creator_id: 14, identifier: user, initial_language_id: 2, is_container: 0, language_mask: 3, modified: 1082018364, modifier_id: 14, remote_id: 40faa822edc579b02c25f6bb7beec3ad, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:4:"User";s:16:"always-available";s:6:"eng-GB";}', sort_field: 1, sort_order: 1, url_alias_name: null}
+    - {id: 5, status: 0, always_available: 1, contentobject_name: <name>, created: 1031484992, creator_id: 14, identifier: image, initial_language_id: 2, is_container: 0, language_mask: 3, modified: 1048494784, modifier_id: 14, remote_id: f6df12aa74e36230eb675f364fccd25a, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:5:"Image";s:16:"always-available";s:6:"eng-GB";}', sort_field: 1, sort_order: 1, url_alias_name: null}
+    - {id: 12, status: 0, always_available: 1, contentobject_name: <name>, created: 1052385472, creator_id: 14, identifier: file, initial_language_id: 2, is_container: 0, language_mask: 3, modified: 1052385669, modifier_id: 14, remote_id: 637d58bfddf164627bdfd265733280a0, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:4:"File";s:16:"always-available";s:6:"eng-GB";}', sort_field: 1, sort_order: 1, url_alias_name: null}
+ibexa_content_type_field_definition:
+    - {id: 1, status: 0, can_translate: 1, category: '', content_type_id: 2, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 255, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: New article, data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ibexa_string, identifier: title, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 1, placement: 0, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:5:"Title";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 4, status: 0, can_translate: 1, category: '', content_type_id: 1, data_float1: null, data_float2: null, data_float3: null, data_float4: null, data_int1: 255, data_int2: 0, data_int3: null, data_int4: null, data_text1: Folder, data_text2: null, data_text3: null, data_text4: null, data_text5: null, data_type_string: ibexa_string, identifier: name, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 0, placement: 1, serialized_data_text: N;, serialized_description_list: 'a:0:{}', serialized_name_list: 'a:1:{s:6:"eng-GB";s:4:"Name";}'}
+    - {id: 6, status: 0, can_translate: 1, category: '', content_type_id: 3, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 255, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: null, data_type_string: ibexa_string, identifier: name, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 0, placement: 1, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:4:"Name";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 7, status: 0, can_translate: 1, category: '', content_type_id: 3, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 255, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: null, data_type_string: ibexa_string, identifier: description, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 2, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:11:"Description";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 8, status: 0, can_translate: 1, category: '', content_type_id: 4, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 255, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ibexa_string, identifier: first_name, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 0, placement: 1, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:10:"First name";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 9, status: 0, can_translate: 1, category: '', content_type_id: 4, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 255, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ibexa_string, identifier: last_name, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 0, placement: 2, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:9:"Last name";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 12, status: 0, can_translate: 0, category: '', content_type_id: 4, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 7, data_int2: 10, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '^[^@]+$', data_text3: '', data_text4: '', data_text5: '', data_type_string: ezuser, identifier: user_account, is_information_collector: 0, is_required: 1, is_searchable: 0, is_thumbnail: 0, placement: 3, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:12:"User account";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 116, status: 0, can_translate: 1, category: '', content_type_id: 5, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 150, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: null, data_type_string: ibexa_string, identifier: name, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 0, placement: 1, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:4:"Name";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 117, status: 0, can_translate: 1, category: '', content_type_id: 5, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 10, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: null, data_type_string: ezrichtext, identifier: caption, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 2, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:7:"Caption";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 118, status: 0, can_translate: 1, category: '', content_type_id: 5, data_float1: 10.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 0, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: MB, data_text2: '', data_text3: '', data_text4: '', data_text5: null, data_type_string: ezimage, identifier: image, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 1, placement: 3, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:5:"Image";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 119, status: 0, can_translate: 1, category: '', content_type_id: 1, data_float1: null, data_float2: null, data_float3: null, data_float4: null, data_int1: 5, data_int2: null, data_int3: null, data_int4: null, data_text1: null, data_text2: null, data_text3: null, data_text4: null, data_text5: null, data_type_string: ezrichtext, identifier: short_description, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 3, serialized_data_text: N;, serialized_description_list: 'a:0:{}', serialized_name_list: 'a:1:{s:6:"eng-GB";s:17:"Short description";}'}
+    - {id: 120, status: 0, can_translate: 1, category: '', content_type_id: 2, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 10, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ezrichtext, identifier: intro, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 0, placement: 4, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:5:"Intro";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 121, status: 0, can_translate: 1, category: '', content_type_id: 2, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 20, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ezrichtext, identifier: body, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 5, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:4:"Body";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 123, status: 0, can_translate: 0, category: '', content_type_id: 2, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 0, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ezboolean, identifier: enable_comments, is_information_collector: 0, is_required: 0, is_searchable: 0, is_thumbnail: 0, placement: 6, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:15:"Enable comments";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 146, status: 0, can_translate: 1, category: '', content_type_id: 12, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 0, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: New file, data_text2: '', data_text3: '', data_text4: '', data_text5: null, data_type_string: ibexa_string, identifier: name, is_information_collector: 0, is_required: 1, is_searchable: 1, is_thumbnail: 0, placement: 1, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:4:"Name";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 147, status: 0, can_translate: 1, category: '', content_type_id: 12, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 10, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: null, data_type_string: ezrichtext, identifier: description, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 2, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:11:"Description";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 148, status: 0, can_translate: 1, category: '', content_type_id: 12, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 0, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: null, data_type_string: ezbinaryfile, identifier: file, is_information_collector: 0, is_required: 1, is_searchable: 0, is_thumbnail: 0, placement: 3, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:4:"File";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 152, status: 0, can_translate: 1, category: '', content_type_id: 2, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 255, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ibexa_string, identifier: short_title, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 2, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:11:"Short title";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 153, status: 0, can_translate: 1, category: '', content_type_id: 2, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 1, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ezauthor, identifier: author, is_information_collector: 0, is_required: 0, is_searchable: 0, is_thumbnail: 0, placement: 3, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:6:"Author";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 154, status: 0, can_translate: 1, category: '', content_type_id: 2, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 0, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ibexa_image_asset, identifier: image, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 1, placement: 7, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:5:"Image";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 155, status: 0, can_translate: 1, category: '', content_type_id: 1, data_float1: null, data_float2: null, data_float3: null, data_float4: null, data_int1: 100, data_int2: 0, data_int3: null, data_int4: null, data_text1: null, data_text2: null, data_text3: null, data_text4: null, data_text5: null, data_type_string: ibexa_string, identifier: short_name, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 2, serialized_data_text: N;, serialized_description_list: 'a:0:{}', serialized_name_list: 'a:1:{s:6:"eng-GB";s:10:"Short name";}'}
+    - {id: 156, status: 0, can_translate: 1, category: '', content_type_id: 1, data_float1: null, data_float2: null, data_float3: null, data_float4: null, data_int1: 20, data_int2: null, data_int3: null, data_int4: null, data_text1: null, data_text2: null, data_text3: null, data_text4: null, data_text5: null, data_type_string: ezrichtext, identifier: description, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 4, serialized_data_text: N;, serialized_description_list: 'a:0:{}', serialized_name_list: 'a:1:{s:6:"eng-GB";s:11:"Description";}'}
+    - {id: 179, status: 0, can_translate: 1, category: '', content_type_id: 4, data_float1: 0.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 10, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: '', data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: eztext, identifier: signature, is_information_collector: 0, is_required: 0, is_searchable: 1, is_thumbnail: 0, placement: 4, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:9:"Signature";s:16:"always-available";s:6:"eng-GB";}'}
+    - {id: 180, status: 0, can_translate: 1, category: '', content_type_id: 4, data_float1: 10.0, data_float2: 0.0, data_float3: 0.0, data_float4: 0.0, data_int1: 0, data_int2: 0, data_int3: 0, data_int4: 0, data_text1: MB, data_text2: '', data_text3: '', data_text4: '', data_text5: '', data_type_string: ezimage, identifier: image, is_information_collector: 0, is_required: 0, is_searchable: 0, is_thumbnail: 1, placement: 5, serialized_data_text: null, serialized_description_list: null, serialized_name_list: 'a:2:{s:6:"eng-GB";s:5:"Image";s:16:"always-available";s:6:"eng-GB";}'}
+ibexa_content_type_group_assignment:
+    - {content_type_id: 1, content_type_status: 0, group_id: 1, group_name: Content}
+    - {content_type_id: 2, content_type_status: 0, group_id: 1, group_name: Content}
+    - {content_type_id: 3, content_type_status: 0, group_id: 2, group_name: Users}
+    - {content_type_id: 4, content_type_status: 0, group_id: 2, group_name: Users}
+    - {content_type_id: 5, content_type_status: 0, group_id: 3, group_name: Media}
+    - {content_type_id: 12, content_type_status: 0, group_id: 3, group_name: Media}
+ibexa_content_type_name:
+    - {content_type_id: 1, content_type_status: 0, language_id: 2, language_locale: eng-GB, name: Folder}
+    - {content_type_id: 2, content_type_status: 0, language_id: 3, language_locale: eng-GB, name: Article}
+    - {content_type_id: 3, content_type_status: 0, language_id: 3, language_locale: eng-GB, name: User group}
+    - {content_type_id: 4, content_type_status: 0, language_id: 3, language_locale: eng-GB, name: User}
+    - {content_type_id: 5, content_type_status: 0, language_id: 3, language_locale: eng-GB, name: Image}
+    - {content_type_id: 12, content_type_status: 0, language_id: 3, language_locale: eng-GB, name: File}
+ibexa_content_type_group:
+    - {id: 1, created: 1031216928, creator_id: 14, modified: 1033922106, modifier_id: 14, name: Content, is_system: 0}
+    - {id: 2, created: 1031216941, creator_id: 14, modified: 1033922113, modifier_id: 14, name: Users, is_system: 0}
+    - {id: 3, created: 1032009743, creator_id: 14, modified: 1033922120, modifier_id: 14, name: Media, is_system: 0}
+ibexa_content:
+    - {id: 1, content_type_id: 1, current_version: 9, initial_language_id: 2, language_mask: 3, modified: 1448889046, name: Ibexa Platform, owner_id: 14, published: 1448889046, remote_id: 9459d3c29e15006e45197295722c7ade, section_id: 1, status: 1, is_hidden: 0}
+    - {id: 4, content_type_id: 3, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1033917596, name: Users, owner_id: 14, published: 1033917596, remote_id: f5c88a2209584891056f987fd965b0ba, section_id: 2, status: 1, is_hidden: 0}
+    - {id: 10, content_type_id: 4, current_version: 2, initial_language_id: 2, language_mask: 3, modified: 1072180405, name: Anonymous User, owner_id: 14, published: 1033920665, remote_id: faaeb9be3bd98ed09f606fc16d144eca, section_id: 2, status: 1, is_hidden: 0}
+    - {id: 11, content_type_id: 3, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1033920746, name: Guest accounts, owner_id: 14, published: 1033920746, remote_id: 5f7f0bdb3381d6a461d8c29ff53d908f, section_id: 2, status: 1, is_hidden: 0}
+    - {id: 12, content_type_id: 3, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1033920775, name: Administrator users, owner_id: 14, published: 1033920775, remote_id: 9b47a45624b023b1a76c73b74d704acf, section_id: 2, status: 1, is_hidden: 0}
+    - {id: 13, content_type_id: 3, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1033920794, name: Editors, owner_id: 14, published: 1033920794, remote_id: 3c160cca19fb135f83bd02d911f04db2, section_id: 2, status: 1, is_hidden: 0}
+    - {id: 14, content_type_id: 4, current_version: 3, initial_language_id: 2, language_mask: 3, modified: 1301062024, name: Administrator User, owner_id: 14, published: 1033920830, remote_id: 1bb4fe25487f05527efa8bfd394cecc7, section_id: 2, status: 1, is_hidden: 0}
+    - {id: 41, content_type_id: 1, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1060695457, name: Media, owner_id: 14, published: 1060695457, remote_id: a6e35cbcb7cd6ae4b691f3eee30cd262, section_id: 3, status: 1, is_hidden: 0}
+    - {id: 42, content_type_id: 3, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1072180330, name: Anonymous users, owner_id: 14, published: 1072180330, remote_id: 15b256dbea2ae72418ff5facc999e8f9, section_id: 2, status: 1, is_hidden: 0}
+    - {id: 49, content_type_id: 1, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1080220197, name: Images, owner_id: 14, published: 1080220197, remote_id: e7ff633c6b8e0fd3531e74c6e712bead, section_id: 3, status: 1, is_hidden: 0}
+    - {id: 50, content_type_id: 1, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1080220220, name: Files, owner_id: 14, published: 1080220220, remote_id: 732a5acd01b51a6fe6eab448ad4138a9, section_id: 3, status: 1, is_hidden: 0}
+    - {id: 51, content_type_id: 1, current_version: 1, initial_language_id: 2, language_mask: 3, modified: 1080220233, name: Multimedia, owner_id: 14, published: 1080220233, remote_id: 09082deb98662a104f325aaa8c4933d3, section_id: 3, status: 1, is_hidden: 0}
+ibexa_content_field:
+    - {id: 1, version: 9, attribute_original_id: 0, content_type_field_definition_id: 4, contentobject_id: 1, data_float: null, data_int: null, data_text: Ibexa Platform, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ibexa platform}
+    - {id: 2, version: 9, attribute_original_id: 0, content_type_field_definition_id: 119, contentobject_id: 1, data_float: null, data_int: null, data_text: '<?xml version="1.0" encoding="UTF-8"?><section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"><para><emphasis role="strong">You are now ready to start your project.</emphasis></para></section>', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 7, version: 1, attribute_original_id: 0, content_type_field_definition_id: 7, contentobject_id: 4, data_float: null, data_int: null, data_text: Main group, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 8, version: 1, attribute_original_id: 0, content_type_field_definition_id: 6, contentobject_id: 4, data_float: null, data_int: null, data_text: Users, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 19, version: 2, attribute_original_id: 0, content_type_field_definition_id: 8, contentobject_id: 10, data_float: 0.0, data_int: 0, data_text: Anonymous, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: anonymous}
+    - {id: 20, version: 2, attribute_original_id: 0, content_type_field_definition_id: 9, contentobject_id: 10, data_float: 0.0, data_int: 0, data_text: User, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: user}
+    - {id: 21, version: 2, attribute_original_id: 0, content_type_field_definition_id: 12, contentobject_id: 10, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ezuser, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 22, version: 1, attribute_original_id: 0, content_type_field_definition_id: 6, contentobject_id: 11, data_float: 0.0, data_int: 0, data_text: Guest accounts, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 23, version: 1, attribute_original_id: 0, content_type_field_definition_id: 7, contentobject_id: 11, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 24, version: 1, attribute_original_id: 0, content_type_field_definition_id: 6, contentobject_id: 12, data_float: 0.0, data_int: 0, data_text: Administrator users, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 25, version: 1, attribute_original_id: 0, content_type_field_definition_id: 7, contentobject_id: 12, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 26, version: 1, attribute_original_id: 0, content_type_field_definition_id: 6, contentobject_id: 13, data_float: 0.0, data_int: 0, data_text: Editors, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 27, version: 1, attribute_original_id: 0, content_type_field_definition_id: 7, contentobject_id: 13, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 28, version: 3, attribute_original_id: 0, content_type_field_definition_id: 8, contentobject_id: 14, data_float: 0.0, data_int: 0, data_text: Administrator, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: administrator}
+    - {id: 29, version: 3, attribute_original_id: 0, content_type_field_definition_id: 9, contentobject_id: 14, data_float: 0.0, data_int: 0, data_text: User, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: user}
+    - {id: 30, version: 3, attribute_original_id: 30, content_type_field_definition_id: 12, contentobject_id: 14, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ezuser, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 98, version: 1, attribute_original_id: 0, content_type_field_definition_id: 4, contentobject_id: 41, data_float: 0.0, data_int: 0, data_text: Media, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 99, version: 1, attribute_original_id: 0, content_type_field_definition_id: 119, contentobject_id: 41, data_float: 0.0, data_int: 1045487555, data_text: '<?xml version="1.0" encoding="UTF-8"?>
+
+    <section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>
+
+    ', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 100, version: 1, attribute_original_id: 0, content_type_field_definition_id: 6, contentobject_id: 42, data_float: 0.0, data_int: 0, data_text: Anonymous users, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: anonymous users}
+    - {id: 101, version: 1, attribute_original_id: 0, content_type_field_definition_id: 7, contentobject_id: 42, data_float: 0.0, data_int: 0, data_text: User group for the anonymous user, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: user group for the anonymous user}
+    - {id: 102, version: 9, attribute_original_id: 0, content_type_field_definition_id: 155, contentobject_id: 1, data_float: null, data_int: null, data_text: Ibexa Platform, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ibexa platform}
+    - {id: 103, version: 1, attribute_original_id: 0, content_type_field_definition_id: 155, contentobject_id: 41, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 104, version: 9, attribute_original_id: 0, content_type_field_definition_id: 156, contentobject_id: 1, data_float: null, data_int: null, data_text: '<?xml version="1.0" encoding="UTF-8"?><section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"><para>This is the clean installation coming with Ibexa Platform.</para><para>It''s a bare-bones setup of the Platform, an excellent foundation to build upon if you want to start your project from scratch.</para></section>', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 105, version: 1, attribute_original_id: 0, content_type_field_definition_id: 156, contentobject_id: 41, data_float: 0.0, data_int: 1045487555, data_text: '<?xml version="1.0" encoding="UTF-8"?>
+
+    <section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>
+
+    ', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 142, version: 1, attribute_original_id: 0, content_type_field_definition_id: 4, contentobject_id: 49, data_float: 0.0, data_int: 0, data_text: Images, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: images}
+    - {id: 143, version: 1, attribute_original_id: 0, content_type_field_definition_id: 155, contentobject_id: 49, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 144, version: 1, attribute_original_id: 0, content_type_field_definition_id: 119, contentobject_id: 49, data_float: 0.0, data_int: 1045487555, data_text: '<?xml version="1.0" encoding="UTF-8"?>
+
+    <section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>
+
+    ', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 145, version: 1, attribute_original_id: 0, content_type_field_definition_id: 156, contentobject_id: 49, data_float: 0.0, data_int: 1045487555, data_text: '<?xml version="1.0" encoding="UTF-8"?>
+
+    <section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>
+
+    ', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 147, version: 1, attribute_original_id: 0, content_type_field_definition_id: 4, contentobject_id: 50, data_float: 0.0, data_int: 0, data_text: Files, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: files}
+    - {id: 148, version: 1, attribute_original_id: 0, content_type_field_definition_id: 155, contentobject_id: 50, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 149, version: 1, attribute_original_id: 0, content_type_field_definition_id: 119, contentobject_id: 50, data_float: 0.0, data_int: 1045487555, data_text: '<?xml version="1.0" encoding="UTF-8"?>
+
+    <section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>
+
+    ', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 150, version: 1, attribute_original_id: 0, content_type_field_definition_id: 156, contentobject_id: 50, data_float: 0.0, data_int: 1045487555, data_text: '<?xml version="1.0" encoding="UTF-8"?>
+
+    <section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>
+
+    ', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 152, version: 1, attribute_original_id: 0, content_type_field_definition_id: 4, contentobject_id: 51, data_float: 0.0, data_int: 0, data_text: Multimedia, data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: multimedia}
+    - {id: 153, version: 1, attribute_original_id: 0, content_type_field_definition_id: 155, contentobject_id: 51, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ibexa_string, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 154, version: 1, attribute_original_id: 0, content_type_field_definition_id: 119, contentobject_id: 51, data_float: 0.0, data_int: 1045487555, data_text: '<?xml version="1.0" encoding="UTF-8"?>
+
+    <section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>
+
+    ', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 155, version: 1, attribute_original_id: 0, content_type_field_definition_id: 156, contentobject_id: 51, data_float: 0.0, data_int: 1045487555, data_text: '<?xml version="1.0" encoding="UTF-8"?>
+
+    <section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>
+
+    ', data_type_string: ezrichtext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 177, version: 2, attribute_original_id: 0, content_type_field_definition_id: 179, contentobject_id: 10, data_float: 0.0, data_int: 0, data_text: '', data_type_string: eztext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 178, version: 3, attribute_original_id: 0, content_type_field_definition_id: 179, contentobject_id: 14, data_float: 0.0, data_int: 0, data_text: '', data_type_string: eztext, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 179, version: 2, attribute_original_id: 0, content_type_field_definition_id: 180, contentobject_id: 10, data_float: 0.0, data_int: 0, data_text: '', data_type_string: ezimage, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+    - {id: 180, version: 3, attribute_original_id: 0, content_type_field_definition_id: 180, contentobject_id: 14, data_float: 0.0, data_int: 0, data_text: '<?xml version="1.0" encoding="utf-8"?>
+
+    <ezimage serial_number="1" is_valid="" filename="" suffix="" basename="" dirpath="" url="" original_filename="" mime_type="" width="" height="" alternative_text="" alias_key="1293033771" timestamp="1301057722"><original attribute_id="180" attribute_version="3" attribute_language="eng-GB"/></ezimage>
+
+    ', data_type_string: ezimage, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
+ibexa_content_name:
+    - {contentobject_id: 1, content_version: 9, content_translation: eng-GB, language_id: 2, name: Ibexa Platform, real_translation: eng-GB}
+    - {contentobject_id: 4, content_version: 1, content_translation: eng-GB, language_id: 3, name: Users, real_translation: eng-GB}
+    - {contentobject_id: 10, content_version: 2, content_translation: eng-GB, language_id: 3, name: Anonymous User, real_translation: eng-GB}
+    - {contentobject_id: 11, content_version: 1, content_translation: eng-GB, language_id: 3, name: Guest accounts, real_translation: eng-GB}
+    - {contentobject_id: 12, content_version: 1, content_translation: eng-GB, language_id: 3, name: Administrator users, real_translation: eng-GB}
+    - {contentobject_id: 13, content_version: 1, content_translation: eng-GB, language_id: 3, name: Editors, real_translation: eng-GB}
+    - {contentobject_id: 14, content_version: 3, content_translation: eng-GB, language_id: 3, name: Administrator User, real_translation: eng-GB}
+    - {contentobject_id: 41, content_version: 1, content_translation: eng-GB, language_id: 3, name: Media, real_translation: eng-GB}
+    - {contentobject_id: 42, content_version: 1, content_translation: eng-GB, language_id: 3, name: Anonymous users, real_translation: eng-GB}
+    - {contentobject_id: 49, content_version: 1, content_translation: eng-GB, language_id: 3, name: Images, real_translation: eng-GB}
+    - {contentobject_id: 50, content_version: 1, content_translation: eng-GB, language_id: 3, name: Files, real_translation: eng-GB}
+    - {contentobject_id: 51, content_version: 1, content_translation: eng-GB, language_id: 3, name: Multimedia, real_translation: eng-GB}
+ibexa_content_version:
+    - {id: 4, contentobject_id: 4, created: 0, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 0, status: 1, user_id: 0, version: 1, workflow_event_pos: 1}
+    - {id: 439, contentobject_id: 11, created: 1033920737, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1033920746, status: 1, user_id: 0, version: 1, workflow_event_pos: 0}
+    - {id: 440, contentobject_id: 12, created: 1033920760, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1033920775, status: 1, user_id: 0, version: 1, workflow_event_pos: 0}
+    - {id: 441, contentobject_id: 13, created: 1033920786, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1033920794, status: 1, user_id: 0, version: 1, workflow_event_pos: 0}
+    - {id: 472, contentobject_id: 41, created: 1060695450, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1060695457, status: 1, user_id: 0, version: 1, workflow_event_pos: 0}
+    - {id: 473, contentobject_id: 42, created: 1072180278, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1072180330, status: 1, user_id: 0, version: 1, workflow_event_pos: 0}
+    - {id: 474, contentobject_id: 10, created: 1072180337, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1072180405, status: 1, user_id: 0, version: 2, workflow_event_pos: 0}
+    - {id: 488, contentobject_id: 49, created: 1080220181, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1080220197, status: 1, user_id: 0, version: 1, workflow_event_pos: 0}
+    - {id: 489, contentobject_id: 50, created: 1080220211, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1080220220, status: 1, user_id: 0, version: 1, workflow_event_pos: 0}
+    - {id: 490, contentobject_id: 51, created: 1080220225, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1080220233, status: 1, user_id: 0, version: 1, workflow_event_pos: 0}
+    - {id: 499, contentobject_id: 14, created: 1301061783, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1301062024, status: 1, user_id: 0, version: 3, workflow_event_pos: 0}
+    - {id: 506, contentobject_id: 1, created: 1448889045, creator_id: 14, initial_language_id: 2, language_mask: 3, modified: 1448889046, status: 1, user_id: 0, version: 9, workflow_event_pos: 0}
+ibexa_node_assignment:
+    - {id: 4, contentobject_id: 8, contentobject_version: 2, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 5, parent_remote_id: '', remote_id: '0', sort_field: 1, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 5, contentobject_id: 42, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 5, parent_remote_id: '', remote_id: '0', sort_field: 9, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 6, contentobject_id: 10, contentobject_version: 2, from_node_id: -1, is_main: 1, op_code: 2, parent_node: 44, parent_remote_id: '', remote_id: '0', sort_field: 9, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 7, contentobject_id: 4, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 1, parent_remote_id: '', remote_id: '0', sort_field: 1, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 8, contentobject_id: 12, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 5, parent_remote_id: '', remote_id: '0', sort_field: 1, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 9, contentobject_id: 13, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 5, parent_remote_id: '', remote_id: '0', sort_field: 1, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 11, contentobject_id: 41, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 1, parent_remote_id: '', remote_id: '0', sort_field: 1, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 12, contentobject_id: 11, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 5, parent_remote_id: '', remote_id: '0', sort_field: 1, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 27, contentobject_id: 49, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 43, parent_remote_id: '', remote_id: '0', sort_field: 9, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 28, contentobject_id: 50, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 43, parent_remote_id: '', remote_id: '0', sort_field: 9, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 29, contentobject_id: 51, contentobject_version: 1, from_node_id: 0, is_main: 1, op_code: 2, parent_node: 43, parent_remote_id: '', remote_id: '0', sort_field: 9, sort_order: 1, priority: 0, is_hidden: 0}
+    - {id: 38, contentobject_id: 14, contentobject_version: 3, from_node_id: -1, is_main: 1, op_code: 2, parent_node: 13, parent_remote_id: '', remote_id: '0', sort_field: 1, sort_order: 1, priority: 0, is_hidden: 0}
+ibexa_policy:
+    - {id: 317, function_name: '*', module_name: content, original_id: 0, role_id: 3}
+    - {id: 319, function_name: login, module_name: user, original_id: 0, role_id: 3}
+    - {id: 328, function_name: read, module_name: content, original_id: 0, role_id: 1}
+    - {id: 331, function_name: login, module_name: user, original_id: 0, role_id: 1}
+    - {id: 332, function_name: '*', module_name: '*', original_id: 0, role_id: 2}
+    - {id: 333, function_name: read, module_name: content, original_id: 0, role_id: 4}
+    - {id: 334, function_name: view_embed, module_name: content, original_id: 0, role_id: 1}
+    - {id: 340, function_name: '*', module_name: url, original_id: 0, role_id: 3}
+    - {id: 341, function_name: buy, module_name: shop, original_id: 0, role_id: 1}
+ibexa_policy_limitation:
+    - {id: 251, identifier: Section, policy_id: 328}
+    - {id: 252, identifier: Section, policy_id: 329}
+    - {id: 254, identifier: Class, policy_id: 333}
+    - {id: 255, identifier: Owner, policy_id: 333}
+    - {id: 256, identifier: Class, policy_id: 334}
+ibexa_policy_limitation_value:
+    - {id: 477, limitation_id: 251, value: '1'}
+    - {id: 478, limitation_id: 252, value: '1'}
+    - {id: 480, limitation_id: 254, value: '4'}
+    - {id: 481, limitation_id: 255, value: '1'}
+    - {id: 482, limitation_id: 256, value: '5'}
+    - {id: 483, limitation_id: 256, value: '12'}
+ibexa_user_preference:
+    - {id: 1, name: focus_mode, user_id: 14, value: '0'}
+ibexa_role:
+    - {id: 1, is_new: 0, name: Anonymous, value: '', version: 0}
+    - {id: 2, is_new: 0, name: Administrator, value: '0', version: 0}
+    - {id: 3, is_new: 0, name: Editor, value: '', version: 0}
+    - {id: 4, is_new: 0, name: Member, value: '', version: 0}
+ibexa_section:
+    - {id: 1, identifier: standard, locale: '', name: Standard, navigation_part_identifier: ezcontentnavigationpart}
+    - {id: 2, identifier: users, locale: '', name: Users, navigation_part_identifier: ezusernavigationpart}
+    - {id: 3, identifier: media, locale: '', name: Media, navigation_part_identifier: ezmedianavigationpart}
+ibexa_site_data:
+    - {name: ibexa-release, value: '4.6'}
+ibexa_url_alias:
+    - {id: 12, destination_url: content/view/full/2, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: d41d8cd98f00b204e9800998ecf8427e, source_url: ''}
+    - {id: 13, destination_url: content/view/full/5, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: 9bc65c2abec141778ffaa729489f3e87, source_url: users}
+    - {id: 15, destination_url: content/view/full/12, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: 02d4e844e3a660857a3f81585995ffe1, source_url: users/guest_accounts}
+    - {id: 16, destination_url: content/view/full/13, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: 1b1d79c16700fd6003ea7be233e754ba, source_url: users/administrator_users}
+    - {id: 17, destination_url: content/view/full/14, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: 0bb9dd665c96bbc1cf36b79180786dea, source_url: users/editors}
+    - {id: 18, destination_url: content/view/full/15, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: f1305ac5f327a19b451d82719e0c3f5d, source_url: users/administrator_users/administrator_user}
+    - {id: 20, destination_url: content/view/full/43, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: 62933a2951ef01f4eafd9bdf4d3cd2f0, source_url: media}
+    - {id: 21, destination_url: content/view/full/44, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: 3ae1aac958e1c82013689d917d34967a, source_url: users/anonymous_users}
+    - {id: 22, destination_url: content/view/full/45, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: aad93975f09371695ba08292fd9698db, source_url: users/anonymous_users/anonymous_user}
+    - {id: 28, destination_url: content/view/full/51, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: 38985339d4a5aadfc41ab292b4527046, source_url: media/images}
+    - {id: 29, destination_url: content/view/full/52, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: ad5a8c6f6aac3b1b9df267fe22e7aef6, source_url: media/files}
+    - {id: 30, destination_url: content/view/full/53, forward_to_id: 0, is_imported: 1, is_internal: 1, is_wildcard: 0, source_md5: 562a0ac498571c6c3529173184a2657c, source_url: media/multimedia}
+ibexa_url_alias_ml:
+    - {parent: 0, text_md5: 50e2736330de124f6edea9b008556fe6, action: 'nop:', action_type: nop, alias_redirects: 1, id: 17, is_alias: 0, is_original: 0, lang_mask: 1, link: 17, text: media2}
+    - {parent: 0, text_md5: 62933a2951ef01f4eafd9bdf4d3cd2f0, action: 'eznode:43', action_type: eznode, alias_redirects: 1, id: 9, is_alias: 0, is_original: 1, lang_mask: 3, link: 9, text: Media}
+    - {parent: 0, text_md5: 86425c35a33507d479f71ade53a669aa, action: 'nop:', action_type: nop, alias_redirects: 1, id: 3, is_alias: 0, is_original: 0, lang_mask: 1, link: 3, text: users2}
+    - {parent: 0, text_md5: 9bc65c2abec141778ffaa729489f3e87, action: 'eznode:5', action_type: eznode, alias_redirects: 1, id: 2, is_alias: 0, is_original: 1, lang_mask: 3, link: 2, text: Users}
+    - {parent: 0, text_md5: d41d8cd98f00b204e9800998ecf8427e, action: 'eznode:2', action_type: eznode, alias_redirects: 1, id: 1, is_alias: 0, is_original: 1, lang_mask: 3, link: 1, text: ''}
+    - {parent: 2, text_md5: a147e136bfa717592f2bd70bd4b53b17, action: 'eznode:14', action_type: eznode, alias_redirects: 1, id: 6, is_alias: 0, is_original: 1, lang_mask: 3, link: 6, text: Editors}
+    - {parent: 2, text_md5: c2803c3fa1b0b5423237b4e018cae755, action: 'eznode:44', action_type: eznode, alias_redirects: 1, id: 10, is_alias: 0, is_original: 1, lang_mask: 3, link: 10, text: Anonymous-Users}
+    - {parent: 2, text_md5: e57843d836e3af8ab611fde9e2139b3a, action: 'eznode:12', action_type: eznode, alias_redirects: 1, id: 4, is_alias: 0, is_original: 1, lang_mask: 3, link: 4, text: Guest-accounts}
+    - {parent: 2, text_md5: f89fad7f8a3abc8c09e1deb46a420007, action: 'eznode:13', action_type: eznode, alias_redirects: 1, id: 5, is_alias: 0, is_original: 1, lang_mask: 3, link: 5, text: Administrator-users}
+    - {parent: 3, text_md5: 505e93077a6dde9034ad97a14ab022b1, action: 'nop:', action_type: nop, alias_redirects: 1, id: 11, is_alias: 0, is_original: 0, lang_mask: 1, link: 11, text: anonymous_users2}
+    - {parent: 3, text_md5: 70bb992820e73638731aa8de79b3329e, action: 'eznode:12', action_type: eznode, alias_redirects: 1, id: 26, is_alias: 0, is_original: 0, lang_mask: 1, link: 4, text: guest_accounts}
+    - {parent: 3, text_md5: a147e136bfa717592f2bd70bd4b53b17, action: 'eznode:14', action_type: eznode, alias_redirects: 1, id: 29, is_alias: 0, is_original: 0, lang_mask: 1, link: 6, text: editors}
+    - {parent: 3, text_md5: a7da338c20bf65f9f789c87296379c2a, action: 'nop:', action_type: nop, alias_redirects: 1, id: 7, is_alias: 0, is_original: 0, lang_mask: 1, link: 7, text: administrator_users2}
+    - {parent: 3, text_md5: aeb8609aa933b0899aa012c71139c58c, action: 'eznode:13', action_type: eznode, alias_redirects: 1, id: 27, is_alias: 0, is_original: 0, lang_mask: 1, link: 5, text: administrator_users}
+    - {parent: 3, text_md5: e9e5ad0c05ee1a43715572e5cc545926, action: 'eznode:44', action_type: eznode, alias_redirects: 1, id: 30, is_alias: 0, is_original: 0, lang_mask: 1, link: 10, text: anonymous_users}
+    - {parent: 5, text_md5: 5a9d7b0ec93173ef4fedee023209cb61, action: 'eznode:15', action_type: eznode, alias_redirects: 1, id: 8, is_alias: 0, is_original: 1, lang_mask: 3, link: 8, text: Administrator-User}
+    - {parent: 7, text_md5: a3cca2de936df1e2f805710399989971, action: 'eznode:15', action_type: eznode, alias_redirects: 1, id: 28, is_alias: 0, is_original: 0, lang_mask: 0, link: 8, text: administrator_user}
+    - {parent: 9, text_md5: 2e5bc8831f7ae6a29530e7f1bbf2de9c, action: 'eznode:53', action_type: eznode, alias_redirects: 1, id: 20, is_alias: 0, is_original: 1, lang_mask: 3, link: 20, text: Multimedia}
+    - {parent: 9, text_md5: 45b963397aa40d4a0063e0d85e4fe7a1, action: 'eznode:52', action_type: eznode, alias_redirects: 1, id: 19, is_alias: 0, is_original: 1, lang_mask: 3, link: 19, text: Files}
+    - {parent: 9, text_md5: 59b514174bffe4ae402b3d63aad79fe0, action: 'eznode:51', action_type: eznode, alias_redirects: 1, id: 18, is_alias: 0, is_original: 1, lang_mask: 3, link: 18, text: Images}
+    - {parent: 10, text_md5: ccb62ebca03a31272430bc414bd5cd5b, action: 'eznode:45', action_type: eznode, alias_redirects: 1, id: 12, is_alias: 0, is_original: 1, lang_mask: 3, link: 12, text: Anonymous-User}
+    - {parent: 11, text_md5: c593ec85293ecb0e02d50d4c5c6c20eb, action: 'eznode:45', action_type: eznode, alias_redirects: 1, id: 31, is_alias: 0, is_original: 0, lang_mask: 1, link: 12, text: anonymous_user}
+    - {parent: 17, text_md5: 2e5bc8831f7ae6a29530e7f1bbf2de9c, action: 'eznode:53', action_type: eznode, alias_redirects: 1, id: 34, is_alias: 0, is_original: 0, lang_mask: 1, link: 20, text: multimedia}
+    - {parent: 17, text_md5: 45b963397aa40d4a0063e0d85e4fe7a1, action: 'eznode:52', action_type: eznode, alias_redirects: 1, id: 33, is_alias: 0, is_original: 0, lang_mask: 1, link: 19, text: files}
+    - {parent: 17, text_md5: 59b514174bffe4ae402b3d63aad79fe0, action: 'eznode:51', action_type: eznode, alias_redirects: 1, id: 32, is_alias: 0, is_original: 0, lang_mask: 1, link: 18, text: images}
+ibexa_url_alias_ml_incr:
+    - {id: 1}
+    - {id: 2}
+    - {id: 3}
+    - {id: 4}
+    - {id: 5}
+    - {id: 6}
+    - {id: 7}
+    - {id: 8}
+    - {id: 9}
+    - {id: 10}
+    - {id: 11}
+    - {id: 12}
+    - {id: 13}
+    - {id: 14}
+    - {id: 15}
+    - {id: 16}
+    - {id: 17}
+    - {id: 18}
+    - {id: 19}
+    - {id: 20}
+    - {id: 21}
+    - {id: 22}
+    - {id: 24}
+    - {id: 25}
+    - {id: 26}
+    - {id: 27}
+    - {id: 28}
+    - {id: 29}
+    - {id: 30}
+    - {id: 31}
+    - {id: 32}
+    - {id: 33}
+    - {id: 34}
+    - {id: 35}
+    - {id: 36}
+    - {id: 37}
+ibexa_user_role:
+    - {id: 28, contentobject_id: 11, limit_identifier: '', limit_value: '', role_id: 1}
+    - {id: 31, contentobject_id: 42, limit_identifier: '', limit_value: '', role_id: 1}
+    - {id: 32, contentobject_id: 13, limit_identifier: Subtree, limit_value: /1/2/, role_id: 3}
+    - {id: 33, contentobject_id: 13, limit_identifier: Subtree, limit_value: /1/43/, role_id: 3}
+    - {id: 34, contentobject_id: 12, limit_identifier: '', limit_value: '', role_id: 2}
+    - {id: 35, contentobject_id: 13, limit_identifier: '', limit_value: '', role_id: 4}
+ibexa_user_setting:
+    - {user_id: 10, is_enabled: 1, max_login: 1000}
+    - {user_id: 14, is_enabled: 1, max_login: 10}
