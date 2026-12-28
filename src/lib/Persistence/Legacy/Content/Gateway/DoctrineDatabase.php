@@ -1930,6 +1930,7 @@ final class DoctrineDatabase extends Gateway
      *
      * @throws ConnectionException
      * @throws Exception
+     * @throws BadStateException
      */
     public function deleteTranslationFromContent(
         int $contentId,
