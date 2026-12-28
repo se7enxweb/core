@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Ibexa\Bundle\Core\Command\ShowExponentialSettingsCommand;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\TagAccessAdvice;
@@ -21,7 +22,7 @@ final class TagAccessAdviceTest extends TestCase
 {
     private const ANONYMOUS_USER = 10;
 
-    /** @var \Doctrine\DBAL\Connection */
+    /** @var Connection */
     private $connection;
 
     protected function setUp(): void

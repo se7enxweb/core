@@ -33,7 +33,7 @@ final class ShowExponentialSettingsCommand extends Command
     /** @var string[] */
     private $opaqueFieldTypes;
 
-    /** @var \Doctrine\DBAL\Connection|null */
+    /** @var Connection|null */
     private $connection;
 
     /** @var int */
