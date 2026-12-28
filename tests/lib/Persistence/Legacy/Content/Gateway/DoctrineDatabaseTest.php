@@ -427,7 +427,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
 
         $sharedGateway = $this->createMock(SharedGateway::class);
         $sharedGateway
-            ->expects(self::exactly(2))
+            ->expects($this->exactly(2))
             ->method('getColumnNextIntegerValue')
             ->willReturnOnConsecutiveCalls(1, 2);
         $sharedGateway->method('getLastInsertedId')->willReturn(2);
@@ -455,7 +455,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         $this->getDatabaseGateway()->insertExistingField($content, $field, $value);
 
         $sharedGateway = $this->createMock(SharedGateway::class);
-        $sharedGateway->expects(self::exactly(5))->method('getColumnNextIntegerValue')->willReturn(1);
+        $sharedGateway->expects($this->exactly(5))->method('getColumnNextIntegerValue')->willReturn(1);
 
         $this->expectException(UniqueConstraintViolationException::class);
         $this->createDatabaseGateway($sharedGateway)->insertNewField($content, $field, $value);
