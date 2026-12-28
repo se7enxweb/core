@@ -89,10 +89,10 @@ class UrlAliasRouter extends BaseUrlAliasRouter
      */
     private function hasAcceptedPathPrefix(
         string $path,
-        string $pathPrefix
+        ?string $pathPrefix
     ): bool {
         return $this->isPathPrefixAccepted
-            && trim($pathPrefix, '/') !== ''
+            && trim((string)$pathPrefix, '/') !== ''
             && mb_stripos(rtrim($path, '/') . '/', rtrim($pathPrefix, '/') . '/') === 0;
     }
 }
