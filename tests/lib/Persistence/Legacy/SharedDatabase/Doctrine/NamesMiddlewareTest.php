@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\Doctrine;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
@@ -206,6 +207,45 @@ final class NamesMiddlewareTest extends TestCase
 
         $schemaManager->dropDatabase($file);
         self::assertFileDoesNotExist($file);
+    }
+
+    /**
+     * A connection with read replicas opens several connections with the same driver.
+     */
+    public function testReplicaAndPrimaryHaveTheNames(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'names');
+        self::assertIsString($file);
+
+        try {
+            $plain = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $file]);
+            $plain->executeStatement('CREATE TABLE ezcontentobject (id INTEGER, contentclass_id INTEGER)');
+            $plain->close();
+
+            $connection = DriverManager::getConnection(
+                [
+                    'wrapperClass' => PrimaryReadReplicaConnection::class,
+                    'driver' => 'pdo_sqlite',
+                    'primary' => ['path' => $file],
+                    'replica' => [['path' => $file]],
+                ],
+                $this->connection->getConfiguration()
+            );
+            self::assertInstanceOf(PrimaryReadReplicaConnection::class, $connection);
+
+            self::assertSame([], $connection->fetchAllAssociative('SELECT content_type_id FROM ibexa_content'));
+            self::assertFalse($connection->isConnectedToPrimary());
+
+            $connection->insert('ibexa_content', ['id' => 1, 'content_type_id' => 16]);
+            self::assertTrue($connection->isConnectedToPrimary());
+            self::assertEquals(
+                [['content_type_id' => 16]],
+                $connection->fetchAllAssociative('SELECT content_type_id FROM ibexa_content')
+            );
+            $connection->close();
+        } finally {
+            unlink($file);
+        }
     }
 
     public function testIsUsedBy(): void

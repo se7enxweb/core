@@ -17,6 +17,7 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFact
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\Doctrine\RecordingMiddleware;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -63,6 +64,42 @@ final class ExponentialNamesPassTest extends TestCase
         $container->compile();
 
         self::assertCount(1, $this->getConfiguration($container, 'other')->getMiddlewares());
+    }
+
+    /**
+     * The file cluster of a project has a connection of its own, as a service id or as an alias of one.
+     */
+    #[TestWith(['doctrine.dbal.other_connection'])]
+    #[TestWith(['acme.cluster_connection'])]
+    public function testTheConnectionOfTheFileClusterHasTheNames(string $serviceId): void
+    {
+        $container = $this->createContainer(true);
+        $container->register('doctrine.dbal.other_connection', \stdClass::class)->setPublic(true);
+        $container->setAlias('acme.cluster_connection', 'doctrine.dbal.other_connection')->setPublic(true);
+        $container->setParameter('ibexa.io.metadata_handlers', [
+            'local' => ['type' => 'flysystem', 'adapter' => 'nas_adapter'],
+            'cluster' => ['type' => 'legacy_dfs_cluster', 'connection' => $serviceId],
+        ]);
+        $container->compile();
+
+        $configuration = $this->getConfiguration($container, 'other');
+        self::assertInstanceOf(NamesMiddleware::class, $configuration->getMiddlewares()[1] ?? null);
+        self::assertInstanceOf(NamesSchemaManagerFactory::class, $configuration->getSchemaManagerFactory());
+    }
+
+    /**
+     * Without a setting the search uses the default connection of Doctrine, whatever its name is.
+     */
+    public function testTheDefaultConnectionOfTheSearchHasTheNames(): void
+    {
+        $container = $this->createContainer(true);
+        $container->setParameter('doctrine.default_connection', 'other');
+        $container->setParameter('ibexa.repositories', ['main' => ['storage' => ['connection' => 'default']]]);
+        $container->compile();
+
+        foreach (['default' => 2, 'other' => 2, 'search' => 1] as $connection => $middlewares) {
+            self::assertCount($middlewares, $this->getConfiguration($container, $connection)->getMiddlewares());
+        }
     }
 
     public function testKnowsTheFieldTypesOfOtherPackages(): void
