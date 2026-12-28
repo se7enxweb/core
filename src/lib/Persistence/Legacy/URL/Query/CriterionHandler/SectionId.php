@@ -39,8 +39,7 @@ class SectionId extends Base
             'c.section_id',
             $queryBuilder->createNamedParameter(
                 $criterion->sectionIds,
-                ArrayParameterType::INTEGER,
-                ':section_ids'
+                ArrayParameterType::INTEGER
             )
         );
     }
