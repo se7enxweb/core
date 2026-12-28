@@ -21,14 +21,6 @@ final class UrlAliasGatewayTest extends BaseGatewayComparisonTestCase
     {
         parent::insertFixtures();
         $this->insertDatabaseFixture(__DIR__ . '/../Content/UrlAlias/Gateway/_fixtures/urlaliases_multilang.php');
-
-        // MongoDB counts on from the highest id, SQL from the highest number given out
-        $this->getDatabaseConnection()->executeStatement('DELETE FROM ' . Gateway::INCR_TABLE);
-        $this->getDatabaseConnection()->executeStatement(sprintf(
-            'INSERT INTO %s (id) SELECT MAX(id) FROM %s',
-            Gateway::INCR_TABLE,
-            Gateway::TABLE
-        ));
     }
 
     /**

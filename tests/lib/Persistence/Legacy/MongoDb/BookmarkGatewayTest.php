@@ -43,10 +43,16 @@ final class BookmarkGatewayTest extends BaseGatewayComparisonTestCase
         yield 'read' => [static function (Gateway $g): array {
             $ids = self::insertBookmarks($g);
 
+            // Exponential keeps folders and an order of its own in the same rows
+            $withoutFolders = static fn (array $rows): array => array_map(
+                static fn (array $row): array => array_diff_key($row, ['folder_id' => 0, 'priority' => 0]),
+                $rows
+            );
+
             return [
-                $g->loadBookmarkDataById($ids[0]),
-                $g->loadBookmarkDataById(4711),
-                $g->loadBookmarkDataByUserIdAndLocationId(14, [2, 5, 43]),
+                $withoutFolders($g->loadBookmarkDataById($ids[0])),
+                $withoutFolders($g->loadBookmarkDataById(4711)),
+                $withoutFolders($g->loadBookmarkDataByUserIdAndLocationId(14, [2, 5, 43])),
                 $g->loadUserIdsByLocation(new Location(['id' => 5])),
             ];
         }];

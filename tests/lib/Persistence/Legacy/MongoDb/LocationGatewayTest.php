@@ -30,6 +30,11 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
     {
         parent::insertFixtures();
         $this->insertDatabaseFixture(__DIR__ . '/../Content/Location/Gateway/_fixtures/full_example_tree.php');
+        // This data leaves the remote ids out; MongoDB allows only one row without a value in a unique index
+        $sql = $this->getDatabaseConnection();
+        foreach ($sql->fetchFirstColumn('SELECT id FROM ibexa_content WHERE remote_id IS NULL') as $id) {
+            $sql->update('ibexa_content', ['remote_id' => 'content ' . $id], ['id' => $id]);
+        }
     }
 
     /**

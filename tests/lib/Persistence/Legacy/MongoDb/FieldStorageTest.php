@@ -314,10 +314,11 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
                 $gateway->storeImageReference($uri, 28);
             }
             $gateway->storeImageReference('/var/images/a.jpg', 29);
-            $gateway->updateImageData(28, 1, $xml);
+            $gateway->updateImageData(28, 3, $xml);
+            $gateway->updateImageData(28, 4, $xml);
             $gateway->updateImagePath(28, 'var/images/b.jpg', 'var/images/c.jpg');
             $results = [
-                [$gateway->getXmlForImages(1, [28, 29])],
+                [$gateway->getXmlForImages(4, [28, 29])],
                 [$gateway->getAllVersionsImageXmlForFieldId(28)],
                 [$gateway->extractFilesFromXml($xml), $gateway->extractFilesFromXml('')],
                 [

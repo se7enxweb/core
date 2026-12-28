@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Doctrine\DBAL\Connection as SqlConnection;
+use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
@@ -49,7 +50,8 @@ final class MongoDbDatabase
             self::$isInstalled = true;
         }
         $names = new ExponentialNames();
-        $storage = new Storage($connection, $definitions, new IdGenerator($connection), $names);
+        $idGenerator = new IdGenerator($connection);
+        $storage = new Storage($connection, $definitions, $idGenerator, $names);
 
         $connection->delete('ezsequence', []);
         foreach ($names->getTables() + array_combine(self::OWN_TABLES, self::OWN_TABLES) as $table => $collection) {
@@ -62,6 +64,13 @@ final class MongoDbDatabase
                 $sql->fetchAllAssociative('SELECT * FROM ' . $table)
             ));
         }
+
+        // The addresses are counted in a table of their own, which can be ahead of the highest id
+        $idGenerator->notice(
+            $names->getStoredTable(UrlAliasGateway::TABLE),
+            'id',
+            (int)$sql->fetchOne('SELECT MAX(id) FROM ' . UrlAliasGateway::INCR_TABLE)
+        );
 
         return $storage;
     }

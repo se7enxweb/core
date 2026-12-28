@@ -113,7 +113,7 @@ final class MaintenanceTest extends BaseGatewayComparisonTestCase
             }
         }
         // The data has no dates, so other fields with numbers stand in for them
-        $types = ['ezboolean', 'ezinteger', 'ezuser', 'ezselection'];
+        $types = ['ibexa_boolean', 'ibexa_integer', 'ibexa_user', 'ibexa_selection'];
         foreach ([[null, null], [1033920000, null], [null, 1033920830], [1033920000, 1100000000]] as [$from, $to]) {
             yield sprintf('dates %d to %d', $from, $to) => [static fn (Gateway $g): array => [
                 $g->countDates($types, $from, $to),
