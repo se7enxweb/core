@@ -4,12 +4,11 @@ name: Exponential CI
 # the se7enxweb fork, where backend-ci.yaml (self-hosted runners) never starts.
 
 on:
-    pull_request:
-        branches:
-            - '6.x'
+    pull_request: ~
     push:
         branches:
             - '6.x'
+            - '[0-9]+.[0-9]+'
             - 'ci-baseline/**'
     workflow_dispatch: ~
 
@@ -36,7 +35,7 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
             -   name: Run code style check
@@ -61,7 +60,7 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
             -   name: Run PHPStan analysis
@@ -110,7 +109,7 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
             -   name: Run integration test suite vs PostgreSQL
@@ -172,7 +171,7 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
             -   name: Run integration test suite vs MySQL/MariaDB
