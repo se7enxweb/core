@@ -13,7 +13,6 @@ use Doctrine\DBAL\ConnectionException;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Query\QueryBuilder as DoctrineQueryBuilder;
 use DOMDocument;
 use DOMElement;
@@ -30,6 +29,7 @@ use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
 use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo as APIVersionInfo;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
@@ -1110,7 +1110,7 @@ final class DoctrineDatabase extends Gateway
             ->where('id = :content_id')
             ->setParameter('content_id', $contentId, ParameterType::INTEGER);
 
-        if (!$this->connection->getDatabasePlatform() instanceof SQLitePlatform) {
+        if (DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsRowLock()) {
             $lockQuery->forUpdate();
         }
 
