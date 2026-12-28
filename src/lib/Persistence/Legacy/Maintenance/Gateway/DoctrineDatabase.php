@@ -10,6 +10,7 @@ namespace Ibexa\Core\Persistence\Legacy\Maintenance\Gateway;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
@@ -35,7 +36,8 @@ final class DoctrineDatabase extends Gateway
             ->join('c', ContentTypeGateway::CONTENT_TYPE_TABLE, 'cl', 'cl.id = c.content_type_id')
             ->groupBy('c.id', 'v.status')
             ->having('count(c.id) > :keep')
-            ->setParameter('keep', $keep)
+            // As text, the number would be larger than every count on SQLite
+            ->setParameter('keep', $keep, ParameterType::INTEGER)
             ->where($status !== null ? 'v.status = :status' : 'v.status != :status')
             ->setParameter('status', $status ?? VersionInfo::STATUS_PUBLISHED);
 

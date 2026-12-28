@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\URL\Gateway;
 
+use Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion\MatchAll as MatchAllCriterion;
 use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\URL\Query\CriteriaConverter;
+use Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler;
 use Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler\MatchAll;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -84,6 +86,36 @@ class DoctrineDatabaseTest extends TestCase
             ],
             $results
         );
+    }
+
+    public function testFindWithSeveralConditionsOfOneKind(): void
+    {
+        $user = new Criterion\Pattern('USER');
+        $bicycle = new Criterion\Pattern('bicycle');
+        $valid = new Criterion\Validity(true);
+        $invalid = new Criterion\Validity(false);
+
+        self::assertSame([23, 25], $this->findIds(new Criterion\LogicalOr([$user, $bicycle])));
+        self::assertSame([], $this->findIds(new Criterion\LogicalAnd([$user, $bicycle])));
+        self::assertSame([23, 24, 25], $this->findIds(new Criterion\LogicalOr([$valid, $invalid])));
+        self::assertSame([], $this->findIds(new Criterion\LogicalAnd([$valid, $invalid])));
+    }
+
+    /**
+     * @return int[]
+     */
+    private function findIds(Criterion $criterion): array
+    {
+        $gateway = new DoctrineDatabase($this->getDatabaseConnection(), new CriteriaConverter([
+            new CriterionHandler\LogicalAnd(),
+            new CriterionHandler\LogicalOr(),
+            new CriterionHandler\Pattern(),
+            new CriterionHandler\Validity(),
+        ]));
+        $ids = array_map('intval', array_column($gateway->find($criterion, 0, 10)['rows'], 'id'));
+        sort($ids);
+
+        return $ids;
     }
 
     /**
