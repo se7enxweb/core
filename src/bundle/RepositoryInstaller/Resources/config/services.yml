@@ -106,6 +106,7 @@ services:
             $cachePool: '@ibexa.cache_pool'
             $migrationRecorder: '@?Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder'
             $exponentialNames: '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
+            $exponentialSettings: '%ibexa.shared_database.exponential_settings%'
         tags:
             - { name: console.command }
 

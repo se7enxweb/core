@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Schema\Index\IndexedColumn;
 use Doctrine\DBAL\Schema\Table;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector;
@@ -35,13 +36,17 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 )]
 final class AdoptDatabaseCommand extends Command
 {
+    /**
+     * @param array<string, mixed>|null $exponentialSettings what is read from the Exponential installation, if anything
+     */
     public function __construct(
         private readonly DatabaseContentInspector $databaseContentInspector,
         private readonly SchemaAdopter $schemaAdopter,
         private readonly FieldTypeInspector $fieldTypeInspector,
         private readonly CacheItemPoolInterface $cachePool,
         private readonly ?MigrationRecorder $migrationRecorder = null,
-        private readonly ?ExponentialNames $exponentialNames = null
+        private readonly ?ExponentialNames $exponentialNames = null,
+        private readonly ?array $exponentialSettings = null
     ) {
         parent::__construct();
     }
@@ -114,6 +119,20 @@ EOT
             return self::FAILURE;
         }
 
+        $result = $this->adopt($io, $input, $output);
+        $advice = StorageAdvice::get($this->exponentialSettings);
+        if ($result === self::SUCCESS && $advice !== []) {
+            $io->note($advice);
+        }
+
+        return $result;
+    }
+
+    private function adopt(
+        SymfonyStyle $io,
+        InputInterface $input,
+        OutputInterface $output
+    ): int {
         $plan = $this->schemaAdopter->plan();
         $this->showDifferences($io, $plan);
         $this->showSettings($io);
@@ -177,7 +196,8 @@ EOT
         }
         if (!$this->databaseContentInspector->usesExponentialNames()) {
             return 'The database has the table names of Exponential ("ezcontentobject"), and the platform is not set to use them. '
-                . 'Set "ibexa.shared_database.names: exponential" in config/packages/ibexa.yaml, then run this command again.';
+                . 'Set "ibexa.shared_database.names: exponential" in config/packages/ibexa.yaml, or "exponential_root" there '
+                . 'to use the settings of the installation too, then run this command again.';
         }
         if ($this->databaseContentInspector->countContentItems() === 0) {
             return 'The database has no content items: its installation was not finished. '

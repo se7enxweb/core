@@ -14,6 +14,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\ComplexSettings\ComplexSettingParser;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Parser;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsMapper;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\IbexaCoreExtension;
 use Ibexa\Core\IO\Flysystem\Adapter\SharedDirectoryFilesystemAdapter;
 use League\Flysystem\Local\LocalFilesystemAdapter;
@@ -305,6 +306,37 @@ final class ExponentialSettingsTest extends TestCase
         self::assertStringContainsString('are stored in the Exponential installation', $display);
         self::assertStringContainsString('intranet Exponential protects it with a login', $display);
         self::assertStringContainsString('The container has the current settings', $display);
+    }
+
+    public function testStorageOfTheProjectIsPointedOut(): void
+    {
+        $container = $this->build(
+            [['system' => ['default' => ['var_dir' => 'var/site'], 'ger' => ['storage_dir' => 'files']]]],
+            [self::PREFIX . 'eng.storage_dir' => 'own']
+        );
+        $report = $this->getArray($container, 'ibexa.shared_database.exponential_settings');
+
+        self::assertSame(
+            [
+                'ibexa.system.default.var_dir: var/site',
+                'parameters: ' . self::PREFIX . 'eng.storage_dir',
+                'ibexa.system.ger.storage_dir: files',
+            ],
+            $report['storage_settings']
+        );
+        $display = (string)preg_replace('/\s+/', ' ', $this->show($container)->getDisplay());
+        self::assertStringContainsString('not shared with Exponential for: default, eng, ger, shop__fre', $display);
+        self::assertStringContainsString('remove: ibexa.system.default.var_dir: var/site', $display);
+        self::assertStringNotContainsString('are stored in the Exponential installation', $display);
+    }
+
+    public function testNoAdviceWhenTheStorageIsShared(): void
+    {
+        $report = $this->getArray($this->build(), 'ibexa.shared_database.exponential_settings');
+
+        self::assertSame([], $report['storage_settings']);
+        self::assertSame([], StorageAdvice::get($report));
+        self::assertStringContainsString('"ibexa.shared_database.exponential_root"', implode(' ', StorageAdvice::get(null)));
     }
 
     public function testCommandTellsThatSettingsHaveChanged(): void

@@ -70,6 +70,9 @@ final class SettingsMapper
     /** @var string[] */
     private $notes = [];
 
+    /** @var string[] settings of the project that keep a storage of its own */
+    private $storageSettings = [];
+
     /** @var array<string, string[]> groups of the project by siteaccess */
     private $groups = [];
 
@@ -131,7 +134,8 @@ final class SettingsMapper
      *     fingerprint: string,
      *     settings: list<array{string, string, string, bool}>,
      *     left_out: array<string, string>,
-     *     notes: string[]
+     *     notes: string[],
+     *     storage_settings: string[]
      * }
      */
     public function getReport(): array
@@ -143,6 +147,7 @@ final class SettingsMapper
             'settings' => $this->rows,
             'left_out' => $this->leftOut,
             'notes' => array_values(array_unique($this->notes)),
+            'storage_settings' => array_values(array_unique($this->storageSettings)),
         ];
     }
 
@@ -189,13 +194,13 @@ final class SettingsMapper
         }
 
         // The tables have the names of Exponential, which the platform has to know
-        $names = !$this->isInProject(['shared_database', 'names']);
+        $names = $this->getFromProject(['shared_database', 'names']) === null;
         if ($names) {
             $this->config['shared_database']['names'] = 'exponential';
         }
         $this->rows[] = ['', 'names', 'exponential', $names];
 
-        $policies = !$this->isInProject(['shared_database', 'node_or_subtree_policies']);
+        $policies = $this->getFromProject(['shared_database', 'node_or_subtree_policies']) === null;
         if ($policies) {
             $this->config['shared_database']['node_or_subtree_policies'] = true;
         }
@@ -290,7 +295,7 @@ final class SettingsMapper
 
         $this->config['siteaccess']['match'] = $this->joinMatchers($matching->getMatchers($siteAccesses));
 
-        $isDefaultMapped = !$this->isInProject(['siteaccess', 'default_siteaccess']);
+        $isDefaultMapped = $this->getFromProject(['siteaccess', 'default_siteaccess']) === null;
         $default = $matching->getDefault();
         if ($isDefaultMapped) {
             if (!in_array($default, $siteAccesses, true)) {
@@ -475,13 +480,22 @@ final class SettingsMapper
 
     private function isStorageOfProject(string $scope): bool
     {
+        $settings = [];
         foreach (['var_dir', 'storage_dir', 'io.root_dir', 'io.binarydata_handler'] as $name) {
-            if ($this->isInScope($scope, explode('.', $name))) {
-                return true;
+            foreach ($this->getScopes($scope) as $origin) {
+                $value = $this->getFromProject(array_merge(['system', $origin], explode('.', $name)));
+                if ($value !== null) {
+                    $settings[] = sprintf('ibexa.system.%s.%s: %s', $origin, $name, is_scalar($value) ? $value : '...');
+                }
+                $parameter = self::PARAMETER_PREFIX . $origin . '.' . $name;
+                if (isset($this->projectParameters[$parameter])) {
+                    $settings[] = 'parameters: ' . $parameter;
+                }
             }
         }
+        array_push($this->storageSettings, ...$settings);
 
-        return false;
+        return $settings !== [];
     }
 
     /**
@@ -592,12 +606,9 @@ final class SettingsMapper
         string $scope,
         array $path
     ): bool {
-        $scopes = $scope === 'default'
-            ? ['default']
-            : array_merge(['global', $scope], $this->groups[$scope] ?? [], ['default']);
-        foreach ($scopes as $name) {
+        foreach ($this->getScopes($scope) as $name) {
             if (
-                $this->isInProject(array_merge(['system', $name], $path))
+                $this->getFromProject(array_merge(['system', $name], $path)) !== null
                 || isset($this->projectParameters[self::PARAMETER_PREFIX . $name . '.' . implode('.', $path)])
             ) {
                 return true;
@@ -608,20 +619,32 @@ final class SettingsMapper
     }
 
     /**
-     * @param string[] $path
+     * @return string[] all scopes whose settings count for the scope
      */
-    private function isInProject(array $path): bool
+    private function getScopes(string $scope): array
+    {
+        return $scope === 'default'
+            ? ['default']
+            : array_merge(['global', $scope], $this->groups[$scope] ?? [], ['default']);
+    }
+
+    /**
+     * @param string[] $path
+     *
+     * @return mixed null when the project does not set it
+     */
+    private function getFromProject(array $path)
     {
         foreach ($this->projectConfigs as $config) {
             foreach ($path as $key) {
                 $config = is_array($config) ? $config[$key] ?? null : null;
             }
             if ($config !== null && $config !== []) {
-                return true;
+                return $config;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

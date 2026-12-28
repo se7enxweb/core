@@ -44,8 +44,19 @@ table and the ones needed to find them are kept. Database logins, passwords and 
 ## The project wins
 
 A value the project configures itself is not replaced, whether it is set for the siteaccess, one of its groups,
-`default` or `global`. The siteaccess lists are joined, and the matchers of the project come first. A value the project
-template sets counts as well: remove `system.default.var_dir`, for example, to share the storage.
+`default` or `global`. The siteaccess lists are joined, and the matchers of the project come first.
+
+A value the project template sets counts as well. The templates of the platform set the storage directory:
+
+```yaml
+ibexa:
+    system:
+        default:
+            var_dir: var/site
+```
+
+With this line images and files are **not** shared: remove it. `exponential:settings:show` and
+`exponential:database:adopt` name the setting as long as it is there.
 
 ## Siteaccesses that are left out
 
