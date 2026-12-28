@@ -25,6 +25,9 @@ class ExtraLanguagesGuard
     public const STATE_NAME = 'exp-extra-languages';
     public const STATE_ENABLED = 'enabled';
 
+    /** Being switched on: refused too, so that no "allowed" of this moment stays in a cache afterwards. */
+    public const STATE_PENDING = 'pending';
+
     public const MESSAGE = 'Nothing was saved. This website uses more than 62 languages, and this version of ' .
         'Exponential Platform does not support that: saving here would remove translations. Make the change in ' .
         'Exponential, or update Exponential Platform to a version that supports more than 62 languages.';
@@ -89,7 +92,11 @@ class ExtraLanguagesGuard
         }
 
         try {
-            $isEnabled = $this->siteData->getValue(self::STATE_NAME) === self::STATE_ENABLED;
+            $isEnabled = in_array(
+                $this->siteData->getValue(self::STATE_NAME),
+                [self::STATE_ENABLED, self::STATE_PENDING],
+                true
+            );
         } catch (Throwable $e) {
             return false;
         }

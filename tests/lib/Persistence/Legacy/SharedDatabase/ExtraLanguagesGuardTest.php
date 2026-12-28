@@ -54,6 +54,7 @@ final class ExtraLanguagesGuardTest extends TestCase
     public function testEnabled(): void
     {
         $this->assertRefuses(new ExtraLanguagesGuard(new DoctrineDatabase($this->createDatabase('enabled'))));
+        $this->assertRefuses(new ExtraLanguagesGuard(new DoctrineDatabase($this->createDatabase('pending'))));
     }
 
     public function testSavingGoesOnWhenTheStateCannotBeRead(): void
