@@ -13,6 +13,7 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use Ibexa\DoctrineSchema\MongoDb\SchemaInstaller;
+use Ibexa\DoctrineSchema\MongoDb\StructureVersion;
 use RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Yaml\Yaml;
@@ -58,10 +59,13 @@ final class MongoDbInstaller implements Installer
             );
         }
 
+        $structureVersion = new StructureVersion($connection);
+        $structureVersion->check();
         $messages = (new SchemaInstaller($connection, $this->definitions))->install();
         if ($messages !== []) {
             throw new RuntimeException(implode(PHP_EOL, $messages));
         }
+        $structureVersion->markIfMissing();
         $this->output?->writeln(sprintf(
             '<info>Created the collections and indexes in database <comment>%s</comment></info>',
             $connection->getDatabase()

@@ -16,6 +16,7 @@ use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
+use Ibexa\DoctrineSchema\MongoDb\StructureVersion;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -53,6 +54,7 @@ final class InstallerTest extends TestCase
         );
         $connection = $this->storage->getConnection();
         self::assertSame([], array_diff($this->definitions->getNames(), $connection->listCollections()));
+        self::assertSame(StructureVersion::CURRENT, (new StructureVersion($connection))->get());
         self::assertNotNull($this->storage->findOne(Gateway::CONTENT_ITEM_TABLE, ['id' => 14]));
         // Exponential looks for its own names
         self::assertNotNull($connection->findOne('ezcontentobject', ['id' => 14]));
