@@ -437,6 +437,80 @@
 {% endif %}
 {% endblock %}
 
+{# Field types which only Exponential implements, shown read only: "parameters.display" is what it stored #}
+{% block ezprice_opaque_field %}
+{% apply spaceless %}
+    {% set display = parameters.display %}
+    <div {{ block( 'field_attributes' ) }}>
+        <span class="ezprice-amount">{{ display.price }}</span>
+        {% if not display.vatIncluded %}
+            <span class="ezprice-vat">{{ 'content-field.price.excluding_vat'|trans|desc("Excluding VAT") }}</span>
+        {% elseif display.vatPercent > 0 %}
+            <span class="ezprice-vat">{{ 'content-field.price.including_vat'|trans({'%percent%': display.vatPercent})|desc("Includes %percent%% VAT") }}</span>
+        {% endif %}
+    </div>
+{% endapply %}
+{% endblock %}
+
+{% block ezoption_opaque_field %}
+{% apply spaceless %}
+    {% set display = parameters.display %}
+    <div {{ block( 'field_attributes' ) }}>
+        {% if display.name is not empty %}
+            <p class="option-set-name">{{ display.name }}</p>
+        {% endif %}
+        <dl>
+        {% for group in display.groups %}
+            <dt>{{ group.name }}</dt>
+            {% for option in group.options %}
+                <dd>{{ option.name }}{% if option.surcharge is not null %} <span class="option-surcharge">{{ option.surcharge }}</span>{% endif %}</dd>
+            {% endfor %}
+        {% endfor %}
+        </dl>
+    </div>
+{% endapply %}
+{% endblock %}
+
+{% block ezmultioption_opaque_field %}
+    {{ block( 'ezoption_opaque_field' ) }}
+{% endblock %}
+
+{% block ezsrrating_opaque_field %}
+{% apply spaceless %}
+    {% set display = parameters.display %}
+    <div {{ block( 'field_attributes' ) }}>
+        <span class="rating-stars" data-rating="{{ display.stars }}" aria-hidden="true"></span>
+        <span class="rating-text">{{ 'content-field.rating.summary'|trans({'%average%': display.average, '%count%': display.count})|desc("%average% out of 5, %count% ratings") }}</span>
+    </div>
+{% endapply %}
+{% endblock %}
+
+{% block ibexa_matrix_opaque_field %}
+{% apply spaceless %}
+    {% set display = parameters.display %}
+    <table {{ block( 'field_attributes' ) }}>
+        {% if display.columns|join|trim is not empty %}
+            <thead>
+                <tr>
+                {% for name in display.columns %}
+                    <th scope="col">{{ name }}</th>
+                {% endfor %}
+                </tr>
+            </thead>
+        {% endif %}
+        <tbody>
+        {% for row in display.rows %}
+            <tr>
+            {% for cell in row %}
+                <td>{{ cell }}</td>
+            {% endfor %}
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endapply %}
+{% endblock %}
+
 {# The simple_block_field block is a shorthand html block-based fields (like ibexa_text) #}
 {# You can define a field_value variable before rendering this one if you need special operation for rendering content (i.e. nl2br) #}
 {% block simple_block_field %}

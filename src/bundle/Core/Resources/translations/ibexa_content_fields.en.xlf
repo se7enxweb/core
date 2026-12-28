@@ -16,6 +16,21 @@
         <target>Not set</target>
         <note>key: content-field.longitude.not_set</note>
       </trans-unit>
+      <trans-unit id="c8eb713a7517786a9b05655fea8deeb81800bf53" resname="content-field.price.excluding_vat">
+        <source>Excluding VAT</source>
+        <target state="new">Excluding VAT</target>
+        <note>key: content-field.price.excluding_vat</note>
+      </trans-unit>
+      <trans-unit id="7e5451bf8927ad9a26d87ebf255db5dcfabee3b2" resname="content-field.price.including_vat">
+        <source>Includes %percent%% VAT</source>
+        <target state="new">Includes %percent%% VAT</target>
+        <note>key: content-field.price.including_vat</note>
+      </trans-unit>
+      <trans-unit id="9c857d49927087b2938e80a36501c26764c9c26c" resname="content-field.rating.summary">
+        <source>%average% out of 5, %count% ratings</source>
+        <target state="new">%average% out of 5, %count% ratings</target>
+        <note>key: content-field.rating.summary</note>
+      </trans-unit>
     </body>
   </file>
 </xliff>

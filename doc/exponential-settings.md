@@ -31,7 +31,7 @@ setting. The user that runs the platform needs read access to `settings/`, the e
 | `site.ini`: `IndexPage`, `PathPrefixExclude`; `content.ini`: `RootNode` | `content.tree_root` |
 | `site.ini`: `VarDir`, `StorageDir`, `StorageFilePermissions`, `StorageDirPermissions` | storage directory and permissions |
 | `image.ini`: `AliasList`, `Reference`, `Filters` | `image_variations` |
-| `content.ini`: `AvailableDataTypes` | `shared_database.opaque_field_types`, for types the platform does not have |
+| `content.ini`: `AvailableDataTypes` | `shared_database.opaque_field_types`, for types the platform does not have, or stores in another way (`ezmatrix`) |
 
 `shared_database.node_or_subtree_policies` is switched on, and `shared_database.names` is set to `exponential`: the
 platform works on the tables of Exponential (`ezcontentobject`) without renaming them.

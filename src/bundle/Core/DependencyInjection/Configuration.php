@@ -491,6 +491,7 @@ EOT;
      *     shared_database:
      *         names: exponential
      *         opaque_field_types: [ezprice, ezsrrating]
+     *         currency: EUR
      *         node_or_subtree_policies: true
      * ```
      */
@@ -522,9 +523,17 @@ EOT;
                         ->arrayNode('opaque_field_types')
                             ->info(
                                 'Identifiers of field types that only the Exponential kernel sharing the database implements. ' .
-                                'Content with such fields can be loaded and edited; the stored data of the fields is kept and not shown.'
+                                'Content with such fields can be loaded and edited; the stored data of the fields is kept. ' .
+                                'Only ezprice, ezoption, ezmultioption, ezsrrating and ezmatrix are shown, read only.'
                             )
                             ->scalarPrototype()->end()
+                        ->end()
+                        ->scalarNode('currency')
+                            ->info(
+                                'ISO code of the currency of the prices, which Exponential does not store. ' .
+                                'By default that of the country in the locale of the site.'
+                            )
+                            ->defaultNull()
                         ->end()
                         ->booleanNode('node_or_subtree_policies')
                             ->info(

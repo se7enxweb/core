@@ -430,6 +430,10 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
             $config['shared_database']['opaque_field_types']
         );
         $container->setParameter(
+            'ibexa.shared_database.currency',
+            $config['shared_database']['currency']
+        );
+        $container->setParameter(
             'ibexa.shared_database.node_or_subtree_policies',
             $config['shared_database']['node_or_subtree_policies']
         );
