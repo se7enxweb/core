@@ -22,7 +22,8 @@ use InvalidArgumentException;
  *
  * A filter is a list of conditions that must all be met: column => value, or column => [operator => value] with the
  * operators in, notIn, not, gt, gte, lt, lte, prefix, contains, bits (one of the bits is set), sameAs and differsFrom
- * (another column of the row), sameText and containsText (upper and lower case count as the same). The keys "and", "or" and "nor" take a list of filters of which all, one or none must be met.
+ * (another column of the row), sameText and containsText (upper and lower case count as the same). The keys "and", "or"
+ * and "nor" take a list of filters of which all, one or none must be met.
  */
 final class Storage
 {
@@ -165,6 +166,43 @@ final class Storage
         }
 
         return $rows;
+    }
+
+    /**
+     * The different values of these columns that more than $moreThan rows share.
+     *
+     * @param string[] $columns
+     * @param array<string, mixed> $filter
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findGroups(
+        string $table,
+        array $columns,
+        array $filter,
+        int $moreThan,
+        int $limit = 0
+    ): array {
+        $collection = $this->getCollection($table);
+        $defaults = $this->definitions->getDefaults($collection);
+        $key = [];
+        foreach ($columns as $column) {
+            $field = $this->names->getStoredColumn($table, $column);
+            $key[$column] = ['$ifNull' => ['$' . $field, $defaults[$field]]];
+        }
+        $pipeline = [
+            ['$match' => (object)$this->getQuery($table, $filter)],
+            ['$group' => ['_id' => $key, 'rows' => ['$sum' => 1]]],
+            ['$match' => ['rows' => ['$gt' => $moreThan]]],
+            ['$sort' => ['_id' => 1]],
+        ];
+        if ($limit > 0) {
+            $pipeline[] = ['$limit' => $limit];
+        }
+
+        return array_map(static function (array $group): array {
+            return (array)$group['_id'];
+        }, $this->connection->aggregate($collection, $pipeline, ['allowDiskUse' => true]));
     }
 
     /**

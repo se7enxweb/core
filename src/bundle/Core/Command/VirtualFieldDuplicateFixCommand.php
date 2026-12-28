@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\Command;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Exception;
-use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway as MaintenanceGateway;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway\DoctrineDatabase;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -33,15 +33,15 @@ final class VirtualFieldDuplicateFixCommand extends Command
 
     private const DEFAULT_SLEEP = 0;
 
-    /** @var Connection */
-    private $connection;
+    private readonly MaintenanceGateway $gateway;
 
     public function __construct(
-        Connection $connection
+        Connection $connection,
+        ?MaintenanceGateway $gateway = null
     ) {
         parent::__construct();
 
-        $this->connection = $connection;
+        $this->gateway = $gateway ?? new DoctrineDatabase($connection);
     }
 
     public function configure(): void
@@ -118,12 +118,12 @@ final class VirtualFieldDuplicateFixCommand extends Command
             $deleted = 0;
             $stopwatch->start('iteration', 'sql');
 
-            $attributes = $this->getDuplicatedAttributesBatch($batchSize);
+            $attributes = $this->gateway->findDuplicateFields($batchSize);
             foreach ($attributes as $attribute) {
-                $attributeIds = $this->getDuplicatedAttributeIds($attribute);
+                $attributeIds = $this->gateway->findDuplicateFieldIds($attribute);
 
                 if (!empty($attributeIds)) {
-                    $iterationDeleted = $this->deleteAttributes($attributeIds);
+                    $iterationDeleted = $this->gateway->deleteFields($attributeIds);
 
                     $deleted += $iterationDeleted;
                     $totalDeleted += $iterationDeleted;
@@ -164,13 +164,7 @@ final class VirtualFieldDuplicateFixCommand extends Command
         Stopwatch $stopwatch
     ): int {
         $stopwatch->start('total_count', 'sql');
-        $query = $this->connection->createQueryBuilder()
-            ->select('COUNT(a.id) as instances')
-            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
-            ->from(Gateway::CONTENT_FIELD_TABLE, 'a')
-            ->having('instances > 1');
-
-        $count = (int) $query->executeQuery()->rowCount();
+        $count = count($this->gateway->findDuplicateFields());
 
         if ($count > 0) {
             $style->warning(
@@ -185,60 +179,6 @@ final class VirtualFieldDuplicateFixCommand extends Command
         return $count;
     }
 
-    /**
-     * @phpstan-return array<array{
-     *     version: int,
-     *     content_type_field_definition_id: int,
-     *     contentobject_id: int,
-     *     language_id: int,
-     * }>
-     */
-    private function getDuplicatedAttributesBatch(int $batchSize): array
-    {
-        $query = $this->connection->createQueryBuilder();
-
-        $query
-            ->select('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
-            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
-            ->from(Gateway::CONTENT_FIELD_TABLE)
-            ->having('COUNT(id) > 1')
-            ->setFirstResult(0)
-            ->setMaxResults($batchSize);
-
-        return $query->executeQuery()->fetchAllAssociative();
-    }
-
-    /**
-     * @phpstan-param array{
-     *     version: int,
-     *     content_type_field_definition_id: int,
-     *     contentobject_id: int,
-     *     language_id: int
-     * } $attribute
-     *
-     * @return int[]
-     */
-    private function getDuplicatedAttributeIds(array $attribute): array
-    {
-        $query = $this->connection->createQueryBuilder();
-
-        $query
-            ->select('id')
-            ->from(Gateway::CONTENT_FIELD_TABLE)
-            ->andWhere('version = :version')
-            ->andWhere('content_type_field_definition_id = :content_type_field_definition_id')
-            ->andWhere('contentobject_id = :contentobject_id')
-            ->andWhere('language_id = :language_id')
-            ->orderBy('id', 'ASC')
-            // Keep the original attribute row, the very first one
-            ->setFirstResult(1);
-
-        $query->setParameters($attribute);
-        $result = $query->executeQuery()->fetchFirstColumn();
-
-        return array_map('intval', $result);
-    }
-
     private function askForConfirmation(SymfonyStyle $style): bool
     {
         $style->warning('Operation is irreversible.');
@@ -249,21 +189,5 @@ final class VirtualFieldDuplicateFixCommand extends Command
                 false
             )
         );
-    }
-
-    /**
-     * @param int[] $ids
-     *
-     * @throws Exception
-     */
-    private function deleteAttributes(array $ids): int
-    {
-        $query = $this->connection->createQueryBuilder();
-
-        $query
-            ->delete(Gateway::CONTENT_FIELD_TABLE)
-            ->andWhere($query->expr()->in('id', array_map('strval', $ids)));
-
-        return (int)$query->executeStatement();
     }
 }

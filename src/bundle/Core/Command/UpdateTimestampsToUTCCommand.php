@@ -10,9 +10,9 @@ namespace Ibexa\Bundle\Core\Command;
 
 use DateTime;
 use DateTimeZone;
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway as MaintenanceGateway;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -54,14 +54,13 @@ class UpdateTimestampsToUTCCommand extends Command
     /** @var string */
     private $mode;
 
-    /** @var string */
+    /** @var int|null */
     private $from;
 
-    /** @var string */
+    /** @var int|null */
     private $to;
 
-    /** @var Connection */
-    private $connection;
+    private readonly MaintenanceGateway $gateway;
 
     /** @var string */
     private $phpPath;
@@ -71,9 +70,10 @@ class UpdateTimestampsToUTCCommand extends Command
 
     public function __construct(
         Connection $connection,
-        private readonly ?ExponentialNames $exponentialNames = null
+        private readonly ?ExponentialNames $exponentialNames = null,
+        ?MaintenanceGateway $gateway = null
     ) {
-        $this->connection = $connection;
+        $this->gateway = $gateway ?? new DoctrineDatabase($connection);
         parent::__construct();
     }
 
@@ -311,37 +311,13 @@ EOT
         $offset,
         $limit
     ) {
-        $query = $this->connection->createQueryBuilder();
-        $query
-            ->select('a.id, a.version, a.data_int')
-            ->from(Gateway::CONTENT_FIELD_TABLE, 'a')
-            ->join('a', Gateway::CONTENT_VERSION_TABLE, 'v', 'a.contentobject_id = v.contentobject_id')
-            ->where(
-                $query->expr()->in(
-                    'a.data_type_string',
-                    $query->createNamedParameter($this->getStoredFieldTypes(), ArrayParameterType::STRING)
-                )
-            )
-            ->andWhere('a.data_int is not null')
-            ->andWhere('a.data_int > 0')
-            ->andWhere('v.version = a.version')
-            ->setFirstResult($offset)
-            ->setMaxResults($limit);
-
-        if ($this->from) {
-            $query
-                ->andWhere('v.modified >= :fromTimestamp')
-                ->setParameter('fromTimestamp', $this->from);
-        }
-        if ($this->to) {
-            $query
-                ->andWhere('v.modified <= :toTimestamp')
-                ->setParameter('toTimestamp', $this->to);
-        }
-
-        $statement = $query->executeQuery();
-
-        return $statement->fetchAllAssociative();
+        return $this->gateway->findDates(
+            $this->getStoredFieldTypes(),
+            $this->from,
+            $this->to,
+            (int)$offset,
+            (int)$limit
+        );
     }
 
     /**
@@ -362,35 +338,7 @@ EOT
      */
     protected function countTimestampBasedFields(): int
     {
-        $query = $this->connection->createQueryBuilder();
-        $query
-            ->select('count(*) as count')
-            ->from(Gateway::CONTENT_FIELD_TABLE, 'a')
-            ->join('a', Gateway::CONTENT_VERSION_TABLE, 'v', 'a.contentobject_id = v.contentobject_id')
-            ->where(
-                $query->expr()->in(
-                    'a.data_type_string',
-                    $query->createNamedParameter($this->getStoredFieldTypes(), ArrayParameterType::STRING)
-                )
-            )
-            ->andWhere('a.data_int is not null')
-            ->andWhere('a.data_int > 0')
-            ->andWhere('v.version = a.version');
-
-        if ($this->from) {
-            $query
-                ->andWhere('v.modified >= :fromTimestamp')
-                ->setParameter('fromTimestamp', $this->from);
-        }
-        if ($this->to) {
-            $query
-                ->andWhere('v.modified <= :toTimestamp')
-                ->setParameter('toTimestamp', $this->to);
-        }
-
-        $statement = $query->executeQuery();
-
-        return (int) $statement->fetchOne();
+        return $this->gateway->countDates($this->getStoredFieldTypes(), $this->from, $this->to);
     }
 
     /**
@@ -496,17 +444,11 @@ EOT
         $contentAttributeVersion,
         $newTimestamp
     ) {
-        $query = $this->connection->createQueryBuilder();
-        $query
-            ->update(Gateway::CONTENT_FIELD_TABLE)
-            ->set('data_int', (string)$newTimestamp)
-            ->set('sort_key_int', (string)$newTimestamp)
-            ->where('id = :id')
-            ->andWhere('version = :version')
-            ->setParameter('id', $contentAttributeId)
-            ->setParameter('version', $contentAttributeVersion);
-
-        $query->executeStatement();
+        $this->gateway->updateDate(
+            (int)$contentAttributeId,
+            (int)$contentAttributeVersion,
+            (int)$newTimestamp
+        );
     }
 
     /**

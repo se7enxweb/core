@@ -7,15 +7,14 @@
 
 namespace Ibexa\Bundle\Core\Command;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Exception;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
-use Ibexa\Core\Persistence\Legacy\Content\Gateway;
-use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway as MaintenanceGateway;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway\DoctrineDatabase;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
@@ -55,16 +54,17 @@ EOT;
 
     private readonly RepositoryConfigurationProviderInterface $repositoryConfigurationProvider;
 
-    private readonly Connection $connection;
+    private readonly MaintenanceGateway $gateway;
 
     public function __construct(
         Repository $repository,
         RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
-        Connection $connection
+        Connection $connection,
+        ?MaintenanceGateway $gateway = null
     ) {
         $this->repository = $repository;
         $this->repositoryConfigurationProvider = $repositoryConfigurationProvider;
-        $this->connection = $connection;
+        $this->gateway = $gateway ?? new DoctrineDatabase($connection);
 
         parent::__construct();
     }
@@ -254,37 +254,11 @@ EOT
         $status,
         $excludedContentTypes = []
     ) {
-        $query = $this->connection->createQueryBuilder()
-                ->select('c.id')
-                ->from(Gateway::CONTENT_ITEM_TABLE, 'c')
-                ->join('c', Gateway::CONTENT_VERSION_TABLE, 'v', 'v.contentobject_id = c.id')
-                ->join('c', ContentTypeGateway::CONTENT_TYPE_TABLE, 'cl', 'cl.id = c.content_type_id')
-                ->groupBy('c.id', 'v.status')
-                ->having('count(c.id) > :keep');
-        $query->setParameter('keep', $keep);
-
-        if ($status !== self::VERSION_ALL) {
-            $query->where('v.status = :status');
-            $query->setParameter('status', $this->mapStatusToVersionInfoStatus($status));
-        } else {
-            $query->andWhere('v.status != :status');
-            $query->setParameter('status', $this->mapStatusToVersionInfoStatus(self::VERSION_PUBLISHED));
-        }
-
-        if ($excludedContentTypes) {
-            $expr = $query->expr();
-            $query
-                ->andWhere(
-                    $expr->notIn(
-                        'cl.identifier',
-                        ':contentTypes'
-                    )
-                )->setParameter('contentTypes', $excludedContentTypes, ArrayParameterType::STRING);
-        }
-
-        $stmt = $query->executeQuery();
-
-        return $stmt->fetchFirstColumn();
+        return $this->gateway->findContentWithManyVersions(
+            (int)$keep,
+            $status === self::VERSION_ALL ? null : $this->mapStatusToVersionInfoStatus($status),
+            $excludedContentTypes
+        );
     }
 
     /**

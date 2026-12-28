@@ -1,0 +1,163 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Core\Persistence\Legacy\Maintenance\Gateway;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
+use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway;
+
+/**
+ * @internal
+ */
+final class DoctrineDatabase extends Gateway
+{
+    public function __construct(private readonly Connection $connection) {}
+
+    public function findContentWithManyVersions(
+        int $keep,
+        ?int $status,
+        array $excludedContentTypes
+    ): array {
+        $query = $this->connection->createQueryBuilder()
+            ->select('c.id')
+            ->from(ContentGateway::CONTENT_ITEM_TABLE, 'c')
+            ->join('c', ContentGateway::CONTENT_VERSION_TABLE, 'v', 'v.contentobject_id = c.id')
+            ->join('c', ContentTypeGateway::CONTENT_TYPE_TABLE, 'cl', 'cl.id = c.content_type_id')
+            ->groupBy('c.id', 'v.status')
+            ->having('count(c.id) > :keep')
+            ->setParameter('keep', $keep)
+            ->where($status !== null ? 'v.status = :status' : 'v.status != :status')
+            ->setParameter('status', $status ?? VersionInfo::STATUS_PUBLISHED);
+
+        if ($excludedContentTypes !== []) {
+            $query
+                ->andWhere($query->expr()->notIn('cl.identifier', ':contentTypes'))
+                ->setParameter('contentTypes', $excludedContentTypes, ArrayParameterType::STRING);
+        }
+
+        return $query->executeQuery()->fetchFirstColumn();
+    }
+
+    public function countDates(
+        array $fieldTypes,
+        ?int $from,
+        ?int $to
+    ): int {
+        return (int)$this->createQueryForDates($fieldTypes, $from, $to)
+            ->select('count(*) as count')
+            ->executeQuery()
+            ->fetchOne();
+    }
+
+    public function findDates(
+        array $fieldTypes,
+        ?int $from,
+        ?int $to,
+        int $offset,
+        int $limit
+    ): array {
+        return $this->createQueryForDates($fieldTypes, $from, $to)
+            ->select('a.id, a.version, a.data_int')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit)
+            ->executeQuery()
+            ->fetchAllAssociative();
+    }
+
+    public function updateDate(
+        int $fieldId,
+        int $versionNo,
+        int $timestamp
+    ): void {
+        $this->connection->createQueryBuilder()
+            ->update(ContentGateway::CONTENT_FIELD_TABLE)
+            ->set('data_int', (string)$timestamp)
+            ->set('sort_key_int', (string)$timestamp)
+            ->where('id = :id')
+            ->andWhere('version = :version')
+            ->setParameter('id', $fieldId)
+            ->setParameter('version', $versionNo)
+            ->executeStatement();
+    }
+
+    public function findDuplicateFields(int $limit = 0): array
+    {
+        $query = $this->connection->createQueryBuilder()
+            ->select('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+            ->from(ContentGateway::CONTENT_FIELD_TABLE)
+            ->having('COUNT(id) > 1');
+        if ($limit > 0) {
+            $query->setMaxResults($limit);
+        }
+
+        return $query->executeQuery()->fetchAllAssociative();
+    }
+
+    public function findDuplicateFieldIds(array $field): array
+    {
+        $ids = $this->connection->createQueryBuilder()
+            ->select('id')
+            ->from(ContentGateway::CONTENT_FIELD_TABLE)
+            ->andWhere('version = :version')
+            ->andWhere('content_type_field_definition_id = :content_type_field_definition_id')
+            ->andWhere('contentobject_id = :contentobject_id')
+            ->andWhere('language_id = :language_id')
+            ->orderBy('id', 'ASC')
+            ->setFirstResult(1)
+            ->setParameters($field)
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        return array_map('intval', $ids);
+    }
+
+    public function deleteFields(array $ids): int
+    {
+        $query = $this->connection->createQueryBuilder();
+
+        return (int)$query
+            ->delete(ContentGateway::CONTENT_FIELD_TABLE)
+            ->andWhere($query->expr()->in('id', array_map('strval', $ids)))
+            ->executeStatement();
+    }
+
+    /**
+     * @param string[] $fieldTypes
+     */
+    private function createQueryForDates(
+        array $fieldTypes,
+        ?int $from,
+        ?int $to
+    ): QueryBuilder {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->from(ContentGateway::CONTENT_FIELD_TABLE, 'a')
+            ->join('a', ContentGateway::CONTENT_VERSION_TABLE, 'v', 'a.contentobject_id = v.contentobject_id')
+            ->where($query->expr()->in(
+                'a.data_type_string',
+                $query->createNamedParameter($fieldTypes, ArrayParameterType::STRING)
+            ))
+            ->andWhere('a.data_int is not null')
+            ->andWhere('a.data_int > 0')
+            ->andWhere('v.version = a.version');
+        if ($from !== null) {
+            $query->andWhere('v.modified >= :fromTimestamp')->setParameter('fromTimestamp', $from);
+        }
+        if ($to !== null) {
+            $query->andWhere('v.modified <= :toTimestamp')->setParameter('toTimestamp', $to);
+        }
+
+        return $query;
+    }
+}
