@@ -132,6 +132,16 @@ abstract class Gateway
      */
     abstract public function getSubtreeChildrenDraftContentIds(int $sourceId): array;
 
+    /**
+     * @see \Ibexa\Core\Persistence\PartialSubtreeRemoval
+     *
+     * @return int[] SQL removes every subtree in one step
+     */
+    public function findLocationsToRemoveFirst(int $nodeId): array
+    {
+        return [];
+    }
+
     abstract public function getSubtreeSize(
         string $path,
         ?int $limit = null
