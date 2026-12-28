@@ -91,6 +91,22 @@ group on new directories, set the setgid bit once on the storage directory.
 If Exponential keeps its files in a cluster (`file.ini`, `FileHandler`), only the names of the directories are taken.
 Set `io.metadata_handler` and `io.binarydata_handler` to the same storage.
 
+Both can use one cluster table, `ezdfsfile`. With `ibexa.shared_database.names: exponential` the connection of the
+cluster has the names of Exponential, like those of the repositories. On PostgreSQL let Exponential create the table: in
+the table of the platform `expired` is a boolean, which Exponential cannot write.
+
+A connection the project defines for itself is not translated, as it can lead to another database. To switch the names on
+for one, define a service for it:
+
+```yaml
+services:
+    app.exponential_names.reports:
+        class: Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware
+        arguments: ['@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames']
+        tags:
+            - { name: doctrine.middleware, connection: reports, priority: -1000 }
+```
+
 ### Serving the images
 
 The platform serves images from the storage itself when the web server has no file for the request. This needs no setup,
