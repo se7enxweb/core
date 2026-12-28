@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Integration\Core\Repository\Parallel;
 
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformResolver;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 use Jenner\SimpleFork\Process;
@@ -21,6 +22,9 @@ abstract class BaseParallelTestCase extends BaseTestCase
         parent::setUp();
 
         $connection = $this->getRawDatabaseConnection();
+        if (MongoDbDriver::getUrl($connection) !== null) {
+            return;
+        }
         $dbms = DatabasePlatformResolver::resolveName($connection->getDatabasePlatform());
 
         if ($dbms === DatabasePlatformName::SQLite) {
@@ -33,6 +37,12 @@ abstract class BaseParallelTestCase extends BaseTestCase
         callable $callback
     ): void {
         $connection = $this->getRawDatabaseConnection();
+        if (MongoDbDriver::getUrl($connection) !== null) {
+            // The extension opens connections of its own in a new process
+            $list->addProcess(new Process($callback));
+
+            return;
+        }
 
         $process = new Process(static function () use ($callback, $connection): void {
             $connection->executeQuery('SELECT 1');
@@ -46,8 +56,11 @@ abstract class BaseParallelTestCase extends BaseTestCase
     protected function runParallelProcesses(ParallelProcessList $list): void
     {
         $connection = $this->getRawDatabaseConnection();
-        // @see https://www.php.net/manual/en/function.pcntl-fork.php#70721
-        $connection->close();
+        $isSql = MongoDbDriver::getUrl($connection) === null;
+        if ($isSql) {
+            // @see https://www.php.net/manual/en/function.pcntl-fork.php#70721
+            $connection->close();
+        }
 
         foreach ($list as $process) {
             $process->start();
@@ -57,6 +70,8 @@ abstract class BaseParallelTestCase extends BaseTestCase
             $process->wait();
         }
 
-        $connection->executeQuery('SELECT 1');
+        if ($isSql) {
+            $connection->executeQuery('SELECT 1');
+        }
     }
 }

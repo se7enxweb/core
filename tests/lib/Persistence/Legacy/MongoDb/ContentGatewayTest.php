@@ -66,6 +66,34 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             // SQL copies relations in any order, so the copies get their ids in any order
             [Gateway::CONTENT_RELATION_TABLE => ['id']]
         );
+        self::assertSame(
+            $this->toRelations($connection->fetchAllAssociative('SELECT * FROM ' . Gateway::CONTENT_RELATION_TABLE)),
+            $this->toRelations($this->storage->find(Gateway::CONTENT_RELATION_TABLE)),
+            'A relation is missing or was changed'
+        );
+    }
+
+    /**
+     * What relations say, without the ids they have. Relations that occur twice are listed twice.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @return string[]
+     */
+    private function toRelations(array $rows): array
+    {
+        self::assertCount(count($rows), array_unique(array_column($rows, 'id')), 'Two relations have the same id');
+        $relations = array_map(static fn (array $row): string => sprintf(
+            'from %d in version %d to %d, type %d, field %d',
+            $row['from_contentobject_id'],
+            $row['from_contentobject_version'],
+            $row['to_contentobject_id'],
+            $row['relation_type'],
+            $row['content_type_field_definition_id']
+        ), $rows);
+        sort($relations);
+
+        return $relations;
     }
 
     /**

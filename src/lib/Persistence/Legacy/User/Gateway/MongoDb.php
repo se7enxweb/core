@@ -40,7 +40,7 @@ final class MongoDb extends Gateway
 
     public function loadByEmail(string $email): array
     {
-        return $this->findUsers(['email' => $email]);
+        return $this->findUsers(['email' => ['sameText' => $email]]);
     }
 
     public function loadUserByToken(string $hash): array

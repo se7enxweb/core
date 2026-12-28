@@ -30,11 +30,6 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
     {
         parent::insertFixtures();
         $this->insertDatabaseFixture(__DIR__ . '/../Content/Location/Gateway/_fixtures/full_example_tree.php');
-        // This data leaves the remote ids out; MongoDB allows only one row without a value in a unique index
-        $sql = $this->getDatabaseConnection();
-        foreach ($sql->fetchFirstColumn('SELECT id FROM ibexa_content WHERE remote_id IS NULL') as $id) {
-            $sql->update('ibexa_content', ['remote_id' => 'content ' . $id], ['id' => $id]);
-        }
     }
 
     /**
@@ -244,7 +239,8 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
     private static function toText(array $rows): string
     {
         return json_encode(array_map(static function (array $row): array {
-            unset($row['modified_subnode'], $row['trashed']);
+            // The last two are written by Exponential only, the Platform has no such columns
+            unset($row['modified_subnode'], $row['trashed'], $row['trashed_by'], $row['trashed_via']);
             ksort($row);
 
             return $row;
