@@ -207,8 +207,10 @@ class DoctrineStorageTest extends TestCase
      * @param string[] $siteDataNames
      * @param int[] $expectedUrlIds
      */
-    public function testUnlinkUrlKeepsUrlsInDatabaseOfExponential(array $siteDataNames, array $expectedUrlIds): void
-    {
+    public function testUnlinkUrlKeepsUrlsInDatabaseOfExponential(
+        array $siteDataNames,
+        array $expectedUrlIds
+    ): void {
         $this->insertDatabaseFixture(__DIR__ . '/_fixtures/urls.php');
         $connection = $this->getDatabaseConnection();
         foreach ($siteDataNames as $name) {
