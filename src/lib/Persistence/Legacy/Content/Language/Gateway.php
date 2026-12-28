@@ -59,6 +59,11 @@ abstract class Gateway
     public const OPTIONAL_LANGUAGE_TABLES = ['eztags', 'eztags_keyword'];
 
     /**
+     * A table only Exponential creates, in the versions with the command exp:language:purge-leftovers.
+     */
+    public const EXPONENTIAL_TABLE = 'exp_migration';
+
+    /**
      * Insert the given $language.
      *
      * The language gets the lowest place (bit) which no other language has and no row uses, also not a draft, an old
