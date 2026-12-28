@@ -16,6 +16,7 @@ env:
     COMPOSER_ROOT_VERSION: 6.0.x-dev
     DOCTRINE_SCHEMA_VERSION: dev-oracle as 6.0.x-dev
     DOCTRINE_MIGRATIONS_VERSION: dev-oracle-sqlserver as 6.0.x-dev
+    TEST_CORE_VERSION: dev-oracle-test-database as 6.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1
     COMPOSER_NO_AUDIT: 1
@@ -43,7 +44,7 @@ jobs:
             fail-fast: false
             matrix:
                 php: ['8.5']
-                suite: [phpunit-integration-legacy.xml]
+                suite: [phpunit-integration-legacy.xml, phpunit-integration.xml]
         steps:
             -   uses: actions/checkout@v4
             -   name: Use the doctrine packages of the Exponential Platform
@@ -51,6 +52,8 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+                    && composer remove --dev --no-update ibexa/test-core
+                    && composer require --dev --no-update --no-interaction "se7enxweb/test-core:${TEST_CORE_VERSION}"
             -   uses: ibexa/gh-workflows/actions/composer-install@main
                 with:
                     php-version: ${{ matrix.php }}
