@@ -174,7 +174,7 @@ final class DoctrineDatabase extends Gateway
             ->andWhere(
                 $expr->eq(
                     'lv.value',
-                    $query->createPositionalParameter($id, ParameterType::INTEGER)
+                    $query->createPositionalParameter((string)$id, ParameterType::STRING)
                 )
             )
         ;
@@ -198,7 +198,7 @@ final class DoctrineDatabase extends Gateway
             ->andWhere(
                 $expr->eq(
                     'ur.limit_value',
-                    $query->createPositionalParameter($id, ParameterType::INTEGER)
+                    $query->createPositionalParameter((string)$id, ParameterType::STRING)
                 )
             )
         ;
