@@ -248,7 +248,7 @@ final class SearchedTextWithWildcardsTest extends TestCase
             ->select('c.id')
             ->from('ibexa_content', 'c')
             ->where(
-                $handler->handle($this->createStub(CriteriaConverter::class), $query, $criterion, ['languages' => []])
+                $handler->handle(self::createStub(CriteriaConverter::class), $query, $criterion, ['languages' => []])
             )
             ->orderBy('c.id');
 
@@ -290,7 +290,7 @@ final class SearchedTextWithWildcardsTest extends TestCase
 
     private function createTransformationProcessor(): TransformationProcessor
     {
-        $processor = $this->createStub(TransformationProcessor::class);
+        $processor = self::createStub(TransformationProcessor::class);
         $processor->method('transformByGroup')->willReturnCallback(
             static fn (string $text): string => mb_strtolower($text)
         );
