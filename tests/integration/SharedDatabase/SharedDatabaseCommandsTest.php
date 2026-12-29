@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use Doctrine\Persistence\ManagerRegistry;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\ForeignColumnTypes;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaOnlyDependencyFactory;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -199,7 +200,9 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
 
     private function getEntityManager(?string $name): EntityManagerInterface
     {
-        $entityManager = self::getContainer()->get('doctrine')->getManager($name);
+        $doctrine = self::getContainer()->get('doctrine');
+        self::assertInstanceOf(ManagerRegistry::class, $doctrine);
+        $entityManager = $doctrine->getManager($name);
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
 
         return $entityManager;
