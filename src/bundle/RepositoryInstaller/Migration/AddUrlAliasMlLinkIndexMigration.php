@@ -23,6 +23,8 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
  */
 final class AddUrlAliasMlLinkIndexMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use ExponentialDatabaseTrait;
+
     public function getDescription(): string
     {
         return 'Adds the missing "link" index to "ezurlalias_ml"';
@@ -41,6 +43,7 @@ final class AddUrlAliasMlLinkIndexMigration extends AbstractSqlMigration impleme
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUsedByExponential();
 
         if (!$schema->hasTable('ezurlalias_ml') || $schema->getTable('ezurlalias_ml')->hasIndex('ezurlalias_ml_link')) {
             return;

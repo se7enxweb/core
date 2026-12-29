@@ -13,6 +13,7 @@ use DateTimeZone;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -68,8 +69,10 @@ class UpdateTimestampsToUTCCommand extends Command
     /** @var bool */
     private $dryRun;
 
-    public function __construct(Connection $connection)
-    {
+    public function __construct(
+        Connection $connection,
+        private readonly ?ExponentialNames $exponentialNames = null
+    ) {
         $this->connection = $connection;
         parent::__construct();
     }
@@ -316,7 +319,7 @@ EOT
             ->where(
                 $query->expr()->in(
                     'a.data_type_string',
-                    $query->createNamedParameter(self::MODES[$this->mode], ArrayParameterType::STRING)
+                    $query->createNamedParameter($this->getStoredFieldTypes(), ArrayParameterType::STRING)
                 )
             )
             ->andWhere('a.data_int is not null')
@@ -342,6 +345,17 @@ EOT
     }
 
     /**
+     * @return string[]
+     */
+    private function getStoredFieldTypes(): array
+    {
+        return array_map(
+            fn (string $identifier): string => $this->exponentialNames?->getStoredFieldType($identifier) ?? $identifier,
+            self::MODES[$this->mode]
+        );
+    }
+
+    /**
      * Counts affected timestamp based fields using captured "mode", "from" and "to" command options.
      *
      * @return int
@@ -356,7 +370,7 @@ EOT
             ->where(
                 $query->expr()->in(
                     'a.data_type_string',
-                    $query->createNamedParameter(self::MODES[$this->mode], ArrayParameterType::STRING)
+                    $query->createNamedParameter($this->getStoredFieldTypes(), ArrayParameterType::STRING)
                 )
             )
             ->andWhere('a.data_int is not null')

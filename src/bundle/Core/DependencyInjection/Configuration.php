@@ -58,6 +58,7 @@ class Configuration extends SiteAccessConfiguration
         $this->addOrmSection($rootNode);
         $this->addUITranslationsSection($rootNode);
         $this->addInstallerSection($rootNode);
+        $this->addSharedDatabaseSection($rootNode);
 
         // Delegate SiteAccess config to configuration parsers
         $this->mainSiteAccessConfigParser->addSemanticConfig($this->generateScopeBaseNode($rootNode));
@@ -476,6 +477,41 @@ EOT;
                                     ->info('When enabled UI will be translated based on translations from i18n package')
                                 ->end()
                             ->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end();
+    }
+
+    /**
+     * Defines how the platform works on the database of an Exponential installation:
+     *
+     * ```yaml
+     * ibexa:
+     *     shared_database:
+     *         names: exponential
+     * ```
+     */
+    private function addSharedDatabaseSection(ArrayNodeDefinition $rootNode): void
+    {
+        $rootNode
+            ->children()
+                ->arrayNode('shared_database')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->enumNode('names')
+                            ->info(
+                                'Whose names the tables, columns and field types have in the databases of the repositories. ' .
+                                'With "exponential" the platform works on the tables of Exponential ("ezcontentobject") ' .
+                                'without renaming them, so both can use the database. This covers the connections of the ' .
+                                'repositories and of the file cluster. A connection the project defines for itself is not ' .
+                                'translated; to switch it on for one, define a service of the class ' .
+                                '"Ibexa\\Core\\Persistence\\Legacy\\SharedDatabase\\Doctrine\\NamesMiddleware" with the argument ' .
+                                '"@Ibexa\\Core\\Persistence\\Legacy\\SharedDatabase\\ExponentialNames" and the tag ' .
+                                '{name: doctrine.middleware, connection: <its name>, priority: -1000}.'
+                            )
+                            ->values(['platform', 'exponential'])
+                            ->defaultValue('platform')
                         ->end()
                     ->end()
                 ->end()
