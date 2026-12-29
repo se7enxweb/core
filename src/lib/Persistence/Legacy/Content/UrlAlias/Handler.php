@@ -287,6 +287,12 @@ class Handler implements UrlAliasHandlerInterface
                 break;
             }
 
+            // The content tree root can only have the empty text. In a database of the Exponential kernel another
+            // location can own it: the root stays without URL alias then.
+            if ($locationId == self::CONTENT_REPOSITORY_ROOT_LOCATION_ID) {
+                return $this->mapper->generateIdentityKey($parentId, $newTextMD5);
+            }
+
             // If existing row is not reusable, increment $uniqueCounter and try again
             ++$uniqueCounter;
         }
@@ -535,6 +541,13 @@ class Handler implements UrlAliasHandlerInterface
         $custom = false
     ) {
         $data = $this->gateway->loadLocationEntries($locationId, $custom);
+        if (!$custom && count($data) > 1) {
+            // The empty path stands for the start page of the site. The Exponential kernel sharing the database can give
+            // it to a location that has an alias too, which is the one the aliases of its children start with.
+            $data = array_values(array_filter($data, static function (array $entry): bool {
+                return $entry['text'] !== '';
+            }));
+        }
         foreach ($data as &$entry) {
             $entry['raw_path_data'] = $this->gateway->loadPathData($entry['id']);
         }

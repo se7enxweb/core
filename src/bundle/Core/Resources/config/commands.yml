@@ -29,6 +29,7 @@ services:
     Ibexa\Bundle\Core\Command\UpdateTimestampsToUTCCommand:
         arguments:
             - '@ibexa.api.search_engine.legacy.connection'
+            - '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
         tags:
             - { name: console.command }
 

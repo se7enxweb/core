@@ -29,6 +29,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\MultilingualStorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
 use Throwable;
 
@@ -104,7 +105,8 @@ final class DoctrineDatabase extends Gateway
         private readonly Connection $connection,
         private readonly SharedGateway $sharedGateway,
         private readonly MaskGenerator $languageMaskGenerator,
-        private readonly CriterionVisitor\CriterionVisitor $criterionVisitor
+        private readonly CriterionVisitor\CriterionVisitor $criterionVisitor,
+        private readonly ?ExponentialNames $exponentialNames = null
     ) {}
 
     public function insertGroup(Group $group): int
@@ -664,6 +666,11 @@ final class DoctrineDatabase extends Gateway
         $query->executeStatement();
     }
 
+    private function getStoredFieldType(string $identifier): string
+    {
+        return $this->exponentialNames?->getStoredFieldType($identifier) ?? $identifier;
+    }
+
     /**
      * Get a map of Field Definition storage column name to its value and parameter type.
      *
@@ -686,7 +693,7 @@ final class DoctrineDatabase extends Gateway
             'identifier' => [$fieldDefinition->identifier, ParameterType::STRING],
             'category' => [$fieldDefinition->fieldGroup, ParameterType::STRING],
             'placement' => [$fieldDefinition->position, ParameterType::INTEGER],
-            'data_type_string' => [$fieldDefinition->fieldType, ParameterType::STRING],
+            'data_type_string' => [$this->getStoredFieldType($fieldDefinition->fieldType), ParameterType::STRING],
             'can_translate' => [(int)$fieldDefinition->isTranslatable, ParameterType::INTEGER],
             'is_thumbnail' => [(bool)$fieldDefinition->isThumbnail, ParameterType::INTEGER],
             'is_required' => [(int)$fieldDefinition->isRequired, ParameterType::INTEGER],
@@ -988,7 +995,7 @@ final class DoctrineDatabase extends Gateway
             ->andWhere(
                 $query->expr()->eq(
                     'a.data_type_string',
-                    $query->createNamedParameter($identifier)
+                    $query->createNamedParameter($this->getStoredFieldType($identifier))
                 )
             );
 

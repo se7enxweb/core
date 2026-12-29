@@ -224,6 +224,7 @@ services:
             $userHandler: '@Ibexa\Contracts\Core\Persistence\User\Handler'
             $configResolver: '@ibexa.config.resolver'
             $policyMap: '%ibexa.api.role.policy_map%'
+            $nodeOrSubtreePolicies: '%ibexa.shared_database.node_or_subtree_policies%'
         tags:
             - { name: 'kernel.reset', method: 'reset' }
 

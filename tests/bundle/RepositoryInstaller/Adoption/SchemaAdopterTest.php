@@ -1,0 +1,139 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Bundle\RepositoryInstaller\Adoption;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\Schema;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
+use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(SchemaAdopter::class)]
+#[CoversClass(AdoptionPlan::class)]
+final class SchemaAdopterTest extends TestCase
+{
+    private Connection $connection;
+
+    private SchemaAdopter $adopter;
+
+    protected function setUp(): void
+    {
+        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->connection->executeStatement(
+            "CREATE TABLE item (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(10) DEFAULT '' NOT NULL, extra VARCHAR(10))"
+        );
+        $this->connection->executeStatement('CREATE INDEX item_by_name ON item (name, extra)');
+        $this->connection->executeStatement("INSERT INTO item (name, extra) VALUES ('one', 'kept')");
+        // A table of other software, with a column that has no type, as SQLite allows
+        $this->connection->executeStatement('CREATE TABLE search_index (word, item_id INTEGER)');
+
+        $schema = new Schema();
+        $item = $schema->createTable('item');
+        $item->addColumn('id', 'integer', ['autoincrement' => true]);
+        $item->addColumn('name', 'string', ['length' => 10, 'default' => '']);
+        $item->addColumn('hidden', 'boolean', ['default' => false]);
+        $item->addColumn('required', 'integer');
+        $item->setPrimaryKey(['id']);
+        $item->addIndex(['name'], 'item_name');
+        $item->addIndex(['hidden'], 'item_hidden');
+        $item->addUniqueIndex(['name'], 'item_unique_name');
+        $setting = $schema->createTable('setting');
+        $setting->addColumn('id', 'integer', ['autoincrement' => true]);
+        $setting->setPrimaryKey(['id']);
+
+        $builder = $this->createMock(SchemaBuilderInterface::class);
+        $builder->method('buildSchema')->willReturn($schema);
+        $this->adopter = new SchemaAdopter($this->connection, $builder);
+    }
+
+    public function testColumnsWithoutTypeAreFoundInTablesOfThePlatform(): void
+    {
+        self::assertSame([], $this->adopter->findUntypedColumns());
+
+        $this->connection->executeStatement('CREATE TABLE setting (id INTEGER PRIMARY KEY, name, value)');
+
+        self::assertSame(['setting.name', 'setting.value'], $this->adopter->findUntypedColumns());
+    }
+
+    public function testColumnsWithoutTypeHaveTheNamesOfExponential(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ezcontentobject (id INTEGER PRIMARY KEY, name)');
+        $schema = new Schema();
+        $schema->createTable('ibexa_content')->addColumn('id', 'integer');
+        $builder = $this->createMock(SchemaBuilderInterface::class);
+        $builder->method('buildSchema')->willReturn($schema);
+
+        self::assertSame(
+            ['ezcontentobject.name'],
+            (new SchemaAdopter($this->connection, $builder, new ExponentialNames()))->findUntypedColumns()
+        );
+    }
+
+    public function testPlanListsWhatIsMissing(): void
+    {
+        $plan = $this->adopter->plan();
+
+        self::assertFalse($plan->isEmpty());
+        self::assertSame(['setting'], array_keys($plan->getTables()));
+        self::assertCount(1, $plan->getColumns());
+        self::assertSame('hidden', $plan->getColumns()[0]['column']->getObjectName()->toString());
+        // "item_name" is covered by the longer "item_by_name"
+        self::assertCount(1, $plan->getIndexes());
+        self::assertSame('item_hidden', $plan->getIndexes()[0]['index']->getObjectName()->toString());
+    }
+
+    public function testPlanReportsWhatIsNotAdded(): void
+    {
+        self::assertSame(
+            ['required', 'item_unique_name'],
+            array_column($this->adopter->plan()->getDifferences(), 'name')
+        );
+    }
+
+    public function testApplyKeepsRowsAndTheirInsertStatements(): void
+    {
+        $this->adopter->apply($this->adopter->plan());
+        $this->connection->executeStatement("INSERT INTO item (name, extra) VALUES ('two', 'x')");
+
+        self::assertEquals(
+            [['name' => 'one', 'extra' => 'kept', 'hidden' => 0], ['name' => 'two', 'extra' => 'x', 'hidden' => 0]],
+            $this->connection->fetchAllAssociative('SELECT name, extra, hidden FROM item ORDER BY id')
+        );
+        self::assertTrue($this->connection->createSchemaManager()->tableExists('setting'));
+    }
+
+    public function testStatementsHaveTheNamesOfExponential(): void
+    {
+        $schema = new Schema();
+        $schema->createTable('ibexa_content')->addColumn('id', 'integer');
+        $builder = $this->createMock(SchemaBuilderInterface::class);
+        $builder->method('buildSchema')->willReturn($schema);
+        $adopter = new SchemaAdopter($this->connection, $builder, new ExponentialNames());
+
+        $statements = $adopter->getSql($adopter->plan());
+
+        self::assertCount(1, $statements);
+        self::assertStringContainsString('ezcontentobject', $statements[0]);
+        self::assertStringNotContainsString('ibexa_content', $statements[0]);
+    }
+
+    public function testNothingIsLeftAfterApply(): void
+    {
+        $this->adopter->apply($this->adopter->plan());
+
+        $plan = $this->adopter->plan();
+
+        self::assertTrue($plan->isEmpty());
+        self::assertSame([], $this->adopter->getSql($plan));
+    }
+}

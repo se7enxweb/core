@@ -14,12 +14,14 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\ChainConfigResolverPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ChainRoutingPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ConsoleCacheWarmupPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\EntityManagerFactoryServiceLocatorPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\ExponentialNamesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\FieldTypeParameterProviderRegistryPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\FragmentPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ImaginePass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\InjectEntityManagerMappingsPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\LazyDoctrineRepositoriesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\NotificationRendererPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\PlaceholderProviderPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\QueryTypePass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\RegisterSearchEngineIndexerPass;
@@ -58,6 +60,8 @@ final class IbexaCoreBundle extends Bundle
     public function build(ContainerBuilder $container): void
     {
         parent::build($container);
+        // Before every pass that collects field type services
+        $container->addCompilerPass(new OpaqueFieldTypesPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 10);
         $container->addCompilerPass(new GenericFieldTypeConverterPass(), PassConfig::TYPE_OPTIMIZE);
         $container->addCompilerPass(new FieldTypeRegistryPass(), PassConfig::TYPE_OPTIMIZE);
         $container->addCompilerPass(new PersistenceFieldTypeRegistryPass(), PassConfig::TYPE_OPTIMIZE);
@@ -91,6 +95,8 @@ final class IbexaCoreBundle extends Bundle
         // Storage passes
         $container->addCompilerPass(new ExternalStorageRegistryPass());
         $container->addCompilerPass(new StorageConnectionFactoryPass());
+        // Before DoctrineBundle's MiddlewaresPass (priority 0), which collects the tag this pass adds
+        $container->addCompilerPass(new ExponentialNamesPass(), priority: 10);
         // Legacy Storage passes
         $container->addCompilerPass(new FieldValueConverterRegistryPass());
         $container->addCompilerPass(new RoleLimitationConverterPass());

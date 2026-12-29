@@ -28,6 +28,8 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
  */
 final class FixLegacyIdentifiersMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use ExponentialDatabaseTrait;
+
     public function getDescription(): string
     {
         return 'Fixes stale "ez_lock"/"ezstring" legacy identifier values left over from the 5.0 renames';
@@ -46,6 +48,12 @@ final class FixLegacyIdentifiersMigration extends AbstractSqlMigration implement
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUsedByExponential();
+
+        // Exponential needs the identifiers it knows, and the platform reads and writes them
+        if ($this->hasExponentialNames()) {
+            return;
+        }
 
         if ($this->isMySQL() || $this->isMariaDB()) {
             $this->addSqlFile(__DIR__ . '/sql/fix-legacy-identifiers-mysql.sql');

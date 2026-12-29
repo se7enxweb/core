@@ -22,6 +22,8 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
  */
 final class RenameSchemaTo5_0Migration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use ExponentialDatabaseTrait;
+
     public function getDescription(): string
     {
         return 'Renames the legacy core database schema to the Ibexa naming scheme (introduced in 5.0)';
@@ -40,6 +42,7 @@ final class RenameSchemaTo5_0Migration extends AbstractSqlMigration implements I
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUsedByExponential();
 
         if ($schema->hasTable('ibexa_content')) {
             return;
