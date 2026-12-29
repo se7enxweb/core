@@ -90,7 +90,7 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
 
         try {
             if ($name === self::UPDATE && !$input->getOption('complete')) {
-                $entityTable = $this->findEntityTableOfExponential($input);
+                $entityTable = $this->findEntityTableLikeExponential($input);
                 if ($entityTable === null) {
                     return;
                 }
@@ -102,7 +102,10 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
                 ? 'Exponential, which is part of this project, uses this database too.'
                 : 'Exponential uses this database too.';
             if (isset($entityTable)) {
-                $reason .= sprintf(' An entity describes its table "%s".', $entityTable);
+                $reason .= sprintf(
+                    ' An entity describes the table "%s", whose name is one Exponential uses for its own tables.',
+                    $entityTable
+                );
             }
         } catch (Throwable $e) {
             $reason = 'It could not be found out whether Exponential uses this database too: ' . $e->getMessage();
@@ -171,9 +174,10 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
     }
 
     /**
-     * The tables of Exponential itself start with "ez" or "exp". Doctrine removes the columns an entity does not have.
+     * The tables of Exponential itself start with "ez" or "exp"; one of the project with such a name counts as well.
+     * Doctrine removes the columns an entity does not have.
      */
-    private function findEntityTableOfExponential(InputInterface $input): ?string
+    private function findEntityTableLikeExponential(InputInterface $input): ?string
     {
         $entityManager = $this->locator->get('doctrine')->getManager($this->getOption($input, 'em'));
         if ($entityManager instanceof EntityManagerInterface) {
