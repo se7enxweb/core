@@ -42,6 +42,13 @@ services:
         tags:
             - {name: ibexa.field_type.view.parameter.provider, alias: ibexa_user}
 
+    # Field types of Exponential without an implementation, their providers are registered by OpaqueFieldTypesPass
+    Ibexa\Core\MVC\Symfony\FieldType\Opaque\CurrencyFormatter:
+        arguments:
+            - '@Ibexa\Core\MVC\Symfony\Locale\LocaleConverter'
+            - '@request_stack'
+            - '%ibexa.shared_database.currency%'
+
     # Image
     Ibexa\Core\FieldType\Image\IO\Legacy:
         arguments:

@@ -143,6 +143,45 @@ class UrlAliasRouterTest extends BaseUrlAliasRouterTest
         self::assertEquals($expected, $this->router->matchRequest($request));
     }
 
+    #[DataProvider('providerForPathsWithPrefix')]
+    public function testMatchRequestWithAcceptedPathPrefix(
+        string $requestedPath,
+        string $expectedLookup,
+        string $aliasPath,
+        ?string $redirect
+    ): void {
+        $this->router->setRootLocationId(123);
+        self::assertInstanceOf(UrlAliasRouter::class, $this->router);
+        $this->router->setPathPrefixAccepted(true);
+        $this->urlALiasGenerator->method('getPathPrefixByRootLocationId')->willReturn('/site-a');
+        $this->urlALiasGenerator
+            ->method('loadLocation')
+            ->willReturn(new Location(['contentInfo' => new ContentInfo(['id' => 456])]));
+        $this->urlAliasService
+            ->expects($this->once())
+            ->method('lookup')
+            ->with($expectedLookup)
+            ->willReturn(new URLAlias(['path' => $aliasPath, 'type' => URLAlias::LOCATION, 'destination' => 789, 'isHistory' => false]));
+
+        $match = $this->router->matchRequest($this->getRequestByPathInfo($requestedPath));
+
+        self::assertSame(789, $match['locationId']);
+        self::assertSame($redirect, $match['semanticPathinfo'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string, string|null}>
+     */
+    public static function providerForPathsWithPrefix(): iterable
+    {
+        yield 'tree root' => ['/site-a', '/site-a', '/site-a', null];
+        yield 'tree root with a slash' => ['/site-a/', '/site-a/', '/site-a', null];
+        yield 'below the tree root' => ['/site-a/news', '/site-a/news', '/site-a/news', null];
+        yield 'other case' => ['/Site-A/News', '/Site-A/News', '/site-a/news', '/news'];
+        yield 'without the prefix' => ['/news', '/site-a/news', '/site-a/news', null];
+        yield 'only the same beginning' => ['/site-another', '/site-a/site-another', '/site-a/site-another', null];
+    }
+
     public function testMatchRequestLocationCaseRedirectWithRootLocation(): void
     {
         $rootLocationId = 123;

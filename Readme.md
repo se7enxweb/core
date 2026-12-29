@@ -19,6 +19,12 @@ Backend:
 - [src/contracts/Persistence](src/contracts/Persistence) - a layer which is not frozen yet, meaning it might change in between releases. Those are persistence interfaces for Storage Engine.
 - [src/lib](src/lib) - implementations of API Contracts; the naming aims to map to name of the interface they implement. For example, `Ibexa\Core\Persistence\Legacy` being implementation of `Ibexa\Contracts\Core\Persistence`.
 
+## Sharing the database of an Exponential 6 installation
+
+The platform can use the database of an existing Exponential 6 installation, without copies and without renaming its
+tables. See [Using the database of an Exponential installation](doc/exponential-database-adopt.md) and
+[Settings from an Exponential installation](doc/exponential-settings.md).
+
 ## Testing Locally
 
 This kernel contains a comprehensive set of unit, functional, and integration tests. At the time of writing, 9k unit tests, 8k integration tests, and several functional tests.

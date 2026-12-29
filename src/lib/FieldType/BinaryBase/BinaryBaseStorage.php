@@ -163,7 +163,9 @@ class BinaryBaseStorage extends GatewayBasedStorage
         VersionInfo $versionInfo,
         Field $field
     ) {
-        $field->value->externalData = $this->gateway->getFileReferenceData($field->id, $versionInfo->versionNo);
+        $reference = $this->gateway->getFileReferenceData($field->id, $versionInfo->versionNo);
+        // Exponential keeps a row without a file name for a media field without a file
+        $field->value->externalData = trim((string)($reference['id'] ?? ''), '/') !== '' ? $reference : null;
         if ($field->value->externalData !== null) {
             $binaryFile = $this->ioService->loadBinaryFile($field->value->externalData['id']);
             $field->value->externalData['fileSize'] = $binaryFile->size;

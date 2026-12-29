@@ -70,19 +70,19 @@ jobs:
                 run: vendor/bin/phpunit -c phpunit.xml --filter 'SharedDatabase|Exponential(Names|Database)'
                 env:
                     IBEXA_TEST_EXPONENTIAL_NAMES: '1'
-            -   name: Get the SQL files of Exponential 6
+            -   name: Get Exponential 6
                 uses: actions/checkout@v4
                 with:
                     repository: se7enxweb/exponential
                     ref: main
-                    path: var/exponential
-                    sparse-checkout: kernel/sql
+                    # Not below var: the setup of the integration tests copies that directory for every test
+                    path: exponential
             -   name: The platform on a database of Exponential
                 run: |
                     if [ -n "$TEST_URL" ]; then export DATABASE_URL="$TEST_URL"; fi
                     composer run-script test-integration-shared-database -- --fail-on-skipped
                 env:
-                    EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
                     # The suite asks the server, and fails when it is another one
                     EXPECTED_DATABASE: ${{ matrix.name }}
             -   name: Integration test suites

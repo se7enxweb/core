@@ -14,6 +14,7 @@ use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
 use Ibexa\Core\Persistence\Doctrine\JoinedTablesTracker;
+use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\TransformationProcessor;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
@@ -21,6 +22,7 @@ use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\ContentName
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue\Handler;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue\Handler\Collection;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue\Handler\Composite;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FullText;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\UserEmail;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\UserLogin;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -148,6 +150,53 @@ final class SearchedTextWithWildcardsTest extends TestCase
         yield 'underscore and wildcard' => ['*b_a*', [3]];
         yield 'backslash' => ['c:\temp', [5]];
         yield 'backslash and wildcard' => ['c:\*', [5]];
+    }
+
+    /**
+     * @param list<int> $expectedIds
+     */
+    #[DataProvider('provideFullTexts')]
+    public function testFullText(
+        string $text,
+        array $expectedIds
+    ): void {
+        $this->connection->executeStatement(
+            'CREATE TABLE ibexa_search_word (id INTEGER, word VARCHAR(150), object_count INTEGER)'
+        );
+        $this->connection->executeStatement(
+            'CREATE TABLE ibexa_search_object_word_link (contentobject_id INTEGER, word_id INTEGER)'
+        );
+        foreach (self::VALUES as $id => $value) {
+            $this->connection->insert('ibexa_search_word', ['id' => $id, 'word' => $value, 'object_count' => 1]);
+            $this->connection->insert('ibexa_search_object_word_link', ['contentobject_id' => $id, 'word_id' => $id]);
+        }
+
+        $processor = self::createStub(TransformationProcessor::class);
+        $processor->method('transform')->willReturnArgument(0);
+
+        self::assertSame(
+            $expectedIds,
+            $this->findContent(
+                new FullText(
+                    $this->connection,
+                    $processor,
+                    self::createStub(MaskGenerator::class),
+                    new JoinedTablesTracker(),
+                    ['stopWordThresholdFactor' => 1]
+                ),
+                new Criterion\FullText($text)
+            )
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, list<int>}>
+     */
+    public static function provideFullTexts(): iterable
+    {
+        yield 'underscore, wildcard at the end' => ['web_*', [3]];
+        yield 'underscore, wildcard at the beginning' => ['*b_admin', [3]];
+        yield 'nothing to escape' => ['web*', [3, 4]];
     }
 
     /**

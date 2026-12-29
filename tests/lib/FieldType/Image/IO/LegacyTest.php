@@ -17,6 +17,7 @@ use Ibexa\Core\IO\IOServiceInterface;
 use Ibexa\Core\IO\Values\BinaryFile;
 use Ibexa\Core\IO\Values\BinaryFileCreateStruct;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -389,7 +390,7 @@ final class LegacyTest extends TestCase
      */
     public function testGetFileInputStream(): void
     {
-        $binaryFile = new BinaryFile();
+        $binaryFile = new BinaryFile(['id' => 'path/file.png']);
         $this->publishedIoServiceMock
             ->expects($this->once())
             ->method('getFileInputStream')
@@ -402,6 +403,57 @@ final class LegacyTest extends TestCase
             'resource',
             $this->service->getFileInputStream($binaryFile)
         );
+    }
+
+    public function testGetFileInputStreamOfDraft(): void
+    {
+        $path = 'path/file.png';
+        $binaryFile = new BinaryFile(['id' => $path]);
+        $this->draftIoServiceMock
+            ->expects($this->once())
+            ->method('exists')
+            ->with($path)
+            ->willReturn(true);
+        $this->draftIoServiceMock
+            ->expects($this->once())
+            ->method('getFileInputStream')
+            ->with($binaryFile)
+            ->willReturn('resource');
+
+        $this->publishedIoServiceMock->expects($this->never())->method('getFileInputStream');
+
+        self::assertSame('resource', $this->service->getFileInputStream($binaryFile));
+    }
+
+    /**
+     * Both kernels make the variations of an image: the same file can be in both directories, with other contents.
+     */
+    #[DataProvider('provideFilesOfBothDirectories')]
+    public function testContentIsOfTheFileTheSizeWasReadFrom(
+        int $size,
+        string $expected
+    ): void {
+        $id = 'path/file_large.png';
+        $binaryFile = new BinaryFile(['id' => $id, 'size' => $size]);
+
+        $this->publishedIoServiceMock->method('loadBinaryFile')->with($id)->willReturn(new BinaryFile(['id' => $id, 'size' => 20]));
+        foreach (['published' => $this->publishedIoServiceMock, 'draft' => $this->draftIoServiceMock] as $name => $mock) {
+            $mock->method('exists')->with($id)->willReturn(true);
+            $mock->method('getFileContents')->with($binaryFile)->willReturn($name);
+            $mock->method('getFileInputStream')->with($binaryFile)->willReturn($name);
+        }
+
+        self::assertSame($expected, $this->service->getFileContents($binaryFile));
+        self::assertSame($expected, $this->service->getFileInputStream($binaryFile));
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function provideFilesOfBothDirectories(): iterable
+    {
+        yield 'loaded from the published images' => [20, 'published'];
+        yield 'loaded from the images of drafts' => [10, 'draft'];
     }
 
     /**
