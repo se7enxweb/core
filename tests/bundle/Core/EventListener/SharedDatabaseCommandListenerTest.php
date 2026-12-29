@@ -50,7 +50,7 @@ final class SharedDatabaseCommandListenerTest extends TestCase
      * @dataProvider providerForCommands
      *
      * @param array<string, mixed> $input
-     * @param array<string, string> $settings
+     * @param array<string, mixed> $settings
      */
     public function testOnlyTheSharedConnectionIsRefused(
         string $command,
@@ -126,6 +126,45 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         self::assertSame($filter, $this->default->getConfiguration()->getSchemaAssetsFilter());
     }
 
+    /**
+     * @dataProvider providerForPlatformWithTablesOfExponential
+     *
+     * @param array<string, mixed> $settings
+     * @param list<string> $sql
+     */
+    public function testPlatformDependsOnExponentialInTheProject(
+        array $settings,
+        array $sql,
+        bool $runs
+    ): void {
+        foreach (['doctrine:migrations:diff', 'ibexa:doctrine:migrations:diff'] as $command) {
+            self::assertSame($runs, $this->runs($command, [], array_merge(self::PLATFORM, $sql), $settings));
+            $output = (string)preg_replace('/\s+/', ' ', $this->output->fetch());
+            self::assertSame(!$runs, strpos($output, 'Exponential, which is part of this project,') !== false);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>, bool}>
+     */
+    public function providerForPlatformWithTablesOfExponential(): iterable
+    {
+        $bridge = ['ezpublish_legacy.enabled' => true];
+        $tables = ['CREATE TABLE ezworkflow (id INTEGER)'];
+
+        yield 'Exponential in the project, its tables' => [$bridge, $tables, false];
+        yield 'Exponential in the project, no tables of it' => [$bridge, [], true];
+        yield 'no Exponential in the project, tables from before an upgrade' => [[], $tables, true];
+        yield 'no Exponential in the project, no tables of it' => [[], [], true];
+        yield 'bridge switched off' => [['ezpublish_legacy.enabled' => false], $tables, true];
+        yield 'directory of Exponential in the settings' => [
+            ['ibexa.shared_database.exponential_settings' => []], $tables, false,
+        ];
+        yield 'no directory of Exponential in the settings' => [
+            ['ibexa.shared_database.exponential_settings' => null], $tables, true,
+        ];
+    }
+
     public function testMessageNamesReasonAndWayOut(): void
     {
         $this->runs('doctrine:schema:update', ['--complete' => true], self::EXPONENTIAL);
@@ -168,7 +207,7 @@ final class SharedDatabaseCommandListenerTest extends TestCase
     /**
      * @param array<string, mixed> $input
      * @param list<string> $sql what the default connection has
-     * @param array<string, string> $settings
+     * @param array<string, mixed> $settings
      * @param callable|null $filter the "schema_filter" of the default connection
      */
     private function runs(

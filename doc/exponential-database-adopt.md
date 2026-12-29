@@ -101,7 +101,8 @@ Missing columns
 ## Commands that are stopped
 
 These commands of Doctrine compare the whole database with what the platform or the entities of the project describe, and
-remove the rest or write a migration that does. On a database Exponential uses they stop with a message:
+remove the rest or write a migration that does. On a database Exponential uses they stop with a message. That includes a
+project that contains Exponential, with the legacy bridge or with `exponential_root`:
 
 - `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
 - `doctrine:schema:update --complete` (without `--complete` it removes no tables, and runs)
@@ -112,6 +113,10 @@ database of its own can use the commands there: `--em` selects its entity manage
 only when `doctrine_migrations.connection` is set, and ignores it otherwise.
 
 They also stop when the database cannot be read, because it is then not known whether Exponential uses it.
+
+On any other database they run, and also propose to remove tables that Doctrine does not know, such as those of
+extensions and bundles, or tables from before an upgrade. Read the generated migration before you run it, or exclude the
+tables with `schema_filter`.
 
 ## Afterwards
 

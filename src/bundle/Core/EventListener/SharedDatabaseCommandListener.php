@@ -49,6 +49,15 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
     private const CONTENT_TABLE = 'ezcontentobject';
     private const SITE_DATA_TABLE = 'ezsite_data';
 
+    /** Tables of every Exponential database, none of which the platform has. */
+    private const EXPONENTIAL_TABLES = [
+        'ezoperation_memento',
+        'ezpending_actions',
+        'ezsession',
+        'eztrigger',
+        'ezworkflow',
+    ];
+
     /** Has "doctrine" and "platform_connection", which most commands do not need. */
     private ContainerInterface $locator;
 
@@ -86,7 +95,9 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
             if (!$this->isShared($this->getConnection($name, $input))) {
                 return;
             }
-            $reason = 'Exponential uses this database too.';
+            $reason = $this->containsExponential()
+                ? 'Exponential, which is part of this project, uses this database too.'
+                : 'Exponential uses this database too.';
         } catch (Throwable $e) {
             $reason = 'It could not be found out whether Exponential uses this database too: ' . $e->getMessage();
         }
@@ -101,6 +112,9 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
 
     /**
      * An empty database, or one without the tables of Exponential, is not shared (yet).
+     *
+     * The platform records its release in the database of a project that contains Exponential, like in one that was
+     * upgraded and left Exponential behind. Only the project tells whether the tables of Exponential are still used.
      */
     private function isShared(Connection $connection): bool
     {
@@ -114,6 +128,10 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
             }
 
             $schemaManager = $connection->getSchemaManager();
+            if ($this->containsExponential() && $this->hasTableOfExponential($schemaManager->listTableNames())) {
+                return true;
+            }
+
             if (
                 $schemaManager->tablesExist([self::CONTENT_TABLE])
                 && !$schemaManager->tablesExist([self::SITE_DATA_TABLE])
@@ -126,6 +144,28 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
         }
 
         return false;
+    }
+
+    /**
+     * True with the legacy bridge, or when the project names the directory of an Exponential installation.
+     */
+    private function containsExponential(): bool
+    {
+        foreach (['ezpublish_legacy.enabled', 'ibexa.shared_database.exponential_settings'] as $name) {
+            if ($this->parameters->has($name) && !in_array($this->parameters->get($name), [null, false], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param string[] $tables
+     */
+    private function hasTableOfExponential(array $tables): bool
+    {
+        return array_intersect(self::EXPONENTIAL_TABLES, array_map('strtolower', $tables)) !== [];
     }
 
     /**
