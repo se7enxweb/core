@@ -28,7 +28,8 @@ final class TypeCriterionHandler implements CriterionHandlerInterface
         QueryBuilder $qb,
         CriterionInterface $criterion
     ): void {
-        $qb->andWhere($qb->expr()->eq(DoctrineDatabase::COLUMN_TYPE, ':type'));
-        $qb->setParameter('type', $criterion->getValue());
+        $qb->andWhere(
+            $qb->expr()->eq(DoctrineDatabase::COLUMN_TYPE, $qb->createNamedParameter($criterion->getValue()))
+        );
     }
 }
