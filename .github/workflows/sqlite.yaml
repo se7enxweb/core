@@ -85,6 +85,8 @@ jobs:
                   composer install --no-progress
                   composer show se7enxweb/exponential-platform-dxp-core | grep -E '^versions.*4\.6\.33\.7$'
                   composer show se7enxweb/exponential | grep -E '^versions.*6\.0\.14'
+                  # the scripts and styles of the project are not built here, the list of them stays empty
+                  mkdir -p public/build && echo '{}' > public/build/manifest.json
                   php bin/console exponential:install --no-interaction exponential-oss
                   php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
 
