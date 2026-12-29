@@ -62,15 +62,17 @@ final class DoctrineDatabase extends Gateway
 
     private function findFreeLanguageId(): int
     {
+        $schemaManager = $this->connection->createSchemaManager();
+
         return LanguagePlaces::findFree(
             array_map('intval', array_column($this->loadAllLanguagesData(), 'id')),
             function (
                 string $tableName,
                 string $column
-            ): array {
+            ) use ($schemaManager): array {
                 if (
                     in_array($tableName, self::OPTIONAL_LANGUAGE_TABLES, true)
-                    && !$this->connection->createSchemaManager()->tablesExist([$tableName])
+                    && !$schemaManager->tablesExist([$tableName])
                 ) {
                     return [];
                 }
@@ -83,7 +85,8 @@ final class DoctrineDatabase extends Gateway
                         $tableName
                     ))
                 );
-            }
+            },
+            $schemaManager->tablesExist([self::EXPONENTIAL_TABLE])
         );
     }
 

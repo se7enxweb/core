@@ -165,6 +165,14 @@ final class Storage
     }
 
     /**
+     * For a table that only some installations have. A query on a missing one gives no rows and no error.
+     */
+    public function hasTable(string $table): bool
+    {
+        return in_array($this->getCollection($table), $this->connection->listCollections(), true);
+    }
+
+    /**
      * @param array<string, mixed> $row columns that are left out get their default
      *
      * @return int|null the new id, null when the table has no column for one

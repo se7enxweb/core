@@ -146,6 +146,35 @@ final class LanguageGatewayTest extends BaseGatewayComparisonTestCase
 
     public function testTheMessageNamesTheTablesWithLeftovers(): void
     {
+        [$sql, $mongoDb] = $this->getMessagesWithoutAFreePlace();
+
+        self::assertSame($sql, $mongoDb);
+        self::assertStringEndsWith('Tables and rows: ibexa_content_version (1).', $mongoDb);
+    }
+
+    public function testTheMessageNamesTheCommandOfExponentialWhereItIsInstalled(): void
+    {
+        $sql = $this->getDatabaseConnection();
+        $mongoDb = $this->storage->getConnection();
+        $sql->executeStatement('CREATE TABLE exp_migration (id INTEGER)');
+        $mongoDb->insert('exp_migration', ['id' => 1]);
+
+        try {
+            $messages = $this->getMessagesWithoutAFreePlace();
+        } finally {
+            $sql->executeStatement('DROP TABLE exp_migration');
+            $mongoDb->runOutsideTransaction(['drop' => 'exp_migration']);
+        }
+
+        self::assertSame($messages[0], $messages[1]);
+        self::assertStringContainsString('"./console exp:language:purge-leftovers"', $messages[1]);
+    }
+
+    /**
+     * @return array{string, string} of SQL and of MongoDB
+     */
+    private function getMessagesWithoutAFreePlace(): array
+    {
         for ($bit = 5; $bit <= 62; ++$bit) {
             $this->addLanguage(1 << $bit);
         }
@@ -153,18 +182,15 @@ final class LanguageGatewayTest extends BaseGatewayComparisonTestCase
         $this->getDatabaseConnection()->insert(ContentGateway::CONTENT_VERSION_TABLE, $row);
         $this->storage->insert(ContentGateway::CONTENT_VERSION_TABLE, $row);
 
-        $messages = [];
-        foreach ($this->createGateways() as $gateway) {
+        return array_map(static function (Gateway $gateway): string {
             try {
                 $gateway->insertLanguage(self::createLanguage('fre-FR', true));
             } catch (RuntimeException $e) {
-                $messages[] = $e->getMessage();
+                return $e->getMessage();
             }
-        }
 
-        self::assertCount(2, $messages);
-        self::assertSame($messages[0], $messages[1]);
-        self::assertStringContainsString('ibexa_content_version (1)', $messages[1]);
+            self::fail('A language was added on a place with content of a removed one.');
+        }, $this->createGateways());
     }
 
     /**

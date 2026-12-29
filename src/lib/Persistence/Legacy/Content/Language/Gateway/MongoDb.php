@@ -28,7 +28,8 @@ final class MongoDb extends Gateway
     {
         $nextId = LanguagePlaces::findFree(
             array_column($this->loadAllLanguagesData(), 'id'),
-            fn (string $tableName, string $column): array => $this->storage->countValues($tableName, $column)
+            fn (string $tableName, string $column): array => $this->storage->countValues($tableName, $column),
+            $this->storage->hasTable(self::EXPONENTIAL_TABLE)
         );
         try {
             $this->storage->insert(self::CONTENT_LANGUAGE_TABLE, ['id' => $nextId] + $this->getValues($language));

@@ -49,7 +49,7 @@ class PatternTest extends CriterionHandlerTestCase
         $queryBuilder
             ->expects($this->once())
             ->method('createNamedParameter')
-            ->with('%' . $criterion->pattern . '%', ParameterType::STRING, ':pattern')
+            ->with('%' . $criterion->pattern . '%', ParameterType::STRING)
             ->willReturn(':pattern');
 
         $converter = self::createStub(CriteriaConverter::class);

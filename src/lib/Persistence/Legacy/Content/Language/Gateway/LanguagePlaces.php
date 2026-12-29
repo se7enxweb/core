@@ -26,14 +26,17 @@ final class LanguagePlaces
      * @param int[] $languageIds the ids of all languages
      * @param callable(string, string): array<int, array{0: int, 1: int}> $countRows gets a table and one of its columns
      *        and gives each value with the number of its rows; nothing when the table does not exist
+     * @param bool $isExponentialInstalled whether the database has Gateway::EXPONENTIAL_TABLE, so that the message can
+     *        name the command of Exponential
      *
      * @return int the lowest place no language has and no row uses
      *
-     * @throws \RuntimeException if there is no such place
+     * @throws RuntimeException if there is no such place
      */
     public static function findFree(
         array $languageIds,
-        callable $countRows
+        callable $countRows,
+        bool $isExponentialInstalled = false
     ): int {
         if ($languageIds === []) {
             // the first language takes over the data imported before it
@@ -62,11 +65,13 @@ final class LanguagePlaces
 
         throw new RuntimeException(sprintf(
             'There is no place for another language: %d languages exist, and content of removed languages is left in the '
-            . 'other places (%d). Tables and rows: %s. In Exponential on the same database, '
-            . '"./console exp:language:purge-leftovers" shows these rows, and with --apply removes them.',
+            . 'other places (%d). Tables and rows: %s.%s',
             count($languageIds),
             count($freeIds),
-            self::describe($leftovers)
+            self::describe($leftovers),
+            $isExponentialInstalled
+                ? ' In Exponential, "./console exp:language:purge-leftovers" shows these rows, and with --apply removes them.'
+                : ''
         ));
     }
 
