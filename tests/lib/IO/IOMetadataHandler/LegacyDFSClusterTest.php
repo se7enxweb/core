@@ -162,24 +162,14 @@ class LegacyDFSClusterTest extends TestCase
         $this->qbMock
             ->expects($this->once())
             ->method('where')
-            ->with('name LIKE :spiPath ESCAPE :esc')
+            ->with("name LIKE :spiPath ESCAPE '!'")
             ->willReturnSelf();
-        $matcher = $this->exactly(2);
 
         $this->qbMock
-            ->expects($matcher)
-            ->method('setParameter')->willReturnCallback(function (...$parameters) use ($matcher): QueryBuilder & MockObject {
-                if ($matcher->numberOfInvocations() === 1) {
-                    self::assertSame('esc', $parameters[0]);
-                    self::assertSame('\\', $parameters[1]);
-                }
-                if ($matcher->numberOfInvocations() === 2) {
-                    self::assertSame('spiPath', $parameters[0]);
-                    self::assertSame('prefix/images/\_alias/subfolder/%', $parameters[1]);
-                }
-
-                return $this->qbMock;
-            });
+            ->expects($this->once())
+            ->method('setParameter')
+            ->with('spiPath', 'prefix/images/!_alias/subfolder/%')
+            ->willReturnSelf();
 
         $this->qbMock
             ->expects($this->once())
