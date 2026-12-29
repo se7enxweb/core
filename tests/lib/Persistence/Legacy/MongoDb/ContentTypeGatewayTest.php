@@ -24,6 +24,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\CriterionHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\CriterionVisitor\CriterionVisitor;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\MongoDb;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -62,7 +63,8 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
             $connection,
             $this->getSharedGateway(),
             $this->getLanguageMaskGenerator(),
-            new CriterionVisitor($criterionHandlers)
+            new CriterionVisitor($criterionHandlers),
+            new ExponentialNames()
         );
         $mongoDb = new MongoDb($this->storage, $this->getLanguageMaskGenerator());
 

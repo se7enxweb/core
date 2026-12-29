@@ -308,9 +308,11 @@ final class MongoDb extends Gateway
         );
 
         // Only the fields of this type, as the condition on the joined table does in SQL
+        $stored = $this->storage->toStoredValue(self::FIELD_DEFINITION_TABLE, 'data_type_string', $identifier);
+
         return array_values(array_filter(
             $this->loadTypes(['id' => ['in' => array_values(array_unique($typeIds))]]),
-            static fn (array $row): bool => $row['content_type_field_definition_data_type_string'] === $identifier
+            static fn (array $row): bool => $row['content_type_field_definition_data_type_string'] === $stored
         ));
     }
 

@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\MongoDb;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use InvalidArgumentException;
 
@@ -358,6 +359,8 @@ final class Storage
      * @param array<string, mixed> $row
      *
      * @return array<string, mixed>
+     *
+     * @throws MissingValueException where SQL refuses NULL
      */
     public function toDocument(
         string $table,
@@ -367,6 +370,9 @@ final class Storage
         $document = [];
         foreach ($row as $column => $value) {
             $field = $this->names->getStoredColumn($table, $column);
+            if ($value === null && !$this->definitions->allowsNull($collection, $field)) {
+                throw MissingValueException::create($collection, $field);
+            }
             $document[$field] = $this->definitions->toStored(
                 $collection,
                 $field,
@@ -512,11 +518,13 @@ final class Storage
     }
 
     /**
+     * The value as the database has it, for a comparison with a row that was read.
+     *
      * @param mixed $value
      *
      * @return mixed
      */
-    private function toStoredValue(
+    public function toStoredValue(
         string $table,
         string $column,
         $value
@@ -534,6 +542,9 @@ final class Storage
     }
 
     /**
+     * Identifiers of field types stay as they are stored: like those of the SQL gateways, they are resolved by the
+     * callers of the gateways.
+     *
      * @param mixed $value
      *
      * @return mixed
@@ -543,14 +554,7 @@ final class Storage
         string $column,
         $value
     ) {
-        if (!is_string($value)) {
-            return $value;
-        }
-        if ($column === 'data_type_string') {
-            return $this->names->getPlatformFieldType($value);
-        }
-
-        return $table === 'ibexa_object_state_group' && $column === 'identifier'
+        return is_string($value) && $table === 'ibexa_object_state_group' && $column === 'identifier'
             ? $this->names->getPlatformObjectStateGroup($value)
             : $value;
     }

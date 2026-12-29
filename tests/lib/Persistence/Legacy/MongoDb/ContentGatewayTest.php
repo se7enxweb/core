@@ -17,12 +17,11 @@ use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCr
 use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
-use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
-use Ibexa\Core\FieldType\FieldTypeAliasResolver;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -36,14 +35,15 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
     public function testSameAsSql(callable $call): void
     {
         $connection = $this->getDatabaseConnection();
-        $aliases = new FieldTypeAliasResolver(new FieldTypeAliasRegistry());
+        $aliases = $this->createFieldTypeAliasResolver();
         $sql = new DoctrineDatabase(
             $connection,
             $this->getSharedGateway(),
             new DoctrineDatabase\QueryBuilder($connection),
             $this->getLanguageHandler(),
             $this->getLanguageMaskGenerator(),
-            $aliases
+            $aliases,
+            new ExponentialNames()
         );
         $mongoDb = new MongoDb(
             $this->storage,
@@ -275,6 +275,8 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $g->setName(10, 2, 'New name', 'eng-US');
             $g->setName(10, 2, 'Second name', 'eng-GB');
             $g->setName(10, 20, 'Name of a new version', 'eng-US');
+        }];
+        yield 'name of a content that is not there' => [static function (Gateway $g): void {
             $g->setName(4711, 1, 'Nobody', 'eng-US');
         }];
         yield 'relations' => [static function (Gateway $g): array {
