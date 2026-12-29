@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -33,23 +34,7 @@ final class DoctrineDatabase extends Gateway
 
     public function insertLanguage(Language $language): int
     {
-        $query = $this->connection->createQueryBuilder();
-        $query
-            ->select('MAX(id)')
-            ->from(self::CONTENT_LANGUAGE_TABLE);
-
-        $statement = $query->executeQuery();
-
-        $lastId = (int)$statement->fetchOne();
-
-        // Legacy only supports 8 * PHP_INT_SIZE - 2 languages:
-        // One bit cannot be used because PHP uses signed integers and a second one is reserved for the
-        // "always available flag".
-        if ($lastId == (2 ** (8 * PHP_INT_SIZE - 2))) {
-            throw new RuntimeException('Maximum number of languages reached.');
-        }
-        // Next power of 2 for bit masks
-        $nextId = ($lastId !== 0 ? $lastId << 1 : 2);
+        $nextId = $this->findFreeLanguageId();
 
         $query = $this->connection->createQueryBuilder();
         $query
@@ -66,9 +51,46 @@ final class DoctrineDatabase extends Gateway
 
         $this->setLanguageQueryParameters($query, $language);
 
-        $query->executeStatement();
+        try {
+            $query->executeStatement();
+        } catch (UniqueConstraintViolationException $e) {
+            throw new RuntimeException('Another language was added at the same time. Please try again.', 0, $e);
+        }
 
         return $nextId;
+    }
+
+    private function findFreeLanguageId(): int
+    {
+        $schemaManager = $this->connection->createSchemaManager();
+
+        return LanguagePlaces::findFree(
+            array_map('intval', array_column($this->loadAllLanguagesData(), 'id')),
+            function (
+                string $tableName,
+                string $column
+            ) use ($schemaManager): array {
+                if (
+                    in_array($tableName, self::OPTIONAL_LANGUAGE_TABLES, true)
+                    && !$schemaManager->tablesExist([$tableName])
+                ) {
+                    return [];
+                }
+
+                return array_map(
+                    static fn (array $row): array => [(int)$row['language_value'], (int)$row['row_count']],
+                    $this->connection->fetchAllAssociative(sprintf(
+                        'SELECT %1$s AS language_value, COUNT(1) AS row_count FROM %2$s%3$s GROUP BY %1$s',
+                        $column,
+                        $tableName,
+                        isset(self::LANGUAGE_USAGE_CONDITIONS[$tableName])
+                            ? ' WHERE ' . self::LANGUAGE_USAGE_CONDITIONS[$tableName]
+                            : ''
+                    ))
+                );
+            },
+            $schemaManager->tablesExist([self::EXPONENTIAL_TABLE])
+        );
     }
 
     /**

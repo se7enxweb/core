@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
+use Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter;
 use Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory as MongoDbSetupFactory;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase as APIBaseTest;
 
@@ -76,6 +77,7 @@ abstract class BaseCoreFieldTypeIntegrationTestCase extends APIBaseTest
         $factory = $this->getSetupFactory();
         $importer = new FixtureImporter(
             $this->getDatabaseConnection(),
+            new ExponentialRowConverter($this->getDatabaseConnection()),
             $factory instanceof MongoDbSetupFactory ? $factory->createImporter(...) : null
         );
         $importer->import(new YamlFixture($filePath));

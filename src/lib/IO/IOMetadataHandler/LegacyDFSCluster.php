@@ -24,7 +24,7 @@ use Ibexa\Core\IO\UrlDecorator;
  *
  * It will prevent simultaneous writes to the same file.
  *
- * @phpstan-type TLegacyDFSBinaryFileData array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired: bool|int, status: bool|int}
+ * @phpstan-type TLegacyDFSRow array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired?: bool|int, status: bool|int}
  */
 class LegacyDFSCluster implements IOMetadataHandler
 {
@@ -120,12 +120,12 @@ class LegacyDFSCluster implements IOMetadataHandler
     {
         $path = $this->addPrefix($spiBinaryFileId);
 
-        $row = $this->fetchRow($path);
-        if ($row === null) {
+        $file = $this->fetchRow($path);
+        if ($file === null) {
             throw new BinaryFileNotFoundException($path);
         }
 
-        return $this->mapArrayToSPIBinaryFile($row + ['id' => $spiBinaryFileId]);
+        return $this->mapArrayToSPIBinaryFile($file + ['id' => $spiBinaryFileId]);
     }
 
     /**
@@ -249,7 +249,7 @@ class LegacyDFSCluster implements IOMetadataHandler
      * "expired" is not a condition of the query: in the table of the platform it is a boolean, in the one Exponential
      * creates a number, and PostgreSQL does not compare a number with a boolean.
      *
-     * @phpstan-return TLegacyDFSBinaryFileData|null
+     * @phpstan-return TLegacyDFSRow|null
      *
      * @throws Exception Any unhandled DBAL exception
      */
@@ -276,7 +276,7 @@ class LegacyDFSCluster implements IOMetadataHandler
         ;
 
         // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
-        /** @phpstan-var TLegacyDFSBinaryFileData|false $row */
+        /** @phpstan-var TLegacyDFSRow|false $row */
         $row = $result->fetchAssociative();
 
         return $row === false || !empty($row['expired']) ? null : $row;

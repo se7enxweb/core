@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Content\Language;
 
+use Doctrine\DBAL\Exception;
 use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway as ObjectStateGateway;
@@ -48,7 +49,43 @@ abstract class Gateway
     ];
 
     /**
+     * More columns with a language bit, read in addition to MULTILINGUAL_TABLES_COLUMNS when a place for a new language
+     * is chosen. Together they are the columns Exponential reads for the same purpose (expContentLanguagePlaces).
+     */
+    public const LANGUAGE_USAGE_COLUMNS = [
+        ObjectStateGateway::OBJECT_STATE_GROUP_LANGUAGE_TABLE => ['real_language_id'],
+        'eztags' => ['language_mask', 'main_language_id'],
+        'eztags_keyword' => ['language_id'],
+        'ezworkflow_event' => ['data_int2'],
+    ];
+
+    /**
+     * Tables of LANGUAGE_USAGE_COLUMNS which exist only where tags are installed, or on a database shared with
+     * Exponential (its workflows).
+     */
+    public const OPTIONAL_LANGUAGE_TABLES = ['eztags', 'eztags_keyword', 'ezworkflow_event'];
+
+    /**
+     * Tables of LANGUAGE_USAGE_COLUMNS of which only some rows hold languages: the other workflow events have other
+     * data in the same column.
+     */
+    public const LANGUAGE_USAGE_CONDITIONS = [
+        'ezworkflow_event' => "workflow_type_string IN ('event_ezapprove', 'event_ezmultiplexer')",
+    ];
+
+    /**
+     * A table only Exponential creates, in the versions with the command exp:language:purge-leftovers.
+     */
+    public const EXPONENTIAL_TABLE = 'exp_migration';
+
+    /**
      * Insert the given $language.
+     *
+     * The language gets the lowest place (bit) which no other language has and no row uses, also not a draft, an old
+     * version or a URL alias left behind by a removed language.
+     *
+     * @throws \RuntimeException if there is no such place, or another language took it at the same time
+     * @throws Exception
      */
     abstract public function insertLanguage(Language $language): int;
 

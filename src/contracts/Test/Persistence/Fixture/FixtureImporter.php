@@ -15,8 +15,6 @@ use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Schema\Column;
 use Ibexa\Contracts\Core\Test\Persistence\AppendOnlyFixture;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Core\Repository\MongoDbImporter;
 
@@ -40,6 +38,7 @@ final class FixtureImporter
      */
     public function __construct(
         Connection $connection,
+        private readonly ?RowConverterInterface $rowConverter = null,
         ?Closure $mongoDbImporter = null
     ) {
         $this->connection = $connection;
@@ -71,41 +70,15 @@ final class FixtureImporter
                 return !empty($tableData);
             }
         );
-        $exponentialNames = NamesMiddleware::isUsedBy($this->connection) ? new ExponentialNames() : null;
         foreach ($nonEmptyTablesData as $table => $rows) {
             foreach ($rows as $row) {
-                if ($exponentialNames !== null) {
-                    $row = $this->getStoredRow($exponentialNames, $table, $row);
-                }
-                $this->connection->insert($table, $row);
+                $this->connection->insert($table, $this->rowConverter?->convert($table, $row) ?? $row);
             }
         }
 
         if ($this->connection->getDatabasePlatform()->supportsSequences()) {
             $this->resetSequences($tablesList);
         }
-    }
-
-    /**
-     * The row as Exponential stores it. The connection translates the names of tables and columns, but not values.
-     *
-     * @param array<string, mixed> $row
-     *
-     * @return array<string, mixed>
-     */
-    private function getStoredRow(
-        ExponentialNames $names,
-        string $table,
-        array $row
-    ): array {
-        if (isset($row['data_type_string'])) {
-            $row['data_type_string'] = $names->getStoredFieldType($row['data_type_string']);
-        }
-        if ($table === 'ibexa_object_state_group' && isset($row['identifier'])) {
-            $row['identifier'] = $names->getStoredObjectStateGroup($row['identifier']);
-        }
-
-        return $row;
     }
 
     /**

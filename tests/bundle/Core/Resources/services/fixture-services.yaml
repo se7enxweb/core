@@ -21,7 +21,12 @@ services:
         public: true
         arguments:
             - '@doctrine.dbal.default_connection'
+            - '@Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter'
             - !service_closure '@test.ibexa.mongodb_importer'
+
+    Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter:
+        arguments:
+            - '@doctrine.dbal.default_connection'
 
     # The kernel does not load DoctrineSchemaBundle, whose service this repeats: it accepts the address of a MongoDB
     Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory:

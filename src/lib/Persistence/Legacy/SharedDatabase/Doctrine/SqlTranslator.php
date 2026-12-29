@@ -85,11 +85,11 @@ final class SqlTranslator
         $structure = (new SqlStructureReader($tokens, $this->tables, $this->columns))->read();
 
         foreach ($structure->tables as $position => $table) {
-            $tokens[$position][1] = self::replaceName($tokens[$position], $this->tables[$table]);
+            $tokens[$position] = self::replaceName($tokens[$position], $this->tables[$table]);
         }
         foreach ($structure->qualifiers as [$position, $scope, $table]) {
             if (!$scope->isTableAlias($table)) {
-                $tokens[$position][1] = self::replaceName($tokens[$position], $this->tables[$table]);
+                $tokens[$position] = self::replaceName($tokens[$position], $this->tables[$table]);
             }
         }
         foreach ($structure->columns as [$position, $scope, $column, $qualifier, $isSelected]) {
@@ -98,9 +98,9 @@ final class SqlTranslator
                 continue;
             }
             $name = $tokens[$position][1];
-            $tokens[$position][1] = self::replaceName($tokens[$position], $storedColumn)
-                // The result, and a query around this one, keep the name of the platform
-                . ($isSelected ? ' AS ' . $name : '');
+            [$type, $storedName] = self::replaceName($tokens[$position], $storedColumn);
+            // The result, and a query around this one, keep the name of the platform
+            $tokens[$position] = [$type, $isSelected ? $storedName . ' AS ' . $name : $storedName];
         }
 
         if (stripos($sql, '_seq') !== false) {
@@ -116,9 +116,9 @@ final class SqlTranslator
     }
 
     /**
-     * @param list<array{string, string}> $tokens
+     * @param array<int, array{string, string}> $tokens
      *
-     * @return list<array{string, string}>
+     * @return array<int, array{string, string}>
      */
     private function translateSequences(array $tokens): array
     {
@@ -131,11 +131,14 @@ final class SqlTranslator
             $isNamed = $type === SqlTokenizer::NAME || $type === SqlTokenizer::QUOTED_NAME
                 || ($type === SqlTokenizer::TEXT && $isArgument);
             if ($isNamed) {
-                $tokens[$position][1] = (string)preg_replace_callback(
-                    '/' . self::TABLE_PREFIX . '\w+_seq\b/i',
-                    fn (array $match): string => $this->getStoredSequence($match[0]),
-                    $text
-                );
+                $tokens[$position] = [
+                    $type,
+                    (string)preg_replace_callback(
+                        '/' . self::TABLE_PREFIX . '\w+_seq\b/i',
+                        fn (array $match): string => $this->getStoredSequence($match[0]),
+                        $text
+                    ),
+                ];
             }
             $isArgument = $text === '(' && in_array($function, self::SEQUENCE_FUNCTIONS, true);
             $function = $type === SqlTokenizer::NAME ? strtolower($text) : null;
@@ -171,13 +174,15 @@ final class SqlTranslator
 
     /**
      * @param array{string, string} $token
+     *
+     * @return array{string, string}
      */
     private static function replaceName(
         array $token,
         string $name
-    ): string {
+    ): array {
         [$type, $text] = $token;
 
-        return $type === SqlTokenizer::QUOTED_NAME ? $text[0] . $name . $text[-1] : $name;
+        return [$type, $type === SqlTokenizer::QUOTED_NAME ? $text[0] . $name . $text[-1] : $name];
     }
 }
