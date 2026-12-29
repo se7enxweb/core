@@ -80,9 +80,12 @@ final class DoctrineDatabase extends Gateway
                 return array_map(
                     static fn (array $row): array => [(int)$row['language_value'], (int)$row['row_count']],
                     $this->connection->fetchAllAssociative(sprintf(
-                        'SELECT %1$s AS language_value, COUNT(1) AS row_count FROM %2$s GROUP BY %1$s',
+                        'SELECT %1$s AS language_value, COUNT(1) AS row_count FROM %2$s%3$s GROUP BY %1$s',
                         $column,
-                        $tableName
+                        $tableName,
+                        isset(self::LANGUAGE_USAGE_CONDITIONS[$tableName])
+                            ? ' WHERE ' . self::LANGUAGE_USAGE_CONDITIONS[$tableName]
+                            : ''
                     ))
                 );
             },
