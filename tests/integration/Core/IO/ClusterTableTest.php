@@ -13,6 +13,7 @@ use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
 use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -33,6 +34,9 @@ final class ClusterTableTest extends IbexaKernelTestCase
         parent::setUp();
 
         $this->connection = self::getServiceByClassName(Connection::class);
+        if (MongoDbDriver::getUrl($this->connection) !== null) {
+            self::markTestSkipped('The table is one of an SQL database');
+        }
         // A temporary table hides the one of the platform and needs no change of the schema
         $this->connection->executeStatement(
             $this->connection->getDatabasePlatform()->getCreateTemporaryTableSnippetSQL()
@@ -47,9 +51,11 @@ final class ClusterTableTest extends IbexaKernelTestCase
 
     protected function tearDown(): void
     {
-        $this->connection->executeStatement(
-            $this->connection->getDatabasePlatform()->getDropTemporaryTableSQL(LegacyDFSCluster::DFS_FILE_TABLE)
-        );
+        if (MongoDbDriver::getUrl($this->connection) === null) {
+            $this->connection->executeStatement(
+                $this->connection->getDatabasePlatform()->getDropTemporaryTableSQL(LegacyDFSCluster::DFS_FILE_TABLE)
+            );
+        }
 
         parent::tearDown();
     }

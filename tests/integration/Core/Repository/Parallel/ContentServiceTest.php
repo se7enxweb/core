@@ -12,12 +12,16 @@ use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 
 final class ContentServiceTest extends BaseParallelTestCase
 {
     public function testPublishMultipleVersions(): void
     {
+        if (MongoDbDriver::getUrl($this->getRawDatabaseConnection()) !== null) {
+            self::markTestSkipped('Nobody waits for a lock on MongoDB, see ParallelChangesTest');
+        }
         $repository = $this->getRepository();
 
         $contentService = $repository->getContentService();
@@ -104,16 +108,5 @@ final class ContentServiceTest extends BaseParallelTestCase
                 "Version {$versionNo} should keep its content"
             );
         }
-    }
-
-    /**
-     * @return array{resource, resource} what is written to the first one can be read from the second one
-     */
-    private function createGate(): array
-    {
-        $gate = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        self::assertIsArray($gate);
-
-        return [$gate[0], $gate[1]];
     }
 }

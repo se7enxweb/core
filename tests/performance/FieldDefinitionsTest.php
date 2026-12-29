@@ -34,12 +34,12 @@ final class FieldDefinitionsTest extends BaseTestCase
     public function testFieldsOfOneItem(): void
     {
         $container = $this->getSetupFactory()->getServiceContainer();
-        $persistenceHandler = $container->get(PersistenceHandler::class);
-        $registry = $container->get(FieldRegistry::class);
+        $persistenceHandler = $container->get('ibexa.test.persistence_handler');
+        $registry = $container->get('ibexa.test.search_field_registry');
         self::assertInstanceOf(PersistenceHandler::class, $persistenceHandler);
         self::assertInstanceOf(FieldRegistry::class, $registry);
         // The one the search index of a site is given, with every cache around it
-        $handler = $container->get(Handler::class);
+        $handler = $container->get('ibexa.test.content_type_handler');
         self::assertInstanceOf(Handler::class, $handler);
         self::assertInstanceOf(UncachedFieldDefinitionLoader::class, $handler);
 

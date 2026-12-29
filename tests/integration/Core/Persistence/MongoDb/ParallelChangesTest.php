@@ -8,7 +8,10 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Persistence\MongoDb;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
+use Ibexa\DoctrineSchema\MongoDb\Connection;
+use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\Parallel\BaseParallelTestCase;
 
@@ -45,6 +48,75 @@ final class ParallelChangesTest extends BaseParallelTestCase
         }
         sort($versions);
         self::assertSame([1, 2, 3, 4, 5], $versions);
+    }
+
+    /**
+     * Another program is about to archive the published version, as every publication does first.
+     */
+    public function testAPublicationAtTheSameTimeIsRefusedAndTheDraftStays(): void
+    {
+        $contentService = $this->getRepository()->getContentService();
+        $contentInfo = $this->createFolder(['eng-GB' => 'Content'], 2)->contentInfo;
+        $drafts = [
+            $contentService->createContentDraft($contentInfo),
+            $contentService->createContentDraft($contentInfo),
+        ];
+
+        $gates = [];
+        $processList = new ParallelProcessList();
+        foreach ($drafts as $draft) {
+            $gates[] = $gate = [$this->createGate(), $this->createGate()];
+            $this->addParallelProcess($processList, static function () use ($draft, $contentService, $gate): void {
+                fread($gate[0][1], 1);
+                $answer = 'published';
+                try {
+                    $contentService->publishVersion($draft->versionInfo);
+                } catch (BadStateException) {
+                    $answer = 'refused';
+                } finally {
+                    fwrite($gate[1][0], $answer);
+                }
+            });
+        }
+
+        $answers = [];
+        $url = (string)MongoDbDriver::getUrl($this->getRawDatabaseConnection());
+        $this->runParallelProcesses(
+            $processList,
+            static function () use ($url, $contentInfo, $gates, &$answers): void {
+                $other = new Connection(ConnectionSettings::fromUrl($url));
+                $other->beginTransaction();
+                try {
+                    $changed = $other->update(
+                        'ezcontentobject_version',
+                        ['contentobject_id' => $contentInfo->id, 'version' => 1],
+                        ['$inc' => ['modified' => 1]]
+                    );
+                    self::assertSame(1, $changed);
+                } finally {
+                    foreach ($gates as $gate) {
+                        fwrite($gate[0][0], '1');
+                    }
+                }
+                try {
+                    foreach ($gates as $gate) {
+                        stream_set_timeout($gate[1][1], 30);
+                        $answers[] = fread($gate[1][1], 20);
+                    }
+                } finally {
+                    $other->rollBack();
+                }
+            }
+        );
+        self::assertSame(['refused', 'refused'], $answers);
+
+        self::assertTrue($contentService->loadVersionInfo($contentInfo, 1)->isPublished());
+        self::assertTrue($contentService->loadVersionInfo($contentInfo, 2)->isDraft());
+        self::assertTrue($contentService->loadVersionInfo($contentInfo, 3)->isDraft());
+
+        $published = $contentService->publishVersion($drafts[0]->versionInfo);
+        self::assertSame(2, $published->contentInfo->currentVersionNo);
+        self::assertTrue($contentService->loadVersionInfo($contentInfo, 3)->isDraft());
     }
 
     public function testContentsWithTheSameNameGetTheirOwnAddress(): void

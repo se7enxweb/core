@@ -95,6 +95,17 @@ abstract class BaseParallelTestCase extends BaseTestCase
     }
 
     /**
+     * @return array{resource, resource} what is written to the first one can be read from the second one
+     */
+    protected function createGate(): array
+    {
+        $gate = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        self::assertIsArray($gate);
+
+        return [$gate[0], $gate[1]];
+    }
+
+    /**
      * An error must not leave the process: PHPUnit would catch it there and run all the other tests a second time.
      */
     private static function endWithProcess(callable $callback): Closure
