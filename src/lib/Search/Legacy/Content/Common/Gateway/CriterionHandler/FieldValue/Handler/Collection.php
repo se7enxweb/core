@@ -11,6 +11,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 use Ibexa\Core\Persistence\TransformationProcessor;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue\Handler;
 
@@ -46,45 +47,55 @@ class Collection extends Handler
         Criterion $criterion,
         string $column
     ) {
-        $singleValueExpr = 'eq';
-
         switch ($criterion->operator) {
             case Criterion\Operator::LIKE:
-                // Allow usage of * as wildcards in ::LIKE
-                $value = str_replace('*', '%', $this->prepareLikeString($criterion->value));
-
-                $singleValueExpr = 'like';
-                // No break here, rest is handled by shared code with ::CONTAINS below
-
             case Criterion\Operator::CONTAINS:
-                $value = isset($value) ? $value : $this->prepareLikeString($criterion->value);
-                $quotedColumn = $column;
                 $expr = $subQuery->expr();
-                $filter = $expr->or(
-                    $expr->$singleValueExpr(
-                        $quotedColumn,
+                $value = $this->lowerCase($criterion->value);
+                $separator = LikePattern::escape($this->separator);
+
+                if ($criterion->operator === Criterion\Operator::LIKE) {
+                    // Allow usage of * as wildcards in ::LIKE
+                    $pattern = LikePattern::fromWildcards($value);
+                    $isSingleValue = $expr->like(
+                        $column,
+                        $outerQuery->createNamedParameter($pattern, ParameterType::STRING),
+                        LikePattern::ESCAPE
+                    );
+                } else {
+                    $pattern = LikePattern::escape($value);
+                    // Compared with the value itself: "=" knows no escape character
+                    $isSingleValue = $expr->eq(
+                        $column,
                         $outerQuery->createNamedParameter($value, ParameterType::STRING)
+                    );
+                }
+
+                $filter = $expr->or(
+                    $isSingleValue,
+                    $expr->like(
+                        $column,
+                        $outerQuery->createNamedParameter(
+                            '%' . $separator . $pattern,
+                            ParameterType::STRING
+                        ),
+                        LikePattern::ESCAPE
                     ),
                     $expr->like(
-                        $quotedColumn,
+                        $column,
                         $outerQuery->createNamedParameter(
-                            '%' . $this->separator . $value,
+                            $pattern . $separator . '%',
                             ParameterType::STRING
-                        )
+                        ),
+                        LikePattern::ESCAPE
                     ),
                     $expr->like(
-                        $quotedColumn,
+                        $column,
                         $outerQuery->createNamedParameter(
-                            $value . $this->separator . '%',
+                            '%' . $separator . $pattern . $separator . '%',
                             ParameterType::STRING
-                        )
-                    ),
-                    $expr->like(
-                        $quotedColumn,
-                        $outerQuery->createNamedParameter(
-                            '%' . $this->separator . $value . $this->separator . '%',
-                            ParameterType::STRING
-                        )
+                        ),
+                        LikePattern::ESCAPE
                     )
                 );
                 break;
