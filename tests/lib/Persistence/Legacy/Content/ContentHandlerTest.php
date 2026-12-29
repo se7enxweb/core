@@ -323,6 +323,7 @@ class ContentHandlerTest extends TestCase
     public function testPublishCopyGoesThroughPublishOfAnExtendingClass(): void
     {
         $handler = $this->getPartlyMockedHandler(['publish']);
+        self::assertInstanceOf(MockObject::class, $handler);
         $metadataUpdateStruct = new MetadataUpdateStruct();
         $handler->expects($this->once())->method('publish')->with(23, 4, $metadataUpdateStruct);
 
