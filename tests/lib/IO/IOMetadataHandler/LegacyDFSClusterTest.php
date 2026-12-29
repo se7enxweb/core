@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Core\IO\IOMetadataHandler;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Statement;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use Ibexa\Contracts\Core\IO\BinaryFile as SPIBinaryFile;
@@ -86,6 +87,50 @@ class LegacyDFSClusterTest extends TestCase
         self::assertEquals($mtimeExpected, $spiBinary->mtime);
     }
 
+    /**
+     * PostgreSQL ends the transaction of the caller when an INSERT meets a row.
+     */
+    public function testCreateWritesAnExistingRowWithoutAnInsert(): void
+    {
+        $this->dbalMock
+            ->expects($this->once())
+            ->method('update')
+            ->with(LegacyDFSCluster::DFS_FILE_TABLE, self::callback(static function (array $values): bool {
+                return $values['expired'] === 0;
+            }))
+            ->willReturn(1);
+        $this->dbalMock
+            ->expects($this->never())
+            ->method('insert');
+
+        $this->handler->create($this->getCreateStruct());
+    }
+
+    public function testCreateWritesTheRowOfAFasterProcess(): void
+    {
+        $this->dbalMock
+            ->expects($this->exactly(2))
+            ->method('update')
+            ->willReturnOnConsecutiveCalls(0, 1);
+        $this->dbalMock
+            ->expects($this->once())
+            ->method('insert')
+            ->willThrowException($this->createMock(UniqueConstraintViolationException::class));
+
+        $this->handler->create($this->getCreateStruct());
+    }
+
+    private function getCreateStruct(): SPIBinaryFileCreateStruct
+    {
+        $spiCreateStruct = new SPIBinaryFileCreateStruct();
+        $spiCreateStruct->id = 'prefix/my/file.png';
+        $spiCreateStruct->mimeType = 'image/png';
+        $spiCreateStruct->size = 123;
+        $spiCreateStruct->mtime = new DateTime('@1307155200');
+
+        return $spiCreateStruct;
+    }
+
     public function testDelete(): void
     {
         $this->dbalMock
@@ -111,7 +156,7 @@ class LegacyDFSClusterTest extends TestCase
 
     public function testLoad(): void
     {
-        $this->setupQueryBuilderLoad(1, ['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
+        $this->setupQueryBuilderLoad(['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
 
         $expectedSpiBinaryFile = new SPIBinaryFile();
         $expectedSpiBinaryFile->id = 'prefix/my/file.png';
@@ -126,7 +171,7 @@ class LegacyDFSClusterTest extends TestCase
 
     public function testLoadNotFound(): void
     {
-        $this->setupQueryBuilderLoad(0, null);
+        $this->setupQueryBuilderLoad(false);
 
         $this->expectException(BinaryFileNotFoundException::class);
         $this->handler->load('prefix/my/file.png');
@@ -134,14 +179,14 @@ class LegacyDFSClusterTest extends TestCase
 
     public function testExists(): void
     {
-        $this->setupQueryBuilderLoad(1, null);
+        $this->setupQueryBuilderLoad(['name_hash' => md5('prefix/my/file.png')]);
 
         self::assertTrue($this->handler->exists('prefix/my/file.png'));
     }
 
     public function testExistsNot(): void
     {
-        $this->setupQueryBuilderLoad(0, null);
+        $this->setupQueryBuilderLoad(false);
 
         self::assertFalse($this->handler->exists('prefix/my/file.png'));
     }
@@ -167,12 +212,6 @@ class LegacyDFSClusterTest extends TestCase
 
         $this->qbMock
             ->expects($this->once())
-            ->method('setParameter')
-            ->with('spiPath', 'prefix/images/!_alias/subfolder/%')
-            ->willReturnSelf();
-
-        $this->qbMock
-            ->expects($this->once())
             ->method('executeStatement')
             ->willReturn(1);
 
@@ -188,28 +227,15 @@ class LegacyDFSClusterTest extends TestCase
     }
 
     /**
-     * @param array<mixed>|null $result
+     * @param array<mixed>|false $result
      */
-    private function setupQueryBuilderLoad(
-        int $rowCount,
-        ?array $result
-    ): void {
+    private function setupQueryBuilderLoad(array | false $result): void
+    {
         $resultMock = $this->createMock(Result::class);
         $resultMock
             ->expects($this->once())
-            ->method('rowCount')
-            ->willReturn($rowCount);
-
-        if ($result === null) {
-            $resultMock
-                ->expects($this->never())
-                ->method('fetchAssociative');
-        } else {
-            $resultMock
-                ->expects($this->once())
-                ->method('fetchAssociative')
-                ->willReturn($result);
-        }
+            ->method('fetchAssociative')
+            ->willReturn($result);
 
         $this->qbMock
             ->expects($this->once())

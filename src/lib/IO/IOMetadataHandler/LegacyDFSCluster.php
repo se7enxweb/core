@@ -11,6 +11,7 @@ namespace Ibexa\Core\IO\IOMetadataHandler;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Ibexa\Contracts\Core\IO\BinaryFile;
 use Ibexa\Contracts\Core\IO\BinaryFile as SPIBinaryFile;
 use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
@@ -25,7 +26,7 @@ use Ibexa\Core\Persistence\Doctrine\LikePattern;
  *
  * It will prevent simultaneous writes to the same file.
  *
- * @phpstan-type TLegacyDFSBinaryFileData array{id: string, name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired: bool, status: bool}
+ * @phpstan-type TLegacyDFSRow array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired?: bool|int}
  */
 class LegacyDFSCluster implements IOMetadataHandler
 {
@@ -59,27 +60,27 @@ class LegacyDFSCluster implements IOMetadataHandler
     public function create(SPIBinaryFileCreateStruct $spiBinaryFileCreateStruct): SPIBinaryFile
     {
         $path = $this->addPrefix($spiBinaryFileCreateStruct->id);
-        $params = [
-            'name' => $path,
-            'name_hash' => md5($path),
-            'name_trunk' => $this->getNameTrunk($spiBinaryFileCreateStruct),
+        $values = [
             'mtime' => $spiBinaryFileCreateStruct->mtime->getTimestamp(),
             'size' => $spiBinaryFileCreateStruct->size,
             'scope' => $this->getScope($spiBinaryFileCreateStruct),
             'datatype' => $spiBinaryFileCreateStruct->mimeType,
+            // Exponential keeps the row of a file it deletes, with expired = 1
+            'expired' => 0,
         ];
+        $key = ['name_hash' => md5($path)];
 
-        try {
-            $this->db->insert(self::DFS_FILE_TABLE, $params);
-        } catch (Exception $e) {
-            $this->db->update(self::DFS_FILE_TABLE, [
-                'mtime' => $params['mtime'],
-                'size' => $params['size'],
-                'scope' => $params['scope'],
-                'datatype' => $params['datatype'],
-            ], [
-                'name_hash' => $params['name_hash'],
-            ]);
+        // Not INSERT first: when it meets a row, PostgreSQL ends the transaction the file is written in
+        if ((int)$this->db->update(self::DFS_FILE_TABLE, $values, $key) === 0) {
+            try {
+                $this->db->insert(
+                    self::DFS_FILE_TABLE,
+                    $key + ['name' => $path, 'name_trunk' => $this->getNameTrunk($spiBinaryFileCreateStruct)] + $values
+                );
+            } catch (UniqueConstraintViolationException $e) {
+                // Another process was faster, or MySQL counts no row because it has these values already
+                $this->db->update(self::DFS_FILE_TABLE, $values, $key);
+            }
         }
 
         return $this->mapSPIBinaryFileCreateStructToSPIBinaryFile($spiBinaryFileCreateStruct);
@@ -119,35 +120,12 @@ class LegacyDFSCluster implements IOMetadataHandler
     {
         $path = $this->addPrefix($spiBinaryFileId);
 
-        $queryBuilder = $this->db->createQueryBuilder();
-        $result = $queryBuilder
-            ->select(
-                'e.name_hash',
-                'e.name',
-                'e.name_trunk',
-                'e.datatype',
-                'e.scope',
-                'e.size',
-                'e.mtime',
-                'e.expired',
-                'e.status',
-            )
-            ->from(self::DFS_FILE_TABLE, 'e')
-            ->andWhere('e.name_hash = :name_hash')
-            ->andWhere('e.expired != true')
-            ->andWhere('e.mtime > 0')
-            ->setParameter('name_hash', md5($path))
-            ->executeQuery()
-        ;
-
-        if ($result->rowCount() === 0) {
+        $file = $this->fetchRow($path);
+        if ($file === null) {
             throw new BinaryFileNotFoundException($path);
         }
 
-        /** @phpstan-var TLegacyDFSBinaryFileData $row */
-        $row = $result->fetchAssociative() + ['id' => $spiBinaryFileId];
-
-        return $this->mapArrayToSPIBinaryFile($row);
+        return $this->mapArrayToSPIBinaryFile($file + ['id' => $spiBinaryFileId]);
     }
 
     /**
@@ -159,28 +137,7 @@ class LegacyDFSCluster implements IOMetadataHandler
     {
         $path = $this->addPrefix($spiBinaryFileId);
 
-        $queryBuilder = $this->db->createQueryBuilder();
-        $result = $queryBuilder
-            ->select(
-                'e.name_hash',
-                'e.name',
-                'e.name_trunk',
-                'e.datatype',
-                'e.scope',
-                'e.size',
-                'e.mtime',
-                'e.expired',
-                'e.status',
-            )
-            ->from(self::DFS_FILE_TABLE, 'e')
-            ->andWhere('e.name_hash = :name_hash')
-            ->andWhere('e.expired != true')
-            ->andWhere('e.mtime > 0')
-            ->setParameter('name_hash', md5($path))
-            ->executeQuery()
-        ;
-
-        return $result->rowCount() === 1;
+        return $this->fetchRow($path) !== null;
     }
 
     protected function getNameTrunk(SPIBinaryFileCreateStruct $binaryFileCreateStruct): string
@@ -230,23 +187,10 @@ class LegacyDFSCluster implements IOMetadataHandler
      */
     public function getMimeType(string $spiBinaryFileId): string
     {
-        $queryBuilder = $this->db->createQueryBuilder();
-        $result = $queryBuilder
-            ->select('e.datatype')
-            ->from(self::DFS_FILE_TABLE, 'e')
-            ->andWhere('e.name_hash = :name_hash')
-            ->andWhere('e.expired != true')
-            ->andWhere('e.mtime > 0')
-            ->setParameter('name_hash', md5($this->addPrefix($spiBinaryFileId)))
-            ->executeQuery()
-        ;
-
-        if ($result->rowCount() === 0) {
+        $row = $this->fetchRow($this->addPrefix($spiBinaryFileId));
+        if ($row === null) {
             throw new BinaryFileNotFoundException($spiBinaryFileId);
         }
-
-        /** @var array{datatype: string} $row */
-        $row = $result->fetchAssociative();
 
         return $row['datatype'];
     }
@@ -296,5 +240,43 @@ class LegacyDFSCluster implements IOMetadataHandler
         $spiBinaryFile->size = $binaryFileCreateStruct->size;
 
         return $spiBinaryFile;
+    }
+
+    /**
+     * Returns the row of a file, or null if there is none or the file is expired.
+     *
+     * "expired" is not a condition of the query: in the table of the platform it is a boolean, in the one Exponential
+     * creates a number, and PostgreSQL does not compare a number with a boolean.
+     *
+     * @phpstan-return TLegacyDFSRow|null
+     *
+     * @throws Exception Any unhandled DBAL exception
+     */
+    private function fetchRow(string $path): ?array
+    {
+        $queryBuilder = $this->db->createQueryBuilder();
+        $result = $queryBuilder
+            ->select(
+                'e.name_hash',
+                'e.name',
+                'e.name_trunk',
+                'e.datatype',
+                'e.scope',
+                'e.size',
+                'e.mtime',
+                'e.expired',
+            )
+            ->from(self::DFS_FILE_TABLE, 'e')
+            ->andWhere('e.name_hash = :name_hash')
+            ->andWhere('e.mtime > 0')
+            ->setParameter('name_hash', md5($path))
+            ->executeQuery()
+        ;
+
+        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
+        /** @phpstan-var TLegacyDFSRow|false $row */
+        $row = $result->fetchAssociative();
+
+        return $row === false || !empty($row['expired']) ? null : $row;
     }
 }
