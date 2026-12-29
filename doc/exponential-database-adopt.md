@@ -106,8 +106,9 @@ project that contains Exponential, with the legacy bridge or with `exponential_r
 Exponential runs outside the project on a database that has a release entry of the platform:
 
 - `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
-- `doctrine:schema:update --complete` (without `--complete` it removes no tables, and runs)
-- `doctrine:schema:drop --full-database`
+- `doctrine:schema:drop`
+- `doctrine:schema:update --complete`. Without `--complete` it removes no unknown tables, and runs unless an entity of the
+  project describes a table of Exponential (`ez...` or `exp...`): Doctrine would remove the columns the entity does not have.
 
 Write the migrations of the project by hand: `doctrine:migrations:generate` creates an empty one. A project that has a
 database of its own can use the commands there: `--em` selects its entity manager. `doctrine:migrations:diff` uses `--conn`
