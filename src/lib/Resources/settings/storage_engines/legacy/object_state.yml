@@ -9,6 +9,7 @@ services:
         class: Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\ExceptionConversion
         arguments:
             - '@Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\DoctrineDatabase.inner'
+            - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard'
 
     # To disable exception conversion layer override this alias so that it points to inner gateway
     ibexa.persistence.legacy.object_state.gateway:
