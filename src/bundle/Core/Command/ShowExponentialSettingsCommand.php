@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\Core\Command;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DBALException;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\LanguageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsReader;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\TagAccessAdvice;
@@ -93,6 +94,10 @@ final class ShowExponentialSettingsCommand extends Command
         $io->table(['Siteaccess', 'Setting', 'Value'], $rows);
 
         $this->showStorage($io);
+        $advice = LanguageAdvice::get($report);
+        if ($advice !== []) {
+            $io->warning($advice);
+        }
 
         if ($report['left_out'] !== []) {
             $io->section('Siteaccesses that are left out');

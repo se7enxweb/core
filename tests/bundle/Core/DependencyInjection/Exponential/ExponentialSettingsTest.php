@@ -347,6 +347,38 @@ final class ExponentialSettingsTest extends TestCase
         self::assertStringContainsString('"ibexa.shared_database.exponential_root"', implode(' ', StorageAdvice::get(null)));
     }
 
+    public function testLanguagesExponentialDoesNotUseArePointedOut(): void
+    {
+        $container = $this->build(
+            [[
+                'siteaccess' => ['list' => ['own'], 'groups' => ['own_group' => ['own']]],
+                'system' => [
+                    'own_group' => ['languages' => ['eng-GB', 'ger-DE']],
+                    'ger' => ['languages' => ['ger-DE']],
+                ],
+            ]],
+            [self::PREFIX . 'eng.languages' => ['pol-PL']]
+        );
+
+        self::assertEquals(
+            [
+                'ibexa.system.own_group.languages' => ['eng-GB'],
+                'parameters: ' . self::PREFIX . 'eng.languages' => ['pol-PL'],
+            ],
+            $this->getArray($container, 'ibexa.shared_database.exponential_settings')['language_settings']
+        );
+        $display = (string)preg_replace('/\s+/', ' ', $this->show($container)->getDisplay());
+        self::assertStringContainsString('ibexa.system.own_group.languages: eng-GB', $display);
+        self::assertStringNotContainsString('ibexa.system.ger.languages', $display);
+    }
+
+    public function testNoAdviceWhenExponentialUsesTheLanguages(): void
+    {
+        $display = (string)preg_replace('/\s+/', ' ', $this->show($this->build())->getDisplay());
+
+        self::assertStringNotContainsString('names languages that no siteaccess', $display);
+    }
+
     public function testCommandTellsThatSettingsHaveChanged(): void
     {
         $container = $this->build();
