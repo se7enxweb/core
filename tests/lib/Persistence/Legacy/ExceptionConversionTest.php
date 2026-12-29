@@ -12,6 +12,10 @@ use Doctrine\DBAL\Exception\InvalidArgumentException as DBALInvalidArgumentExcep
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy;
 use Ibexa\Core\Search\Legacy as Search;
+use Ibexa\DoctrineSchema\MongoDb\Exception\DuplicateKeyException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\OperationFailedException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -54,11 +58,32 @@ final class ExceptionConversionTest extends TestCase
         string $class,
         string $method
     ): void {
-        foreach ([new PDOException('SQL'), new DBALInvalidArgumentException('SQL')] as $error) {
+        foreach ([
+            new PDOException('SQL'),
+            new DBALInvalidArgumentException('SQL'),
+            new DuplicateKeyException('MongoDB'),
+            MissingValueException::create('ezsection', 'name'),
+            new OperationFailedException('MongoDB'),
+        ] as $error) {
             $thrown = $this->call($class, $method, $error);
             self::assertInstanceOf(DatabaseException::class, $thrown, get_class($error));
             self::assertSame($error, $thrown->getPrevious());
         }
+    }
+
+    /**
+     * Whoever called the gateway tries again, and has to see what happened.
+     *
+     * @param class-string $class
+     */
+    #[DataProvider('provideMethods')]
+    public function testConflictsOfTransactionsStayWhatTheyAre(
+        string $class,
+        string $method
+    ): void {
+        $conflict = new TransactionConflictException('MongoDB');
+
+        self::assertSame($conflict, $this->call($class, $method, $conflict));
     }
 
     /**
