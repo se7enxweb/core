@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: The file cluster writes a file over the row of a deleted one inside a
+  transaction on PostgreSQL. Other errors of the database, for example a missing
+  table, are now reported; they used to be answered with a second statement that
+  hid the cause.
 - Fixed: Two conditions of the same kind in one query keep a value each: source,
   destination and type of URL wildcards, type and status of notifications. The
   last value used to count for both. The same goes for sorting by the distances
