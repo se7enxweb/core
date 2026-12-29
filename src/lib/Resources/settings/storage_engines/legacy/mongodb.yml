@@ -19,6 +19,11 @@ services:
             - '@ibexa.persistence.connection'
         factory: ['@Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider', getConnection]
 
+    Ibexa\DoctrineSchema\MongoDb\ConnectionSettings:
+        arguments:
+            - '@ibexa.persistence.connection'
+        factory: ['@Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider', getSettings]
+
     Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions:
         arguments:
             - !tagged_iterator ibexa.mongodb.collections
@@ -43,6 +48,13 @@ services:
             - '@Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler'
         tags:
             - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\TransactionHandler' }
+
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\DoctrineSchema\MongoDb\ConnectionSettings'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase' }
 
     # Finding content by criteria, for the search, the filters and the trash
 

@@ -31,11 +31,19 @@ final class ConnectionProvider
         return MongoDbDriver::getUrl($connection) !== null;
     }
 
+    public function getSettings(DoctrineConnection $connection): ConnectionSettings
+    {
+        return ConnectionSettings::fromUrl($this->getUrl($connection));
+    }
+
     public function getConnection(DoctrineConnection $connection): Connection
     {
-        $url = MongoDbDriver::getUrl($connection)
-            ?? throw new LogicException('The connection is one to an SQL database');
+        return $this->connections[$this->getUrl($connection)] ??= new Connection($this->getSettings($connection));
+    }
 
-        return $this->connections[$url] ??= new Connection(ConnectionSettings::fromUrl($url));
+    private function getUrl(DoctrineConnection $connection): string
+    {
+        return MongoDbDriver::getUrl($connection)
+            ?? throw new LogicException('The connection is one to an SQL database');
     }
 }

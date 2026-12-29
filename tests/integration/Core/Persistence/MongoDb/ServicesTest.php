@@ -12,14 +12,17 @@ use Ibexa\Contracts\Core\Persistence\Handler;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
+use Ibexa\Core\Persistence\Legacy\Content;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers;
 use Ibexa\Core\Persistence\Legacy\MongoDb\ServiceSwitch;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Tests\Integration\Core\LegacyTestContainerBuilder;
 use Ibexa\Tests\Integration\Core\Repository\Filtering\Fixtures\LegacyLocationSortClause;
 use Ibexa\Tests\Integration\Core\Repository\Filtering\Fixtures\LegacyLocationSortQueryBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 /**
  * The container is the same for all databases; the address decides which services it gives.
@@ -57,6 +60,41 @@ final class ServicesTest extends TestCase
         foreach ($replaced as $sqlId => $mongoDbId) {
             $expected = $isMongoDb ? $mongoDbId : $sqlId . MongoDbServicesPass::SQL_SUFFIX;
             self::assertSame($container->get($expected), $container->get($sqlId), $sqlId);
+        }
+    }
+
+    /**
+     * These wrappers refuse to save where Exponential keeps more than 62 languages, on every database.
+     */
+    #[DataProvider('provideAddresses')]
+    public function testTheGatewaysAreUsedThroughTheirWrappers(
+        string $address,
+        bool $isMongoDb
+    ): void {
+        $wrappers = [
+            'content' => Content\Gateway\ExceptionConversion::class,
+            'content_type' => Content\Type\Gateway\ExceptionConversion::class,
+            'language' => Content\Language\Gateway\ExceptionConversion::class,
+            'object_state' => Content\ObjectState\Gateway\ExceptionConversion::class,
+            'url_alias' => Content\UrlAlias\Gateway\ExceptionConversion::class,
+        ];
+        $container = $this->createContainer($address);
+        foreach (array_keys($wrappers) as $name) {
+            $container->getAlias('ibexa.persistence.legacy.' . $name . '.gateway')->setPublic(true);
+        }
+        $container->compile();
+
+        foreach ($wrappers as $name => $wrapper) {
+            $gateway = $container->get('ibexa.persistence.legacy.' . $name . '.gateway');
+            self::assertInstanceOf($wrapper, $gateway);
+            self::assertInstanceOf(
+                str_replace('ExceptionConversion', $isMongoDb ? 'MongoDb' : 'DoctrineDatabase', $wrapper),
+                (new ReflectionProperty($wrapper, 'innerGateway'))->getValue($gateway)
+            );
+            self::assertInstanceOf(
+                ExtraLanguagesGuard::class,
+                (new ReflectionProperty($wrapper, 'guard'))->getValue($gateway)
+            );
         }
     }
 
