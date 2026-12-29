@@ -71,7 +71,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         $rows = $this->database->countRows();
         self::assertGreaterThan(0, $rows['ibexa_content']);
 
-        $tester = $this->runCommand('exponential:database:adopt', ['--dump-sql' => true]);
+        $tester = $this->executeCommand('exponential:database:adopt', ['--dump-sql' => true]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
         self::assertStringContainsString('ezuser.password_updated_at', $tester->getDisplay());
@@ -89,7 +89,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     {
         $rows = $this->database->countRows();
 
-        $tester = $this->runCommand('exponential:database:adopt', ['--apply' => true]);
+        $tester = $this->executeCommand('exponential:database:adopt', ['--apply' => true]);
 
         self::assertSame(Command::INVALID, $tester->getStatusCode());
         self::assertStringContainsString('--backup-exists', $tester->getDisplay());
@@ -101,7 +101,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     {
         $rows = $this->database->countRows();
 
-        $tester = $this->runCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
+        $tester = $this->executeCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
         self::assertTrue($this->hasColumn('ibexa_user', 'password_updated_at'));
@@ -115,7 +115,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
 
         $rows = $this->database->countRows();
 
-        $tester = $this->runCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
+        $tester = $this->executeCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
         self::assertStringContainsString('Nothing to do', $tester->getDisplay());
@@ -125,10 +125,10 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
     public function testMigrationsRunAfterwards(): void
     {
-        $tester = $this->runCommand('ibexa:doctrine:migrations:migrate', []);
+        $tester = $this->executeCommand('ibexa:doctrine:migrations:migrate', []);
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
 
-        $tester = $this->runCommand('exponential:database:adopt', []);
+        $tester = $this->executeCommand('exponential:database:adopt', []);
         self::assertStringContainsString('Nothing to do', $tester->getDisplay());
     }
 
@@ -553,7 +553,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     /**
      * @param array<string, mixed> $input
      */
-    private function runCommand(
+    private function executeCommand(
         string $name,
         array $input
     ): CommandTester {
@@ -612,6 +612,9 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         return (string)$this->getRepository()->getContentService()->loadContent($contentId)->getFieldValue('name');
     }
 
+    /**
+     * @param non-empty-string $table
+     */
     private function hasColumn(
         string $table,
         string $column

@@ -81,7 +81,6 @@ jobs:
                     if [ -n "$TEST_URL" ]; then export DATABASE_URL="$TEST_URL"; fi
                     composer run-script test-integration-shared-database -- --fail-on-skipped
                 env:
-                    TEST_URL: ${{ matrix.url }}
                     EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
             -   name: Integration test suites
                 if: ${{ !cancelled() }}

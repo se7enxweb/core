@@ -57,7 +57,7 @@ final class DatabaseWithoutInstallerFilesTest extends TestCase
     public function testLegacySchemaIsNotNeededWithoutTheLegacyKernel(): void
     {
         $connection = $this->createConnection();
-        $connection->expects(self::never())->method('executeStatement');
+        $connection->expects($this->never())->method('executeStatement');
 
         $this->call(new ExponentialOssInstaller($connection), 'importLegacySchema');
     }
@@ -73,14 +73,14 @@ final class DatabaseWithoutInstallerFilesTest extends TestCase
     }
 
     private function call(
-        ExponentialOssInstaller|ExponentialMediaInstaller $installer,
+        ExponentialOssInstaller | ExponentialMediaInstaller $installer,
         string $method
     ): void {
         $installer->setProjectDir($this->projectDir);
         (new ReflectionMethod($installer, $method))->invoke($installer);
     }
 
-    private function createConnection(): Connection&MockObject
+    private function createConnection(): Connection & MockObject
     {
         $schemaManager = $this->createMock(AbstractSchemaManager::class);
         $schemaManager->method('listTableNames')->willReturn([]);

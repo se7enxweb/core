@@ -10,12 +10,11 @@ namespace Ibexa\Bundle\RepositoryInstaller\Adoption;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Schema;
-use Doctrine\Migrations\Provider\DBALSchemaDiffProvider;
 use Doctrine\Migrations\Provider\LazySchemaDiffProvider;
 use Doctrine\Migrations\Provider\SchemaDiffProvider;
 
 /**
- * Doctrine's own schema provider, for a database other software shares ({@see ForeignColumnTypes}).
+ * Reads the schema for the migrations when one of them needs it, from a database other software shares.
  */
 final class SharedDatabaseSchemaDiffProvider implements SchemaDiffProvider
 {
@@ -47,16 +46,6 @@ final class SharedDatabaseSchemaDiffProvider implements SchemaDiffProvider
 
     private function getInnerProvider(): SchemaDiffProvider
     {
-        if ($this->innerProvider === null) {
-            ForeignColumnTypes::register($this->connection);
-            $this->innerProvider = LazySchemaDiffProvider::fromDefaultProxyFactoryConfiguration(
-                new DBALSchemaDiffProvider(
-                    $this->connection->createSchemaManager(),
-                    $this->connection->getDatabasePlatform()
-                )
-            );
-        }
-
-        return $this->innerProvider;
+        return $this->innerProvider ??= new LazySchemaDiffProvider(new TypedTablesSchemaDiffProvider($this->connection));
     }
 }

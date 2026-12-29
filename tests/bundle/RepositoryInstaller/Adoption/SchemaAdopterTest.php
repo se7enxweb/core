@@ -12,7 +12,6 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
-use Ibexa\Bundle\RepositoryInstaller\Adoption\ForeignColumnTypes;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
@@ -21,7 +20,6 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SchemaAdopter::class)]
 #[CoversClass(AdoptionPlan::class)]
-#[CoversClass(ForeignColumnTypes::class)]
 final class SchemaAdopterTest extends TestCase
 {
     private Connection $connection;
@@ -31,12 +29,13 @@ final class SchemaAdopterTest extends TestCase
     protected function setUp(): void
     {
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        // The column "extra" has no type, as SQLite allows
         $this->connection->executeStatement(
-            "CREATE TABLE item (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(10) DEFAULT '' NOT NULL, extra)"
+            "CREATE TABLE item (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(10) DEFAULT '' NOT NULL, extra VARCHAR(10))"
         );
         $this->connection->executeStatement('CREATE INDEX item_by_name ON item (name, extra)');
         $this->connection->executeStatement("INSERT INTO item (name, extra) VALUES ('one', 'kept')");
+        // A table of other software, with a column that has no type, as SQLite allows
+        $this->connection->executeStatement('CREATE TABLE search_index (word, item_id INTEGER)');
 
         $schema = new Schema();
         $item = $schema->createTable('item');
