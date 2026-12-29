@@ -33,6 +33,10 @@ final class ClusterTableTest extends TestCase
     protected function setUp(): void
     {
         $url = getenv('DATABASE');
+        if ($url !== false && preg_match('/^(oci8|sqlsrv):/', $url) === 1) {
+            self::markTestSkipped('Ibexa\Tests\Integration\Core\IO\ClusterTableTest has the tests for this database.');
+        }
+
         $this->connection = DriverManager::getConnection(
             (new DsnParser(['mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql', 'sqlite' => 'pdo_sqlite']))->parse(
                 $url === false || $url === '' || str_starts_with($url, 'sqlite') ? 'sqlite:///:memory:' : $url

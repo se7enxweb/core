@@ -111,6 +111,22 @@ final class ClusterTableTest extends IbexaKernelTestCase
         yield 'only time' => [-1307155200, 0];
     }
 
+    public function testADeletedFileIsFoundAfterItIsWrittenAgain(): void
+    {
+        $this->insertFile(-1307155200, 1);
+
+        $createStruct = new BinaryFileCreateStruct();
+        $createStruct->id = self::FILE;
+        $createStruct->mimeType = 'image/png';
+        $createStruct->size = 456;
+        $createStruct->mtime = new DateTime('@1307155300');
+        $this->handler->create($createStruct);
+
+        $file = $this->handler->load(self::FILE);
+        self::assertEquals(456, $file->size);
+        self::assertEquals(new DateTime('@1307155300'), $file->mtime);
+    }
+
     private function insertFile(
         int $time,
         int $expired
