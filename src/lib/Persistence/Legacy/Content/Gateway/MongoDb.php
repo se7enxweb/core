@@ -1178,7 +1178,7 @@ final class MongoDb extends Gateway
      */
     private function loadWithFields(
         array $contentIds,
-        int|array|null $versionNo,
+        int | array | null $versionNo,
         ?array $translations
     ): array {
         $contents = [];

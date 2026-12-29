@@ -687,7 +687,9 @@ class LocationHandlerTest extends TestCase
             ->with($subtreeContentRows[0]['node_id'] + $offset, 12345);
 
         $announcements = [];
-        $this->contentHandler
+        $contentHandler = $this->contentHandler;
+        self::assertInstanceOf(MockObject::class, $contentHandler);
+        $contentHandler
             ->expects($this->exactly(2))
             ->method('readAhead')
             ->willReturnCallback(static function (array $versionNumbers) use (&$announcements): void {
