@@ -2,7 +2,7 @@
 # The user without further privileges, as in exponential-ci.yaml
 export DATABASE_URL="${DATABASE_URL/root:test/mysql:mysql}" DATABASE="${DATABASE/root:test/mysql:mysql}"
 dir=tests/integration/Core/Repository/Parallel
-run() { vendor/bin/phpunit -c phpunit-integration-legacy.xml --filter 'Parallel.ContentServiceTest' > out.txt 2>&1; code=$?; grep -qE '^OK \(1 test' out.txt || code=1; return $code; }
+run() { vendor/bin/phpunit -c phpunit-integration-legacy.xml --filter 'Parallel.ContentServiceTest' > out.txt 2>&1; code=$?; grep -qE '^(OK \(1 test|Tests: 1, Assertions: [1-9])' out.txt || code=1; ! grep -q 'Skipped: ' out.txt || code=1; return $code; }
 series() {
     local ok=0 bad=0
     for i in $(seq "$2"); do if run; then ok=$((ok+1)); else bad=$((bad+1)); [ $bad -le 2 ] && tail -25 out.txt; fi; done
