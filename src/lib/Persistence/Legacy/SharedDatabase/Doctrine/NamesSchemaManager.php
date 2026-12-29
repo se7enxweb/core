@@ -23,10 +23,12 @@ use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\SchemaConfig;
+use Doctrine\DBAL\Schema\SQLiteSchemaManager;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Schema\View;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use LogicException;
+use RuntimeException;
 
 /**
  * Asks the schema manager of the database for the names that exist there, and returns those of the platform.
@@ -193,7 +195,11 @@ final class NamesSchemaManager extends AbstractSchemaManager
     {
         $constraint = $this->innerManager->introspectTablePrimaryKeyConstraint($this->getStoredTableName($tableName));
 
-        return $constraint?->edit()
+        if ($constraint === null) {
+            return null;
+        }
+
+        return $constraint->edit()
             ->setColumnNames(...$this->renameColumnNames($tableName, $constraint->getColumnNames()))
             ->create();
     }
@@ -235,6 +241,24 @@ final class NamesSchemaManager extends AbstractSchemaManager
     public function createDatabase(string $database): void
     {
         $this->innerManager->createDatabase($database);
+    }
+
+    /**
+     * SQLite has no statement for it. "doctrine:database:drop" removes the file itself, but only when it sees
+     * the schema manager of SQLite, which is behind this one.
+     */
+    public function dropDatabase(string $database): void
+    {
+        if (!$this->innerManager instanceof SQLiteSchemaManager) {
+            $this->innerManager->dropDatabase($database);
+
+            return;
+        }
+
+        $this->connection->close();
+        if (is_file($database) && !unlink($database)) {
+            throw new RuntimeException(sprintf('The database file "%s" cannot be removed.', $database));
+        }
     }
 
     public function dropTable(string $name): void
@@ -280,7 +304,7 @@ final class NamesSchemaManager extends AbstractSchemaManager
         $configuration = $this->connection->getConfiguration();
         $filter = $configuration->getSchemaAssetsFilter();
         $configuration->setSchemaAssetsFilter(
-            fn (string|AbstractAsset $name): bool => (bool)$filter(
+            fn (string | AbstractAsset $name): bool => (bool)$filter(
                 $this->getPlatformName(is_string($name) ? $name : $name->getName())
             )
         );
@@ -291,11 +315,15 @@ final class NamesSchemaManager extends AbstractSchemaManager
         }
     }
 
+    /**
+     * @return non-empty-string
+     */
     private function getStoredName(string $platformName): string
     {
         [$schema, $name] = self::split($platformName);
         $storedName = $this->names->getStoredTable(strtolower($name));
 
+        /** @var non-empty-string */
         return $storedName === strtolower($name) ? $platformName : $schema . $storedName;
     }
 

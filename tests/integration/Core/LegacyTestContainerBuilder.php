@@ -8,13 +8,16 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core;
 
+use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ChainConfigResolverPass;
 use Ibexa\Bundle\Core\SiteAccess\Config\ComplexConfigProcessor;
 use Ibexa\Contracts\Core\SiteAccess\ConfigProcessor;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter;
 use Ibexa\Core\Base\Container\Compiler;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessService;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter;
 use Ibexa\Tests\Integration\Core\Repository\Container\Compiler\SetAllServicesPublicPass;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Config\FileLocator;
@@ -36,6 +39,11 @@ final class LegacyTestContainerBuilder extends ContainerBuilder
         parent::__construct($parameterBag);
 
         $this->initCoreTestContainerBuilder();
+    }
+
+    public static function createFixtureImporter(Connection $connection): FixtureImporter
+    {
+        return new FixtureImporter($connection, new ExponentialRowConverter($connection));
     }
 
     /**
