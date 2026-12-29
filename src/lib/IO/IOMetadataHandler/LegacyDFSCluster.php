@@ -11,6 +11,7 @@ namespace Ibexa\Core\IO\IOMetadataHandler;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Ibexa\Contracts\Core\IO\BinaryFile;
 use Ibexa\Contracts\Core\IO\BinaryFile as SPIBinaryFile;
 use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
@@ -58,29 +59,27 @@ class LegacyDFSCluster implements IOMetadataHandler
     public function create(SPIBinaryFileCreateStruct $spiBinaryFileCreateStruct): SPIBinaryFile
     {
         $path = $this->addPrefix($spiBinaryFileCreateStruct->id);
-        $params = [
-            'name' => $path,
-            'name_hash' => md5($path),
-            'name_trunk' => $this->getNameTrunk($spiBinaryFileCreateStruct),
+        $values = [
             'mtime' => $spiBinaryFileCreateStruct->mtime->getTimestamp(),
             'size' => $spiBinaryFileCreateStruct->size,
             'scope' => $this->getScope($spiBinaryFileCreateStruct),
             'datatype' => $spiBinaryFileCreateStruct->mimeType,
+            // Exponential keeps the row of a file it deletes, with expired = 1
+            'expired' => 0,
         ];
+        $key = ['name_hash' => md5($path)];
 
-        try {
-            $this->db->insert(self::DFS_FILE_TABLE, $params);
-        } catch (Exception $e) {
-            $this->db->update(self::DFS_FILE_TABLE, [
-                'mtime' => $params['mtime'],
-                'size' => $params['size'],
-                'scope' => $params['scope'],
-                'datatype' => $params['datatype'],
-                // Exponential keeps the row of a file it deletes, with expired = 1
-                'expired' => 0,
-            ], [
-                'name_hash' => $params['name_hash'],
-            ]);
+        // Not INSERT first: when it meets a row, PostgreSQL ends the transaction the file is written in
+        if ((int)$this->db->update(self::DFS_FILE_TABLE, $values, $key) === 0) {
+            try {
+                $this->db->insert(
+                    self::DFS_FILE_TABLE,
+                    $key + ['name' => $path, 'name_trunk' => $this->getNameTrunk($spiBinaryFileCreateStruct)] + $values
+                );
+            } catch (UniqueConstraintViolationException $e) {
+                // Another process was faster, or MySQL counts no row because it has these values already
+                $this->db->update(self::DFS_FILE_TABLE, $values, $key);
+            }
         }
 
         return $this->mapSPIBinaryFileCreateStructToSPIBinaryFile($spiBinaryFileCreateStruct);
