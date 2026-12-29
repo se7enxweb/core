@@ -10,6 +10,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway;
 
 use Ibexa\Contracts\Core\Persistence\Content\ObjectState;
 use Ibexa\Contracts\Core\Persistence\Content\ObjectState\Group;
+use Ibexa\Contracts\Core\Persistence\Content\ObjectState\Handler;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway;
@@ -18,7 +19,7 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence Object State Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\ObjectState\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {
@@ -325,7 +326,7 @@ final class MongoDb extends Gateway
     /**
      * @return array<string, mixed>
      */
-    private function getCommonValues(ObjectState|Group $item): array
+    private function getCommonValues(ObjectState | Group $item): array
     {
         return [
             'default_language_id' => $this->maskGenerator->generateLanguageIndicator($item->defaultLanguage, false),

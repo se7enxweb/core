@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 
 use Ibexa\Contracts\Core\Persistence\Content\Language;
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\DoctrineSchema\MongoDb\Exception\DuplicateKeyException;
@@ -18,7 +19,7 @@ use RuntimeException;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence Language Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\Language\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {
