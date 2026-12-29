@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\Query\Criterion\DestinationUrl;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\Query\Criterion\SourceUrl;
 use Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion\Pattern;
@@ -61,7 +62,7 @@ final class UrlSearchWithWildcardsTest extends TestCase
             (new PatternHandler())->handle(new UrlCriteriaConverter(), $query, new Pattern($text))
         );
 
-        self::assertSame($expectedUrls, $query->execute()->fetchFirstColumn());
+        self::assertSame($expectedUrls, $this->fetchFirstColumn($query));
     }
 
     /**
@@ -78,7 +79,7 @@ final class UrlSearchWithWildcardsTest extends TestCase
             (new SourceUrlHandler())->handle(new UrlWildcardCriteriaConverter(), $query, new SourceUrl($text))
         );
 
-        self::assertSame($expectedUrls, $query->execute()->fetchFirstColumn());
+        self::assertSame($expectedUrls, $this->fetchFirstColumn($query));
     }
 
     /**
@@ -95,7 +96,21 @@ final class UrlSearchWithWildcardsTest extends TestCase
             (new DestinationUrlHandler())->handle(new UrlWildcardCriteriaConverter(), $query, new DestinationUrl($text))
         );
 
-        self::assertSame($expectedUrls, $query->execute()->fetchFirstColumn());
+        self::assertSame($expectedUrls, $this->fetchFirstColumn($query));
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function fetchFirstColumn(QueryBuilder $query): array
+    {
+        return array_values(
+            $this->connection->fetchFirstColumn(
+                $query->getSQL(),
+                $query->getParameters(),
+                $query->getParameterTypes()
+            )
+        );
     }
 
     /**
