@@ -2,6 +2,8 @@
 parameters:
     # A subtree with more locations is removed in parts of this size, each in a transaction of its own
     ibexa.mongodb.locations_removed_at_once: 500
+    # The most ids a transaction takes from a counter at once; ids that are left over are not used
+    ibexa.mongodb.ids_reserved_at_once: 100
 
 services:
     # What every service for MongoDB needs
@@ -25,6 +27,7 @@ services:
     Ibexa\DoctrineSchema\MongoDb\IdGenerator:
         arguments:
             - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+            - '%ibexa.mongodb.ids_reserved_at_once%'
 
     Ibexa\Core\Persistence\Legacy\MongoDb\Storage:
         arguments:
