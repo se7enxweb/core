@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Bundle\Core\EventListener;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\ClassMetadataFactory;
@@ -17,6 +18,7 @@ use Doctrine\Persistence\ManagerRegistry;
 use Ibexa\Bundle\Core\EventListener\SharedDatabaseCommandListener;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -145,7 +147,7 @@ final class SharedDatabaseCommandListenerTest extends TestCase
     public function testFilterOfTheProjectDoesNotHideExponential(): void
     {
         $filter = static function ($asset): bool {
-            return strpos((string)(is_object($asset) ? $asset->getName() : $asset), 'ez') !== 0;
+            return strpos((string)($asset instanceof AbstractAsset ? $asset->getName() : $asset), 'ez') !== 0;
         };
 
         self::assertFalse($this->runs('doctrine:migrations:diff', [], self::EXPONENTIAL, [], $filter));
@@ -300,7 +302,7 @@ final class SharedDatabaseCommandListenerTest extends TestCase
                 $metadataFactory = $this->createMock(ClassMetadataFactory::class);
                 $metadataFactory->method('getAllMetadata')->willReturn(array_map(
                     static function (string $table): ClassMetadata {
-                        $metadata = new ClassMetadata('App\\Entity');
+                        $metadata = new ClassMetadata(stdClass::class);
                         $metadata->setPrimaryTable(['name' => $table]);
 
                         return $metadata;

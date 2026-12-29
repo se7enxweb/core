@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\Core;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\Persistence\ManagerRegistry;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Test\Core\IbexaKernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -41,7 +42,9 @@ final class BasicKernelTest extends IbexaKernelTestCase
      */
     public function testCommandStopsOnDatabaseOfExponential(): void
     {
-        $connection = self::getContainer()->get('doctrine')->getConnection();
+        $doctrine = self::getContainer()->get('doctrine');
+        self::assertInstanceOf(ManagerRegistry::class, $doctrine);
+        $connection = $doctrine->getConnection();
         self::assertInstanceOf(Connection::class, $connection);
         $connection->beginTransaction();
         try {
