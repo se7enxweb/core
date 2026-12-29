@@ -31,4 +31,9 @@ return static function (ContainerConfigurator $container): void {
                 ->tag('doctrine.middleware', ['priority' => $middleware::PRIORITY]);
         }
     }
+
+    // Runs the tests on tables with the names of Exponential
+    if (getenv('IBEXA_TEST_EXPONENTIAL_NAMES') === '1') {
+        $container->extension('ibexa', ['shared_database' => ['names' => 'exponential']]);
+    }
 };

@@ -20,6 +20,7 @@ services:
             $sharedGateway: '@Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway'
             $languageMaskGenerator: '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
             $criterionVisitor: '@Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\CriterionVisitor\CriterionVisitor'
+            $exponentialNames: '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
 
     Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\ExceptionConversion:
         class: Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\ExceptionConversion

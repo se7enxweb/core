@@ -29,6 +29,7 @@ use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
 use Ibexa\DoctrineSchema\Database\DbPlatform\OracleDbPlatform;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Ibexa\Tests\Core\Persistence\DatabaseConnectionFactory;
+use Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter;
 use Ibexa\Tests\Core\Repository\LegacySchemaImporter;
 use InvalidArgumentException;
 use PDOException;
@@ -179,13 +180,20 @@ abstract class TestCase extends BaseTestCase
         );
     }
 
+    private function createFixtureImporter(): FixtureImporter
+    {
+        $connection = $this->getDatabaseConnection();
+
+        return new FixtureImporter($connection, new ExponentialRowConverter($connection));
+    }
+
     /**
      * Insert a database fixture from the given file.
      */
     protected function insertDatabaseFixture(string $file): void
     {
         try {
-            $fixtureImporter = new FixtureImporter($this->getDatabaseConnection());
+            $fixtureImporter = $this->createFixtureImporter();
             $fixtureImporter->import((new FileFixtureFactory())->buildFixture($file));
         } catch (DBALException $e) {
             self::fail('Database fixture import failed: ' . $e->getMessage());
@@ -200,7 +208,7 @@ abstract class TestCase extends BaseTestCase
     protected function insertSharedDatabaseFixture(): void
     {
         try {
-            $fixtureImporter = new FixtureImporter($this->getDatabaseConnection());
+            $fixtureImporter = $this->createFixtureImporter();
             $fixtureImporter->import(
                 new YamlFixture(
                     __DIR__ . '/../../../integration/Core/Repository/_fixtures/Legacy/data/test_data.yaml'

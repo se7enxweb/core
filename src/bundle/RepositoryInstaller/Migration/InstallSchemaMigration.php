@@ -17,6 +17,7 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
 final class InstallSchemaMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
     use CurrentSchemaInstallTrait;
+    use ExponentialDatabaseTrait;
 
     public function getDescription(): string
     {
@@ -36,6 +37,7 @@ final class InstallSchemaMigration extends AbstractSqlMigration implements Ibexa
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
+        $this->abortIfUsedByExponential();
 
         // Checks the final, post-rename table name (not "ezcontentobject", which this
         // migration creates): an install that built its schema via schema.yaml (rather than

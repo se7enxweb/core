@@ -10,7 +10,9 @@ namespace Ibexa\Bundle\Core\Command;
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
+use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\QuestionHelper;
@@ -113,29 +115,34 @@ class DeleteContentTranslationCommand extends Command
         $versionInfo = $this->contentService->loadVersionInfoById($contentId);
         $contentInfo = $versionInfo->contentInfo;
 
+        // All questions come before the transaction: an open one could keep everybody else from saving
+        $newMainLanguageCode = null;
+        if ($contentInfo->mainLanguageCode === $languageCode) {
+            $newMainLanguageCode = $this->askForNewMainLanguage(
+                $contentInfo,
+                $languageCode,
+                // allow to change Main Translation to only those existing in the last Version
+                $versionInfo->languageCodes
+            );
+        }
+
+        // Confirm operation
+        $contentName = "#{$contentInfo->id} ($contentInfo->name)";
+        $question = new ConfirmationQuestion(
+            "Are you sure you want to delete the {$languageCode} translation from Content item {$contentName}? This operation is permanent. [y/N] ",
+            false
+        );
+        if (!$this->questionHelper->ask($this->input, $this->output, $question)) {
+            $this->output->writeln('Aborting. Nothing has been changed.');
+
+            return self::SUCCESS;
+        }
+
         $this->repository->beginTransaction();
         try {
-            if ($contentInfo->mainLanguageCode === $languageCode) {
-                $contentInfo = $this->promptUserForMainLanguageChange(
-                    $contentInfo,
-                    $languageCode,
-                    // allow to change Main Translation to only those existing in the last Version
-                    $versionInfo->languageCodes
-                );
-            }
-
-            // Confirm operation
-            $contentName = "#{$contentInfo->id} ($contentInfo->name)";
-            $question = new ConfirmationQuestion(
-                "Are you sure you want to delete the {$languageCode} translation from Content item {$contentName}? This operation is permanent. [y/N] ",
-                false
-            );
-            if (!$this->questionHelper->ask($this->input, $this->output, $question)) {
-                // Rollback any cleanup change (see above)
-                $this->repository->rollback();
-                $this->output->writeln('Reverting and aborting.');
-
-                return self::SUCCESS;
+            $contentInfo = $this->loadUnchangedContentInfo($versionInfo);
+            if ($newMainLanguageCode !== null) {
+                $contentInfo = $this->updateMainLanguage($contentInfo, $newMainLanguageCode);
             }
 
             // Delete Translation
@@ -144,31 +151,29 @@ class DeleteContentTranslationCommand extends Command
             );
             $this->contentService->deleteTranslation($contentInfo, $languageCode);
 
-            $output->writeln('<info>Translation deleted</info>');
-
             $this->repository->commit();
         } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
         }
 
+        $output->writeln('<info>Translation deleted</info>');
+
         return self::SUCCESS;
     }
 
     /**
-     * Interact with user to update main Language of a Content Object.
+     * Ask the user for the new main Language of a Content Object. Changes nothing yet.
      *
      * @param ContentInfo $contentInfo
      * @param string $languageCode language code of the Translation to be deleted
      * @param string[] $lastVersionLanguageCodes all Translations last Version has.
-     *
-     * @return ContentInfo
      */
-    private function promptUserForMainLanguageChange(
+    private function askForNewMainLanguage(
         ContentInfo $contentInfo,
-        $languageCode,
+        string $languageCode,
         array $lastVersionLanguageCodes
-    ) {
+    ): string {
         $contentName = "#{$contentInfo->id} ($contentInfo->name)";
         $this->output->writeln(
             "<comment>The specified translation '{$languageCode}' is the main translation of Content item {$contentName}. It needs to be changed before removal.</comment>"
@@ -193,8 +198,44 @@ class DeleteContentTranslationCommand extends Command
         );
 
         $newMainLanguageCode = $this->questionHelper->ask($this->input, $this->output, $question);
+        if (!is_string($newMainLanguageCode)) {
+            // without interaction nobody has chosen one
+            throw new InvalidArgumentException(
+                'language-code',
+                "The main translation of Content item {$contentName} cannot be deleted before another one is chosen"
+            );
+        }
+
+        return $newMainLanguageCode;
+    }
+
+    /**
+     * Somebody else may have worked on the Content item while the questions were open.
+     */
+    private function loadUnchangedContentInfo(VersionInfo $askedAbout): ContentInfo
+    {
+        $versionInfo = $this->contentService->loadVersionInfoById($askedAbout->contentInfo->id);
+        $contentInfo = $versionInfo->contentInfo;
+        if (
+            $contentInfo->mainLanguageCode !== $askedAbout->contentInfo->mainLanguageCode
+            || $versionInfo->versionNo !== $askedAbout->versionNo
+            || $versionInfo->languageCodes !== $askedAbout->languageCodes
+        ) {
+            throw new RuntimeException(sprintf(
+                'Content item #%d has been changed in the meantime. Nothing has been deleted, please run the command again.',
+                $contentInfo->id
+            ));
+        }
+
+        return $contentInfo;
+    }
+
+    private function updateMainLanguage(
+        ContentInfo $contentInfo,
+        string $newMainLanguageCode
+    ): ContentInfo {
         $this->output->writeln(
-            "<info>Updating main translation of Content item {$contentName} to {$newMainLanguageCode}</info>"
+            "<info>Updating main translation of Content item #{$contentInfo->id} ({$contentInfo->name}) to {$newMainLanguageCode}</info>"
         );
 
         $contentMetadataUpdateStruct = $this->contentService->newContentMetadataUpdateStruct();

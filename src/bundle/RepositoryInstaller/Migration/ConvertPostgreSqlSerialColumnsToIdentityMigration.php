@@ -32,6 +32,8 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
  */
 final class ConvertPostgreSqlSerialColumnsToIdentityMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use ExponentialDatabaseTrait;
+
     public function getDescription(): string
     {
         return 'Turns the core SERIAL columns into identity columns on PostgreSQL';
@@ -50,6 +52,11 @@ final class ConvertPostgreSqlSerialColumnsToIdentityMigration extends AbstractSq
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
+
+        // Exponential asks for the sequences behind the SERIAL columns
+        if ($this->hasExponentialNames()) {
+            return;
+        }
 
         if (!$this->isPostgreSQL()) {
             return;

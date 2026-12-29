@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\Core\DependencyInjection;
 
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\ExponentialNamesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\QueryTypePass;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigParser;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\ParserInterface;
@@ -151,6 +152,7 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         $this->registerUrlAliasConfiguration($config, $container);
         $this->registerUrlWildcardsConfiguration($config, $container);
         $this->registerOrmConfiguration($config, $container);
+        $container->setParameter(ExponentialNamesPass::PARAMETER, $config['shared_database']['names'] === 'exponential');
         $this->registerUITranslationsConfiguration($config, $container);
 
         // Routing
