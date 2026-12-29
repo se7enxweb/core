@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping">
+    <entity name="Ibexa\Tests\Integration\SharedDatabase\Entity\Workflow" table="ezworkflow">
+        <id name="id" type="integer"/>
+        <field name="name" type="string"/>
+    </entity>
+</doctrine-mapping>

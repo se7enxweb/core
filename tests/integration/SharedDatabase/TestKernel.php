@@ -36,6 +36,31 @@ final class TestKernel extends IbexaTestKernel
         parent::loadConfiguration($loader);
 
         $loader->load(static function (ContainerBuilder $container): void {
+            // A database of the project itself
+            $container->loadFromExtension('doctrine', [
+                'dbal' => ['connections' => ['project' => ['url' => 'sqlite:///:memory:']]],
+                'orm' => [
+                    'default_entity_manager' => 'ibexa_default',
+                    'entity_managers' => [
+                        'project' => ['connection' => 'project'],
+                        // Entities of the project in the shared database
+                        'site' => [
+                            'connection' => 'default',
+                            'mappings' => [
+                                'site' => [
+                                    'type' => 'xml',
+                                    'dir' => __DIR__ . '/_fixtures/entities',
+                                    'prefix' => 'Ibexa\Tests\Integration\SharedDatabase\Entity',
+                                    'is_bundle' => false,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+            $container->loadFromExtension('doctrine_migrations', [
+                'migrations_paths' => ['App\\Migrations' => '%kernel.cache_dir%'],
+            ]);
             $container->loadFromExtension('ibexa', [
                 'shared_database' => [
                     'opaque_field_types' => ['cjwnewsletterlist', 'ezinisetting', 'ezpackage', 'ezxmltext'],
