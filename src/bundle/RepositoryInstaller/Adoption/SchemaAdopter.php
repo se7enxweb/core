@@ -65,6 +65,33 @@ final class SchemaAdopter
         private readonly ?ExponentialNames $names = null
     ) {}
 
+    /**
+     * The columns without a type in tables the platform uses. Doctrine cannot read these tables, so that nothing can be
+     * planned before they have one. The tables the platform does not use can stay as they are.
+     *
+     * @return list<string> "table.column", as they are named in the database
+     *
+     * @throws Exception
+     */
+    public function findUntypedColumns(): array
+    {
+        $untypedTables = array_change_key_case(UntypedTables::find($this->connection));
+        if ($untypedTables === []) {
+            return [];
+        }
+
+        $found = [];
+        foreach ($this->schemaBuilder->buildSchema()->getTables() as $table) {
+            $name = strtolower($this->getName($table));
+            $name = $this->names?->getStoredTable($name) ?? $name;
+            foreach ($untypedTables[$name] ?? [] as $column) {
+                $found[] = $name . '.' . $column;
+            }
+        }
+
+        return $found;
+    }
+
     public function plan(): AdoptionPlan
     {
         $schemaManager = $this->connection->createSchemaManager();

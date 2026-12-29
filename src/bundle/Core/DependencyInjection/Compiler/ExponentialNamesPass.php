@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\Core\DependencyInjection\Compiler;
 
+use Ibexa\Bundle\Core\EventListener\SharedDatabaseCommandListener;
 use Ibexa\Core\Base\Container\Compiler\AbstractFieldTypeBasedPass;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFactory;
@@ -45,6 +46,10 @@ final class ExponentialNamesPass extends AbstractFieldTypeBasedPass
             $this->decorateSchemaManagerFactory($container, $connection, $names);
         }
         $container->setDefinition(NamesMiddleware::class, $middleware);
+        $container->setDefinition(
+            SharedDatabaseCommandListener::class,
+            (new Definition(SharedDatabaseCommandListener::class))->addTag('kernel.event_subscriber')
+        );
     }
 
     /**

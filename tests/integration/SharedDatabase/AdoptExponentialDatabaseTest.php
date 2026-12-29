@@ -21,10 +21,13 @@ use Ibexa\Contracts\Core\Repository\Values\User\Limitation\LocationLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
 use Ibexa\Core\FieldType\Keyword\Value as KeywordValue;
 use Ibexa\Core\MVC\Symfony\Templating\FieldBlockRendererInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Depends;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Event\ConsoleCommandEvent;
+use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
@@ -129,6 +132,31 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
 
         $tester = $this->executeCommand('exponential:database:adopt', []);
         self::assertStringContainsString('Nothing to do', $tester->getDisplay());
+    }
+
+    #[DataProvider('provideCommandsThatRemoveTables')]
+    public function testCommandsThatRemoveTablesAreRefused(string $name): void
+    {
+        $rows = $this->database->countRows();
+        self::assertNotNull(self::$kernel);
+        $application = new Application(self::$kernel);
+        $application->setAutoExit(false);
+        $tester = new ApplicationTester($application);
+
+        $status = $tester->run(['command' => $name, '--no-interaction' => true]);
+
+        self::assertSame(ConsoleCommandEvent::RETURN_CODE_DISABLED, $status, $tester->getDisplay());
+        self::assertStringContainsString('shares this database with Exponential', $tester->getDisplay());
+        self::assertSame($rows, $this->database->countRows());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideCommandsThatRemoveTables(): iterable
+    {
+        yield 'migration of the platform' => ['ibexa:doctrine:migrations:diff'];
+        yield 'migration of the project' => ['doctrine:migrations:diff'];
     }
 
     #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
