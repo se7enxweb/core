@@ -17,6 +17,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Persistence\Doctrine\JoinedTablesTracker;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\TransformationProcessor;
@@ -129,14 +130,16 @@ class FullText extends CriterionHandler
         if ($this->configuration['enableWildcards'] && $token[0] === '*') {
             return $query->expr()->like(
                 'word',
-                $query->createNamedParameter('%' . substr($token, 1))
+                $query->createNamedParameter('%' . LikePattern::escape(substr($token, 1))),
+                LikePattern::ESCAPE
             );
         }
 
         if ($this->configuration['enableWildcards'] && $token[strlen($token) - 1] === '*') {
             return $query->expr()->like(
                 'word',
-                $query->createNamedParameter(substr($token, 0, -1) . '%')
+                $query->createNamedParameter(LikePattern::escape(substr($token, 0, -1)) . '%'),
+                LikePattern::ESCAPE
             );
         }
 
@@ -226,12 +229,16 @@ class FullText extends CriterionHandler
             );
 
             $subSelect->andWhere(
-                $expr->gt(
-                    $this->getDatabasePlatform()->getBitAndComparisonExpression(
-                        'ibexa_search_object_word_link.language_mask',
-                        $queryBuilder->createNamedParameter($languageMask, ParameterType::INTEGER)
+                (string)$expr->or(
+                    $expr->gt(
+                        $this->getDatabasePlatform()->getBitAndComparisonExpression(
+                            'ibexa_search_object_word_link.language_mask',
+                            $queryBuilder->createNamedParameter($languageMask, ParameterType::INTEGER)
+                        ),
+                        $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
                     ),
-                    $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
+                    // Words indexed by the Exponential kernel sharing the database, which does not store the language
+                    'ibexa_search_object_word_link.language_mask = 0'
                 )
             );
         }

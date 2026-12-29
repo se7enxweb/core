@@ -7,6 +7,7 @@
 
 namespace Ibexa\Core\FieldType\Image;
 
+use DOMDocument;
 use Ibexa\Contracts\Core\FieldType\GatewayBasedStorage;
 use Ibexa\Contracts\Core\FieldType\StorageGatewayInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
@@ -114,6 +115,10 @@ class ImageStorage extends GatewayBasedStorage
                 $field->value->externalData['height'] = $imageSize[1];
             } elseif (isset($field->value->externalData['id'])) {
                 $binaryFile = $this->ioService->loadBinaryFile($field->value->externalData['id']);
+                $originalFileName = $this->getStoredOriginalFileName((int)$field->id, $binaryFile->id);
+                if ($originalFileName !== null) {
+                    $field->value->externalData['originalFileName'] = $originalFileName;
+                }
             } elseif ($this->ioService->exists($targetPath)) {
                 $binaryFile = $this->ioService->loadBinaryFile($targetPath);
             } else {
@@ -196,6 +201,39 @@ class ImageStorage extends GatewayBasedStorage
     public function hasFieldData(): bool
     {
         return true;
+    }
+
+    /**
+     * Returns the name the file had before its upload to Exponential, if a version of the field has one that differs
+     * from the file name.
+     */
+    private function getStoredOriginalFileName(
+        int $fieldId,
+        string $binaryFileId
+    ): ?string {
+        $path = '/' . $binaryFileId;
+        foreach ($this->gateway->getAllVersionsImageXmlForFieldId($fieldId) as $row) {
+            $document = new DOMDocument();
+            if (empty($row['data_text']) || !$document->loadXML($row['data_text'])) {
+                continue;
+            }
+
+            $image = $document->documentElement;
+            if ($image === null) {
+                continue;
+            }
+
+            $originalFileName = $image->getAttribute('original_filename');
+            if (
+                substr($image->getAttribute('url'), -strlen($path)) === $path
+                && $originalFileName !== ''
+                && $originalFileName !== $image->getAttribute('filename')
+            ) {
+                return $originalFileName;
+            }
+        }
+
+        return null;
     }
 
     /**

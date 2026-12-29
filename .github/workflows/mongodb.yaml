@@ -1,0 +1,65 @@
+name: MongoDB
+
+on:
+    push:
+        branches:
+            - '6.x'
+    pull_request: ~
+    workflow_dispatch: ~
+
+concurrency:
+    group: mongodb-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    tests:
+        name: Tests on MongoDB ${{ matrix.mongodb }}
+        runs-on: "ubuntu-24.04"
+        timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                # The lowest version that is supported, and the present one
+                mongodb: ['5.0', '8.0']
+        env:
+            # The checkout is a feature branch; the packages of the line require ibexa/core 6.0.x-dev
+            COMPOSER_ROOT_VERSION: 6.0.x-dev
+            MONGODB_URL: mongodb://127.0.0.1:27017/testdb
+            DOCTRINE_SCHEMA_VERSION: 6.x-dev
+            DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
+        steps:
+            -   uses: actions/checkout@v4
+
+            -   name: Start a replica set with one member
+                run: |
+                    shell='$(command -v mongosh || command -v mongo) --quiet --eval'
+                    docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
+                    for try in $(seq 1 60); do
+                        docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
+                        sleep 1
+                    done
+                    docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
+                    for try in $(seq 1 60); do
+                        [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
+                        sleep 1
+                    done
+                    echo "::error::The replica set has no primary"
+                    exit 1
+
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: mongodb, pdo_sqlite, gd
+
+            -   name: Show the version of the extension
+                run: |
+                    php --ri mongodb
+
+            -   name: Run the MongoDB tests
+                run: vendor/bin/phpunit -c phpunit.xml --fail-on-skipped tests/lib/Persistence/Legacy/MongoDb

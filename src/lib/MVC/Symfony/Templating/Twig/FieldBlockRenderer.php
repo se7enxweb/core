@@ -11,6 +11,7 @@ namespace Ibexa\Core\MVC\Symfony\Templating\Twig;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Ibexa\Core\FieldType\Opaque\Value as OpaqueValue;
 use Ibexa\Core\MVC\Symfony\Templating\Exception\MissingFieldBlockException;
 use Ibexa\Core\MVC\Symfony\Templating\FieldBlockRendererInterface;
 use Twig\Environment;
@@ -20,6 +21,8 @@ class FieldBlockRenderer implements FieldBlockRendererInterface
 {
     public const VIEW = 1;
     public const EDIT = 2;
+
+    private const string OPAQUE_SUFFIX = '_opaque';
 
     public const FIELD_VIEW_SUFFIX = '_field';
     public const FIELD_EDIT_SUFFIX = '_field_edit';
@@ -114,6 +117,15 @@ class FieldBlockRenderer implements FieldBlockRendererInterface
         array $params,
         $type
     ): string {
+        if ($field->value instanceof OpaqueValue) {
+            if ($type !== self::VIEW || !isset($params['parameters']['display'])) {
+                return '';
+            }
+
+            // A block of its own: the one of the field type, if there is an implementation, expects another value
+            $fieldTypeIdentifier .= self::OPAQUE_SUFFIX;
+        }
+
         $localTemplate = null;
         if (isset($params['template'])) {
             // local override of the template

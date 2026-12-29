@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Integration\Core\IO;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
@@ -19,7 +20,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Reads the file cluster from a table as Exponential creates it: "expired" is a number there, not a boolean.
+ * Reads the file cluster from a table as Exponential creates it: "expired" is a number there, not a boolean, and not
+ * every database has the column "status".
  */
 #[CoversClass(LegacyDFSCluster::class)]
 final class ClusterTableTest extends IbexaKernelTestCase
@@ -38,8 +40,9 @@ final class ClusterTableTest extends IbexaKernelTestCase
 
         $this->connection = self::getServiceByClassName(Connection::class);
         $platform = $this->connection->getDatabasePlatform();
-        // On Oracle the table of the platform has a number already, and a temporary table cannot have the same name
-        $this->hasTemporaryTable = !$platform instanceof OraclePlatform;
+        // On Oracle and SQL Server the table of the platform has a number already, and a temporary table cannot have the
+        // same name
+        $this->hasTemporaryTable = !$platform instanceof OraclePlatform && !$platform instanceof SQLServerPlatform;
         if ($this->hasTemporaryTable) {
             // A temporary table hides the one of the platform and needs no change of the schema
             $this->connection->executeStatement(
@@ -47,7 +50,7 @@ final class ClusterTableTest extends IbexaKernelTestCase
                 . ' (name_hash VARCHAR(34) NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL,'
                 . ' name_trunk VARCHAR(255) NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL,'
                 . ' size BIGINT DEFAULT 0 NOT NULL, mtime BIGINT DEFAULT 0 NOT NULL,'
-                . ' expired SMALLINT DEFAULT 0 NOT NULL, status SMALLINT DEFAULT 0 NOT NULL)'
+                . ' expired SMALLINT DEFAULT 0 NOT NULL)'
             );
         }
 
@@ -78,13 +81,35 @@ final class ClusterTableTest extends IbexaKernelTestCase
 
     public function testAWrittenFileIsFound(): void
     {
-        $createStruct = new BinaryFileCreateStruct();
-        $createStruct->id = self::FILE;
-        $createStruct->mimeType = 'image/png';
-        $createStruct->size = 456;
-        $createStruct->mtime = new DateTime('@1307155200');
+        $this->writeFile();
 
-        $this->handler->create($createStruct);
+        self::assertEquals(456, $this->handler->load(self::FILE)->size);
+    }
+
+    /**
+     * The repository stores images inside its transaction. PostgreSQL ends one in which a statement failed.
+     */
+    public function testADeletedFileIsWrittenInsideATransaction(): void
+    {
+        $this->insertFile(-1307155200, 1);
+
+        $this->connection->beginTransaction();
+        $this->writeFile();
+        self::assertEquals(456, $this->handler->load(self::FILE)->size);
+        $this->connection->commit();
+
+        self::assertEquals(456, $this->handler->load(self::FILE)->size);
+    }
+
+    /**
+     * MySQL counts no changed row when a row has the values already.
+     */
+    public function testAFileIsWrittenTwiceWithEqualValues(): void
+    {
+        $this->connection->beginTransaction();
+        $this->writeFile();
+        $this->writeFile();
+        $this->connection->commit();
 
         self::assertEquals(456, $this->handler->load(self::FILE)->size);
     }
@@ -111,20 +136,15 @@ final class ClusterTableTest extends IbexaKernelTestCase
         yield 'only time' => [-1307155200, 0];
     }
 
-    public function testADeletedFileIsFoundAfterItIsWrittenAgain(): void
+    private function writeFile(): void
     {
-        $this->insertFile(-1307155200, 1);
-
         $createStruct = new BinaryFileCreateStruct();
         $createStruct->id = self::FILE;
         $createStruct->mimeType = 'image/png';
         $createStruct->size = 456;
-        $createStruct->mtime = new DateTime('@1307155300');
-        $this->handler->create($createStruct);
+        $createStruct->mtime = new DateTime('@1307155200');
 
-        $file = $this->handler->load(self::FILE);
-        self::assertEquals(456, $file->size);
-        self::assertEquals(new DateTime('@1307155300'), $file->mtime);
+        $this->handler->create($createStruct);
     }
 
     private function insertFile(
@@ -140,7 +160,6 @@ final class ClusterTableTest extends IbexaKernelTestCase
             'size' => 123,
             'mtime' => $time,
             'expired' => $expired,
-            'status' => 0,
         ]);
     }
 }

@@ -45,6 +45,8 @@ class UserHandler extends AbstractInMemoryPersistenceHandler implements UserHand
     private const BY_EMAIL_SUFFIX = 'by_email_suffix';
     private const USERS_WITH_BY_EMAIL_SUFFIX_IDENTIFIER = 'users_with_by_email_suffix';
 
+    private ?int $userLifetime = null;
+
     /** @var callable */
     private $getUserTags;
 
@@ -62,6 +64,14 @@ class UserHandler extends AbstractInMemoryPersistenceHandler implements UserHand
 
     /** @var callable */
     private $getRoleAssignmentKeys;
+
+    /**
+     * @param int|null $lifetime seconds, where another application may change the users in the database
+     */
+    public function setUserLifetime(?int $lifetime): void
+    {
+        $this->userLifetime = $lifetime;
+    }
 
     /**
      * Set callback functions for use in cache retrival.
@@ -164,7 +174,10 @@ class UserHandler extends AbstractInMemoryPersistenceHandler implements UserHand
                 return $this->persistenceHandler->userHandler()->load($userId);
             },
             $this->getUserTags,
-            $this->getUserKeys
+            $this->getUserKeys,
+            '',
+            [],
+            $this->userLifetime
         );
     }
 
@@ -181,7 +194,9 @@ class UserHandler extends AbstractInMemoryPersistenceHandler implements UserHand
             },
             $this->getUserTags,
             $this->getUserKeys,
-            '-' . $this->cacheIdentifierGenerator->generateKey(self::BY_LOGIN_SUFFIX)
+            '-' . $this->cacheIdentifierGenerator->generateKey(self::BY_LOGIN_SUFFIX),
+            [],
+            $this->userLifetime
         );
     }
 
@@ -199,7 +214,9 @@ class UserHandler extends AbstractInMemoryPersistenceHandler implements UserHand
             },
             $this->getUserTags,
             $this->getUserKeys,
-            '-' . $this->cacheIdentifierGenerator->generateKey(self::BY_EMAIL_SUFFIX)
+            '-' . $this->cacheIdentifierGenerator->generateKey(self::BY_EMAIL_SUFFIX),
+            [],
+            $this->userLifetime
         );
 
         return $cachedValue;
@@ -221,7 +238,10 @@ class UserHandler extends AbstractInMemoryPersistenceHandler implements UserHand
                 return $this->persistenceHandler->userHandler()->loadUsersByEmail($email);
             },
             $this->getUserTags,
-            $this->getUserKeys
+            $this->getUserKeys,
+            null,
+            [],
+            $this->userLifetime
         );
     }
 
@@ -252,7 +272,9 @@ class UserHandler extends AbstractInMemoryPersistenceHandler implements UserHand
 
                 return $keys;
             },
-            $this->cacheIdentifierGenerator->generateKey(self::BY_ACCOUNT_KEY_SUFFIX)
+            $this->cacheIdentifierGenerator->generateKey(self::BY_ACCOUNT_KEY_SUFFIX),
+            [],
+            $this->userLifetime
         );
     }
 

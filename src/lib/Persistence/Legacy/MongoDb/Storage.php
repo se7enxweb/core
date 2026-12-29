@@ -1,0 +1,561 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Core\Persistence\Legacy\MongoDb;
+
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
+use Ibexa\DoctrineSchema\MongoDb\Connection;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
+use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
+use InvalidArgumentException;
+
+/**
+ * Rows of the platform's tables in the collections of Exponential.
+ *
+ * The gateways speak of tables and columns by the names of the platform. Names, types, defaults and new ids are
+ * settled here, so a gateway cannot store a value in a form Exponential would not find again.
+ *
+ * A filter is a list of conditions that must all be met: column => value, or column => [operator => value] with the
+ * operators in, notIn, not, gt, gte, lt, lte, prefix, contains, bits (one of the bits is set), sameAs and differsFrom
+ * (another column of the row). The keys "and", "or" and "nor" take a list of filters of which all, one or none must be met.
+ */
+final class Storage
+{
+    private const COMPARISONS = ['gt' => '$gt', 'gte' => '$gte', 'lt' => '$lt', 'lte' => '$lte'];
+
+    /** @var Connection */
+    private $connection;
+
+    /** @var CollectionDefinitions */
+    private $definitions;
+
+    /** @var IdGenerator */
+    private $idGenerator;
+
+    /** @var ExponentialNames */
+    private $names;
+
+    public function __construct(
+        Connection $connection,
+        CollectionDefinitions $definitions,
+        IdGenerator $idGenerator,
+        ExponentialNames $names
+    ) {
+        $this->connection = $connection;
+        $this->definitions = $definitions;
+        $this->idGenerator = $idGenerator;
+        $this->names = $names;
+    }
+
+    public function getConnection(): Connection
+    {
+        return $this->connection;
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     * @param array<string, int> $order column => 1 or -1
+     *
+     * @return array<int, array<string, mixed>> complete rows
+     */
+    public function find(
+        string $table,
+        array $filter = [],
+        array $order = [],
+        int $offset = 0,
+        int $limit = 0
+    ): array {
+        $options = [];
+        foreach ($order as $column => $direction) {
+            $options['sort'][$this->names->getStoredColumn($table, $column)] = $direction;
+        }
+        if ($offset > 0) {
+            $options['skip'] = $offset;
+        }
+        if ($limit > 0) {
+            $options['limit'] = $limit;
+        }
+
+        $rows = [];
+        $documents = $this->connection->find($this->getCollection($table), $this->getQuery($table, $filter), $options);
+        foreach ($documents as $document) {
+            $rows[] = $this->toRow($table, $document);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     * @param array<string, int> $order
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findOne(
+        string $table,
+        array $filter,
+        array $order = []
+    ): ?array {
+        return $this->find($table, $filter, $order, 0, 1)[0] ?? null;
+    }
+
+    /**
+     * The values of one column, without reading the rest of the rows.
+     *
+     * @param array<string, mixed> $filter
+     *
+     * @return array<int, mixed>
+     */
+    public function findColumn(
+        string $table,
+        string $column,
+        array $filter = []
+    ): array {
+        $collection = $this->getCollection($table);
+        $field = $this->names->getStoredColumn($table, $column);
+        $options = ['projection' => [$field => 1]];
+
+        $values = [];
+        foreach ($this->connection->find($collection, $this->getQuery($table, $filter), $options) as $document) {
+            $values[] = $this->toRow($table, $document)[$column];
+        }
+
+        return $values;
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     */
+    public function count(
+        string $table,
+        array $filter = []
+    ): int {
+        return $this->connection->count($this->getCollection($table), $this->getQuery($table, $filter));
+    }
+
+    /**
+     * The numbers in a column. The table may be one that no installed package declares, or not exist.
+     *
+     * @param array<string, string[]> $only column => texts: counts only the rows with one of them, spelled as they are
+     *        stored
+     *
+     * @return array<int, array{0: int, 1: int}> each number and how many rows have it
+     */
+    public function countValues(
+        string $table,
+        string $column,
+        array $only = []
+    ): array {
+        $collection = $this->getCollection($table);
+        $field = $this->names->getStoredColumn($table, $column);
+        $default = $this->definitions->has($collection)
+            ? $this->definitions->getDefaults($collection)[$field]
+            : null;
+        $match = [];
+        foreach ($only as $name => $texts) {
+            $match[$this->names->getStoredColumn($table, $name)] = ['$in' => $texts];
+        }
+        $groups = $this->connection->aggregate($collection, [
+            ['$match' => (object)$match],
+            ['$group' => ['_id' => ['$ifNull' => ['$' . $field, $default]], 'rows' => ['$sum' => 1]]],
+        ]);
+
+        return array_map(
+            static function (array $group): array {
+                return [(int)$group['_id'], (int)$group['rows']];
+            },
+            $groups
+        );
+    }
+
+    /**
+     * For a table that only some installations have. A query on a missing one gives no rows and no error.
+     */
+    public function hasTable(string $table): bool
+    {
+        return in_array($this->getCollection($table), $this->connection->listCollections(), true);
+    }
+
+    /**
+     * @param array<string, mixed> $row columns that are left out get their default
+     *
+     * @return int|null the new id, null when the table has no column for one
+     */
+    public function insert(
+        string $table,
+        array $row
+    ): ?int {
+        $collection = $this->getCollection($table);
+        $document = $this->toDocument($table, $row) + $this->definitions->getDefaults($collection);
+
+        $id = null;
+        $counter = $this->definitions->getCounterField($collection);
+        if ($counter !== null) {
+            if ($document[$counter] === null) {
+                $document[$counter] = $this->idGenerator->next($collection, $counter);
+            } else {
+                $this->idGenerator->notice($collection, $counter, $document[$counter]);
+            }
+            $id = $document[$counter];
+        }
+        $this->connection->insert($collection, $document);
+
+        return $id;
+    }
+
+    /**
+     * For tables whose rows get no id of their own.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     */
+    public function insertAll(
+        string $table,
+        array $rows
+    ): void {
+        $collection = $this->getCollection($table);
+        if ($this->definitions->getCounterField($collection) !== null) {
+            throw new InvalidArgumentException(sprintf('The rows of "%s" need an id each', $table));
+        }
+
+        $defaults = $this->definitions->getDefaults($collection);
+        $documents = [];
+        foreach ($rows as $row) {
+            $documents[] = $this->toDocument($table, $row) + $defaults;
+        }
+        $this->connection->insertMany($collection, $documents);
+    }
+
+    /**
+     * Only the given columns are written, so fields the platform does not know stay as they are.
+     *
+     * @param array<string, mixed> $filter
+     * @param array<string, mixed> $values
+     */
+    public function update(
+        string $table,
+        array $filter,
+        array $values
+    ): int {
+        return $this->connection->update(
+            $this->getCollection($table),
+            $this->getQuery($table, $filter),
+            ['$set' => $this->toDocument($table, $values)]
+        );
+    }
+
+    /**
+     * Many different changes in one call.
+     *
+     * @param array<int, array{array<string, mixed>, array<string, mixed>}> $updates filter and values of each change
+     */
+    public function updateEach(
+        string $table,
+        array $updates
+    ): int {
+        $changes = [];
+        foreach ($updates as list($filter, $values)) {
+            $changes[] = [$this->getQuery($table, $filter), ['$set' => $this->toDocument($table, $values)]];
+        }
+
+        return $this->connection->updateEach($this->getCollection($table), $changes);
+    }
+
+    /**
+     * Sets the bits of $bits in the column, or keeps only these.
+     *
+     * @param array<string, mixed> $filter
+     * @param string $operation "or" or "and"
+     */
+    public function updateBits(
+        string $table,
+        array $filter,
+        string $column,
+        string $operation,
+        int $bits
+    ): int {
+        return $this->connection->update(
+            $this->getCollection($table),
+            $this->getQuery($table, $filter),
+            ['$bit' => [$this->names->getStoredColumn($table, $column) => [$operation => $bits]]]
+        );
+    }
+
+    /**
+     * Makes sure that no other transaction changes these rows before this one ends; one of the two is refused.
+     *
+     * MongoDB has no SELECT ... FOR UPDATE. A write is needed, and writing the same value again does nothing. So the
+     * number is written in its other form, 32 or 64 bits wide, which every reader takes for the same number.
+     *
+     * @param array<string, mixed> $filter
+     * @param string $column a column with an integer
+     */
+    public function lock(
+        string $table,
+        array $filter,
+        string $column
+    ): void {
+        $field = $this->names->getStoredColumn($table, $column);
+        $path = '$' . $field;
+        $this->connection->update(
+            $this->getCollection($table),
+            $this->getQuery($table, $filter),
+            [['$set' => [$field => ['$cond' => [
+                ['$eq' => [['$type' => $path], 'int']],
+                ['$toLong' => $path],
+                ['$toInt' => $path],
+            ]]]]]
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     */
+    public function delete(
+        string $table,
+        array $filter
+    ): int {
+        if ($filter === []) {
+            throw new InvalidArgumentException(sprintf('Refused to delete every row of "%s"', $table));
+        }
+
+        return $this->connection->delete($this->getCollection($table), $this->getQuery($table, $filter));
+    }
+
+    public function deleteAll(string $table): int
+    {
+        return $this->connection->delete($this->getCollection($table), []);
+    }
+
+    public function getCollection(string $table): string
+    {
+        return $this->names->getStoredTable($table);
+    }
+
+    /**
+     * @param array<string, mixed> $document
+     *
+     * @return array<string, mixed>
+     */
+    public function toRow(
+        string $table,
+        array $document
+    ): array {
+        $row = [];
+        foreach ($this->definitions->toRow($this->getCollection($table), $document) as $field => $value) {
+            $column = $this->names->getPlatformColumn($table, $field);
+            $row[$column] = $this->toPlatformValue($table, $column, $value);
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     *
+     * @throws MissingValueException where SQL refuses NULL
+     */
+    public function toDocument(
+        string $table,
+        array $row
+    ): array {
+        $collection = $this->getCollection($table);
+        $document = [];
+        foreach ($row as $column => $value) {
+            $field = $this->names->getStoredColumn($table, $column);
+            if ($value === null && !$this->definitions->allowsNull($collection, $field)) {
+                throw MissingValueException::create($collection, $field);
+            }
+            $document[$field] = $this->definitions->toStored(
+                $collection,
+                $field,
+                $this->toStoredValue($table, $column, $value)
+            );
+        }
+
+        return $document;
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     *
+     * @return array<string, mixed>
+     */
+    public function getQuery(
+        string $table,
+        array $filter
+    ): array {
+        $conditions = [];
+        foreach ($filter as $column => $condition) {
+            if (in_array($column, ['and', 'or', 'nor'], true)) {
+                $filters = [];
+                foreach ($condition as $part) {
+                    $filters[] = (object)$this->getQuery($table, $part);
+                }
+                if ($filters !== []) {
+                    $conditions[] = ['$' . $column => $filters];
+                } elseif ($column === 'or') {
+                    // Nothing to choose from is never met; MongoDB refuses an empty list
+                    $conditions[] = ['_id' => ['$in' => []]];
+                }
+                continue;
+            }
+            $operations = is_array($condition) ? $condition : ['in' => [$condition]];
+            foreach ($operations as $operator => $value) {
+                $conditions[] = $this->getCondition($table, $column, (string)$operator, $value);
+            }
+        }
+
+        if ($conditions === []) {
+            return [];
+        }
+
+        return count($conditions) === 1 ? $conditions[0] : ['$and' => $conditions];
+    }
+
+    /**
+     * @param mixed $value
+     *
+     * @return array<string, mixed>
+     */
+    private function getCondition(
+        string $table,
+        string $column,
+        string $operator,
+        $value
+    ): array {
+        $collection = $this->getCollection($table);
+        $field = $this->names->getStoredColumn($table, $column);
+
+        if (isset(self::COMPARISONS[$operator])) {
+            $stored = $this->definitions->toStored($collection, $field, $value);
+            $comparison = [$field => [self::COMPARISONS[$operator] => $stored]];
+            $default = $this->definitions->getDefaults($collection)[$field];
+
+            return $default !== null && $this->compare($default, $operator, $stored)
+                ? ['$or' => [$comparison, [$field => null]]]
+                : $comparison;
+        }
+
+        switch ($operator) {
+            case 'in':
+                return [$field => ['$in' => $this->getEquivalentValues($table, $column, $value)]];
+            case 'not':
+            case 'notIn':
+                $values = $this->getEquivalentValues($table, $column, $operator === 'not' ? [$value] : $value);
+                if ($this->definitions->getDefaults($collection)[$field] === null) {
+                    // In SQL a comparison with NULL is never true
+                    $values[] = null;
+                }
+
+                return [$field => ['$nin' => $values]];
+            case 'bits':
+                return [$field => ['$bitsAnySet' => (int)$value]];
+            case 'sameAs':
+            case 'differsFrom':
+                $other = $this->names->getStoredColumn($table, (string)$value);
+
+                return ['$expr' => [$operator === 'sameAs' ? '$eq' : '$ne' => ['$' . $field, '$' . $other]]];
+            case 'prefix':
+                return [$field => ['$regex' => '^' . preg_quote((string)$value)]];
+            case 'contains':
+                return [$field => ['$regex' => preg_quote((string)$value)]];
+            default:
+                throw new InvalidArgumentException(sprintf('The operator "%s" is not known', $operator));
+        }
+    }
+
+    /**
+     * @param array<int, mixed> $values
+     *
+     * @return array<int, mixed>
+     */
+    private function getEquivalentValues(
+        string $table,
+        string $column,
+        array $values
+    ): array {
+        $collection = $this->getCollection($table);
+        $field = $this->names->getStoredColumn($table, $column);
+        $equivalent = [];
+        foreach ($values as $value) {
+            array_push($equivalent, ...$this->definitions->getEquivalentValues(
+                $collection,
+                $field,
+                $this->toStoredValue($table, $column, $value)
+            ));
+        }
+
+        return $equivalent;
+    }
+
+    /**
+     * @param mixed $default
+     * @param mixed $value
+     */
+    private function compare(
+        $default,
+        string $operator,
+        $value
+    ): bool {
+        switch ($operator) {
+            case 'gt':
+                return $default > $value;
+            case 'gte':
+                return $default >= $value;
+            case 'lt':
+                return $default < $value;
+            default:
+                return $default <= $value;
+        }
+    }
+
+    /**
+     * The value as the database has it, for a comparison with a row that was read.
+     *
+     * @param mixed $value
+     *
+     * @return mixed
+     */
+    public function toStoredValue(
+        string $table,
+        string $column,
+        $value
+    ) {
+        if (!is_string($value)) {
+            return $value;
+        }
+        if ($column === 'data_type_string') {
+            return $this->names->getStoredFieldType($value);
+        }
+
+        return $table === 'ibexa_object_state_group' && $column === 'identifier'
+            ? $this->names->getStoredObjectStateGroup($value)
+            : $value;
+    }
+
+    /**
+     * Identifiers of field types stay as they are stored: like those of the SQL gateways, they are resolved by the
+     * callers of the gateways.
+     *
+     * @param mixed $value
+     *
+     * @return mixed
+     */
+    private function toPlatformValue(
+        string $table,
+        string $column,
+        $value
+    ) {
+        return is_string($value) && $table === 'ibexa_object_state_group' && $column === 'identifier'
+            ? $this->names->getPlatformObjectStateGroup($value)
+            : $value;
+    }
+}

@@ -5,6 +5,13 @@ services:
         factory: ['@Ibexa\Bundle\Core\ApiLoader\CacheFactory', getCachePool]
         arguments: ['@ibexa.config.resolver']
 
+    # Stores nothing. For "cache_service_name" (CACHE_POOL) when an Exponential kernel sharing the database changes
+    # content without telling the platform, which would go on showing what it has cached. Not needed with
+    # "ibexa.shared_database.exponential_root", which notices these changes.
+    ibexa.cache_pool.none:
+        public: true
+        class: Symfony\Component\Cache\Adapter\NullAdapter
+
     Ibexa\Bundle\Core\ApiLoader\CacheFactory:
         class: Ibexa\Bundle\Core\ApiLoader\CacheFactory
         arguments:

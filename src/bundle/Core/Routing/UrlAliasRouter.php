@@ -19,9 +19,20 @@ class UrlAliasRouter extends BaseUrlAliasRouter
 {
     protected ConfigResolverInterface $configResolver;
 
+    private bool $isPathPrefixAccepted = false;
+
     public function setConfigResolver(ConfigResolverInterface $configResolver): void
     {
         $this->configResolver = $configResolver;
+    }
+
+    /**
+     * Exponential serves the content below the tree root with and without the path of the root: "/site-a/news" and
+     * "/news" are the same page. Addresses with it exist in content, search engines and bookmarks.
+     */
+    public function setPathPrefixAccepted(bool $isPathPrefixAccepted): void
+    {
+        $this->isPathPrefixAccepted = $isPathPrefixAccepted;
     }
 
     /**
@@ -55,11 +66,36 @@ class UrlAliasRouter extends BaseUrlAliasRouter
         if (
             $this->rootLocationId === null ||
             $pathPrefix === '/' ||
-            $this->generator->isUriPrefixExcluded($pathInfo)
+            $this->generator->isUriPrefixExcluded($pathInfo) ||
+            $this->hasAcceptedPathPrefix($pathInfo, $pathPrefix)
         ) {
             return parent::getUrlAlias($pathInfo);
         }
 
         return $this->urlAliasService->lookup($pathPrefix . $pathInfo);
+    }
+
+    protected function needsCaseRedirect(
+        URLAlias $loadedUrlAlias,
+        string $requestedPath,
+        string $pathPrefix
+    ): bool {
+        if ($this->hasAcceptedPathPrefix($requestedPath, $pathPrefix)) {
+            return $loadedUrlAlias->path !== rtrim($requestedPath, '/');
+        }
+
+        return parent::needsCaseRedirect($loadedUrlAlias, $requestedPath, $pathPrefix);
+    }
+
+    /**
+     * True when the path starts with the whole path of the tree root, in any case: "/Site-A/news", not "/site-another".
+     */
+    private function hasAcceptedPathPrefix(
+        string $path,
+        string $pathPrefix
+    ): bool {
+        return $this->isPathPrefixAccepted
+            && trim($pathPrefix, '/') !== ''
+            && mb_stripos(rtrim($path, '/') . '/', rtrim($pathPrefix, '/') . '/') === 0;
     }
 }

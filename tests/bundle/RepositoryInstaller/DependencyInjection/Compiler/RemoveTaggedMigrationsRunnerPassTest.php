@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\DependencyInjection\Compiler;
 
+use Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder;
 use Ibexa\Bundle\RepositoryInstaller\Bootstrapper\DoctrineMigrationsSchemaHook;
 use Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler\RemoveTaggedMigrationsRunnerPass;
 use Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner;
@@ -28,6 +29,7 @@ final class RemoveTaggedMigrationsRunnerPassTest extends TestCase
 
         self::assertFalse($container->hasDefinition(TaggedMigrationsRunner::class));
         self::assertFalse($container->hasDefinition(DoctrineMigrationsSchemaHook::class));
+        self::assertFalse($container->hasDefinition(MigrationRecorder::class));
     }
 
     public function testKeepsRunnerAndItsDependentsWhenDependencyFactoryIsDefined(): void
@@ -39,6 +41,7 @@ final class RemoveTaggedMigrationsRunnerPassTest extends TestCase
 
         self::assertTrue($container->hasDefinition(TaggedMigrationsRunner::class));
         self::assertTrue($container->hasDefinition(DoctrineMigrationsSchemaHook::class));
+        self::assertTrue($container->hasDefinition(MigrationRecorder::class));
     }
 
     /**
@@ -60,6 +63,7 @@ final class RemoveTaggedMigrationsRunnerPassTest extends TestCase
         $container = new ContainerBuilder();
         $container->setDefinition(TaggedMigrationsRunner::class, new Definition());
         $container->setDefinition(DoctrineMigrationsSchemaHook::class, new Definition());
+        $container->setDefinition(MigrationRecorder::class, new Definition());
 
         return $container;
     }

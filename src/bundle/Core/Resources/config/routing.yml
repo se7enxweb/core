@@ -68,6 +68,7 @@ services:
             - "@?logger"
         calls:
             - [setConfigResolver, ['@ibexa.config.resolver']]
+            - [setPathPrefixAccepted, ['%ibexa.shared_database.path_prefix_accepted%']]
         tags:
             - {name: router, priority: 200}
 

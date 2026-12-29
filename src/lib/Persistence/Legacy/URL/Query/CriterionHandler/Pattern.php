@@ -10,6 +10,7 @@ namespace Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 use Ibexa\Core\Persistence\Legacy\URL\Query\CriteriaConverter;
 use Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler;
 
@@ -36,9 +37,10 @@ class Pattern implements CriterionHandler
         return $queryBuilder->expr()->like(
             'url',
             $queryBuilder->createNamedParameter(
-                '%' . $criterion->pattern . '%',
+                '%' . LikePattern::escape($criterion->pattern) . '%',
                 ParameterType::STRING
-            )
+            ),
+            LikePattern::ESCAPE
         );
     }
 }

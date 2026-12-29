@@ -490,6 +490,9 @@ EOT;
      * ibexa:
      *     shared_database:
      *         names: exponential
+     *         opaque_field_types: [ezprice, ezsrrating]
+     *         currency: EUR
+     *         node_or_subtree_policies: true
      * ```
      */
     private function addSharedDatabaseSection(ArrayNodeDefinition $rootNode): void
@@ -512,6 +515,54 @@ EOT;
                             )
                             ->values(['platform', 'exponential'])
                             ->defaultValue('platform')
+                        ->end()
+                        ->scalarNode('exponential_root')
+                            ->info(
+                                'Root directory of the Exponential installation sharing the database. Its settings are read when the ' .
+                                'container is built: siteaccesses, languages, tree root, storage and image aliases. ' .
+                                'What is configured here for the same purpose wins. Run exponential:settings:show to see the result.'
+                            )
+                            ->example('/var/www/exponential')
+                            ->defaultNull()
+                        ->end()
+                        ->arrayNode('opaque_field_types')
+                            ->info(
+                                'Identifiers of field types that only the Exponential kernel sharing the database implements. ' .
+                                'Content with such fields can be loaded and edited; the stored data of the fields is kept. ' .
+                                'Only ezprice, ezoption, ezmultioption, ezsrrating and ezmatrix are shown, read only.'
+                            )
+                            ->scalarPrototype()->end()
+                        ->end()
+                        ->scalarNode('currency')
+                            ->info(
+                                'ISO code of the currency of the prices, which Exponential does not store. ' .
+                                'By default that of the country in the locale of the site.'
+                            )
+                            ->defaultNull()
+                        ->end()
+                        ->booleanNode('node_or_subtree_policies')
+                            ->info(
+                                'Whether a policy with both a Node and a Subtree limitation gives access to content that matches ' .
+                                'either of them, as in Exponential. By default content has to match both.'
+                            )
+                            ->defaultFalse()
+                        ->end()
+                        ->integerNode('change_check_interval')
+                            ->info(
+                                'Seconds between two looks for changes made in Exponential, with "exponential_root". Users are ' .
+                                'cached as long. 0 switches it off.'
+                            )
+                            ->defaultValue(2)
+                            ->min(0)
+                        ->end()
+                        ->integerNode('content_check_interval')
+                            ->info(
+                                'Seconds between two looks for content that got another section, object state or main location in ' .
+                                'Exponential, which reads whole tables. Longer on large sites, to take 1% of the time at most. ' .
+                                '0 switches it off.'
+                            )
+                            ->defaultValue(30)
+                            ->min(0)
                         ->end()
                     ->end()
                 ->end()
