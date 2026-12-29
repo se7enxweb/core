@@ -18,13 +18,14 @@ use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct as SPIBinaryFileCreateStruct;
 use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
 use Ibexa\Core\IO\IOMetadataHandler;
 use Ibexa\Core\IO\UrlDecorator;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 
 /**
  * Manages IO metadata in a mysql table, ibexa_dfs_file.
  *
  * It will prevent simultaneous writes to the same file.
  *
- * @phpstan-type TLegacyDFSRow array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired?: bool|int, status: bool|int}
+ * @phpstan-type TLegacyDFSRow array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired?: bool|int}
  */
 class LegacyDFSCluster implements IOMetadataHandler
 {
@@ -207,11 +208,10 @@ class LegacyDFSCluster implements IOMetadataHandler
         $query = $this->db->createQueryBuilder();
         $query
             ->delete(self::DFS_FILE_TABLE)
-            ->where('name LIKE :spiPath ESCAPE :esc')
-            ->setParameter('esc', '\\')
+            ->where('name LIKE :spiPath ESCAPE ' . LikePattern::ESCAPE)
             ->setParameter(
                 'spiPath',
-                addcslashes($this->addPrefix(rtrim($path, '/')), '%_') . '/%'
+                LikePattern::escape($this->addPrefix(rtrim($path, '/'))) . '/%'
             );
         $query->executeStatement();
     }
@@ -266,7 +266,6 @@ class LegacyDFSCluster implements IOMetadataHandler
                 'e.size',
                 'e.mtime',
                 'e.expired',
-                'e.status',
             )
             ->from(self::DFS_FILE_TABLE, 'e')
             ->andWhere('e.name_hash = :name_hash')
