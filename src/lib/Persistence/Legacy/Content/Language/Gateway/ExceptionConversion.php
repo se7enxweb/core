@@ -12,6 +12,7 @@ use Doctrine\DBAL\Exception as DBALException;
 use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use PDOException;
 
 /**
@@ -24,18 +25,20 @@ final class ExceptionConversion extends Gateway
      */
     private $innerGateway;
 
-    /**
-     * Creates a new exception conversion gateway around $innerGateway.
-     *
-     * @param Gateway $innerGateway
-     */
-    public function __construct(Gateway $innerGateway)
-    {
+    /** @var ExtraLanguagesGuard|null */
+    private $guard;
+
+    public function __construct(
+        Gateway $innerGateway,
+        ?ExtraLanguagesGuard $guard = null
+    ) {
         $this->innerGateway = $innerGateway;
+        $this->guard = $guard;
     }
 
     public function insertLanguage(Language $language): int
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertLanguage($language);
         } catch (DBALException | PDOException $e) {
@@ -45,6 +48,7 @@ final class ExceptionConversion extends Gateway
 
     public function updateLanguage(Language $language): void
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->updateLanguage($language);
         } catch (DBALException | PDOException $e) {
@@ -81,6 +85,7 @@ final class ExceptionConversion extends Gateway
 
     public function deleteLanguage(int $id): void
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->deleteLanguage($id);
         } catch (DBALException | PDOException $e) {
@@ -94,6 +99,13 @@ final class ExceptionConversion extends Gateway
             return $this->innerGateway->canDeleteLanguage($id);
         } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
+        }
+    }
+
+    private function refuseWithExtraLanguages(): void
+    {
+        if ($this->guard !== null) {
+            $this->guard->refuseSaving();
         }
     }
 }

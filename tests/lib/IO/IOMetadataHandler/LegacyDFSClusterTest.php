@@ -163,16 +163,13 @@ class LegacyDFSClusterTest extends TestCase
         $this->qbMock
             ->expects(self::once())
             ->method('where')
-            ->with('name LIKE :spiPath ESCAPE :esc')
+            ->with("name LIKE :spiPath ESCAPE '!'")
             ->willReturnSelf();
 
         $this->qbMock
-            ->expects(self::exactly(2))
+            ->expects(self::once())
             ->method('setParameter')
-            ->withConsecutive(
-                ['esc', '\\'],
-                ['spiPath', 'prefix/images/\_alias/subfolder/%'],
-            )
+            ->with('spiPath', 'prefix/images/!_alias/subfolder/%')
             ->willReturnSelf();
 
         $this->qbMock
