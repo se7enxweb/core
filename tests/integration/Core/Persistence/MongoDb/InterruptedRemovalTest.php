@@ -21,8 +21,6 @@ use Ibexa\Core\Repository\Helper\PartialRemover;
 use Ibexa\Core\Repository\ProxyFactory\ProxyDomainMapperInterface;
 use Ibexa\Core\Repository\TrashService;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
-use Ibexa\DoctrineSchema\MongoDb\Connection;
-use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -33,6 +31,8 @@ use Throwable;
  */
 final class InterruptedRemovalTest extends BaseTestCase
 {
+    use ShortTransactionsTrait;
+
     private const int PART = 3;
 
     private Storage $storage;
@@ -77,7 +77,7 @@ final class InterruptedRemovalTest extends BaseTestCase
     ): void {
         [$rootId, $contentIds] = $this->createTree();
 
-        $this->withShortTransactions(function () use ($rootId, $contentIds, $isTrashed, $isInsideOfAPart): void {
+        $this->withShortTransactions(5, function () use ($rootId, $contentIds, $isTrashed, $isInsideOfAPart): void {
             $this->runUntilKilled(
                 function (Repository $repository) use ($rootId, $isTrashed): void {
                     $remover = new PartialRemover($repository, $this->handler);
@@ -125,7 +125,7 @@ final class InterruptedRemovalTest extends BaseTestCase
         $trashService->trash($this->getRepository()->getLocationService()->loadLocation($rootId));
         self::assertCount(count($contentIds), $this->storage->find(LocationGateway::TRASH_TABLE));
 
-        $this->withShortTransactions(function () use ($trashService, $contentIds, $isInsideOfAPart): void {
+        $this->withShortTransactions(5, function () use ($trashService, $contentIds, $isInsideOfAPart): void {
             $this->runUntilKilled(function (Repository $repository): void {
                 $permissionResolver = self::createStub(PermissionResolver::class);
                 $permissionResolver->method('hasAccess')->willReturn(true);
@@ -217,29 +217,6 @@ final class InterruptedRemovalTest extends BaseTestCase
         pcntl_waitpid($processId, $status);
         self::assertTrue(pcntl_wifsignaled($status), 'The process was not killed, its error was printed above');
         self::assertSame(SIGKILL, pcntl_wtermsig($status), 'The process failed, its error was printed above');
-    }
-
-    /**
-     * The server keeps the transaction of a killed process until its time is over, usually a minute. Here five seconds.
-     *
-     * @param callable(): void $test
-     */
-    private function withShortTransactions(callable $test): void
-    {
-        $url = (string)preg_replace(
-            '#^(mongodb(?:\+srv)?://[^/]+)/[^?]*#',
-            '$1/admin',
-            (string)MongoDbDriver::getUrl($this->getRawDatabaseConnection())
-        );
-        $admin = new Connection(ConnectionSettings::fromUrl($url));
-        $parameter = 'transactionLifetimeLimitSeconds';
-        $limit = $admin->runOutsideTransaction(['getParameter' => 1, $parameter => 1])[0][$parameter];
-        $admin->runOutsideTransaction(['setParameter' => 1, $parameter => 5]);
-        try {
-            $test();
-        } finally {
-            $admin->runOutsideTransaction(['setParameter' => 1, $parameter => $limit]);
-        }
     }
 
     /**

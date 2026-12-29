@@ -75,6 +75,7 @@ use Ibexa\Core\Repository\Values\Content\ContentUpdateStruct;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionTooLongException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Throwable;
 
@@ -1557,7 +1558,7 @@ class ContentService implements ContentServiceInterface
             } catch (TransactionConflictException $e) {
                 // Another content got the same address at the same time. SQL waits for it, MongoDB stored nothing here
                 $this->repository->rollback();
-                if ($attempt === self::PUBLISH_ATTEMPTS) {
+                if ($e instanceof TransactionTooLongException || $attempt === self::PUBLISH_ATTEMPTS) {
                     throw $e;
                 }
                 usleep(random_int(50000, 150000) * $attempt);

@@ -59,6 +59,15 @@ final class MongoDbInstaller implements Installer
             );
         }
 
+        $limit = $connection->getTransactionTimeLimit();
+        $this->output?->writeln(sprintf(
+            '<info>One change may take %s (server setting transactionLifetimeLimitSeconds). Copying a very large '
+            . 'subtree can need more; it is then refused, and nothing is saved.</info>',
+            $limit === null
+                ? '60 seconds unless the server was set differently, which this user may not read'
+                : sprintf('%d seconds', $limit)
+        ));
+
         $structureVersion = new StructureVersion($connection);
         $structureVersion->check();
         $messages = (new SchemaInstaller($connection, $this->definitions))->install();
