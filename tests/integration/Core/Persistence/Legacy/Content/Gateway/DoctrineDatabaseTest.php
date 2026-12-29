@@ -14,7 +14,9 @@ use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
@@ -96,28 +98,46 @@ final class DoctrineDatabaseTest extends IbexaKernelTestCase
             self::markTestSkipped('SQLite does not support row locks');
         }
 
-        $isMySQL = $platform instanceof AbstractMySQLPlatform;
-        $this->concurrentConnection = DriverManager::getConnection($connection->getParams());
-        $this->concurrentConnection->executeStatement(
-            $isMySQL ? 'SET SESSION innodb_lock_wait_timeout = 1' : "SET lock_timeout = '1s'"
+        $this->concurrentConnection = DriverManager::getConnection(
+            $connection->getParams(),
+            $connection->getConfiguration()
         );
-        $lockQuery = $this->concurrentConnection->createQueryBuilder()
-            ->select('id')
-            ->from('ibexa_content')
-            ->where('id = :content_id')
-            ->setParameter('content_id', self::ADMINISTRATOR_CONTENT_ID)
-            ->forUpdate();
 
         $connection->beginTransaction();
         $this->gateway->getLastVersionNumberForUpdate(self::ADMINISTRATOR_CONTENT_ID);
 
-        if ($isMySQL) {
+        if ($platform instanceof OraclePlatform) {
+            // Oracle has the time to wait in the query and not in the session
+            $this->expectException(LockWaitTimeoutException::class);
+            $this->concurrentConnection->executeQuery(
+                'SELECT id FROM ibexa_content WHERE id = ? FOR UPDATE WAIT 1',
+                [self::ADMINISTRATOR_CONTENT_ID]
+            );
+
+            return;
+        }
+
+        $this->concurrentConnection->executeStatement(
+            match (true) {
+                $platform instanceof AbstractMySQLPlatform => 'SET SESSION innodb_lock_wait_timeout = 1',
+                $platform instanceof SQLServerPlatform => 'SET LOCK_TIMEOUT 1000',
+                default => "SET lock_timeout = '1s'",
+            }
+        );
+        if ($platform instanceof AbstractMySQLPlatform || $platform instanceof SQLServerPlatform) {
             $this->expectException(LockWaitTimeoutException::class);
         } else {
             $this->expectException(DriverException::class);
             $this->expectExceptionMessageMatches('/55P03/');
         }
-        $lockQuery->executeQuery();
+        $this->concurrentConnection->createQueryBuilder()
+            ->select('id')
+            ->from('ibexa_content')
+            ->where('id = :content_id')
+            ->setParameter('content_id', self::ADMINISTRATOR_CONTENT_ID)
+            ->forUpdate()
+            ->executeQuery()
+            ->fetchOne();
     }
 
     private function getVersionInfoFixture(): VersionInfo

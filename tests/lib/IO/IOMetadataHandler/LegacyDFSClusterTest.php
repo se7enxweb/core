@@ -111,7 +111,7 @@ class LegacyDFSClusterTest extends TestCase
 
     public function testLoad(): void
     {
-        $this->setupQueryBuilderLoad(1, ['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
+        $this->setupQueryBuilderLoad(['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
 
         $expectedSpiBinaryFile = new SPIBinaryFile();
         $expectedSpiBinaryFile->id = 'prefix/my/file.png';
@@ -126,7 +126,7 @@ class LegacyDFSClusterTest extends TestCase
 
     public function testLoadNotFound(): void
     {
-        $this->setupQueryBuilderLoad(0, null);
+        $this->setupQueryBuilderLoad(false);
 
         $this->expectException(BinaryFileNotFoundException::class);
         $this->handler->load('prefix/my/file.png');
@@ -134,14 +134,14 @@ class LegacyDFSClusterTest extends TestCase
 
     public function testExists(): void
     {
-        $this->setupQueryBuilderLoad(1, null);
+        $this->setupQueryBuilderLoad(['name_hash' => md5('prefix/my/file.png')]);
 
         self::assertTrue($this->handler->exists('prefix/my/file.png'));
     }
 
     public function testExistsNot(): void
     {
-        $this->setupQueryBuilderLoad(0, null);
+        $this->setupQueryBuilderLoad(false);
 
         self::assertFalse($this->handler->exists('prefix/my/file.png'));
     }
@@ -162,24 +162,14 @@ class LegacyDFSClusterTest extends TestCase
         $this->qbMock
             ->expects($this->once())
             ->method('where')
-            ->with('name LIKE :spiPath ESCAPE :esc')
+            ->with("name LIKE :spiPath ESCAPE '!'")
             ->willReturnSelf();
-        $matcher = $this->exactly(2);
 
         $this->qbMock
-            ->expects($matcher)
-            ->method('setParameter')->willReturnCallback(function (...$parameters) use ($matcher): QueryBuilder & MockObject {
-                if ($matcher->numberOfInvocations() === 1) {
-                    self::assertSame('esc', $parameters[0]);
-                    self::assertSame('\\', $parameters[1]);
-                }
-                if ($matcher->numberOfInvocations() === 2) {
-                    self::assertSame('spiPath', $parameters[0]);
-                    self::assertSame('prefix/images/\_alias/subfolder/%', $parameters[1]);
-                }
-
-                return $this->qbMock;
-            });
+            ->expects($this->once())
+            ->method('setParameter')
+            ->with('spiPath', 'prefix/images/!_alias/subfolder/%')
+            ->willReturnSelf();
 
         $this->qbMock
             ->expects($this->once())
@@ -198,28 +188,15 @@ class LegacyDFSClusterTest extends TestCase
     }
 
     /**
-     * @param array<mixed>|null $result
+     * @param array<mixed>|false $result
      */
-    private function setupQueryBuilderLoad(
-        int $rowCount,
-        ?array $result
-    ): void {
+    private function setupQueryBuilderLoad(array | false $result): void
+    {
         $resultMock = $this->createMock(Result::class);
         $resultMock
             ->expects($this->once())
-            ->method('rowCount')
-            ->willReturn($rowCount);
-
-        if ($result === null) {
-            $resultMock
-                ->expects($this->never())
-                ->method('fetchAssociative');
-        } else {
-            $resultMock
-                ->expects($this->once())
-                ->method('fetchAssociative')
-                ->willReturn($result);
-        }
+            ->method('fetchAssociative')
+            ->willReturn($result);
 
         $this->qbMock
             ->expects($this->once())

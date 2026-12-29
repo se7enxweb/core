@@ -14,6 +14,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\ChainConfigResolverPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ChainRoutingPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ConsoleCacheWarmupPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\EntityManagerFactoryServiceLocatorPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\ExponentialNamesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\FieldTypeParameterProviderRegistryPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\FragmentPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ImaginePass;
@@ -91,6 +92,8 @@ final class IbexaCoreBundle extends Bundle
         // Storage passes
         $container->addCompilerPass(new ExternalStorageRegistryPass());
         $container->addCompilerPass(new StorageConnectionFactoryPass());
+        // Before DoctrineBundle's MiddlewaresPass (priority 0), which collects the tag this pass adds
+        $container->addCompilerPass(new ExponentialNamesPass(), priority: 10);
         // Legacy Storage passes
         $container->addCompilerPass(new FieldValueConverterRegistryPass());
         $container->addCompilerPass(new RoleLimitationConverterPass());

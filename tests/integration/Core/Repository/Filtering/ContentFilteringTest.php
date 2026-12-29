@@ -361,6 +361,27 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
     }
 
     /**
+     * The flag belongs to the content, so changing it makes no new version.
+     */
+    public function testAlwaysAvailableIsReadFromTheContent(): void
+    {
+        $contentService = $this->getRepository()->getContentService();
+        $folder = $this->createFolder(['eng-US' => 'Folder'], 2);
+
+        foreach ([!$folder->contentInfo->alwaysAvailable, $folder->contentInfo->alwaysAvailable] as $alwaysAvailable) {
+            $metadataUpdate = $contentService->newContentMetadataUpdateStruct();
+            $metadataUpdate->alwaysAvailable = $alwaysAvailable;
+            $changed = $contentService->updateContentMetadata($folder->contentInfo, $metadataUpdate);
+            self::assertSame($alwaysAvailable, $changed->contentInfo->alwaysAvailable);
+
+            $filter = (new Filter())
+                ->withCriterion(new Criterion\ContentId($folder->id))
+                ->andWithCriterion(new Criterion\LanguageCode(['ger-DE'], true));
+            self::assertCount($alwaysAvailable ? 1 : 0, $contentService->find($filter, []));
+        }
+    }
+
+    /**
      * Create Folder and sub-folders matching expected paginator page size (creates `$pageSize` * `$noOfPages` items).
      *
      * @param int $pageSize

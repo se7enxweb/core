@@ -115,16 +115,13 @@ abstract class FieldBase extends CriterionHandler
                 $languageId
             );
 
+            // each side is 0 or $languageId, both powers of two; not every database has "<<" and ">>"
             if ($multiplier > $languageId) {
-                $factor = $multiplier / $languageId;
-                for ($shift = 0; $factor > 1; $factor = $factor / 2, $shift++);
-                $factorTerm = ' << ' . $shift;
+                $factorTerm = ' * ' . intdiv($multiplier, $languageId);
                 $addToLeftSide .= $factorTerm;
                 $addToRightSide .= $factorTerm;
             } elseif ($multiplier < $languageId) {
-                $factor = $languageId / $multiplier;
-                for ($shift = 0; $factor > 1; $factor = $factor / 2, $shift++);
-                $factorTerm = ' >> ' . $shift;
+                $factorTerm = ' / ' . intdiv($languageId, $multiplier);
                 $addToLeftSide .= $factorTerm;
                 $addToRightSide .= $factorTerm;
             }

@@ -12,7 +12,11 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFactory;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 
 /**
  * Database connection factory for integration tests.
@@ -87,6 +91,17 @@ class DatabaseConnectionFactory
         $config = new Configuration();
         if (isset($this->databasePlatforms[$driverName])) {
             $this->databasePlatforms[$driverName]->configure($config);
+        }
+
+        if (getenv('IBEXA_TEST_EXPONENTIAL_NAMES') === '1') {
+            $names = new ExponentialNames();
+            $config->setMiddlewares([...$config->getMiddlewares(), new NamesMiddleware($names)]);
+            $config->setSchemaManagerFactory(
+                new NamesSchemaManagerFactory(
+                    $config->getSchemaManagerFactory() ?? new DefaultSchemaManagerFactory(),
+                    $names
+                )
+            );
         }
 
         self::$connectionPool[$databaseURL] = DriverManager::getConnection($params, $config);

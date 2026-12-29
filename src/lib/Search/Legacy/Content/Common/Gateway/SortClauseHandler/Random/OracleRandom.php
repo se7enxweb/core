@@ -21,6 +21,11 @@ class OracleRandom extends AbstractRandom
 
     public function getRandomFunctionName(?int $seed): string
     {
-        return 'DBMS_RANDOM.VALUE';
+        if ($seed === null) {
+            return 'DBMS_RANDOM.VALUE';
+        }
+
+        // DBMS_RANDOM takes no seed in a query; the hash is another order for each seed, and the same one every time
+        return sprintf('ORA_HASH(c.id, 4294967295, %d)', $seed & 0xFFFFFFFF);
     }
 }

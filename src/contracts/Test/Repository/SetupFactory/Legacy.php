@@ -15,7 +15,6 @@ use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Filter\CriterionQueryBuilder as FilteringCriterionQueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder as FilteringSortClauseQueryBuilder;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture;
-use Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
 use Ibexa\Contracts\Core\Test\Repository\SetupFactory;
 use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
@@ -164,7 +163,7 @@ class Legacy extends SetupFactory
         $connection = $this->getDatabaseConnection();
         $this->cleanupVarDir($this->getInitialVarDir());
 
-        $fixtureImporter = new FixtureImporter($connection);
+        $fixtureImporter = LegacyTestContainerBuilder::createFixtureImporter($connection);
         $fixtureImporter->import($this->getInitialDataFixture());
     }
 

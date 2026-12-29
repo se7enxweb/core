@@ -11,6 +11,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ConnectionException;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Query\QueryBuilder as DoctrineQueryBuilder;
@@ -40,6 +41,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase\QueryBuilder;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
 use LogicException;
 use RuntimeException;
@@ -60,13 +62,16 @@ final class DoctrineDatabase extends Gateway
      */
     private const int REMOVE_ALWAYS_AVAILABLE_LANG_MASK_OPERAND = -2;
 
+    private const int MAX_INSERT_FIELD_ATTEMPTS = 5;
+
     public function __construct(
         protected Connection $connection,
         private readonly SharedGateway $sharedGateway,
         protected QueryBuilder $queryBuilder,
         protected LanguageHandler $languageHandler,
         protected LanguageMaskGenerator $languageMaskGenerator,
-        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver
+        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver,
+        private readonly ?ExponentialNames $exponentialNames = null
     ) {}
 
     public function insertContentObject(
@@ -550,19 +555,29 @@ final class DoctrineDatabase extends Gateway
         $this->setInsertFieldValues($query, $content, $field, $value);
 
         // Insert with auto increment ID
-        $nextId = $this->sharedGateway->getColumnNextIntegerValue(
-            self::CONTENT_FIELD_TABLE,
-            'id',
-            self::CONTENT_FIELD_SEQ
-        );
-        // avoid trying to insert NULL to trigger default column value behavior
-        if (null !== $nextId) {
-            $query
-                ->setValue('id', ':field_id')
-                ->setParameter('field_id', $nextId, ParameterType::INTEGER);
-        }
+        for ($attempt = 1; ; ++$attempt) {
+            $nextId = $this->sharedGateway->getColumnNextIntegerValue(
+                self::CONTENT_FIELD_TABLE,
+                'id',
+                self::CONTENT_FIELD_SEQ
+            );
+            // avoid trying to insert NULL to trigger default column value behavior
+            if (null !== $nextId) {
+                $query
+                    ->setValue('id', ':field_id')
+                    ->setParameter('field_id', $nextId, ParameterType::INTEGER);
+            }
 
-        $query->executeStatement();
+            try {
+                $query->executeStatement();
+                break;
+            } catch (UniqueConstraintViolationException $e) {
+                // Outside a transaction another process can take the pre-determined id before this insert
+                if (null === $nextId || $attempt >= self::MAX_INSERT_FIELD_ATTEMPTS) {
+                    throw $e;
+                }
+            }
+        }
 
         return (int)$this->sharedGateway->getLastInsertedId(self::CONTENT_FIELD_SEQ);
     }
@@ -617,7 +632,11 @@ final class DoctrineDatabase extends Gateway
                 ParameterType::INTEGER
             )
             ->setParameter('field_definition_id', $field->fieldDefinitionId, ParameterType::INTEGER)
-            ->setParameter('data_type_string', $field->type, ParameterType::STRING)
+            ->setParameter(
+                'data_type_string',
+                $this->exponentialNames?->getStoredFieldType($field->type) ?? $field->type,
+                ParameterType::STRING
+            )
             ->setParameter('language_code', $field->languageCode, ParameterType::STRING)
             ->setParameter('version_no', $field->versionNo, ParameterType::INTEGER)
             ->setParameter('data_float', $value->dataFloat)
@@ -1879,7 +1898,7 @@ final class DoctrineDatabase extends Gateway
 
         $statement = $query->executeQuery();
 
-        return array_map('intval', $statement->fetchAllAssociative());
+        return array_map('intval', $statement->fetchFirstColumn());
     }
 
     public function loadVersionedNameData(array $rows): array

@@ -14,8 +14,8 @@ concurrency:
 
 env:
     COMPOSER_ROOT_VERSION: 6.0.x-dev
-    DOCTRINE_SCHEMA_VERSION: dev-oracle as 6.0.x-dev
-    DOCTRINE_MIGRATIONS_VERSION: dev-oracle-sqlserver as 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: dev-oracle-core-check as 6.0.x-dev
+    DOCTRINE_MIGRATIONS_VERSION: 6.x-dev as 6.0.x-dev
     TEST_CORE_VERSION: dev-oracle-test-database as 6.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1
@@ -54,7 +54,7 @@ jobs:
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
                     && composer remove --dev --no-update ibexa/test-core
                     && composer require --dev --no-update --no-interaction "se7enxweb/test-core:${TEST_CORE_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
                     php-extensions: oci8

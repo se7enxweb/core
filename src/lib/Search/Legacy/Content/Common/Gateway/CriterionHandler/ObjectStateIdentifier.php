@@ -9,15 +9,30 @@ declare(strict_types=1);
 namespace Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
 
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Core\Persistence\Doctrine\JoinedTablesTracker;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
 
 class ObjectStateIdentifier extends CriterionHandler
 {
+    /**
+     * @throws Exception
+     */
+    public function __construct(
+        Connection $connection,
+        JoinedTablesTracker $joinedTablesTracker,
+        private readonly ?ExponentialNames $exponentialNames = null
+    ) {
+        parent::__construct($connection, $joinedTablesTracker);
+    }
+
     public function accept(CriterionInterface $criterion): bool
     {
         return $criterion instanceof Criterion\ObjectStateIdentifier;
@@ -39,7 +54,11 @@ class ObjectStateIdentifier extends CriterionHandler
         );
 
         if (null !== $criterion->target) {
-            $criterionTarget = (array)$criterion->target;
+            $criterionTarget = array_map(
+                fn (string $identifier): string => $this->exponentialNames?->getStoredObjectStateGroup($identifier)
+                    ?? $identifier,
+                (array)$criterion->target
+            );
             $constraints = $queryBuilder->expr()->and(
                 $queryBuilder->expr()->in(
                     't3.identifier',

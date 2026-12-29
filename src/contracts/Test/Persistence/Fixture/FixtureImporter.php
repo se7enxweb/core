@@ -29,8 +29,10 @@ final class FixtureImporter
     /** @var array<string, string|null> */
     private static array $resetSequenceStatements = [];
 
-    public function __construct(Connection $connection)
-    {
+    public function __construct(
+        Connection $connection,
+        private readonly ?RowConverterInterface $rowConverter = null
+    ) {
         $this->connection = $connection;
     }
 
@@ -55,7 +57,7 @@ final class FixtureImporter
         );
         foreach ($nonEmptyTablesData as $table => $rows) {
             foreach ($rows as $row) {
-                $this->connection->insert($table, $row);
+                $this->connection->insert($table, $this->rowConverter?->convert($table, $row) ?? $row);
             }
         }
 
@@ -156,7 +158,9 @@ final class FixtureImporter
     private function findAutoincrementColumn(array $columns): ?Column
     {
         foreach ($columns as $column) {
-            if ($column->getAutoincrement()) {
+            // Doctrine reports only identity columns. The ids in the tables of Exponential are SERIAL columns.
+            $default = $column->getDefault();
+            if ($column->getAutoincrement() || (is_string($default) && str_starts_with($default, 'nextval('))) {
                 return $column;
             }
         }
