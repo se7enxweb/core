@@ -20,7 +20,8 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                mongodb: ['8.0']
+                # The lowest version that is supported, and the present one
+                mongodb: ['5.0', '8.0']
         env:
             # The checkout is a feature branch; the packages of the line require ibexa/core 6.0.x-dev
             COMPOSER_ROOT_VERSION: 6.0.x-dev
@@ -32,17 +33,15 @@ jobs:
 
             -   name: Start a replica set with one member
                 run: |
+                    shell='$(command -v mongosh || command -v mongo) --quiet --eval'
                     docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
-                    for server in replica; do
-                        for try in $(seq 1 60); do
-                            docker exec "$server" mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break
-                            sleep 1
-                        done
-                    done
-                    docker exec replica mongosh --quiet --eval \
-                        'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
                     for try in $(seq 1 60); do
-                        [ "$(docker exec replica mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && exit 0
+                        docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
+                        sleep 1
+                    done
+                    docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
+                    for try in $(seq 1 60); do
+                        [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
                         sleep 1
                     done
                     echo "::error::The replica set has no primary"

@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Location\Gateway;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\Location;
 use Ibexa\Contracts\Core\Persistence\Content\Location\CreateStruct;
+use Ibexa\Contracts\Core\Persistence\Content\Location\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Location\UpdateStruct;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
@@ -30,7 +31,7 @@ use RuntimeException;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence Location Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\Location\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {
@@ -53,6 +54,9 @@ final class MongoDb extends Gateway
         private readonly int $removedAtOnce = self::REMOVED_AT_ONCE
     ) {}
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getBasicNodeData(
         int $nodeId,
         ?array $translations = null,
@@ -62,6 +66,9 @@ final class MongoDb extends Gateway
             ?? throw new NotFound('location', $nodeId);
     }
 
+    /**
+     * @return iterable<array<string, mixed>>
+     */
     public function getNodeDataList(
         array $locationIds,
         ?array $translations = null,
@@ -70,6 +77,9 @@ final class MongoDb extends Gateway
         return $this->findNodes(['node_id' => ['in' => $locationIds]], $translations, $useAlwaysAvailable);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getBasicNodeDataByRemoteId(
         string $remoteId,
         ?array $translations = null,
@@ -79,6 +89,9 @@ final class MongoDb extends Gateway
             ?? throw new NotFound('location', $remoteId);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadLocationDataByContent(
         int $contentId,
         ?int $rootLocationId = null
@@ -90,6 +103,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadLocationDataByTrashContent(
         int $contentId,
         ?int $rootLocationId = null
@@ -101,6 +117,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadParentLocationsDataForDraftContent(int $contentId): array
     {
         $drafts = $this->storage->count(
@@ -223,6 +242,9 @@ final class MongoDb extends Gateway
         return $limit === null ? $size : min($size, $limit);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function getChildren(int $locationId): array
     {
         return $this->storage->find(
@@ -232,6 +254,10 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @param array<string, mixed> $sourceNodeData
+     * @param array<string, mixed> $destinationNodeData
+     */
     public function moveSubtreeNodes(
         array $sourceNodeData,
         array $destinationNodeData
@@ -538,6 +564,9 @@ final class MongoDb extends Gateway
         $this->storage->delete(BookmarkGateway::TABLE_BOOKMARKS, ['node_id' => (int)$locationId]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getFallbackMainNodeData(
         mixed $contentId,
         mixed $locationId
@@ -591,12 +620,18 @@ final class MongoDb extends Gateway
         return $location;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadTrashByLocation(int $locationId): array
     {
         return $this->storage->findOne(self::TRASH_TABLE, ['node_id' => $locationId])
             ?? throw new NotFound('trash', $locationId);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function listTrashed(
         int $offset,
         ?int $limit,
@@ -685,6 +720,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadAllLocationsData(
         int $offset,
         int $limit

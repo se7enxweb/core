@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Persistence\Content;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
@@ -36,7 +37,7 @@ use Throwable;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence Content Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {
@@ -119,9 +120,13 @@ final class MongoDb extends Gateway
         MetadataUpdateStruct $struct,
         ?VersionInfo $prePublishVersionInfo = null
     ): void {
+        /** @var bool|null $alwaysAvailable null leaves it as it is */
+        $alwaysAvailable = $struct->alwaysAvailable;
+        /** @var int|null $mainLanguageId null leaves it as it is */
+        $mainLanguageId = $struct->mainLanguageId;
         $values = array_filter([
             'name' => $struct->name,
-            'initial_language_id' => $struct->mainLanguageId,
+            'initial_language_id' => $mainLanguageId,
             'modified' => $struct->modificationDate,
             'owner_id' => $struct->ownerId,
             'published' => $struct->publicationDate,
@@ -131,7 +136,7 @@ final class MongoDb extends Gateway
         if ($prePublishVersionInfo !== null) {
             $values['language_mask'] = $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
                 $prePublishVersionInfo->languageCodes,
-                $struct->alwaysAvailable ?? $prePublishVersionInfo->contentInfo->alwaysAvailable
+                $alwaysAvailable ?? $prePublishVersionInfo->contentInfo->alwaysAvailable
             );
         }
         if ($values !== []) {
@@ -139,8 +144,8 @@ final class MongoDb extends Gateway
         }
 
         // The flag lies in several tables
-        if (isset($struct->alwaysAvailable) || isset($struct->mainLanguageId)) {
-            $this->updateAlwaysAvailableFlag($contentId, $struct->alwaysAvailable);
+        if ($alwaysAvailable !== null || $mainLanguageId !== null) {
+            $this->updateAlwaysAvailableFlag($contentId, $alwaysAvailable);
         }
     }
 
@@ -293,6 +298,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function load(
         int $contentId,
         ?int $version = null,
@@ -301,6 +309,9 @@ final class MongoDb extends Gateway
         return $this->loadWithFields([$contentId], $version, $translations);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadContentList(
         array $contentIds,
         ?array $translations = null
@@ -308,23 +319,35 @@ final class MongoDb extends Gateway
         return $this->loadWithFields($contentIds, null, $translations);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadContentInfo(int $contentId): array
     {
         return $this->loadInfos(['id' => $contentId])[0]
             ?? throw new NotFoundException('content', "id: $contentId");
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadContentInfoList(array $contentIds): array
     {
         return $this->loadInfos(['id' => ['in' => $contentIds]]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadContentInfoByRemoteId(string $remoteId): array
     {
         return $this->loadInfos(['remote_id' => $remoteId])[0]
             ?? throw new NotFoundException('content', "remote_id: $remoteId");
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadContentInfoByLocationId(int $locationId): array
     {
         $location = $this->storage->findOne(LocationGateway::CONTENT_TREE_TABLE, ['node_id' => $locationId]);
@@ -338,6 +361,9 @@ final class MongoDb extends Gateway
         return $content + ['content_tree_main_node_id' => $location['main_node_id']];
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadVersionInfo(
         int $contentId,
         ?int $versionNo = null
@@ -349,6 +375,9 @@ final class MongoDb extends Gateway
         return $this->loadVersions(['contentobject_id' => $contentId, 'version' => $versionNo]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadVersionInfoList(array $contentIds): array
     {
         // Pairs of content and version that do not belong together are taken out afterwards
@@ -407,6 +436,9 @@ final class MongoDb extends Gateway
         return $this->loadVersions(['creator_id' => $userId, 'status' => $status], ['id' => 1]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadVersionsForUser(
         int $userId,
         int $status = VersionInfo::STATUS_DRAFT,
@@ -602,6 +634,9 @@ final class MongoDb extends Gateway
         $this->storage->delete(self::CONTENT_ITEM_TABLE, ['id' => $contentId]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRelations(
         int $contentId,
         ?int $contentVersionNo = null,
@@ -639,6 +674,9 @@ final class MongoDb extends Gateway
         return count($this->findReverseRelations($toContentId, $relationType));
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadReverseRelations(
         int $toContentId,
         ?int $relationType = null
@@ -646,6 +684,9 @@ final class MongoDb extends Gateway
         return $this->prefixRelations($this->findReverseRelations($toContentId, $relationType));
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function listReverseRelations(
         int $toContentId,
         int $offset = 0,
@@ -670,6 +711,9 @@ final class MongoDb extends Gateway
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadRelation(int $relationId): array
     {
         return $this->prefixRelations($this->storage->find(self::CONTENT_RELATION_TABLE, ['id' => $relationId]))[0]
@@ -704,6 +748,11 @@ final class MongoDb extends Gateway
         return $this->storage->findColumn(self::CONTENT_ITEM_TABLE, 'id', ['content_type_id' => $contentTypeId]);
     }
 
+    /**
+     * @param array<int, array{id: int|string, version: int|string}> $rows
+     *
+     * @return array<int, array<string, mixed>>
+     */
     public function loadVersionedNameData(array $rows): array
     {
         $wanted = [];

@@ -99,7 +99,7 @@ abstract class Gateway
      * Loads data for all Locations for $contentId in trash, optionally only in the
      * subtree starting at $rootLocationId.
      *
-     * @return string[]
+     * @return array<int, array<string, mixed>>
      */
     abstract public function loadLocationDataByTrashContent(
         int $contentId,

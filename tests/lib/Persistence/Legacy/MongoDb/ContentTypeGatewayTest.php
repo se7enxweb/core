@@ -9,11 +9,13 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Ibexa\Contracts\Core\Persistence\Content\Type;
+use Ibexa\Contracts\Core\Persistence\Content\Type\CriterionHandlerInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group\UpdateStruct as GroupUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\Criterion;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\CriterionInterface;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\SortClause;
 use Ibexa\Core\Persistence\Legacy\Content\MultilingualStorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
@@ -44,21 +46,23 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
     public function testSameAsSql(callable $call): void
     {
         $connection = $this->getDatabaseConnection();
+        /** @var iterable<CriterionHandlerInterface<CriterionInterface>> $criterionHandlers */
+        $criterionHandlers = [
+            new CriterionHandler\ContainsFieldDefinitionId($connection),
+            new CriterionHandler\ContentTypeGroupId($connection),
+            new CriterionHandler\ContentTypeGroupName($connection),
+            new CriterionHandler\ContentTypeId(),
+            new CriterionHandler\ContentTypeIdentifier(),
+            new CriterionHandler\IsSystem($connection),
+            new CriterionHandler\LogicalAnd(),
+            new CriterionHandler\LogicalNot(),
+            new CriterionHandler\LogicalOr(),
+        ];
         $sql = new DoctrineDatabase(
             $connection,
             $this->createCountingGateway(),
             $this->getLanguageMaskGenerator(),
-            new CriterionVisitor([
-                new CriterionHandler\ContainsFieldDefinitionId($connection),
-                new CriterionHandler\ContentTypeGroupId($connection),
-                new CriterionHandler\ContentTypeGroupName($connection),
-                new CriterionHandler\ContentTypeId(),
-                new CriterionHandler\ContentTypeIdentifier(),
-                new CriterionHandler\IsSystem($connection),
-                new CriterionHandler\LogicalAnd(),
-                new CriterionHandler\LogicalNot(),
-                new CriterionHandler\LogicalOr(),
-            ])
+            new CriterionVisitor($criterionHandlers)
         );
         $mongoDb = new MongoDb($this->storage, $this->getLanguageMaskGenerator());
 
@@ -124,7 +128,9 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
 
             return $g->loadTypeData($typeId, Type::STATUS_DEFINED);
         }];
-        yield 'update type' => [static fn (Gateway $g) => $g->updateType(4, 0, self::getType())];
+        yield 'update type' => [static function (Gateway $g): void {
+            $g->updateType(4, 0, self::getType());
+        }];
         yield 'update field' => [static function (Gateway $g): array {
             [, $fieldId] = self::createType($g);
             $field = self::getField();
@@ -155,7 +161,9 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
             $g->deleteGroupAssignment(2, 4, 0);
         }];
         yield 'assign a group that is not there' => [
-            static fn (Gateway $g) => $g->insertGroupAssignment(4711, 4, 0),
+            static function (Gateway $g): void {
+                $g->insertGroupAssignment(4711, 4, 0);
+            },
         ];
         yield 'drafts of a user' => [static function (Gateway $g): void {
             self::createType($g);
@@ -193,6 +201,7 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
             new Criterion\ContentTypeId([1, 3, 4]),
             [new SortClause\Name(), new SortClause\Id()]
         );
+        yield 'criterion of a project' => new ContentTypeQuery(new class() implements CriterionInterface {});
         yield 'by identifier' => new ContentTypeQuery(new Criterion\ContentTypeIdentifier(['user', 'folder']), $byId);
         yield 'by group' => new ContentTypeQuery(new Criterion\ContentTypeGroupId(2), $byId);
         yield 'by name of the group' => new ContentTypeQuery(new Criterion\ContentTypeGroupName('USERS'), $byId);

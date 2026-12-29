@@ -226,7 +226,9 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
 
             return $g->insertContentObject($struct);
         }];
-        yield 'insert versions' => [static fn (Gateway $g) => self::createVersions($g)];
+        yield 'insert versions' => [static function (Gateway $g): void {
+            self::createVersions($g);
+        }];
         yield 'publish' => [static function (Gateway $g): bool {
             $published = $g->loadContentInfo(10)['current_version'];
             self::createVersions($g);
@@ -253,7 +255,9 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $struct->isHidden = true;
             $g->updateContent(10, $struct);
         }];
-        yield 'update nothing' => [static fn (Gateway $g) => $g->updateContent(10, new MetadataUpdateStruct())];
+        yield 'update nothing' => [static function (Gateway $g): void {
+            $g->updateContent(10, new MetadataUpdateStruct());
+        }];
         yield 'update when publishing' => [static function (Gateway $g): void {
             $struct = new MetadataUpdateStruct();
             $struct->alwaysAvailable = false;
@@ -283,10 +287,13 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $field->id = $id;
             $field->versionNo = 3;
             $g->insertExistingField(self::getContent(), $field, self::getValue());
-            $value = self::getValue();
-            $value->dataText = 'Changed';
-            $value->dataFloat = null;
-            $value->sortKeyString = str_repeat('ä', 300);
+            $value = new StorageFieldValue([
+                'dataFloat' => null,
+                'dataInt' => 42,
+                'dataText' => 'Changed',
+                'sortKeyInt' => 23,
+                'sortKeyString' => str_repeat('ä', 300),
+            ]);
             $g->updateField($field, $value);
 
             return $id;
@@ -361,9 +368,7 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             ] as $type => $text) {
                 $field = self::getField();
                 $field->type = $type;
-                $value = self::getValue();
-                $value->dataText = $text;
-                $g->insertNewField(self::getContent(), $field, $value);
+                $g->insertNewField(self::getContent(), $field, new StorageFieldValue(['dataText' => $text]));
             }
             self::createRelations($g);
             $g->removeReverseFieldRelations(4);
@@ -374,7 +379,9 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $g->deleteTranslatedFields('eng-GB', 10);
         }];
         yield 'delete the only translation' => [
-            static fn (Gateway $g) => $g->deleteTranslationFromContent(10, 'eng-US'),
+            static function (Gateway $g): void {
+                $g->deleteTranslationFromContent(10, 'eng-US');
+            },
         ];
         yield 'delete a translation of a version' => [static function (Gateway $g): void {
             self::addTranslation($g);
@@ -382,7 +389,9 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $g->deleteTranslatedFields('eng-US', 10, 2);
         }];
         yield 'delete the only translation of a version' => [
-            static fn (Gateway $g) => $g->deleteTranslationFromVersion(10, 2, 'eng-US'),
+            static function (Gateway $g): void {
+                $g->deleteTranslationFromVersion(10, 2, 'eng-US');
+            },
         ];
     }
 

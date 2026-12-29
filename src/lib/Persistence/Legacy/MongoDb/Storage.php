@@ -30,16 +30,16 @@ final class Storage
 {
     private const COMPARISONS = ['gt' => '$gt', 'gte' => '$gte', 'lt' => '$lt', 'lte' => '$lte'];
 
-    /** @var \Ibexa\DoctrineSchema\MongoDb\Connection */
+    /** @var Connection */
     private $connection;
 
-    /** @var \Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions */
+    /** @var CollectionDefinitions */
     private $definitions;
 
-    /** @var \Ibexa\DoctrineSchema\MongoDb\IdGenerator */
+    /** @var IdGenerator */
     private $idGenerator;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames */
+    /** @var ExponentialNames */
     private $names;
 
     public function __construct(

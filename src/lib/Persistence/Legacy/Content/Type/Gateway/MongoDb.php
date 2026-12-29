@@ -12,12 +12,13 @@ use Ibexa\Contracts\Core\Persistence\Content\Type;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group\UpdateStruct as GroupUpdateStruct;
+use Ibexa\Contracts\Core\Persistence\Content\Type\Handler;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\CriterionInterface;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\SortClause;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
-use Ibexa\Core\Base\Exceptions\NotImplementedException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\MultilingualStorageFieldDefinition;
@@ -29,7 +30,7 @@ use Throwable;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence content type Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\Type\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {
@@ -61,7 +62,7 @@ final class MongoDb extends Gateway
             'modified' => $group->modified,
             'modifier_id' => $group->modifierId,
             'name' => $group->identifier,
-            'is_system' => (int)($group->isSystem ?? false),
+            'is_system' => (int)$group->isSystem,
         ]);
     }
 
@@ -104,21 +105,33 @@ final class MongoDb extends Gateway
         $this->storage->delete(self::CONTENT_TYPE_GROUP_TABLE, ['id' => $groupId]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadGroupData(array $groupIds): array
     {
         return $this->loadGroups(['id' => ['in' => $groupIds]]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadGroupDataByIdentifier(string $identifier): array
     {
         return $this->loadGroups(['name' => $identifier]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadAllGroupsData(): array
     {
         return $this->loadGroups(['is_system' => 0]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadTypesDataForGroup(
         int $groupId,
         int $status
@@ -192,6 +205,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadFieldDefinition(
         int $id,
         int $status
@@ -275,6 +291,9 @@ final class MongoDb extends Gateway
         $this->insertTypeNames($typeId, $status, $type->name);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadTypesListData(array $typeIds): array
     {
         return $this->loadTypes(['id' => ['in' => $typeIds], 'status' => Type::STATUS_DEFINED]);
@@ -295,6 +314,9 @@ final class MongoDb extends Gateway
         ));
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadTypeData(
         int $typeId,
         int $status
@@ -302,6 +324,9 @@ final class MongoDb extends Gateway
         return $this->loadTypes(['id' => $typeId, 'status' => $status]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadTypeDataByIdentifier(
         string $identifier,
         int $status
@@ -309,6 +334,9 @@ final class MongoDb extends Gateway
         return $this->loadTypes(['identifier' => $identifier, 'status' => $status]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadTypeDataByRemoteId(
         string $remoteId,
         int $status
@@ -384,6 +412,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function getSearchableFieldMapData(): array
     {
         $identifiers = [];
@@ -500,7 +531,10 @@ final class MongoDb extends Gateway
         array $rows,
         array $sortClauses
     ): array {
-        usort($rows, static function (array $a, array $b) use ($sortClauses): int {
+        usort($rows, static function (
+            array $a,
+            array $b
+        ) use ($sortClauses): int {
             foreach ($sortClauses as $sortClause) {
                 $result = $a[$sortClause->target] <=> $b[$sortClause->target];
                 if ($result !== 0) {
@@ -536,23 +570,26 @@ final class MongoDb extends Gateway
             return $criteria === [] ? [] : ['nor' => [$this->getFilter($criteria[0])]];
         }
 
-        $value = $criterion->getValue();
-        $values = is_array($value) ? array_values($value) : [$value];
-
         return match (true) {
-            $criterion instanceof Criterion\ContentTypeId => ['id' => ['in' => $values]],
-            $criterion instanceof Criterion\ContentTypeIdentifier => ['identifier' => ['in' => $values]],
-            $criterion instanceof Criterion\ContentTypeGroupId => $this->getFilterByGroups($values),
-            $criterion instanceof Criterion\ContentTypeGroupName => $this->getFilterByGroupNames($values),
+            $criterion instanceof Criterion\ContentTypeId => ['id' => ['in' => (array)$criterion->getValue()]],
+            $criterion instanceof Criterion\ContentTypeIdentifier => [
+                'identifier' => ['in' => (array)$criterion->getValue()],
+            ],
+            $criterion instanceof Criterion\ContentTypeGroupId => $this->getFilterByGroups(
+                (array)$criterion->getValue()
+            ),
+            $criterion instanceof Criterion\ContentTypeGroupName => $this->getFilterByGroupNames(
+                (array)$criterion->getValue()
+            ),
             $criterion instanceof Criterion\IsSystem => $this->getFilterByGroups($this->storage->findColumn(
                 self::CONTENT_TYPE_GROUP_TABLE,
                 'id',
-                ['is_system' => (int)$value]
+                ['is_system' => (int)$criterion->getValue()]
             )),
             $criterion instanceof Criterion\ContainsFieldDefinitionId => ['id' => ['in' => $this->storage->findColumn(
                 self::FIELD_DEFINITION_TABLE,
                 'content_type_id',
-                ['id' => ['in' => $values]]
+                ['id' => ['in' => (array)$criterion->getValue()]]
             )]],
             default => throw new NotImplementedException(sprintf('%s on MongoDB', $criterion::class)),
         };
