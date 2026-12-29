@@ -70,13 +70,12 @@ jobs:
                 run: vendor/bin/phpunit -c phpunit.xml --filter 'SharedDatabase|Exponential(Names|Database)'
                 env:
                     IBEXA_TEST_EXPONENTIAL_NAMES: '1'
-            -   name: Get the SQL files of Exponential 6
+            -   name: Get Exponential 6
                 uses: actions/checkout@v4
                 with:
                     repository: se7enxweb/exponential
                     ref: main
                     path: var/exponential
-                    sparse-checkout: kernel/sql
             -   name: The platform on a database of Exponential
                 run: |
                     if [ -n "$TEST_URL" ]; then export DATABASE_URL="$TEST_URL"; fi

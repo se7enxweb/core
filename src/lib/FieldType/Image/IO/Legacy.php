@@ -169,11 +169,7 @@ class Legacy implements IOServiceInterface
 
     public function getFileContents(BinaryFile $binaryFile): string
     {
-        if ($this->draftIOService->exists($binaryFile->id)) {
-            return $this->draftIOService->getFileContents($binaryFile);
-        }
-
-        return $this->publishedIOService->getFileContents($binaryFile);
+        return $this->getIOServiceOf($binaryFile)->getFileContents($binaryFile);
     }
 
     public function createBinaryFile(BinaryFileCreateStruct $binaryFileCreateStruct): BinaryFile
@@ -209,7 +205,7 @@ class Legacy implements IOServiceInterface
 
     public function getFileInputStream(BinaryFile $binaryFile): mixed
     {
-        return $this->publishedIOService->getFileInputStream($binaryFile);
+        return $this->getIOServiceOf($binaryFile)->getFileInputStream($binaryFile);
     }
 
     public function deleteBinaryFile(BinaryFile $binaryFile): void
@@ -230,6 +226,27 @@ class Legacy implements IOServiceInterface
     public function newBinaryCreateStructFromUploadedFile(array $uploadedFile): BinaryFileCreateStruct
     {
         return $this->publishedIOService->newBinaryCreateStructFromUploadedFile($uploadedFile);
+    }
+
+    /**
+     * Returns the service that $binaryFile was loaded with.
+     *
+     * Both directories can have a file with this ID, with different contents: each kernel makes the variations of an
+     * image itself. The content has to be of the file the size was read from, or the response is cut off.
+     */
+    private function getIOServiceOf(BinaryFile $binaryFile): IOServiceInterface
+    {
+        if (!$this->draftIOService->exists($binaryFile->id)) {
+            return $this->publishedIOService;
+        }
+
+        if (!$this->publishedIOService->exists($binaryFile->id)) {
+            return $this->draftIOService;
+        }
+
+        $publishedFile = $this->publishedIOService->loadBinaryFile($binaryFile->id);
+
+        return $publishedFile->size === $binaryFile->size ? $this->publishedIOService : $this->draftIOService;
     }
 
     /**

@@ -12,9 +12,11 @@ use DateTime;
 use Ibexa\Bundle\IO\BinaryStreamResponse;
 use Ibexa\Bundle\IO\EventListener\StreamFileListener;
 use Ibexa\Contracts\Core\Repository\Exceptions\Exception;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\IO\IOConfigProvider;
 use Ibexa\Core\IO\IOServiceInterface;
 use Ibexa\Core\IO\Values\BinaryFile;
+use Ibexa\Core\IO\Values\MissingBinaryFile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -142,6 +144,98 @@ final class StreamFileListenerTest extends TestCase
         $this->eventListener->onKernelRequest($event);
 
         self::assertTrue($event->hasResponse());
+    }
+
+    #[DataProvider('provideOriginalImages')]
+    public function testOriginalImagesOfExponentialAreStreamed(
+        string $name,
+        bool $isSvg
+    ): void {
+        $uri = '/var/test/storage/original/image/' . $name;
+        $originalFileIOService = $this->createMock(IOServiceInterface::class);
+        $originalFileIOService
+            ->expects($this->once())
+            ->method('loadBinaryFileByUri')
+            ->with($uri)
+            ->willReturn(new BinaryFile(['mtime' => new DateTime()]));
+        $this->ioServiceMock->expects($this->never())->method('loadBinaryFileByUri');
+
+        $response = $this->requestOriginal($uri, $originalFileIOService, true)->getResponse();
+
+        self::assertInstanceOf(BinaryStreamResponse::class, $response);
+        self::assertSame(
+            $isSvg ? "sandbox; default-src 'none'; style-src 'unsafe-inline'" : null,
+            $response->headers->get('Content-Security-Policy')
+        );
+        self::assertSame($isSvg ? 'nosniff' : null, $response->headers->get('X-Content-Type-Options'));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideOriginalImages(): iterable
+    {
+        yield 'svg' => ['logo.svg', true];
+        yield 'two extensions, the last one is an image' => ['x.php.svg', true];
+        foreach (['png', 'jpg', 'jpeg', 'gif', 'webp'] as $extension) {
+            yield $extension => ['photo.' . $extension, false];
+        }
+    }
+
+    #[DataProvider('provideOtherOriginals')]
+    public function testOtherOriginalsAreNotStreamed(
+        string $path,
+        bool $isShared = true
+    ): void {
+        $uri = '/var/test/storage/' . $path;
+        $originalFileIOService = $this->createMock(IOServiceInterface::class);
+        $originalFileIOService->expects($this->never())->method('loadBinaryFileByUri');
+        $this->ioServiceMock->method('loadBinaryFileByUri')->willReturn(new MissingBinaryFile());
+
+        $this->expectException(NotFoundHttpException::class);
+        $this->requestOriginal($uri, $originalFileIOService, $isShared);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1?: bool}>
+     */
+    public static function provideOtherOriginals(): iterable
+    {
+        yield 'storage not shared' => ['original/image/logo.svg', false];
+        yield 'upper case' => ['original/image/logo.SVG'];
+        yield 'upper case in part' => ['original/image/photo.Jpg'];
+        yield 'image extension is not the last one' => ['original/image/x.svg.txt'];
+        yield 'image extension and a dot' => ['original/image/x.svg.'];
+        yield 'image extension and a line break' => ['original/image/x.svg%0A'];
+        yield 'compressed svg' => ['original/image/x.svgz'];
+        yield 'no name' => ['original/image/.svg'];
+        yield 'other type' => ['original/image/x.tiff'];
+        yield 'file' => ['original/application/protected.pdf'];
+        yield 'image in another directory' => ['original/application/protected.svg'];
+        yield 'similar directory' => ['original/images/x.svg'];
+        yield 'further down' => ['images/original/image/x.svg'];
+        yield 'another directory by a relative path' => ['original/image/../application/protected.svg'];
+        yield 'another directory by a backslash' => ['original/image/..\\application\\protected.svg'];
+    }
+
+    private function requestOriginal(
+        string $uri,
+        IOServiceInterface $originalFileIOService,
+        bool $isShared
+    ): RequestEvent {
+        $this->configureIoUrlPrefix('var/test/storage');
+        $configResolver = $this->createMock(ConfigResolverInterface::class);
+        $configResolver->method('hasParameter')->with('io.serve_original_images')->willReturn(true);
+        $configResolver->method('getParameter')->with('io.serve_original_images')->willReturn($isShared);
+        // Not Request::create(), which refuses a backslash; a web server passes it on
+        $event = $this->createEvent(
+            new Request([], [], [], [], [], ['REQUEST_URI' => $uri, 'HTTP_HOST' => 'localhost'])
+        );
+
+        (new StreamFileListener($this->ioServiceMock, $this->ioConfigResolverMock, $originalFileIOService, $configResolver))
+            ->onKernelRequest($event);
+
+        return $event;
     }
 
     private function configureIoUrlPrefix(string $urlPrefix): void

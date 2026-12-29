@@ -9,12 +9,14 @@ declare(strict_types=1);
 namespace Ibexa\Core\FieldType\Opaque;
 
 use Ibexa\Core\FieldType\Value as BaseValue;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\StoredDataParameterProvider;
 
 /**
  * Value of a field type the platform has no implementation of.
  *
- * It carries what the database stores, unread, so that a new version of the content item gets the same. Nothing
- * offers it for display: the stored data can be confidential (a sign-in secret, for example).
+ * It carries what the database stores, unread, so that a new version of the content item gets the same. The value does
+ * not offer it for display: the stored data can be confidential (a sign-in secret, for example). For the few field types
+ * that are shown, a parameter provider reads it ({@see StoredDataParameterProvider}).
  */
 final class Value extends BaseValue
 {
