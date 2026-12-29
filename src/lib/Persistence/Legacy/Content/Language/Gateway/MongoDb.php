@@ -60,6 +60,9 @@ final class MongoDb extends Gateway
         return $this->load(['locale' => ['in' => $languageCodes]]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadAllLanguagesData(): array
     {
         return $this->load([]);

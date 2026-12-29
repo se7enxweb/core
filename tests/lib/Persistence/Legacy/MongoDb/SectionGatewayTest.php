@@ -50,9 +50,15 @@ final class SectionGatewayTest extends BaseGatewayComparisonTestCase
 
             return [$g->loadSectionDataByIdentifier('2024'), $g->loadSectionDataByIdentifier('007'), $g->loadSectionDataByIdentifier('7')];
         }];
-        yield 'update' => [static fn (Gateway $g) => $g->updateSection(2, 'Changed', 'changed')];
-        yield 'delete' => [static fn (Gateway $g) => $g->deleteSection(2)];
-        yield 'assign' => [static fn (Gateway $g) => $g->assignSectionToContent(5, 4)];
+        yield 'update' => [static function (Gateway $g): void {
+            $g->updateSection(2, 'Changed', 'changed');
+        }];
+        yield 'delete' => [static function (Gateway $g): void {
+            $g->deleteSection(2);
+        }];
+        yield 'assign' => [static function (Gateway $g): void {
+            $g->assignSectionToContent(5, 4);
+        }];
         yield 'counts' => [static fn (Gateway $g): array => array_map(
             static fn (int $id): string => implode(' ', [
                 $id,
