@@ -186,13 +186,19 @@ jobs:
                         --testsuite integration_core,integration_repository_installer $SQL_TESTS --display-skipped --display-incomplete \
                         --log-junit results/repository.xml | tee results/repository.log
 
-            -   name: Measure a large deletion in parts of 500 and saves by 8 programs
-                if: always() && matrix.database == 'mongodb'
+            -   name: Measure a large subtree with parts of 500
+                if: always()
                 run: |
                     sed -i 's/\(locations_removed_at_once:\) 3$/\1 500/' tests/integration/Core/Resources/settings/override.yml
-                    grep locations_removed_at_once tests/integration/Core/Resources/settings/override.yml
-                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never \
-                        tests/performance/RemovalAndParallelSavesTest.php
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never tests/performance/LargeSubtreeTest.php
+
+            -   name: Measure saves by 8 programs
+                if: always() && matrix.database == 'mongodb'
+                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never tests/performance/ParallelSavesTest.php
+
+            -   name: Commands of one copied subtree
+                if: always() && matrix.database == 'mongodb'
+                run: docker logs replica 2>/dev/null | .github/scripts/summarize_mongodb_log.py
 
             -   uses: actions/upload-artifact@v4
                 if: always()

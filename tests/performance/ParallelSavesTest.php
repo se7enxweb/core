@@ -12,41 +12,10 @@ use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\Parallel\BaseParallelTestCase;
 
 /**
- * Not part of a suite: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/performance/RemovalAndParallelSavesTest.php.
+ * Not part of a suite: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/performance/ParallelSavesTest.php.
  */
-final class RemovalAndParallelSavesTest extends BaseParallelTestCase
+final class ParallelSavesTest extends BaseParallelTestCase
 {
-    public function testLargeSubtree(): void
-    {
-        $locationService = $this->getRepository()->getLocationService();
-        $root = $this->createFolder(['eng-GB' => 'Root'], 2);
-        $rootId = (int)$root->contentInfo->getMainLocationId();
-        $branch = $this->createFolder(['eng-GB' => 'Branch'], $rootId);
-        $branchId = (int)$branch->contentInfo->getMainLocationId();
-        for ($i = 0; $i < 50; ++$i) {
-            $this->createFolder(['eng-GB' => "Folder $i"], $branchId);
-        }
-
-        $start = microtime(true);
-        for ($i = 0; $i < 39; ++$i) {
-            $locationService->copySubtree(
-                $locationService->loadLocation($branchId),
-                $locationService->loadLocation($rootId)
-            );
-        }
-        $this->report('copy 39 subtrees of 51', $start);
-
-        $start = microtime(true);
-        $locationService->copySubtree($locationService->loadLocation($rootId), $locationService->loadLocation(2));
-        $this->report('copy 2,041 locations in one transaction', $start);
-
-        $start = microtime(true);
-        $locationService->deleteLocation($locationService->loadLocation($rootId));
-        $this->report('delete 2,041 locations', $start);
-
-        $this->expectNotToPerformAssertions();
-    }
-
     public function testParallelSaves(): void
     {
         $parentId = (int)$this->createFolder(['eng-GB' => 'Parent'], 2)->contentInfo->getMainLocationId();
