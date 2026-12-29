@@ -114,16 +114,25 @@ Missing columns
 `exponential:install` refuses the database of an Exponential installation and names this command. Its option
 `--delete-existing-content` would delete the content of Exponential: never use it on a shared database.
 
-## Commands that are refused
+## Commands that are stopped
 
-Doctrine compares all tables of a database with those the platform and the project describe, and removes the others. On
-a shared database these are the tables of Exponential and its extensions. With the names of Exponential switched on,
-these commands stop before they do anything:
+These commands of Doctrine compare the whole database with what the platform and the entities of the project describe, and
+remove the rest or write a migration that does. On a database Exponential uses they stop with a message. That includes a
+project that contains Exponential, with the legacy bridge or with `exponential_root`. Set `exponential_root` as well when
+Exponential runs outside the project on a database that has a release entry of the platform:
 
-- `doctrine:schema:update` and `doctrine:schema:drop`
 - `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
+- `doctrine:schema:update` and `doctrine:schema:drop`
 
-For tables of your own, create an empty migration with `doctrine:migrations:generate` and write its statements yourself.
+Write the migrations of the project by hand: `doctrine:migrations:generate` creates an empty one. A project that has a
+database of its own can use the commands there: `--em` selects its entity manager. `doctrine:migrations:diff` uses `--conn`
+only when `doctrine_migrations.connection` is set, and ignores it otherwise.
+
+They also stop when the database cannot be read, because it is then not known whether Exponential uses it.
+
+On any other database they run, and also propose to remove tables that Doctrine does not know, such as those of
+extensions and bundles, or tables from before an upgrade. Read the generated migration before you run it, or exclude the
+tables with `schema_filter`.
 
 ## Afterwards
 
