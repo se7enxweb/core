@@ -93,6 +93,16 @@ jobs:
                     done
                     exit "${failed:-0}"
 
+            -   name: Measure reading field definitions one by one and together
+                if: always()
+                run: |
+                    for database in mysql://mysql:mysql@127.0.0.1:3306/testdb?serverVersion=8.4 pgsql://postgres:postgres@127.0.0.1:5432/testdb; do
+                        echo "== ${database%%:*}"
+                        DATABASE_URL="$database" vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never \
+                            tests/performance/FieldDefinitionsTest.php || failed=1
+                    done
+                    exit "${failed:-0}"
+
             -   name: Test the filter for content that is always available, without and with its correction
                 if: always()
                 run: |
@@ -201,6 +211,10 @@ jobs:
                             tests/performance/LargeSubtreeTest.php || failed=1
                     done
                     exit "$failed"
+
+            -   name: Measure reading field definitions one by one and together
+                if: always()
+                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never tests/performance/FieldDefinitionsTest.php
 
             -   name: Measure saves by 8 programs
                 if: always() && matrix.database == 'mongodb'
