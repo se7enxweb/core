@@ -43,6 +43,7 @@ final class SqlTranslatorTest extends TestCase
             'PostgreSQL' => new SqlLexicalRules(escapeStrings: true, dollarQuotes: true, nestedComments: true),
             'MySQL' => new SqlLexicalRules(["'", '"'], ['`' => '`'], backslashEscapes: true, hashComments: true),
             'Oracle' => new SqlLexicalRules(alternativeQuotes: true),
+            default => self::fail('No rules for ' . $database),
         };
     }
 
