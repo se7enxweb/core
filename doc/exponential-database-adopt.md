@@ -106,12 +106,24 @@ Missing columns
 | The database has no content items: its installation was not finished. | Finish the installation of Exponential first. |
 | The database has the table names of the platform ("ibexa_content"): there is nothing to adopt. | It is the database of a platform. Remove `ibexa.shared_database.names` if it is set. |
 | The database has the table names of Exponential ("ezcontentobject"), and the platform is not set to use them. | Set `names` or `exponential_root`, see above. |
+| Nothing was changed. These columns have no type, and the platform cannot read their tables | Only on SQLite. Create each named table again with a type for every column and copy its rows. Tables the platform does not use can stay as they are. |
 | Nothing was changed. Add --backup-exists to confirm that a backup of the database exists. | Make the backup, then add the option. |
 | Images and files are not shared with Exponential | Set [`exponential_root`](exponential-settings.md) and remove `var_dir` from the project. |
 | RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Record the migration instead of running it: `ibexa:doctrine:migrations:version --add`. |
 
 `exponential:install` refuses the database of an Exponential installation and names this command. Its option
 `--delete-existing-content` would delete the content of Exponential: never use it on a shared database.
+
+## Commands that are refused
+
+Doctrine compares all tables of a database with those the platform and the project describe, and removes the others. On
+a shared database these are the tables of Exponential and its extensions. With the names of Exponential switched on,
+these commands stop before they do anything:
+
+- `doctrine:schema:update` and `doctrine:schema:drop`
+- `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
+
+For tables of your own, create an empty migration with `doctrine:migrations:generate` and write its statements yourself.
 
 ## Afterwards
 
