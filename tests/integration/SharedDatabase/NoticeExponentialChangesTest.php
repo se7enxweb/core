@@ -276,6 +276,16 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::assertFalse(
             $this->getRepository()->getContentTypeService()->loadContentTypeByIdentifier('folder')->isContainer()
         );
+        // The Platform creates nothing below a folder that is no container, and other tests do
+        self::getConnection()->update(
+            'ezcontentclass',
+            ['is_container' => 1, 'modified' => time() + 10],
+            ['id' => $folder->id, 'version' => 0]
+        );
+        $this->check();
+        self::assertTrue(
+            $this->getRepository()->getContentTypeService()->loadContentTypeByIdentifier('folder')->isContainer()
+        );
 
         $count = count([...$this->getRepository()->getContentLanguageService()->loadLanguages()]);
         self::getConnection()->insert('ezcontent_language', [
