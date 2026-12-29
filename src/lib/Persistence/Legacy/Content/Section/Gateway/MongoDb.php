@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Content\Section\Gateway;
 
+use Ibexa\Contracts\Core\Persistence\Content\Section\Handler;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Section\Gateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
@@ -16,7 +17,7 @@ use Ibexa\Core\Persistence\Legacy\User\Role\Gateway as RoleGateway;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence Section Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\Section\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {

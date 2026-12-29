@@ -12,6 +12,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group\UpdateStruct as GroupUpdateStruct;
+use Ibexa\Contracts\Core\Persistence\Content\Type\Handler;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\CriterionInterface;
@@ -29,7 +30,7 @@ use Throwable;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence content type Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\Type\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {
@@ -500,7 +501,10 @@ final class MongoDb extends Gateway
         array $rows,
         array $sortClauses
     ): array {
-        usort($rows, static function (array $a, array $b) use ($sortClauses): int {
+        usort($rows, static function (
+            array $a,
+            array $b
+        ) use ($sortClauses): int {
             foreach ($sortClauses as $sortClause) {
                 $result = $a[$sortClause->target] <=> $b[$sortClause->target];
                 if ($result !== 0) {
