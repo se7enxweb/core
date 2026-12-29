@@ -42,7 +42,6 @@ abstract class AbstractCommandLockTestCase extends IbexaKernelTestCase
         if (($params['driver'] ?? null) === 'pdo_sqlite') {
             $params['driverOptions'] = [PDO::ATTR_TIMEOUT => 0];
         }
-        // with the same driver and the same names of the tables
         $this->other = DriverManager::getConnection($params, $connection->getConfiguration());
     }
 
