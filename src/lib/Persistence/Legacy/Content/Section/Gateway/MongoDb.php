@@ -44,16 +44,25 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadSectionData(int $id): array
     {
         return $this->load(['id' => $id]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadAllSectionData(): array
     {
         return $this->load([]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadSectionDataByIdentifier(string $identifier): array
     {
         return $this->load(['identifier' => $identifier]);

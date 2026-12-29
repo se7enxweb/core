@@ -27,11 +27,17 @@ final class MongoDb extends Gateway
         private readonly MaskGenerator $maskGenerator
     ) {}
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadObjectStateData(int $stateId): array
     {
         return $this->loadStates(['id' => $stateId]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadObjectStateDataByIdentifier(
         string $identifier,
         int $groupId
@@ -39,6 +45,9 @@ final class MongoDb extends Gateway
         return $this->loadStates(['identifier' => $identifier, 'group_id' => $groupId]);
     }
 
+    /**
+     * @return array<int, array<int, array<string, mixed>>> the translations of each
+     */
     public function loadObjectStateListData(int $groupId): array
     {
         $rows = [];
@@ -49,16 +58,25 @@ final class MongoDb extends Gateway
         return array_values($rows);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadObjectStateGroupData(int $groupId): array
     {
         return $this->loadGroups(['id' => $groupId]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadObjectStateGroupDataByIdentifier(string $identifier): array
     {
         return $this->loadGroups(['identifier' => $identifier]);
     }
 
+    /**
+     * @return array<int, array<int, array<string, mixed>>> the translations of each
+     */
     public function loadObjectStateGroupListData(
         int $offset,
         int $limit
@@ -180,6 +198,9 @@ final class MongoDb extends Gateway
         }
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadObjectStateDataForContent(
         int $contentId,
         int $stateGroupId

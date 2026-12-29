@@ -69,7 +69,9 @@ final class LanguageGatewayTest extends BaseGatewayComparisonTestCase
             $language->id = 4;
             $g->updateLanguage($language);
         }];
-        yield 'delete' => [static fn (Gateway $g) => $g->deleteLanguage(4)];
+        yield 'delete' => [static function (Gateway $g): void {
+            $g->deleteLanguage(4);
+        }];
         yield 'can be deleted' => [static fn (Gateway $g): string => implode(' ', array_map(
             static fn (int $id): string => $id . ($g->canDeleteLanguage($id) ? ' yes' : ' no'),
             [2, 4, 8, 16]
