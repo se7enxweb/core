@@ -22,13 +22,22 @@ use RuntimeException;
  */
 final class MongoDb extends Gateway
 {
+    /** The conditions of LANGUAGE_USAGE_CONDITIONS, which are written in SQL: table => column => texts */
+    public const array CONDITIONS = [
+        'ezworkflow_event' => ['workflow_type_string' => ['event_ezapprove', 'event_ezmultiplexer']],
+    ];
+
     public function __construct(private readonly Storage $storage) {}
 
     public function insertLanguage(Language $language): int
     {
         $nextId = LanguagePlaces::findFree(
             array_column($this->loadAllLanguagesData(), 'id'),
-            fn (string $tableName, string $column): array => $this->storage->countValues($tableName, $column),
+            fn (string $tableName, string $column): array => $this->storage->countValues(
+                $tableName,
+                $column,
+                self::CONDITIONS[$tableName] ?? []
+            ),
             $this->storage->hasTable(self::EXPONENTIAL_TABLE)
         );
         try {
