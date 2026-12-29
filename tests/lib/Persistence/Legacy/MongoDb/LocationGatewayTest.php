@@ -110,8 +110,12 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
                 $g->getSubtreeChildrenDraftContentIds(2),
             ];
         }];
-        yield 'move' => [static fn (Gateway $g) => self::move($g, 69, 77)];
-        yield 'move to the root' => [static fn (Gateway $g) => self::move($g, 78, 1)];
+        yield 'move' => [static function (Gateway $g): void {
+            self::move($g, 69, 77);
+        }];
+        yield 'move to the root' => [static function (Gateway $g): void {
+            self::move($g, 78, 1);
+        }];
         yield 'move below something hidden' => [static function (Gateway $g): void {
             $g->hideSubtree('/1/2/77/');
             self::move($g, 69, 77);
@@ -124,7 +128,9 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
             $g->hideSubtree('/1/2/69/');
             self::move($g, 70, 77);
         }];
-        yield 'hide' => [static fn (Gateway $g) => $g->hideSubtree('/1/2/69/')];
+        yield 'hide' => [static function (Gateway $g): void {
+            $g->hideSubtree('/1/2/69/');
+        }];
         yield 'hide and show' => [static function (Gateway $g): void {
             $g->hideSubtree('/1/2/69/');
             $g->unHideSubtree('/1/2/69/');
@@ -167,7 +173,9 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
             $g->createLocationsFromNodeAssignments(68, 3);
             $g->createLocationsFromNodeAssignments(4711, 1);
         }];
-        yield 'version of the locations' => [static fn (Gateway $g) => $g->updateLocationsContentVersionNo(75, 9)];
+        yield 'version of the locations' => [static function (Gateway $g): void {
+            $g->updateLocationsContentVersionNo(75, 9);
+        }];
         yield 'update' => [static function (Gateway $g): void {
             $struct = new UpdateStruct();
             $struct->priority = 23;
@@ -180,7 +188,9 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
             $g->updatePathIdentificationString(77, 2, 'new_solution');
             $g->updatePathIdentificationString(78, 77, 'software');
         }];
-        yield 'remove' => [static fn (Gateway $g) => $g->removeLocation(13)];
+        yield 'remove' => [static function (Gateway $g): void {
+            $g->removeLocation(13);
+        }];
         yield 'another main location' => [static function (Gateway $g): array {
             $second = $g->create(self::getCreateStruct(), $g->getBasicNodeData(77));
             $third = $g->create(self::getCreateStruct(), $g->getBasicNodeData(78));
