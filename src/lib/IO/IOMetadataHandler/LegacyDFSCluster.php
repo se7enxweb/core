@@ -300,7 +300,6 @@ class LegacyDFSCluster implements IOMetadataHandler
                 'e.size',
                 'e.mtime',
                 'e.expired',
-                'e.status',
             )
             ->from('ezdfsfile', 'e')
             ->andWhere('e.name_hash = :name_hash')

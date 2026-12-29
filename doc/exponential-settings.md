@@ -60,6 +60,11 @@ ibexa:
 With this line images and files are **not** shared: remove it. `exponential:settings:show` and
 `exponential:database:adopt` name the setting as long as it is there.
 
+The same goes for `languages`. When the project names languages that no siteaccess of Exponential uses,
+`exponential:settings:show` lists them with the setting they come from. If the content is not in these languages, its
+pages are not found and the administration shows no content. Without the setting, the platform takes the languages of
+Exponential.
+
 ## Siteaccesses that are left out
 
 - **Protected with a login** (`RequireUserLogin`, which is Exponential's default). The platform does not ask for a
