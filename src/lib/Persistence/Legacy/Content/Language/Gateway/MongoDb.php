@@ -11,6 +11,8 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\DoctrineSchema\MongoDb\Exception\DuplicateKeyException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use RuntimeException;
 
 /**
@@ -20,19 +22,30 @@ use RuntimeException;
  */
 final class MongoDb extends Gateway
 {
+    /** The conditions of LANGUAGE_USAGE_CONDITIONS, which are written in SQL: table => column => texts */
+    public const array CONDITIONS = [
+        'ezworkflow_event' => ['workflow_type_string' => ['event_ezapprove', 'event_ezmultiplexer']],
+    ];
+
     public function __construct(private readonly Storage $storage) {}
 
     public function insertLanguage(Language $language): int
     {
-        $last = $this->storage->findOne(self::CONTENT_LANGUAGE_TABLE, [], ['id' => -1]);
-        $lastId = $last['id'] ?? 0;
-        // One bit is the sign, a second one the "always available" flag
-        if ($lastId === 2 ** (8 * PHP_INT_SIZE - 2)) {
-            throw new RuntimeException('Maximum number of languages reached.');
+        $nextId = LanguagePlaces::findFree(
+            array_column($this->loadAllLanguagesData(), 'id'),
+            fn (string $tableName, string $column): array => $this->storage->countValues(
+                $tableName,
+                $column,
+                self::CONDITIONS[$tableName] ?? []
+            ),
+            $this->storage->hasTable(self::EXPONENTIAL_TABLE)
+        );
+        try {
+            $this->storage->insert(self::CONTENT_LANGUAGE_TABLE, ['id' => $nextId] + $this->getValues($language));
+        } catch (DuplicateKeyException | TransactionConflictException $e) {
+            // While the other transaction is still open, the unique index reports a conflict instead of a duplicate
+            throw new RuntimeException('Another language was added at the same time. Please try again.', 0, $e);
         }
-
-        $nextId = $lastId !== 0 ? $lastId << 1 : 2;
-        $this->storage->insert(self::CONTENT_LANGUAGE_TABLE, ['id' => $nextId] + $this->getValues($language));
 
         return $nextId;
     }
@@ -56,6 +69,9 @@ final class MongoDb extends Gateway
         return $this->load(['locale' => ['in' => $languageCodes]]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadAllLanguagesData(): array
     {
         return $this->load([]);

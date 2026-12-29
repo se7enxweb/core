@@ -43,6 +43,7 @@ final class SqlTranslatorTest extends TestCase
             'PostgreSQL' => new SqlLexicalRules(escapeStrings: true, dollarQuotes: true, nestedComments: true),
             'MySQL' => new SqlLexicalRules(["'", '"'], ['`' => '`'], backslashEscapes: true, hashComments: true),
             'Oracle' => new SqlLexicalRules(alternativeQuotes: true),
+            default => self::fail('No rules for ' . $database),
         };
     }
 
@@ -55,6 +56,26 @@ final class SqlTranslatorTest extends TestCase
             'PostgreSQL',
             'SELECT t.status, t.id FROM ibexa_content_type t WHERE t.status = :status AND content_type_id = 3',
             'SELECT t.version AS status, t.id FROM ezcontentclass t WHERE t.version = :status AND content_type_id = 3',
+        ];
+        yield 'next value of a sequence' => [
+            'PostgreSQL',
+            "INSERT INTO ibexa_url_alias_ml_incr (id) VALUES (NEXTVAL('ibexa_url_alias_ml_incr_id_seq'))",
+            "INSERT INTO ezurlalias_ml_incr (id) VALUES (NEXTVAL('ezurlalias_ml_incr_id_seq'))",
+        ];
+        yield 'value of a sequence, whose table begins like another one' => [
+            'PostgreSQL',
+            "SELECT setval( 'ibexa_content_type_id_seq', MAX(\"id\")) FROM \"ibexa_content_type\"",
+            "SELECT setval( 'ezcontentclass_id_seq', MAX(\"id\")) FROM \"ezcontentclass\"",
+        ];
+        yield 'sequence of a table without another name' => [
+            'PostgreSQL',
+            "SELECT currval('ibexa_unknown_id_seq'), 'ibexa_content_id_seq' FROM ibexa_content",
+            "SELECT currval('ibexa_unknown_id_seq'), 'ibexa_content_id_seq' FROM ezcontentobject",
+        ];
+        yield 'sequence that is written as a name' => [
+            'Oracle',
+            'SELECT ibexa_content_id_seq.NEXTVAL FROM dual',
+            'SELECT ezcontentobject_id_seq.NEXTVAL FROM dual',
         ];
         yield 'star of a table with a renamed column' => [
             'PostgreSQL',

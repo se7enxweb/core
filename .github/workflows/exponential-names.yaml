@@ -5,6 +5,7 @@ name: Exponential names
 
 on:
     pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
         branches:
             - '6.x'
     push:
@@ -15,7 +16,7 @@ on:
 env:
     COMPOSER_ROOT_VERSION: 6.0.x-dev
     # See exponential-ci.yaml
-    DOCTRINE_SCHEMA_VERSION: dev-database-capabilities as 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: 6.x-dev
     DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
 
 concurrency:
@@ -30,24 +31,8 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                include:
-                    -   name: SQLite
-                        schema_builder_event: '1'
-                    -   name: MariaDB 11.4
-                        schema_builder_event: '0'
-                        start: >-
-                            docker run -d --name db -p 33306:3306 --tmpfs /var/lib/mysql
-                            -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_USER=test -e MARIADB_PASSWORD=test
-                            -e MARIADB_DATABASE=testdb mariadb:11.4
-                        ready: healthcheck.sh --connect --innodb_initialized
-                        url: mysql://test:test@127.0.0.1:33306/testdb?serverVersion=11.4.0-MariaDB
-                    -   name: PostgreSQL 18
-                        schema_builder_event: '0'
-                        start: >-
-                            docker run -d --name db -p 35432:5432
-                            -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb postgres:18
-                        ready: pg_isready -h 127.0.0.1 -U test
-                        url: pgsql://test:test@127.0.0.1:35432/testdb?serverVersion=18
+                # A draft is tested on one database, everything else on all three
+                name: ${{ fromJSON(github.event.pull_request.draft && '["SQLite"]' || '["SQLite", "MariaDB 11.4", "PostgreSQL 18"]') }}
         steps:
             -   uses: actions/checkout@v4
             -   name: Use the doctrine packages of the Exponential Platform
@@ -55,14 +40,30 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
-            -   name: Start the database
-                if: matrix.start
+            -   name: Start MariaDB
+                if: matrix.name == 'MariaDB 11.4'
                 run: |
-                    ${{ matrix.start }}
-                    for i in $(seq 60); do docker exec db ${{ matrix.ready }} && exit 0; sleep 2; done
+                    docker run -d --name db -p 33306:3306 --tmpfs /var/lib/mysql \
+                        -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_USER=test -e MARIADB_PASSWORD=test \
+                        -e MARIADB_DATABASE=testdb mariadb:11.4
+                    echo 'READY=healthcheck.sh --connect --innodb_initialized' >> "$GITHUB_ENV"
+                    echo 'TEST_URL=mysql://test:test@127.0.0.1:33306/testdb?serverVersion=11.4.0-MariaDB' >> "$GITHUB_ENV"
+            -   name: Start PostgreSQL
+                if: matrix.name == 'PostgreSQL 18'
+                run: |
+                    # Two connections of the tests that wait for each other are an error, and not an endless job
+                    docker run -d --name db -p 35432:5432 \
+                        -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb \
+                        postgres:18 -c lock_timeout=60000
+                    echo 'READY=pg_isready -h 127.0.0.1 -U test' >> "$GITHUB_ENV"
+                    echo 'TEST_URL=pgsql://test:test@127.0.0.1:35432/testdb?serverVersion=18' >> "$GITHUB_ENV"
+            -   name: Wait for the database
+                if: matrix.name != 'SQLite'
+                run: |
+                    for i in $(seq 60); do docker exec db $READY && exit 0; sleep 2; done
                     docker logs db; exit 1
             -   name: Unit tests of the names
                 run: vendor/bin/phpunit -c phpunit.xml --filter 'SharedDatabase|Exponential(Names|Database)'
@@ -71,9 +72,8 @@ jobs:
                     if [ -n "$TEST_URL" ]; then export DATABASE_URL="$TEST_URL" DATABASE="${TEST_URL%%\?*}"; fi
                     composer run-script integration
                 env:
-                    TEST_URL: ${{ matrix.url }}
                     IBEXA_TEST_EXPONENTIAL_NAMES: '1'
-                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event }}
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.name == 'SQLite' && '1' || '0' }}
             -   name: Time of the translation
                 if: ${{ !cancelled() }}
                 run: php tests/performance/exponential-names.php

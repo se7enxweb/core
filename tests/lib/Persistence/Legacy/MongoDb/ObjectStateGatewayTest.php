@@ -109,8 +109,12 @@ final class ObjectStateGatewayTest extends BaseGatewayComparisonTestCase
             $g->updateObjectStateLinks(1, 2);
             $g->deleteObjectState(1);
         }];
-        yield 'delete links' => [static fn (Gateway $g) => $g->deleteObjectStateLinks(1)];
-        yield 'delete group' => [static fn (Gateway $g) => $g->deleteObjectStateGroup(2)];
+        yield 'delete links' => [static function (Gateway $g): void {
+            $g->deleteObjectStateLinks(1);
+        }];
+        yield 'delete group' => [static function (Gateway $g): void {
+            $g->deleteObjectStateGroup(2);
+        }];
         yield 'set state' => [static function (Gateway $g): array {
             $g->setContentState(10, 2, 2);
             $g->setContentState(11, 2, 1);

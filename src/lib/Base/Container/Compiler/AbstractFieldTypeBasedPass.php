@@ -39,5 +39,22 @@ abstract class AbstractFieldTypeBasedPass implements CompilerPassInterface
         return $serviceTags;
     }
 
+    /**
+     * @return array<string, string> platform identifier => stored identifier
+     */
+    protected function getStoredFieldTypes(ContainerBuilder $container): array
+    {
+        $fieldTypes = [];
+        foreach ($this->getFieldTypeServiceIds($container) as $tags) {
+            foreach ($tags as $tag) {
+                if (isset($tag['legacy_alias'])) {
+                    $fieldTypes[$tag['alias']] = $tag['legacy_alias'];
+                }
+            }
+        }
+
+        return $fieldTypes;
+    }
+
     abstract public function process(ContainerBuilder $container): void;
 }
