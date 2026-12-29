@@ -12,7 +12,9 @@ use Doctrine\DBAL\Exception;
 use Ibexa\Contracts\Core\Persistence\Notification\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Notification\Notification;
 use Ibexa\Contracts\Core\Persistence\Notification\UpdateStruct;
+use Ibexa\Contracts\Core\Repository\Values\Notification\Query\Criterion\Status;
 use Ibexa\Contracts\Core\Repository\Values\Notification\Query\Criterion\Type;
+use Ibexa\Contracts\Core\Repository\Values\Notification\Query\CriterionInterface;
 use Ibexa\Contracts\Core\Repository\Values\Notification\Query\NotificationQuery;
 use Ibexa\Core\Persistence\Legacy\Notification\Gateway\CriterionHandler\DateCreatedCriterionHandler;
 use Ibexa\Core\Persistence\Legacy\Notification\Gateway\CriterionHandler\StatusCriterionHandler;
@@ -217,6 +219,30 @@ class DoctrineDatabaseTest extends TestCase
         $resultsWithNoResults = $this->getGateway()->findUserNotifications($userId, $queryNoResults);
 
         self::assertEquals([], $resultsWithNoResults);
+    }
+
+    /**
+     * @dataProvider provideRepeatedCriteria
+     *
+     * @param CriterionInterface[] $criteria
+     * @param list<int> $expectedIds
+     */
+    public function testEveryCriterionKeepsItsValue(
+        array $criteria,
+        array $expectedIds
+    ): void {
+        $notifications = $this->getGateway()->findUserNotifications(14, new NotificationQuery($criteria));
+
+        self::assertEqualsCanonicalizing($expectedIds, array_map(intval(...), array_column($notifications, 'id')));
+    }
+
+    /**
+     * @return iterable<string, array{CriterionInterface[], list<int>}>
+     */
+    public static function provideRepeatedCriteria(): iterable
+    {
+        yield 'type' => [[new Type('Workflow:Review'), new Type('Workflow:Approve')], []];
+        yield 'status' => [[new Status(['1']), new Status(['0', '1'])], [1, 4, 5]];
     }
 
     public function testDelete()
