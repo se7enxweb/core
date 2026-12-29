@@ -17,9 +17,9 @@ jobs:
             matrix:
                 include:
                     -   name: adopt
-                        ref: b40515e62da618cdebc6248000f18cd1ac6f47a5
+                        ref: 8aab9098b2e877df91e243f0377782b6d929736c
                     -   name: settings
-                        ref: fbb841019cacfbd8cdee44a0a1594cf54a3cc948
+                        ref: 1b93599f87a23fddd79ec8f892b4e7bcce0ebde1
         steps:
             -   uses: actions/checkout@v4
                 with:
@@ -54,16 +54,19 @@ jobs:
                 if: ${{ !cancelled() }}
                 run: composer run-script test-integration-shared-database -- --fail-on-skipped
                 env:
+                    EXPECTED_DATABASE: SQLite
                     EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
             -   name: Shared database on MariaDB
                 if: ${{ !cancelled() }}
                 run: composer run-script test-integration-shared-database -- --fail-on-skipped
                 env:
+                    EXPECTED_DATABASE: MariaDB 11.4
                     DATABASE_URL: mysql://test:test@127.0.0.1:33306/testdb?serverVersion=11.4.0-MariaDB
                     EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
             -   name: Shared database on PostgreSQL
                 if: ${{ !cancelled() }}
                 run: composer run-script test-integration-shared-database -- --fail-on-skipped
                 env:
+                    EXPECTED_DATABASE: PostgreSQL 18
                     DATABASE_URL: pgsql://test:test@127.0.0.1:35432/testdb?serverVersion=18
                     EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
