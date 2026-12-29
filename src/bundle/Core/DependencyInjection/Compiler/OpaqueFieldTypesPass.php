@@ -162,8 +162,11 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
             foreach ($tags as $attributes) {
                 if (isset($attributes['alias'], $attributes['legacy_alias'])) {
                     $parameterBag = $container->getParameterBag();
-                    $storedIdentifiers[$parameterBag->resolveValue($attributes['alias'])]
-                        = $parameterBag->resolveValue($attributes['legacy_alias']);
+                    $alias = $parameterBag->resolveValue($attributes['alias']);
+                    $storedIdentifier = $parameterBag->resolveValue($attributes['legacy_alias']);
+                    if (is_string($alias) && is_string($storedIdentifier)) {
+                        $storedIdentifiers[$alias] = $storedIdentifier;
+                    }
                 }
             }
         }
