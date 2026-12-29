@@ -37,11 +37,12 @@ abstract class AbstractCommandLockTestCase extends IbexaKernelTestCase
         self::loadFixtures();
         self::setAdministratorUser();
 
-        $params = self::getDoctrineConnection()->getParams();
+        $connection = self::getDoctrineConnection();
+        $params = $connection->getParams();
         if (($params['driver'] ?? null) === 'pdo_sqlite') {
             $params['driverOptions'] = [PDO::ATTR_TIMEOUT => 0];
         }
-        $this->other = DriverManager::getConnection($params);
+        $this->other = DriverManager::getConnection($params, $connection->getConfiguration());
     }
 
     protected function tearDown(): void
