@@ -48,6 +48,7 @@
       <exclude>tests/integration/Core/Repository/SearchServiceContentNameTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SearchServiceImageTest.php</exclude>
       <exclude>tests/integration/Core/Repository/PrioritizedLanguagesTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/FourByteCharactersTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SearchedTextWithWildcardsTest.php</exclude>
       <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</exclude>
