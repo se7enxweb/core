@@ -17,9 +17,9 @@ jobs:
             matrix:
                 include:
                     -   name: adopt
-                        ref: bc8beeb56b56086948abec57d20208fed7259579
+                        ref: b40515e62da618cdebc6248000f18cd1ac6f47a5
                     -   name: settings
-                        ref: 9087c3776dd68f1ba3faf8529f7521c470ace7aa
+                        ref: fbb841019cacfbd8cdee44a0a1594cf54a3cc948
         steps:
             -   uses: actions/checkout@v4
                 with:
@@ -37,6 +37,33 @@ jobs:
             -   name: Unit tests
                 if: ${{ !cancelled() }}
                 run: composer run-script unit
-            -   name: Integration tests on SQLite
+            -   name: Get Exponential 6
                 if: ${{ !cancelled() }}
-                run: vendor/bin/phpunit -c phpunit-integration.xml
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: main
+                    path: var/exponential
+            -   name: Start the databases
+                if: ${{ !cancelled() }}
+                run: |
+                    docker run -d --name db -p 35432:5432 -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb postgres:18 -c lock_timeout=60000
+                    docker run -d --name maria -p 33306:3306 --tmpfs /var/lib/mysql -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_USER=test -e MARIADB_PASSWORD=test -e MARIADB_DATABASE=testdb mariadb:11.4
+                    for i in $(seq 60); do docker exec db pg_isready -h 127.0.0.1 -U test && docker exec maria healthcheck.sh --connect --innodb_initialized && exit 0; sleep 2; done; exit 1
+            -   name: Shared database on SQLite
+                if: ${{ !cancelled() }}
+                run: composer run-script test-integration-shared-database -- --fail-on-skipped
+                env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+            -   name: Shared database on MariaDB
+                if: ${{ !cancelled() }}
+                run: composer run-script test-integration-shared-database -- --fail-on-skipped
+                env:
+                    DATABASE_URL: mysql://test:test@127.0.0.1:33306/testdb?serverVersion=11.4.0-MariaDB
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+            -   name: Shared database on PostgreSQL
+                if: ${{ !cancelled() }}
+                run: composer run-script test-integration-shared-database -- --fail-on-skipped
+                env:
+                    DATABASE_URL: pgsql://test:test@127.0.0.1:35432/testdb?serverVersion=18
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
