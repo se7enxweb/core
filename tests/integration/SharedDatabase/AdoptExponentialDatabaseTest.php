@@ -685,9 +685,6 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         return (string)$this->getRepository()->getContentService()->loadContent($contentId)->getFieldValue('name');
     }
 
-    /**
-     * @param non-empty-string $table
-     */
     private function getClusterFile(
         string $id,
         int $size
@@ -701,6 +698,9 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         return $file;
     }
 
+    /**
+     * @param non-empty-string $table
+     */
     private function hasColumn(
         string $table,
         string $column
