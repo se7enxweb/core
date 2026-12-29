@@ -196,6 +196,15 @@ jobs:
                         --testsuite integration_core,integration_repository_installer $SQL_TESTS --display-skipped --display-incomplete \
                         --log-junit results/repository.xml | tee results/repository.log
 
+            # In the order of the whole suite, 3 of them are skipped: the test they depend on comes later
+            -   name: Run the tests of the role service after those of the user service
+                if: always()
+                run: |
+                    tests=tests/integration/Core/Repository
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never --fail-on-skipped --display-skipped \
+                        --filter 'UserServiceTest::(testNewUserCreateStruct|testLoadUserGroup|testCreateUser)\b|RoleServiceTest::|RoleServiceAuthorizationTest::' \
+                        "$tests/UserServiceTest.php" "$tests/RoleServiceTest.php" "$tests/RoleServiceAuthorizationTest.php"
+
             -   name: Measure a large subtree with the settings of a site
                 if: always()
                 run: |
