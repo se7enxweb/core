@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Performance;
 
 use Ibexa\Contracts\Core\Persistence\Content;
-use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
+use Ibexa\Contracts\Core\Persistence\Content\Type;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler;
 use Ibexa\Contracts\Core\Persistence\Handler as PersistenceHandler;
 use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
@@ -17,10 +17,14 @@ use Ibexa\Core\Search\Common\FieldRegistry;
 use Ibexa\Core\Search\Legacy\Content\Mapper\FullTextMapper;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 
+require_once __DIR__ . '/PassingTypeHandler.php';
+require_once __DIR__ . '/PassingTypeHandlerWithLoader.php';
+
 /**
  * How long the search index needs for the fields of one item, with each definition read alone and with all at once.
  *
- * Both ways take turns in the same process, so that a slow moment of the machine meets both.
+ * Both ways take turns in the same process, so that a slow moment of the machine meets both. The order changes every
+ * round, as the first one meets colder caches, and both pay for the same class between them and the handler.
  */
 final class FieldDefinitionsTest extends BaseTestCase
 {
@@ -39,17 +43,18 @@ final class FieldDefinitionsTest extends BaseTestCase
         self::assertInstanceOf(Handler::class, $handler);
         self::assertInstanceOf(UncachedFieldDefinitionLoader::class, $handler);
 
-        $single = self::createStub(Handler::class);
-        $single->method('getFieldDefinition')->willReturnCallback(
-            static fn (int $id, int $status): FieldDefinition => $handler->getFieldDefinition($id, $status)
-        );
         $mappers = [
-            'one by one' => new FullTextMapper($registry, $single),
-            'together' => new FullTextMapper($registry, $handler),
+            'one by one' => new FullTextMapper($registry, new PassingTypeHandler($handler)),
+            'together' => new FullTextMapper($registry, new PassingTypeHandlerWithLoader($handler)),
         ];
 
         foreach ([1, 2, 3, 5, 10, 30] as $number) {
             $content = $this->createItem($persistenceHandler, $number);
+            // Null would mean that both ways read one by one
+            self::assertNotNull($handler->loadFieldDefinitionsUncached(
+                $content->versionInfo->contentInfo->contentTypeId,
+                Type::STATUS_DEFINED
+            ));
             self::assertEquals(
                 $mappers['one by one']->mapContent($content),
                 $mappers['together']->mapContent($content)
@@ -57,7 +62,7 @@ final class FieldDefinitionsTest extends BaseTestCase
 
             $times = array_fill_keys(array_keys($mappers), []);
             for ($round = 0; $round < self::ROUNDS; ++$round) {
-                foreach ($mappers as $name => $mapper) {
+                foreach ($round % 2 ? array_reverse($mappers) : $mappers as $name => $mapper) {
                     $start = hrtime(true);
                     for ($i = 0; $i < self::ITEMS_PER_ROUND; ++$i) {
                         $mapper->mapContent($content);
