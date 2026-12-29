@@ -14,7 +14,7 @@ jobs:
         steps:
             - uses: actions/checkout@v4
               with:
-                  fetch-depth: 3
+                  fetch-depth: 20
             - uses: actions/checkout@v4
               with:
                   repository: se7enxweb/exponential
@@ -40,7 +40,7 @@ jobs:
                   ok docker exec ma mariadb -h127.0.0.1 -uroot -pmysql -e 'SELECT 1' testdb
             - name: Without the listener, has to fail
               run: |
-                  git show HEAD~2:src/bundle/Core/Resources/config/services.yml > services.old
+                  git show 25fee7f874:src/bundle/Core/Resources/config/services.yml > services.old
                   cp src/bundle/Core/Resources/config/services.yml services.new
                   cp services.old src/bundle/Core/Resources/config/services.yml
                   export DATABASE_URL="pgsql://postgres:postgres@127.0.0.1:35432/testdb?server_version=10"
