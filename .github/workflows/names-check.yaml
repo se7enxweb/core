@@ -17,9 +17,9 @@ jobs:
             matrix:
                 include:
                     -   name: adopt
-                        ref: 8aab9098b2e877df91e243f0377782b6d929736c
+                        ref: e39a306cabcb7285bf2870e4cc8d1d4a036bc4e2
                     -   name: settings
-                        ref: 1b93599f87a23fddd79ec8f892b4e7bcce0ebde1
+                        ref: 9c2661050c241dd14e167957f059ce90b8ac638b
         steps:
             -   uses: actions/checkout@v4
                 with:
@@ -70,3 +70,12 @@ jobs:
                     EXPECTED_DATABASE: PostgreSQL 18
                     DATABASE_URL: pgsql://test:test@127.0.0.1:35432/testdb?serverVersion=18
                     EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+
+            -   name: Statements on PostgreSQL
+                if: ${{ !cancelled() }}
+                run: |
+                    git fetch -q --depth 1 origin exponential-names-check
+                    git show FETCH_HEAD:dump-sql.php > dump-sql.php
+                    php dump-sql.php ibexa_default
+                env:
+                    DATABASE_URL: pgsql://test:test@127.0.0.1:35432/testdb?serverVersion=18
