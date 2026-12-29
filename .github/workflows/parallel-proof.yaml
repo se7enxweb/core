@@ -1,0 +1,43 @@
+name: Parallel publish proof
+
+on:
+    push:
+        branches: ['parallel-publish-proof']
+
+env:
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+
+jobs:
+    repeat:
+        name: 25 times (${{ matrix.image }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 40
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    -   { image: 'mysql:8.0', url: 'mysql://root:test@127.0.0.1:33061/testdb?serverVersion=8.0.0', port: '33061:3306' }
+                    -   { image: 'mysql:8.4', url: 'mysql://root:test@127.0.0.1:33061/testdb?serverVersion=8.4.0', port: '33061:3306' }
+                    -   { image: 'mariadb:11.4', url: 'mysql://root:test@127.0.0.1:33061/testdb?serverVersion=11.4.0-MariaDB', port: '33061:3306' }
+                    -   { image: 'postgres:14', url: 'pgsql://postgres:test@127.0.0.1:54321/testdb?serverVersion=14', port: '54321:5432' }
+                    -   { image: 'postgres:18', url: 'pgsql://postgres:test@127.0.0.1:54321/testdb?serverVersion=18', port: '54321:5432' }
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+            -   name: Start the database
+                run: |
+                    docker run -d --name db -p ${{ matrix.port }} \
+                        -e MYSQL_ROOT_PASSWORD=test -e MYSQL_USER=mysql -e MYSQL_PASSWORD=mysql -e MYSQL_DATABASE=testdb \
+                        -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb ${{ matrix.image }}
+                    sleep 40
+            -   name: Repeat
+                env:
+                    DATABASE_URL: ${{ matrix.url }}
+                    DATABASE: ${{ matrix.url }}
+                run: bash proof/repeat.sh
