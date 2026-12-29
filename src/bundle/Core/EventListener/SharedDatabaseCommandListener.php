@@ -33,15 +33,15 @@ use Throwable;
  */
 final class SharedDatabaseCommandListener implements EventSubscriberInterface
 {
-    /**
-     * The commands, with the option that makes them remove tables, or null when they always do.
-     */
     private const array COMMANDS = [
-        'doctrine:schema:drop' => 'full-database',
-        'doctrine:schema:update' => 'complete',
-        'doctrine:migrations:diff' => null,
-        self::PLATFORM_DIFF => null,
+        'doctrine:schema:drop',
+        self::UPDATE,
+        'doctrine:migrations:diff',
+        self::PLATFORM_DIFF,
     ];
+
+    /** Without --complete it only changes the tables the entities describe. */
+    private const string UPDATE = 'doctrine:schema:update';
 
     private const string PLATFORM_DIFF = 'ibexa:doctrine:migrations:diff';
 
@@ -84,30 +84,34 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
         $command = $event->getCommand();
         $name = $command !== null ? (string)$command->getName() : '';
         $input = $event->getInput();
-        if (!array_key_exists($name, self::COMMANDS)) {
-            return;
-        }
-
-        $option = self::COMMANDS[$name];
-        if ($option !== null && !($input->hasOption($option) && $input->getOption($option))) {
+        if (!in_array($name, self::COMMANDS, true)) {
             return;
         }
 
         try {
+            if ($name === self::UPDATE && !$input->getOption('complete')) {
+                $entityTable = $this->findEntityTableOfExponential($input);
+                if ($entityTable === null) {
+                    return;
+                }
+            }
             if (!$this->isShared($this->getConnection($name, $input))) {
                 return;
             }
             $reason = $this->containsExponential()
                 ? 'Exponential, which is part of this project, uses this database too.'
                 : 'Exponential uses this database too.';
+            if (isset($entityTable)) {
+                $reason .= sprintf(' An entity describes its table "%s".', $entityTable);
+            }
         } catch (Throwable $e) {
             $reason = 'It could not be found out whether Exponential uses this database too: ' . $e->getMessage();
         }
 
         $event->disableCommand();
         (new SymfonyStyle($input, $event->getOutput()))->error([
-            sprintf('"%s" was not run. %s', $option !== null ? "$name --$option" : $name, $reason),
-            'The command removes the tables that only Exponential and its extensions know, or writes a migration that does.',
+            sprintf('"%s" was not run. %s', $name, $reason),
+            'The command removes tables or columns that Exponential and its extensions use, or writes a migration that does.',
             'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
         ]);
     }
@@ -164,6 +168,23 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
     {
         return $this->parameters->has('ezpublish_legacy.enabled')
             && $this->parameters->get('ezpublish_legacy.enabled') === true;
+    }
+
+    /**
+     * The tables of Exponential itself start with "ez" or "exp". Doctrine removes the columns an entity does not have.
+     */
+    private function findEntityTableOfExponential(InputInterface $input): ?string
+    {
+        $entityManager = $this->locator->get('doctrine')->getManager($this->getOption($input, 'em'));
+        if ($entityManager instanceof EntityManagerInterface) {
+            foreach ($entityManager->getMetadataFactory()->getAllMetadata() as $metadata) {
+                if (preg_match('/^(ez|exp)/i', $metadata->getTableName()) === 1) {
+                    return $metadata->getTableName();
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
