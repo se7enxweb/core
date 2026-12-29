@@ -19,21 +19,39 @@ use Ibexa\Core\FieldType\Image\ImageStorage;
 use Ibexa\Core\FieldType\Keyword\KeywordStorage;
 use Ibexa\Core\FieldType\MapLocation\MapLocationStorage;
 use Ibexa\Core\FieldType\Media\MediaStorage;
+use Ibexa\Core\FieldType\Opaque\MongoDbVersionTableStorage;
 use Ibexa\Core\FieldType\Url\UrlStorage;
 use Ibexa\Core\FieldType\User\UserStorage;
 use Ibexa\Core\IO\UrlRedecoratorInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
+use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * The tables that field types have for themselves.
  */
 final class FieldStorageTest extends BaseGatewayComparisonTestCase
 {
+    private const int FIELD_WITH_VERSIONS = 700;
+
     protected function insertFixtures(): void
     {
         parent::insertFixtures();
+        foreach ([1, 2, 3] as $versionNo) {
+            $this->getDatabaseConnection()->insert(ContentGateway::CONTENT_FIELD_TABLE, [
+                'id' => self::FIELD_WITH_VERSIONS,
+                'version' => $versionNo,
+                'contentobject_id' => 4,
+                'content_type_field_definition_id' => 4,
+                'data_type_string' => 'ibexa_keyword',
+                'language_code' => 'eng-US',
+                'language_id' => 2,
+                'sort_key_int' => 0,
+                'sort_key_string' => '',
+            ]);
+        }
         // SQLite does this for a foreign key only when it is told to
         $this->getDatabaseConnection()->executeStatement('PRAGMA foreign_keys = ON');
     }
@@ -99,6 +117,36 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
 
             return $load($gateway, 501, 1);
         }];
+        yield 'linked by Exponential' => [static function (KeywordStorage\Gateway $gateway) use ($load): mixed {
+            // Version 0 stands for all versions
+            $gateway->storeFieldData(self::createField(500, 0, ['red', 'green']), 2);
+            $results = [$load($gateway, 500, 1), $load($gateway, 500, 2)];
+            $gateway->storeFieldData(self::createField(500, 2, ['blue']), 2);
+            array_push($results, $load($gateway, 500, 1), $load($gateway, 500, 2));
+            $gateway->deleteFieldData(500, 2);
+            $results[] = $load($gateway, 500, 1);
+
+            return $results;
+        }];
+        yield 'linked by Exponential, one version emptied' => [
+            static function (KeywordStorage\Gateway $gateway) use ($load): mixed {
+                $gateway->storeFieldData(self::createField(self::FIELD_WITH_VERSIONS, 0, ['red', 'green']), 2);
+                $gateway->storeFieldData(self::createField(self::FIELD_WITH_VERSIONS, 2, []), 2);
+
+                return array_map(
+                    static fn (int $version): mixed => $load($gateway, self::FIELD_WITH_VERSIONS, $version),
+                    [1, 2, 3]
+                );
+            },
+        ];
+        yield 'linked by Exponential, versions deleted' => [
+            static function (KeywordStorage\Gateway $gateway) use ($load): mixed {
+                $gateway->storeFieldData(self::createField(self::FIELD_WITH_VERSIONS, 0, ['red', 'green']), 2);
+                $gateway->deleteFieldData(self::FIELD_WITH_VERSIONS, 2);
+
+                return $load($gateway, self::FIELD_WITH_VERSIONS, 1);
+            },
+        ];
         yield 'type of the field' => [static function (KeywordStorage\Gateway $gateway): mixed {
             return $gateway->getContentTypeId(self::createField(1, 1));
         }];
@@ -210,7 +258,8 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
         $call = static function (UrlStorage\Gateway $gateway): array {
             $one = (int)$gateway->insertUrl('https://example.com/one');
             $two = (int)$gateway->insertUrl('https://example.com/two');
-            foreach ([[$one, 500, 1], [$two, 500, 1], [$two, 501, 1], [$one, 502, 1]] as [$url, $field, $version]) {
+            // The first link is made twice, as when a version is saved again
+            foreach ([[$one, 500, 1], [$one, 500, 1], [$two, 500, 1], [$two, 501, 1], [$one, 502, 1]] as [$url, $field, $version]) {
                 $gateway->linkUrl($url, $field, $version);
             }
             $results = [
@@ -231,6 +280,79 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
             fn (): mixed => $call(new UrlStorage\Gateway\MongoDbStorage($this->storage)),
             ['ibexa_url', 'ibexa_url_content_link']
         );
+    }
+
+    /**
+     * A field of Exponential can have the ID of a URL in its own data and no link.
+     *
+     * @param string[] $siteDataNames
+     */
+    #[TestWith([['ezpublish-version', 'ezpublish-release'], true])]
+    #[TestWith([['ezpublish-version', 'ibexa-release'], false])]
+    #[TestWith([['ibexa-release'], false])]
+    #[TestWith([[], false])]
+    public function testUnusedUrlsStayInADatabaseOfExponential(
+        array $siteDataNames,
+        bool $isKept
+    ): void {
+        $this->storage->deleteAll('ibexa_site_data');
+        foreach ($siteDataNames as $name) {
+            $this->storage->insert('ibexa_site_data', ['name' => $name, 'value' => '1']);
+        }
+        $gateway = new UrlStorage\Gateway\MongoDbStorage($this->storage);
+        $id = $gateway->insertUrl('https://example.com/one');
+        $gateway->linkUrl($id, 500, 1);
+        $gateway->unlinkUrl(500, 1);
+
+        self::assertSame(0, $this->storage->count('ibexa_url_content_link', ['url_id' => $id]));
+        self::assertSame($isKept ? [$id => 'https://example.com/one'] : [], $gateway->getIdUrlMap([$id]));
+    }
+
+    /**
+     * An Exponential data type has documents of its own per version, which the platform copies without knowing them.
+     */
+    public function testRowsOfAnExponentialDataTypeAreCopied(): void
+    {
+        $connection = $this->storage->getConnection();
+        $connection->runOutsideTransaction(['delete' => 'ezmultipricedata', 'deletes' => [['q' => (object)[], 'limit' => 0]]]);
+        $connection->insertMany('ezmultipricedata', [
+            ['id' => 7, 'contentobject_attr_id' => 500, 'contentobject_attr_version' => 1, 'currency_code' => 'EUR'],
+            ['id' => 8, 'contentobject_attr_id' => 500, 'contentobject_attr_version' => 1, 'currency_code' => 'USD'],
+            ['id' => 9, 'contentobject_attr_id' => 501, 'contentobject_attr_version' => 1, 'currency_code' => 'NOK'],
+        ]);
+        $storage = new MongoDbVersionTableStorage(
+            $connection,
+            new IdGenerator($connection),
+            'ezmultipricedata',
+            'contentobject_attr_id',
+            'contentobject_attr_version'
+        );
+        $load = static fn (int $fieldId, int $versionNo): array => $connection->find(
+            'ezmultipricedata',
+            ['contentobject_attr_id' => $fieldId, 'contentobject_attr_version' => $versionNo],
+            ['sort' => ['id' => 1]]
+        );
+
+        $original = self::createField(500, 1);
+        $storage->copyLegacyField(self::createVersion(4, 2), self::createField(500, 2), $original);
+        // The rows are there already
+        $storage->copyLegacyField(self::createVersion(4, 2), self::createField(500, 2), $original);
+
+        $copies = $load(500, 2);
+        self::assertSame(['EUR', 'USD'], array_column($copies, 'currency_code'));
+        self::assertGreaterThan(9, min(array_column($copies, 'id')));
+        self::assertCount(2, array_unique(array_column($copies, 'id')));
+        self::assertSame([7, 8], array_column($load(500, 1), 'id'));
+
+        // A copy of the content item has new fields
+        $storage->getFieldData(self::createVersion(4, 2), $original);
+        $new = self::createField(600, 1, $original->value->externalData);
+        $storage->storeFieldData(self::createVersion(5, 1), $new);
+        self::assertSame(['EUR', 'USD'], array_column($load(600, 1), 'currency_code'));
+
+        $storage->deleteFieldData(self::createVersion(4, 1), [500, 501]);
+        self::assertSame([], [...$load(500, 1), ...$load(501, 1)]);
+        self::assertCount(2, $load(500, 2));
     }
 
     /**

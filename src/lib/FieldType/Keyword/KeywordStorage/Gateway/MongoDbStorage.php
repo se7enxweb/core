@@ -10,6 +10,7 @@ namespace Ibexa\Core\FieldType\Keyword\KeywordStorage\Gateway;
 
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Core\FieldType\Keyword\KeywordStorage\Gateway;
+use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use RuntimeException;
@@ -22,6 +23,12 @@ final class MongoDbStorage extends Gateway
     private const string KEYWORDS = DoctrineStorage::KEYWORD_TABLE;
     private const string LINKS = DoctrineStorage::KEYWORD_ATTRIBUTE_LINK_TABLE;
 
+    /**
+     * Version number of the links written by the Exponential kernel sharing the database: it keeps one list of
+     * keywords for all versions of a field and does not store the version.
+     */
+    private const int ALL_VERSIONS = 0;
+
     public function __construct(private readonly Storage $storage) {}
 
     /**
@@ -33,6 +40,7 @@ final class MongoDbStorage extends Gateway
     ): void {
         $keywords = array_values(array_unique(array_map('strval', $field->value->externalData ?? [])));
         if ($keywords === []) {
+            $this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo);
             $this->deleteFieldData((int)$field->id, (int)$field->versionNo);
 
             return;
@@ -59,7 +67,7 @@ final class MongoDbStorage extends Gateway
 
     public function getFieldData(Field $field): void
     {
-        $ids = $this->findKeywordIds((int)$field->id, (int)$field->versionNo);
+        $ids = $this->findAssignedKeywordIds((int)$field->id, (int)$field->versionNo);
         $field->value->externalData = $ids === [] ? [] : array_column(
             $this->storage->findColumns(self::KEYWORDS, ['keyword'], ['id' => ['ids' => $ids]], ['id' => 1]),
             'keyword'
@@ -88,7 +96,68 @@ final class MongoDbStorage extends Gateway
         $fieldId,
         $versionNo
     ): void {
-        $this->deleteUnusedKeywords($this->deleteLinks((int)$fieldId, (int)$versionNo));
+        $ids = $this->deleteLinks((int)$fieldId, (int)$versionNo);
+        if ($this->findOtherVersions((int)$fieldId, (int)$versionNo) === []) {
+            array_push($ids, ...$this->deleteLinks((int)$fieldId, self::ALL_VERSIONS));
+        }
+        $this->deleteUnusedKeywords($ids);
+    }
+
+    /**
+     * A version without links of its own has all keywords linked to the field if Exponential linked any of them.
+     *
+     * @return int[]
+     */
+    private function findAssignedKeywordIds(
+        int $fieldId,
+        int $versionNo
+    ): array {
+        $ids = $this->findKeywordIds($fieldId, $versionNo);
+        if ($ids !== [] || $this->findKeywordIds($fieldId, self::ALL_VERSIONS) === []) {
+            return $ids;
+        }
+
+        return array_values(array_unique(
+            $this->storage->findColumn(self::LINKS, 'keyword_id', ['objectattribute_id' => $fieldId])
+        ));
+    }
+
+    /**
+     * Replaces the links Exponential wrote by links of each version but the given one, so that this one can be empty.
+     */
+    private function assignSharedKeywordsToOtherVersions(
+        int $fieldId,
+        int $versionNo
+    ): void {
+        if ($this->findKeywordIds($fieldId, self::ALL_VERSIONS) === []) {
+            return;
+        }
+
+        $filter = ['objectattribute_id' => $fieldId];
+        $ids = array_unique($this->storage->findColumn(self::LINKS, 'keyword_id', $filter));
+        $linkedVersions = $this->storage->findColumn(self::LINKS, 'version', $filter);
+        $links = [];
+        foreach (array_diff($this->findOtherVersions($fieldId, $versionNo), $linkedVersions) as $otherVersionNo) {
+            foreach ($ids as $id) {
+                $links[] = ['keyword_id' => $id, 'objectattribute_id' => $fieldId, 'version' => $otherVersionNo];
+            }
+        }
+        $this->storage->insertAll(self::LINKS, $links);
+        $this->deleteUnusedKeywords($this->deleteLinks($fieldId, self::ALL_VERSIONS));
+    }
+
+    /**
+     * @return int[]
+     */
+    private function findOtherVersions(
+        int $fieldId,
+        int $versionNo
+    ): array {
+        return array_values(array_unique($this->storage->findColumn(
+            ContentGateway::CONTENT_FIELD_TABLE,
+            'version',
+            ['id' => $fieldId, 'version' => ['not' => $versionNo]]
+        )));
     }
 
     /**

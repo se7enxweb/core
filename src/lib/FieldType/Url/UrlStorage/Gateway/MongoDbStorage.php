@@ -10,6 +10,7 @@ namespace Ibexa\Core\FieldType\Url\UrlStorage\Gateway;
 
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 
 /**
  * @internal
@@ -67,11 +68,15 @@ final class MongoDbStorage extends Gateway
         $fieldId,
         $versionNo
     ): void {
-        $this->storage->insert(self::LINKS, [
-            'contentobject_attribute_id' => $fieldId,
-            'contentobject_attribute_version' => $versionNo,
-            'url_id' => $urlId,
-        ]);
+        $link = [
+            'contentobject_attribute_id' => (int)$fieldId,
+            'contentobject_attribute_version' => (int)$versionNo,
+            'url_id' => (int)$urlId,
+        ];
+        // A version is stored several times while it is edited
+        if ($this->storage->count(self::LINKS, $link) === 0) {
+            $this->storage->insert(self::LINKS, $link);
+        }
     }
 
     public function unlinkUrl(
@@ -94,7 +99,8 @@ final class MongoDbStorage extends Gateway
 
         $usedIds = $this->storage->findColumn(self::LINKS, 'url_id', ['url_id' => ['ids' => $urlIds]]);
         $unusedIds = array_values(array_diff($urlIds, $usedIds));
-        if ($unusedIds !== []) {
+        // A field of Exponential can have the ID of a URL in its own data without a link
+        if ($unusedIds !== [] && !ExponentialDatabase::isUsedByStorage($this->storage)) {
             $this->storage->delete(self::URLS, ['id' => ['ids' => $unusedIds]]);
         }
     }

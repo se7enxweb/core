@@ -123,6 +123,21 @@ final class SearchComparisonTest extends AbstractTestCase
             'password_hash_type' => 7,
         ]);
 
+        // The words of the fourth item have no language, as Exponential writes them; the ones of the third are German
+        foreach (['ibexa', 'planet', 'content', 'training'] as $i => $word) {
+            $sql->insert('ibexa_search_word', ['id' => 900001 + $i, 'word' => $word, 'object_count' => 1]);
+        }
+        foreach ([
+            [$folders[0], 0, 3], [$folders[0], 2, 3], [$folders[1], 0, 4], [$folders[1], 3, 4],
+            [$folders[2], 1, 8], [4, 1, 0], [4, 2, 0], [4, 3, 0],
+        ] as [$contentId, $word, $languageMask]) {
+            $sql->insert('ibexa_search_object_word_link', [
+                'contentobject_id' => $contentId,
+                'word_id' => 900001 + $word,
+                'language_mask' => $languageMask,
+            ]);
+        }
+
         // Field 289 is the image of a gallery
         foreach ([[0, 4], [0, 10], [1, 4]] as [$folder, $target]) {
             $sql->insert('ibexa_content_relation', [

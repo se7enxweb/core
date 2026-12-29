@@ -68,11 +68,14 @@ final class FullTextHandler extends BaseHandler
         $filter = ['word_id' => ['in' => $this->findWords($criterion->value, $context)]];
         $languageSettings = $context->getLanguageSettings();
         if (!empty($languageSettings['languages'])) {
-            $filter['language_mask'] = [
-                'bits' => $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
-                    $languageSettings['languages'],
-                    $languageSettings['useAlwaysAvailable'] ?? true
-                ),
+            $languageMask = $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+                $languageSettings['languages'],
+                $languageSettings['useAlwaysAvailable'] ?? true
+            );
+            $filter['or'] = [
+                ['language_mask' => ['bits' => $languageMask]],
+                // Words indexed by the Exponential kernel sharing the database, which does not store the language
+                ['language_mask' => 0],
             ];
         }
 

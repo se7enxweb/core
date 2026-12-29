@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 
 /**
@@ -31,8 +32,19 @@ final class ExponentialDatabase
             return false;
         }
 
-        $names = $connection->fetchFirstColumn('SELECT name FROM ' . self::SITE_DATA_TABLE);
+        return self::isNamedIn($connection->fetchFirstColumn('SELECT name FROM ' . self::SITE_DATA_TABLE));
+    }
 
+    public static function isUsedByStorage(Storage $storage): bool
+    {
+        return self::isNamedIn(array_column($storage->findColumns(self::SITE_DATA_TABLE, ['name'], []), 'name'));
+    }
+
+    /**
+     * @param array<mixed> $names of the values in the table for site data
+     */
+    private static function isNamedIn(array $names): bool
+    {
         return in_array('ezpublish-version', $names, true)
             && array_intersect(['ibexa-release', 'ezplatform-release'], $names) === [];
     }

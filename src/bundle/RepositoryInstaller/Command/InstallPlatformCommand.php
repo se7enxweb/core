@@ -8,6 +8,7 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
@@ -39,6 +40,7 @@ final class InstallPlatformCommand extends Command
     public const int EXIT_PARAMETERS_NOT_FOUND = 5;
     public const int EXIT_UNKNOWN_INSTALL_TYPE = 6;
     public const int EXIT_MISSING_PERMISSIONS = 7;
+    public const int EXIT_DATABASE_HAS_CONTENT = 8;
 
     private Connection $connection;
 
@@ -53,6 +55,8 @@ final class InstallPlatformCommand extends Command
 
     private RepositoryConfigurationProviderInterface $repositoryConfigurationProvider;
 
+    private DatabaseContentInspector $databaseContentInspector;
+
     /**
      * @param ServiceLocator<Installer> $installers
      */
@@ -61,13 +65,15 @@ final class InstallPlatformCommand extends Command
         ServiceLocator $installers,
         CacheItemPoolInterface $cachePool,
         string $environment,
-        RepositoryConfigurationProviderInterface $repositoryConfigurationProvider
+        RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
+        ?DatabaseContentInspector $databaseContentInspector = null
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
         $this->cachePool = $cachePool;
         $this->environment = $environment;
         $this->repositoryConfigurationProvider = $repositoryConfigurationProvider;
+        $this->databaseContentInspector = $databaseContentInspector ?? new DatabaseContentInspector($connection);
         parent::__construct();
     }
 
@@ -85,6 +91,12 @@ final class InstallPlatformCommand extends Command
             InputOption::VALUE_NONE,
             'Skip indexing (exponential:reindex)'
         );
+        $this->addOption(
+            'delete-existing-content',
+            null,
+            InputOption::VALUE_NONE,
+            'Install even if the database holds content items. They are lost.'
+        );
     }
 
     protected function execute(
@@ -96,9 +108,30 @@ final class InstallPlatformCommand extends Command
         $this->checkCreateDatabase($output);
 
         $io = new SymfonyStyle($input, $output);
-        // On MongoDB, the installer removes nothing
-        $isMongoDb = ConnectionProvider::isMongoDb($this->connection);
-        if (!$isMongoDb && !empty($this->connection->createSchemaManager()->listTables())) {
+        $keepsContent = false;
+        if (ConnectionProvider::isMongoDb($this->connection)) {
+            if ($input->getOption('delete-existing-content')) {
+                $io->error('On MongoDB, the installer deletes nothing. Use an empty database for a new installation.');
+
+                return self::INVALID;
+            }
+            // The content belongs to a site that is in use, for example one of Exponential
+            $keepsContent = $this->databaseContentInspector->countContentItems() > 0;
+        } elseif (!$input->getOption('delete-existing-content')) {
+            $contentItems = $this->databaseContentInspector->countContentItems();
+            if ($contentItems > 0) {
+                $io->error([
+                    sprintf('The database holds %d content items, which an installation would delete. Nothing was changed.', $contentItems),
+                    'To use the database of an existing Exponential installation together with it, run exponential:database:adopt.',
+                    'To delete its content and install again, add --delete-existing-content.',
+                ]);
+
+                return self::EXIT_DATABASE_HAS_CONTENT;
+            }
+        }
+
+        // By name only: Doctrine cannot read a column without a type, which Exponential databases on SQLite have
+        if (!ConnectionProvider::isMongoDb($this->connection) && !$this->databaseContentInspector->isEmpty()) {
             if (!$io->confirm('Running this command will delete data in all Ibexa generated tables. Continue?')) {
                 return self::SUCCESS;
             }
@@ -114,7 +147,7 @@ final class InstallPlatformCommand extends Command
         $installer->importData();
         $installer->importBinaries();
 
-        if ($input->isInteractive()) {
+        if ($input->isInteractive() && !$keepsContent) {
             $io->warning(
                 'For security reasons, you\'re required to change the default admin password. Remember to follow currently set password validation rules.'
             );
