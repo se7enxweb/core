@@ -32,8 +32,7 @@ final class DestinationUrl implements CriterionHandler
             'destination_url',
             $queryBuilder->createNamedParameter(
                 '%' . LikePattern::escape($criterion->destinationUrl) . '%',
-                ParameterType::STRING,
-                ':destination_url'
+                ParameterType::STRING
             ),
             LikePattern::ESCAPE
         );

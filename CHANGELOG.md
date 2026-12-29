@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: Two conditions of the same kind in one query keep a value each: source,
+  destination and type of URL wildcards, type and status of notifications. The
+  last value used to count for both. The same goes for sorting by the distances
+  to two places.
 - Updated: `%` and `_` typed into the search of the URL list and of the URL
   wildcards, and into the full text search, stand for themselves. They used to
   act as wildcards, which was never documented: whoever typed `%` on purpose
