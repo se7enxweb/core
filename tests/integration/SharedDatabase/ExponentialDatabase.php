@@ -56,15 +56,16 @@ final class ExponentialDatabase
     public function create(): void
     {
         $this->dropEverything();
-        foreach (self::FILES[$this->getEngine()] as $file) {
-            $sql = file_get_contents($this->sqlDirectory . $file);
-            if ($sql === false) {
-                throw new RuntimeException("Cannot read $this->sqlDirectory$file");
-            }
-            foreach ($this->split($sql) as $statement) {
-                $this->connection->executeStatement($statement);
-            }
-        }
+        $this->execute(self::FILES[$this->getEngine()]);
+    }
+
+    /**
+     * Creates only the tables of the file cluster.
+     */
+    public function createCluster(): void
+    {
+        $this->dropEverything();
+        $this->execute([$this->getEngine() . '/cluster_dfs_schema.sql']);
     }
 
     /**
@@ -91,6 +92,22 @@ final class ExponentialDatabase
         ksort($rows);
 
         return $rows;
+    }
+
+    /**
+     * @param list<string> $files
+     */
+    private function execute(array $files): void
+    {
+        foreach ($files as $file) {
+            $sql = file_get_contents($this->sqlDirectory . $file);
+            if ($sql === false) {
+                throw new RuntimeException("Cannot read $this->sqlDirectory$file");
+            }
+            foreach ($this->split($sql) as $statement) {
+                $this->connection->executeStatement($statement);
+            }
+        }
     }
 
     private function getEngine(): string

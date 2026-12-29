@@ -61,7 +61,7 @@ final class RelationListDatabaseTest extends TestCase
 
         self::assertXmlStringEqualsXmlString(
             '<related-objects><relation-list>' .
-            '<relation-item priority="1" contentobject-id="194" contentobject-version="1" contentclass-id="57"' .
+            '<relation-item priority="1" contentobject-id="194" contentclass-id="57"' .
             ' contentclass-identifier="person" contentobject-remote-id="trashed-remote"/>' .
             '<relation-item priority="2" contentobject-id="193" contentobject-version="4" node-id="195"' .
             ' parent-node-id="2" contentclass-id="57" contentclass-identifier="person"' .
