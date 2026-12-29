@@ -98,6 +98,21 @@ Missing columns
 `exponential:install` refuses the database of an Exponential installation and names this command. Its option
 `--delete-existing-content` would delete the content of Exponential: never use it on a shared database.
 
+## Commands that are stopped
+
+These commands of Doctrine compare the whole database with what the platform or the entities of the project describe, and
+remove the rest or write a migration that does. On a database Exponential uses they stop with a message:
+
+- `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
+- `doctrine:schema:update --complete` (without `--complete` it removes no tables, and runs)
+- `doctrine:schema:drop --full-database`
+
+Write the migrations of the project by hand: `doctrine:migrations:generate` creates an empty one. A project that has a
+database of its own can use the commands there: `--em` selects its entity manager. `doctrine:migrations:diff` uses `--conn`
+only when `doctrine_migrations.connection` is set, and ignores it otherwise.
+
+They also stop when the database cannot be read, because it is then not known whether Exponential uses it.
+
 ## Afterwards
 
 - **Content edited in Exponential.** The platform keeps content in its persistence cache. With `exponential_root` (next

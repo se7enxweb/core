@@ -1,0 +1,198 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Bundle\Core\EventListener;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\Migrations\Configuration\Migration\ConfigurationFileWithFallback;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
+use Psr\Container\ContainerInterface;
+use RuntimeException;
+use Symfony\Component\Console\ConsoleEvents;
+use Symfony\Component\Console\Event\ConsoleCommandEvent;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Throwable;
+
+/**
+ * Stops the commands of Doctrine that remove the tables they do not know, on a database Exponential uses too.
+ *
+ * They compare all tables of a database with those the platform or the entities of the project describe, and drop the
+ * others or write a migration that does. On a shared database the others are the tables of Exponential and its
+ * extensions. "schema_filter" makes no difference here: it is not known which tables the project left out.
+ *
+ * Every other database of the project can be used as before.
+ */
+final class SharedDatabaseCommandListener implements EventSubscriberInterface
+{
+    /**
+     * The commands, with the option that makes them remove tables, or null when they always do.
+     */
+    private const COMMANDS = [
+        'doctrine:schema:drop' => 'full-database',
+        'doctrine:schema:update' => 'complete',
+        'doctrine:migrations:diff' => null,
+        self::PLATFORM_DIFF => null,
+    ];
+
+    private const PLATFORM_DIFF = 'ibexa:doctrine:migrations:diff';
+
+    private const CONTENT_TABLE = 'ezcontentobject';
+    private const SITE_DATA_TABLE = 'ezsite_data';
+
+    /** Has "doctrine" and "platform_connection", which most commands do not need. */
+    private ContainerInterface $locator;
+
+    private ParameterBagInterface $parameters;
+
+    public function __construct(
+        ContainerInterface $locator,
+        ParameterBagInterface $parameters
+    ) {
+        $this->locator = $locator;
+        $this->parameters = $parameters;
+    }
+
+    public static function getSubscribedEvents(): array
+    {
+        // After ConsoleCommandListener, which sets the siteaccess the connection of the platform depends on
+        return [ConsoleEvents::COMMAND => ['onConsoleCommand', 64]];
+    }
+
+    public function onConsoleCommand(ConsoleCommandEvent $event): void
+    {
+        $command = $event->getCommand();
+        $name = $command !== null ? (string)$command->getName() : '';
+        $input = $event->getInput();
+        if (!array_key_exists($name, self::COMMANDS)) {
+            return;
+        }
+
+        $option = self::COMMANDS[$name];
+        if ($option !== null && !($input->hasOption($option) && $input->getOption($option))) {
+            return;
+        }
+
+        try {
+            if (!$this->isShared($this->getConnection($name, $input))) {
+                return;
+            }
+            $reason = 'Exponential uses this database too.';
+        } catch (Throwable $e) {
+            $reason = 'It could not be found out whether Exponential uses this database too: ' . $e->getMessage();
+        }
+
+        $event->disableCommand();
+        (new SymfonyStyle($input, $event->getOutput()))->error([
+            sprintf('"%s" was not run. %s', $option !== null ? "$name --$option" : $name, $reason),
+            'The command removes the tables that only Exponential and its extensions know, or writes a migration that does.',
+            'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
+        ]);
+    }
+
+    /**
+     * An empty database, or one without the tables of Exponential, is not shared (yet).
+     */
+    private function isShared(Connection $connection): bool
+    {
+        if (ExponentialDatabase::isUsedBy($connection)) {
+            return true;
+        }
+
+        $schemaManager = $connection->getSchemaManager();
+        if (
+            $schemaManager->tablesExist([self::CONTENT_TABLE])
+            && !$schemaManager->tablesExist([self::SITE_DATA_TABLE])
+        ) {
+            // MySQL and MariaDB do not list tables the user has no right to
+            throw new RuntimeException(sprintf('the table "%s" cannot be read.', self::SITE_DATA_TABLE));
+        }
+
+        return false;
+    }
+
+    /**
+     * The connection the command is going to use.
+     */
+    private function getConnection(
+        string $name,
+        InputInterface $input
+    ): Connection {
+        if ($name === self::PLATFORM_DIFF) {
+            // It has this connection only, whatever --em and --conn say
+            return $this->locator->get('platform_connection');
+        }
+
+        /** @var ManagerRegistry $registry */
+        $registry = $this->locator->get('doctrine');
+        $entityManagerName = $this->getOption($input, 'em');
+        if ($name !== 'doctrine:migrations:diff') {
+            return $this->getConnectionOf($registry, $entityManagerName);
+        }
+
+        $connectionName = $this->getOption($input, 'conn');
+        $configurationFile = $this->getOption($input, 'configuration');
+        if ($configurationFile !== null) {
+            $configuration = (new ConfigurationFileWithFallback($configurationFile))->getConfiguration();
+            $entityManagerName = $entityManagerName ?? $configuration->getEntityManagerName();
+            $connectionName = $connectionName ?? $configuration->getConnectionName();
+        }
+
+        // The migrations use a connection only when their settings name one, or when there is no entity manager at all.
+        // Otherwise they ignore --conn and use an entity manager.
+        $preferredConnectionName = $this->getParameter('doctrine.migrations.preferred_connection');
+        if ($preferredConnectionName !== null || $registry->getManagerNames() === []) {
+            return $this->checkConnection($registry->getConnection($connectionName ?? $preferredConnectionName));
+        }
+
+        return $this->getConnectionOf(
+            $registry,
+            $entityManagerName ?? $this->getParameter('doctrine.migrations.preferred_em')
+        );
+    }
+
+    private function getConnectionOf(
+        ManagerRegistry $registry,
+        ?string $entityManagerName
+    ): Connection {
+        $entityManager = $registry->getManager($entityManagerName);
+
+        return $this->checkConnection(
+            $entityManager instanceof EntityManagerInterface ? $entityManager->getConnection() : null
+        );
+    }
+
+    private function checkConnection(?object $connection): Connection
+    {
+        if (!$connection instanceof Connection) {
+            throw new RuntimeException('its connection is not one of Doctrine DBAL.');
+        }
+
+        return $connection;
+    }
+
+    private function getOption(
+        InputInterface $input,
+        string $name
+    ): ?string {
+        $value = $input->hasOption($name) ? $input->getOption($name) : null;
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function getParameter(string $name): ?string
+    {
+        $value = $this->parameters->has($name) ? $this->parameters->get($name) : null;
+
+        return is_string($value) ? $value : null;
+    }
+}
