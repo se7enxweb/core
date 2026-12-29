@@ -99,9 +99,11 @@ final class ExponentialNamesPass extends AbstractFieldTypeBasedPass
 
     private function getDefaultConnection(ContainerBuilder $container): string
     {
-        return $container->hasParameter('doctrine.default_connection')
-            ? (string)$container->getParameter('doctrine.default_connection')
-            : 'default';
+        $name = $container->hasParameter('doctrine.default_connection')
+            ? $container->getParameter('doctrine.default_connection')
+            : null;
+
+        return is_string($name) ? $name : 'default';
     }
 
     /**

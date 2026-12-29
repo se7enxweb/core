@@ -41,7 +41,7 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
             -   name: Start MariaDB
@@ -55,8 +55,10 @@ jobs:
             -   name: Start PostgreSQL
                 if: matrix.name == 'PostgreSQL 18'
                 run: |
+                    # Two connections of the tests that wait for each other are an error, and not an endless job
                     docker run -d --name db -p 35432:5432 \
-                        -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb postgres:18
+                        -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb \
+                        postgres:18 -c lock_timeout=60000
                     echo 'READY=pg_isready -h 127.0.0.1 -U test' >> "$GITHUB_ENV"
                     echo 'TEST_URL=pgsql://test:test@127.0.0.1:35432/testdb?serverVersion=18' >> "$GITHUB_ENV"
             -   name: Wait for the database
