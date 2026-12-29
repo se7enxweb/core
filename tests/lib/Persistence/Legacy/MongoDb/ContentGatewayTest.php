@@ -206,6 +206,51 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
         }
     }
 
+    public function testReadAheadOfAnItemLargerThanABlock(): void
+    {
+        $fields = $this->storage->find(
+            Gateway::CONTENT_FIELD_TABLE,
+            ['contentobject_id' => 10, 'version' => 2],
+            ['id' => 1]
+        );
+        $large = str_repeat('0123456789abcdef', intdiv(MongoDb::BYTES_READ_AHEAD, 16) + 1);
+        $this->storage->update(
+            Gateway::CONTENT_FIELD_TABLE,
+            ['id' => $fields[0]['id'], 'version' => 2],
+            ['data_text' => $large]
+        );
+        $versionNumbers = [4 => 1, 10 => 2, 12 => 1];
+        $plain = $this->createGateway();
+        $gateway = $this->createGateway();
+
+        $this->storage->getConnection()->beginTransaction();
+        try {
+            $gateway->readAhead($versionNumbers);
+            $copyId = 5000;
+            foreach ($versionNumbers as $contentId => $versionNo) {
+                $actual = null;
+                $reads = $this->countReads(function () use (
+                    $gateway,
+                    $contentId,
+                    $versionNo,
+                    &$copyId,
+                    &$actual
+                ): void {
+                    $actual = $this->readForCopy($gateway, $contentId, $versionNo, ++$copyId);
+                });
+                $expected = $this->readForCopy($plain, $contentId, $versionNo, ++$copyId);
+
+                // No text of 4 MB in the output of a failed test
+                self::assertTrue($expected === $actual, "Item $contentId differs");
+                // Six for the block and one of the test; the sizes are asked while more than one item is left
+                self::assertSame($contentId === 12 ? 7 : 8, $reads, "Item $contentId had no block of its own");
+            }
+            self::assertSame($large, $plain->load(10, 2)[0]['content_field_data_text']);
+        } finally {
+            $this->storage->getConnection()->rollBack();
+        }
+    }
+
     public function testNothingIsKeptAfterTheTransaction(): void
     {
         $gateway = $this->createGateway();
