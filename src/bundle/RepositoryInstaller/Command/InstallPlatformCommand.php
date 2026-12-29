@@ -28,7 +28,10 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
-#[AsCommand(name: 'exponential:install')]
+#[AsCommand(
+    name: 'exponential:install',
+    aliases: ['ibexa:install']
+)]
 final class InstallPlatformCommand extends Command
 {
     public const int EXIT_GENERAL_DATABASE_ERROR = 4;

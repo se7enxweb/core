@@ -25,7 +25,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
     name: 'exponential:check-urls',
-    description: 'Checks validity of external URLs'
+    description: 'Checks validity of external URLs',
+    aliases: ['ibexa:check-urls']
 )]
 class CheckURLsCommand extends Command
 {

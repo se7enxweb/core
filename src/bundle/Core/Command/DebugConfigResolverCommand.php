@@ -21,7 +21,7 @@ use Symfony\Component\VarDumper\Dumper\CliDumper;
 #[AsCommand(
     name: 'exponential:debug:config-resolver',
     description: 'Debugs / Retrieves a parameter from the Config Resolver',
-    aliases: ['exponential:debug:config']
+    aliases: ['exponential:debug:config', 'ibexa:debug:config-resolver', 'ibexa:debug:config']
 )]
 class DebugConfigResolverCommand extends Command
 {

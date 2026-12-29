@@ -31,7 +31,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  */
 #[AsCommand(
     name: 'exponential:images:normalize-paths',
-    description: 'Normalizes stored paths for images.'
+    description: 'Normalizes stored paths for images.',
+    aliases: ['ibexa:images:normalize-paths']
 )]
 final class NormalizeImagesPathsCommand extends Command
 {

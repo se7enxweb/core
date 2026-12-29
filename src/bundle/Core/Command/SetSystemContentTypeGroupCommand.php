@@ -25,7 +25,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  */
 #[AsCommand(
     name: 'exponential:content-type-group:set-system',
-    description: 'Sets information if ContentTypeGroup is a system group'
+    description: 'Sets information if ContentTypeGroup is a system group',
+    aliases: ['ibexa:content-type-group:set-system']
 )]
 final class SetSystemContentTypeGroupCommand extends Command
 {

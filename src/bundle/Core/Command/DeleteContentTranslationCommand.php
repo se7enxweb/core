@@ -29,7 +29,8 @@ use Throwable;
  */
 #[AsCommand(
     name: 'exponential:delete-content-translation',
-    description: 'Deletes a translation from all versions of a Content item'
+    description: 'Deletes a translation from all versions of a Content item',
+    aliases: ['ibexa:delete-content-translation']
 )]
 class DeleteContentTranslationCommand extends Command
 {

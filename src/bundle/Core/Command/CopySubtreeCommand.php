@@ -31,7 +31,8 @@ use Symfony\Component\Console\Question\ConfirmationQuestion;
  */
 #[AsCommand(
     name: 'exponential:copy-subtree',
-    description: 'Copies a subtree from one Location to another'
+    description: 'Copies a subtree from one Location to another',
+    aliases: ['ibexa:copy-subtree']
 )]
 class CopySubtreeCommand extends Command
 {
