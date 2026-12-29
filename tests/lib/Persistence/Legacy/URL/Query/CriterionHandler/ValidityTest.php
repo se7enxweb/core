@@ -51,7 +51,7 @@ class ValidityTest extends CriterionHandlerTestCase
         $queryBuilder
             ->expects($this->any())
             ->method('createNamedParameter')
-            ->with((int)$criterion->isValid, ParameterType::INTEGER, ':is_valid')
+            ->with((int)$criterion->isValid, ParameterType::INTEGER)
             ->willReturn(':is_valid');
 
         $converter = self::createStub(CriteriaConverter::class);

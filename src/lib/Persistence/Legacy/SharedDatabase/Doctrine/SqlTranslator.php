@@ -30,6 +30,9 @@ final class SqlTranslator
     /** Every renamed table begins with it; the columns of others have no other name */
     private const string TABLE_PREFIX = 'ibexa_';
 
+    /** Functions that take the name of a sequence as a text */
+    private const array SEQUENCE_FUNCTIONS = ['nextval', 'currval', 'setval'];
+
     private readonly SqlTokenizer $tokenizer;
 
     /** @var array<string, string> */
@@ -82,11 +85,11 @@ final class SqlTranslator
         $structure = (new SqlStructureReader($tokens, $this->tables, $this->columns))->read();
 
         foreach ($structure->tables as $position => $table) {
-            $tokens[$position][1] = self::replaceName($tokens[$position], $this->tables[$table]);
+            $tokens[$position] = self::replaceName($tokens[$position], $this->tables[$table]);
         }
         foreach ($structure->qualifiers as [$position, $scope, $table]) {
             if (!$scope->isTableAlias($table)) {
-                $tokens[$position][1] = self::replaceName($tokens[$position], $this->tables[$table]);
+                $tokens[$position] = self::replaceName($tokens[$position], $this->tables[$table]);
             }
         }
         foreach ($structure->columns as [$position, $scope, $column, $qualifier, $isSelected]) {
@@ -95,9 +98,13 @@ final class SqlTranslator
                 continue;
             }
             $name = $tokens[$position][1];
-            $tokens[$position][1] = self::replaceName($tokens[$position], $storedColumn)
-                // The result, and a query around this one, keep the name of the platform
-                . ($isSelected ? ' AS ' . $name : '');
+            [$type, $storedName] = self::replaceName($tokens[$position], $storedColumn);
+            // The result, and a query around this one, keep the name of the platform
+            $tokens[$position] = [$type, $isSelected ? $storedName . ' AS ' . $name : $storedName];
+        }
+
+        if (stripos($sql, '_seq') !== false) {
+            $tokens = $this->translateSequences($tokens);
         }
 
         $resultNames = [];
@@ -109,14 +116,73 @@ final class SqlTranslator
     }
 
     /**
+     * @param array<int, array{string, string}> $tokens
+     *
+     * @return array<int, array{string, string}>
+     */
+    private function translateSequences(array $tokens): array
+    {
+        $isArgument = false;
+        $function = null;
+        foreach ($tokens as $position => [$type, $text]) {
+            if ($type === SqlTokenizer::SPACE) {
+                continue;
+            }
+            $isNamed = $type === SqlTokenizer::NAME || $type === SqlTokenizer::QUOTED_NAME
+                || ($type === SqlTokenizer::TEXT && $isArgument);
+            if ($isNamed) {
+                $tokens[$position] = [
+                    $type,
+                    (string)preg_replace_callback(
+                        '/' . self::TABLE_PREFIX . '\w+_seq\b/i',
+                        fn (array $match): string => $this->getStoredSequence($match[0]),
+                        $text
+                    ),
+                ];
+            }
+            $isArgument = $text === '(' && in_array($function, self::SEQUENCE_FUNCTIONS, true);
+            $function = $type === SqlTokenizer::NAME ? strtolower($text) : null;
+        }
+
+        return $tokens;
+    }
+
+    /**
+     * A sequence is named after its table and column: "ibexa_url_alias_ml_incr_id_seq".
+     */
+    private function getStoredSequence(string $sequence): string
+    {
+        $name = strtolower($sequence);
+        $table = null;
+        foreach (array_keys($this->tables) as $candidate) {
+            // "ibexa_content_type_id_seq" is not of "ibexa_content"
+            if (str_starts_with($name, $candidate . '_') && strlen($candidate) > strlen((string)$table)) {
+                $table = $candidate;
+            }
+        }
+        if ($table === null) {
+            return $sequence;
+        }
+        $column = substr($name, strlen($table) + 1, -strlen('_seq'));
+
+        return sprintf(
+            '%s_%s_seq',
+            $this->tables[$table],
+            $this->names->getRenamedColumns($table)[$column] ?? $column
+        );
+    }
+
+    /**
      * @param array{string, string} $token
+     *
+     * @return array{string, string}
      */
     private static function replaceName(
         array $token,
         string $name
-    ): string {
+    ): array {
         [$type, $text] = $token;
 
-        return $type === SqlTokenizer::QUOTED_NAME ? $text[0] . $name . $text[-1] : $name;
+        return [$type, $type === SqlTokenizer::QUOTED_NAME ? $text[0] . $name . $text[-1] : $name];
     }
 }

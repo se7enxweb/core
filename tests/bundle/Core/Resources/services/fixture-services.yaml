@@ -17,3 +17,8 @@ services:
         public: true
         arguments:
             - '@doctrine.dbal.default_connection'
+            - '@Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter'
+
+    Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter:
+        arguments:
+            - '@doctrine.dbal.default_connection'

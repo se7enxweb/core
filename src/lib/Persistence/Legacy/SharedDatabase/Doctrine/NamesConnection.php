@@ -45,7 +45,7 @@ final class NamesConnection extends AbstractConnectionMiddleware
         return $translated->resultNames === [] ? $result : new NamesResult($result, $translated->resultNames);
     }
 
-    public function exec(string $sql): int|string
+    public function exec(string $sql): int | string
     {
         return parent::exec(($this->getTranslator)()->translate($sql)->sql);
     }

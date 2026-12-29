@@ -24,8 +24,7 @@ jobs:
             # The checkout is a feature branch; the packages of the line require ibexa/core 6.0.x-dev
             COMPOSER_ROOT_VERSION: 6.0.x-dev
             MONGODB_URL: mongodb://127.0.0.1:27017/testdb
-            # The branch with the MongoDB client; back to 6.x-dev once it is merged
-            DOCTRINE_SCHEMA_VERSION: dev-mongodb-schema as 6.0.x-dev
+            DOCTRINE_SCHEMA_VERSION: 6.x-dev
             DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
         steps:
             -   uses: actions/checkout@v4
@@ -54,7 +53,7 @@ jobs:
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
                     php-extensions: mongodb, pdo_sqlite, gd

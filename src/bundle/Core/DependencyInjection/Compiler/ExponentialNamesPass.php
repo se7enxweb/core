@@ -48,24 +48,8 @@ final class ExponentialNamesPass extends AbstractFieldTypeBasedPass
     }
 
     /**
-     * @return array<string, string> platform identifier => stored identifier
-     */
-    private function getStoredFieldTypes(ContainerBuilder $container): array
-    {
-        $fieldTypes = [];
-        foreach ($this->getFieldTypeServiceIds($container) as $tags) {
-            foreach ($tags as $tag) {
-                if (isset($tag['legacy_alias'])) {
-                    $fieldTypes[$tag['alias']] = $tag['legacy_alias'];
-                }
-            }
-        }
-
-        return $fieldTypes;
-    }
-
-    /**
-     * @return string[] names of the connections the repositories store and search content with
+     * @return string[] names of the connections the repositories store and search content with, and of those the
+     *         file cluster stores its list of files with
      */
     private function getConnections(ContainerBuilder $container): array
     {
@@ -73,8 +57,19 @@ final class ExponentialNamesPass extends AbstractFieldTypeBasedPass
         /** @var array<string, array<string, array<string, mixed>|null>> $repositories */
         $repositories = $container->getParameter('ibexa.repositories');
         foreach ($repositories as $repository) {
+            // The fallbacks are those of StorageConnectionFactory and of the ConnectionFactory of the search engine
             $connections[] = $repository['storage']['connection'] ?? 'default';
-            $connections[] = $repository['search']['connection'] ?? 'default';
+            $connections[] = $repository['search']['connection'] ?? $this->getDefaultConnection($container);
+        }
+
+        /** @var array<string, array<string, mixed>> $metadataHandlers */
+        $metadataHandlers = $container->hasParameter('ibexa.io.metadata_handlers')
+            ? $container->getParameter('ibexa.io.metadata_handlers')
+            : [];
+        foreach ($metadataHandlers as $handler) {
+            if (isset($handler['connection'])) {
+                $connections[] = $this->getConnectionName($container, $handler['connection']);
+            }
         }
 
         return array_values(
@@ -83,6 +78,29 @@ final class ExponentialNamesPass extends AbstractFieldTypeBasedPass
                 static fn (string $name): bool => $container->hasDefinition(self::getConfigurationId($name))
             )
         );
+    }
+
+    private function getDefaultConnection(ContainerBuilder $container): string
+    {
+        $name = $container->hasParameter('doctrine.default_connection')
+            ? $container->getParameter('doctrine.default_connection')
+            : null;
+
+        return is_string($name) ? $name : 'default';
+    }
+
+    /**
+     * @param string $serviceId e.g. "doctrine.dbal.dfs_connection", or an alias like "database_connection"
+     */
+    private function getConnectionName(
+        ContainerBuilder $container,
+        string $serviceId
+    ): string {
+        while ($container->hasAlias($serviceId)) {
+            $serviceId = (string)$container->getAlias($serviceId);
+        }
+
+        return preg_replace('/^doctrine\.dbal\.(.+)_connection$/', '$1', $serviceId) ?? $serviceId;
     }
 
     private function decorateSchemaManagerFactory(
