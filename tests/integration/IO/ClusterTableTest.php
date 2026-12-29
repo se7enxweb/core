@@ -47,8 +47,10 @@ final class ClusterTableTest extends TestCase
 
     protected function tearDown(): void
     {
-        // The temporary table ends with the connection
-        $this->connection->close();
+        // The temporary table ends with the connection; a skipped test has none
+        if (isset($this->connection)) {
+            $this->connection->close();
+        }
     }
 
     #[DataProvider('provideTypes')]
