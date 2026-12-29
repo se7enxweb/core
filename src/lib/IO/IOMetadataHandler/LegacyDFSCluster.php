@@ -25,7 +25,7 @@ use Ibexa\Core\Persistence\Doctrine\LikePattern;
  *
  * It will prevent simultaneous writes to the same file.
  *
- * @phpstan-type TLegacyDFSRow array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired?: bool|int, status: bool|int}
+ * @phpstan-type TLegacyDFSRow array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired?: bool|int}
  */
 class LegacyDFSCluster implements IOMetadataHandler
 {
@@ -266,7 +266,6 @@ class LegacyDFSCluster implements IOMetadataHandler
                 'e.size',
                 'e.mtime',
                 'e.expired',
-                'e.status',
             )
             ->from(self::DFS_FILE_TABLE, 'e')
             ->andWhere('e.name_hash = :name_hash')
