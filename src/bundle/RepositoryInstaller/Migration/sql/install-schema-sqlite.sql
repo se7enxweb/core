@@ -132,7 +132,7 @@ CREATE INDEX ezcontentbrowsebookmark_user ON ezcontentbrowsebookmark (user_id);
 CREATE INDEX ezcontentbrowsebookmark_user_location ON ezcontentbrowsebookmark (user_id, node_id);
 -- ibexa:sql-statement-separator
 CREATE TABLE ezcontentclass (
-    id INTEGER NOT NULL,
+    id INTEGER DEFAULT NULL,
     version INTEGER DEFAULT 0 NOT NULL,
     always_available INTEGER DEFAULT 0 NOT NULL,
     contentobject_name VARCHAR(255) DEFAULT NULL,
@@ -158,7 +158,7 @@ CREATE INDEX ezcontentclass_version ON ezcontentclass (version);
 CREATE INDEX ezcontentclass_identifier ON ezcontentclass (identifier, version);
 -- ibexa:sql-statement-separator
 CREATE TABLE ezcontentclass_attribute (
-    id INTEGER NOT NULL,
+    id INTEGER DEFAULT NULL,
     version INTEGER DEFAULT 0 NOT NULL,
     can_translate INTEGER DEFAULT 1,
     category VARCHAR(25) DEFAULT '' NOT NULL,
@@ -268,7 +268,7 @@ CREATE INDEX ezcontentobject_status ON ezcontentobject (status);
 CREATE UNIQUE INDEX ezcontentobject_remote_id ON ezcontentobject (remote_id);
 -- ibexa:sql-statement-separator
 CREATE TABLE ezcontentobject_attribute (
-    id INTEGER NOT NULL,
+    id INTEGER DEFAULT NULL,
     version INTEGER DEFAULT 0 NOT NULL,
     attribute_original_id INTEGER DEFAULT 0,
     contentclassattribute_id INTEGER DEFAULT 0 NOT NULL,
