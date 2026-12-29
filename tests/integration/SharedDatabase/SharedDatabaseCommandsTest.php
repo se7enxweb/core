@@ -61,18 +61,34 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         );
         self::assertStringContainsString('DROP TABLE ' . self::EXPONENTIAL_TABLE, implode("\n", $sql));
 
-        $entityManager = self::getContainer()->get('doctrine')->getManager();
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-        $schemaTool = new SchemaTool($entityManager);
-        $classes = $entityManager->getMetadataFactory()->getAllMetadata();
         self::assertStringContainsString(
             'DROP TABLE ' . self::EXPONENTIAL_TABLE,
-            implode("\n", $schemaTool->getUpdateSchemaSql($classes))
+            implode("\n", $this->getUpdateSql(null, false))
         );
-        self::assertStringNotContainsString(
-            'DROP TABLE',
-            implode("\n", $schemaTool->getUpdateSchemaSql($classes, true))
+    }
+
+    /**
+     * Without --complete Doctrine changes only what the entities describe. The platform has no entity for a table it
+     * shares with Exponential, and must not add one through an event of Doctrine either.
+     */
+    public function testEntitiesOfThePlatformLeaveTablesOfExponentialAlone(): void
+    {
+        $sql = implode("\n", array_merge($this->getUpdateSql(null, true), $this->getDropSql(null)));
+
+        self::assertDoesNotMatchRegularExpression('/\b(DROP|ALTER)\b/i', $sql);
+    }
+
+    /**
+     * Why "doctrine:schema:drop", and "doctrine:schema:update" without --complete, stop when a project has such an entity.
+     */
+    public function testEntityOfAProjectChangesATableOfExponential(): void
+    {
+        self::assertStringContainsString(
+            'DROP TABLE ' . self::EXPONENTIAL_TABLE,
+            implode("\n", $this->getDropSql('site'))
         );
+        // SQLite creates the table anew without the columns
+        self::assertMatchesRegularExpression('/\bDROP\b/', implode("\n", $this->getUpdateSql('site', true)));
     }
 
     /**
@@ -110,6 +126,10 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
             ['command' => 'ibexa:doctrine:migrations:diff', '--em' => 'project'],
         ];
         yield 'complete update' => [['command' => 'doctrine:schema:update', '--complete' => true, '--force' => true]];
+        yield 'update with an entity for a table of Exponential' => [
+            ['command' => 'doctrine:schema:update', '--force' => true, '--em' => 'site'],
+        ];
+        yield 'drop' => [['command' => 'doctrine:schema:drop', '--force' => true]];
         yield 'full drop' => [['command' => 'doctrine:schema:drop', '--full-database' => true, '--force' => true]];
     }
 
@@ -141,6 +161,39 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         yield 'migrations for a database of the project' => [
             ['command' => 'doctrine:migrations:diff', '--em' => 'project'],
         ];
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getUpdateSql(
+        ?string $entityManagerName,
+        bool $keepsUnknownTables
+    ): array {
+        $entityManager = $this->getEntityManager($entityManagerName);
+
+        return (new SchemaTool($entityManager))->getUpdateSchemaSql(
+            $entityManager->getMetadataFactory()->getAllMetadata(),
+            $keepsUnknownTables
+        );
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getDropSql(?string $entityManagerName): array
+    {
+        $entityManager = $this->getEntityManager($entityManagerName);
+
+        return (new SchemaTool($entityManager))->getDropSchemaSQL($entityManager->getMetadataFactory()->getAllMetadata());
+    }
+
+    private function getEntityManager(?string $name): EntityManagerInterface
+    {
+        $entityManager = self::getContainer()->get('doctrine')->getManager($name);
+        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+
+        return $entityManager;
     }
 
     /**

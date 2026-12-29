@@ -41,7 +41,21 @@ final class TestKernel extends IbexaTestKernel
                 'dbal' => ['connections' => ['project' => ['url' => 'sqlite:///:memory:']]],
                 'orm' => [
                     'default_entity_manager' => 'ibexa_default',
-                    'entity_managers' => ['project' => ['connection' => 'project']],
+                    'entity_managers' => [
+                        'project' => ['connection' => 'project'],
+                        // Entities of the project in the shared database
+                        'site' => [
+                            'connection' => 'default',
+                            'mappings' => [
+                                'site' => [
+                                    'type' => 'xml',
+                                    'dir' => __DIR__ . '/_fixtures/entities',
+                                    'prefix' => 'Ibexa\Tests\Integration\SharedDatabase\Entity',
+                                    'is_bundle' => false,
+                                ],
+                            ],
+                        ],
+                    ],
                 ],
             ]);
             $container->loadFromExtension('ibexa', [
