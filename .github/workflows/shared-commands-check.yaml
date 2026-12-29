@@ -51,6 +51,9 @@ jobs:
             - name: PostgreSQL
               if: always()
               run: DATABASE_URL="pgsql://postgres:postgres@127.0.0.1:35432/testdb?server_version=10" vendor/bin/phpunit -c phpunit-integration-shared-database.xml --fail-on-skipped --testdox
+            - name: Statements on PostgreSQL
+              if: always()
+              run: DATABASE_URL="pgsql://postgres:postgres@127.0.0.1:35432/testdb?server_version=10" php dump-sql.php ibexa_default site
             - name: SQLite
               if: always()
               run: vendor/bin/phpunit -c phpunit-integration-shared-database.xml --fail-on-skipped --testdox
