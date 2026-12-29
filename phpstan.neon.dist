@@ -31,4 +31,6 @@ parameters:
     excludePaths:
         analyse:
             - tests/integration/Core/Repository/var?
+            # scripts that run inside an installed project, with its kernel class and the classes of Exponential
+            - tests/sqlite/*
             - */_fixtures/*.php
