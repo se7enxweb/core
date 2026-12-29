@@ -14,7 +14,7 @@ concurrency:
 
 env:
     COMPOSER_ROOT_VERSION: 6.0.x-dev
-    DOCTRINE_SCHEMA_VERSION: 6.x-dev as 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: dev-oracle-core-check as 6.0.x-dev
     DOCTRINE_MIGRATIONS_VERSION: 6.x-dev as 6.0.x-dev
     TEST_CORE_VERSION: dev-oracle-test-database as 6.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
