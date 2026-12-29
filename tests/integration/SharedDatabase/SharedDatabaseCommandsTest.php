@@ -88,8 +88,9 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         $tester = $this->runInApplication($input);
 
         self::assertSame(ConsoleCommandEvent::RETURN_CODE_DISABLED, $tester->getStatusCode(), $tester->getDisplay());
-        self::assertStringContainsString('Exponential uses this database too', $tester->getDisplay());
-        self::assertStringContainsString('doctrine:migrations:generate', $tester->getDisplay());
+        $display = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+        self::assertStringContainsString('Exponential uses this database too', $display);
+        self::assertStringContainsString('doctrine:migrations:generate', $display);
         self::assertSame($tables, $this->getTableNames());
     }
 
@@ -124,7 +125,10 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         $tester = $this->runInApplication($input);
 
         self::assertNotSame(ConsoleCommandEvent::RETURN_CODE_DISABLED, $tester->getStatusCode());
-        self::assertStringNotContainsString('was not run', $tester->getDisplay());
+        self::assertStringNotContainsString(
+            'was not run',
+            (string)preg_replace('/\s+/', ' ', $tester->getDisplay())
+        );
         self::assertSame([], array_diff($tables, $this->getTableNames()));
     }
 
@@ -148,7 +152,7 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         string $table,
         array $sql
     ): void {
-        self::assertMatchesRegularExpression('/DROP TABLE ["`]?' . $table . '\b/', implode("\n", $sql));
+        self::assertMatchesRegularExpression('/DROP TABLE (IF EXISTS )?["`]?' . $table . '\b/', implode("\n", $sql));
     }
 
     /**

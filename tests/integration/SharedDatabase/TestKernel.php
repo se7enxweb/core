@@ -44,6 +44,9 @@ final class TestKernel extends IbexaTestKernel
                     'entity_managers' => ['project' => ['connection' => 'project']],
                 ],
             ]);
+            $container->loadFromExtension('doctrine_migrations', [
+                'migrations_paths' => ['App\\Migrations' => '%kernel.cache_dir%'],
+            ]);
             $container->loadFromExtension('ibexa', [
                 'shared_database' => [
                     'names' => 'exponential',
