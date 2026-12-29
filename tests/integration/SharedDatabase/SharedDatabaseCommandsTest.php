@@ -45,6 +45,15 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         self::ensureKernelShutdown();
     }
 
+    public static function tearDownAfterClass(): void
+    {
+        self::bootKernel();
+        (new ExponentialDatabase(self::getConnection(), (string)getenv('EXPONENTIAL_DIR')))->drop();
+        self::ensureKernelShutdown();
+
+        parent::tearDownAfterClass();
+    }
+
     protected function setUp(): void
     {
         self::bootKernel();

@@ -14,6 +14,8 @@ use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformResolver;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
@@ -130,6 +132,11 @@ abstract class BaseParallelTestCase extends BaseTestCase
         string $table,
         int $count
     ): bool {
+        if (NamesMiddleware::isUsedBy($connection)) {
+            // The server lists the statements as it gets them
+            $table = (new ExponentialNames())->getStoredTable($table);
+        }
+
         $platform = $connection->getDatabasePlatform();
         if ($platform instanceof AbstractMySQLPlatform) {
             // Lists the connections of the own user, needs no further privilege

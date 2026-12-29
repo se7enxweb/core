@@ -40,7 +40,7 @@ final class ExponentialDatabase
     public function create(): void
     {
         $this->checkServer();
-        $this->dropEverything();
+        $this->drop();
         foreach (self::FILES[$this->getEngine()] as $file) {
             $sql = file_get_contents($this->sqlDirectory . $file);
             if ($sql === false) {
@@ -49,6 +49,35 @@ final class ExponentialDatabase
             foreach ($this->split($sql) as $statement) {
                 $this->connection->executeStatement($statement);
             }
+        }
+    }
+
+    /**
+     * The sequences of Exponential belong to no table on PostgreSQL. Left behind, they take the names that the
+     * sequences of the next test suite should get.
+     */
+    public function drop(): void
+    {
+        switch ($this->getEngine()) {
+            case 'postgresql':
+                $this->connection->executeStatement('DROP SCHEMA public CASCADE');
+                $this->connection->executeStatement('CREATE SCHEMA public');
+
+                return;
+            case 'mysql':
+                $this->connection->executeStatement('SET FOREIGN_KEY_CHECKS = 0');
+                break;
+            default:
+                $this->connection->executeStatement('PRAGMA foreign_keys = OFF');
+                $this->connection->executeStatement('PRAGMA synchronous = OFF');
+        }
+
+        foreach ($this->getTableNames() as $table) {
+            // SQLite drops the tables of a full-text index with the index
+            $this->connection->executeStatement('DROP TABLE IF EXISTS ' . $table);
+        }
+        if ($this->getEngine() === 'mysql') {
+            $this->connection->executeStatement('SET FOREIGN_KEY_CHECKS = 1');
         }
     }
 
@@ -120,31 +149,6 @@ final class ExponentialDatabase
             static fn (OptionallyQualifiedName $name): string => $name->getUnqualifiedName()->getValue(),
             $this->connection->createSchemaManager()->introspectTableNames()
         ));
-    }
-
-    private function dropEverything(): void
-    {
-        switch ($this->getEngine()) {
-            case 'postgresql':
-                $this->connection->executeStatement('DROP SCHEMA public CASCADE');
-                $this->connection->executeStatement('CREATE SCHEMA public');
-
-                return;
-            case 'mysql':
-                $this->connection->executeStatement('SET FOREIGN_KEY_CHECKS = 0');
-                break;
-            default:
-                $this->connection->executeStatement('PRAGMA foreign_keys = OFF');
-                $this->connection->executeStatement('PRAGMA synchronous = OFF');
-        }
-
-        foreach ($this->getTableNames() as $table) {
-            // SQLite drops the tables of a full-text index with the index
-            $this->connection->executeStatement('DROP TABLE IF EXISTS ' . $table);
-        }
-        if ($this->getEngine() === 'mysql') {
-            $this->connection->executeStatement('SET FOREIGN_KEY_CHECKS = 1');
-        }
     }
 
     /**
