@@ -99,7 +99,10 @@ final class DoctrineDatabaseTest extends IbexaKernelTestCase
         }
 
         $isMySQL = $platform instanceof AbstractMySQLPlatform;
-        $this->concurrentConnection = DriverManager::getConnection($connection->getParams());
+        $this->concurrentConnection = DriverManager::getConnection(
+            $connection->getParams(),
+            $connection->getConfiguration()
+        );
         $this->concurrentConnection->executeStatement(
             $isMySQL ? 'SET SESSION innodb_lock_wait_timeout = 1' : "SET lock_timeout = '1s'"
         );

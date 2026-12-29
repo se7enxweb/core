@@ -30,6 +30,9 @@ final class SqlTranslator
     /** Every renamed table begins with it; the columns of others have no other name */
     private const string TABLE_PREFIX = 'ibexa_';
 
+    /** Functions that take the name of a sequence as a text */
+    private const array SEQUENCE_FUNCTIONS = ['nextval', 'currval', 'setval'];
+
     private readonly SqlTokenizer $tokenizer;
 
     /** @var array<string, string> */
@@ -100,12 +103,70 @@ final class SqlTranslator
                 . ($isSelected ? ' AS ' . $name : '');
         }
 
+        if (stripos($sql, '_seq') !== false) {
+            $tokens = $this->translateSequences($tokens);
+        }
+
         $resultNames = [];
         foreach ($structure->outermost as $scope) {
             $resultNames += $scope->getStarColumns($this->names);
         }
 
         return new TranslatedSql(implode('', array_column($tokens, 1)), $resultNames);
+    }
+
+    /**
+     * @param list<array{string, string}> $tokens
+     *
+     * @return list<array{string, string}>
+     */
+    private function translateSequences(array $tokens): array
+    {
+        $isArgument = false;
+        $function = null;
+        foreach ($tokens as $position => [$type, $text]) {
+            if ($type === SqlTokenizer::SPACE) {
+                continue;
+            }
+            $isNamed = $type === SqlTokenizer::NAME || $type === SqlTokenizer::QUOTED_NAME
+                || ($type === SqlTokenizer::TEXT && $isArgument);
+            if ($isNamed) {
+                $tokens[$position][1] = (string)preg_replace_callback(
+                    '/' . self::TABLE_PREFIX . '\w+_seq\b/i',
+                    fn (array $match): string => $this->getStoredSequence($match[0]),
+                    $text
+                );
+            }
+            $isArgument = $text === '(' && in_array($function, self::SEQUENCE_FUNCTIONS, true);
+            $function = $type === SqlTokenizer::NAME ? strtolower($text) : null;
+        }
+
+        return $tokens;
+    }
+
+    /**
+     * A sequence is named after its table and column: "ibexa_url_alias_ml_incr_id_seq".
+     */
+    private function getStoredSequence(string $sequence): string
+    {
+        $name = strtolower($sequence);
+        $table = null;
+        foreach (array_keys($this->tables) as $candidate) {
+            // "ibexa_content_type_id_seq" is not of "ibexa_content"
+            if (str_starts_with($name, $candidate . '_') && strlen($candidate) > strlen((string)$table)) {
+                $table = $candidate;
+            }
+        }
+        if ($table === null) {
+            return $sequence;
+        }
+        $column = substr($name, strlen($table) + 1, -strlen('_seq'));
+
+        return sprintf(
+            '%s_%s_seq',
+            $this->tables[$table],
+            $this->names->getRenamedColumns($table)[$column] ?? $column
+        );
     }
 
     /**

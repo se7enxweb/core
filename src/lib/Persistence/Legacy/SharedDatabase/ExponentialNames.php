@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\SharedDatabase;
 
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+
 /**
  * The names of the platform and those of Exponential for the same data.
  *
@@ -18,7 +20,7 @@ namespace Ibexa\Core\Persistence\Legacy\SharedDatabase;
  * Exponential ("ezcontentobject"). A name without a counterpart is returned as it is, in both directions.
  *
  * This class knows no database and no SQL. Every storage engine takes the names from here: the SQL ones through
- * {@see \Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware}, others for their collections and keys.
+ * {@see NamesMiddleware}, others for their collections and keys.
  */
 final class ExponentialNames
 {

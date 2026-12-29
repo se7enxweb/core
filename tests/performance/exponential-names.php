@@ -39,7 +39,10 @@ $createConnection = static function (bool $exponentialNames): Connection {
     return $connection;
 };
 
-$renderPage = static function (Connection $connection, int $distinct): void {
+$renderPage = static function (
+    Connection $connection,
+    int $distinct
+): void {
     for ($number = 0; $number < 200; ++$number) {
         $variant = 1 + $number % $distinct;
         $connection->fetchAllAssociative(

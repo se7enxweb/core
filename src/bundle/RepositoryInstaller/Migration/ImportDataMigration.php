@@ -16,6 +16,8 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
 
 final class ImportDataMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use ExponentialDatabaseTrait;
+
     public function getDescription(): string
     {
         return 'Imports the core Ibexa bootstrap data';
@@ -35,7 +37,9 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
     {
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
 
-        if (!$schema->hasTable('ezcontentobject') || $this->connection->fetchOne('SELECT 1 FROM ezcontentobject LIMIT 1') !== false) {
+        // With the names of Exponential, the platform sees this table by its own name
+        $table = $this->hasExponentialNames() ? 'ibexa_content' : 'ezcontentobject';
+        if (!$schema->hasTable($table) || $this->connection->fetchOne("SELECT 1 FROM $table LIMIT 1") !== false) {
             return;
         }
 

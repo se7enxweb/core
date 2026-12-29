@@ -46,7 +46,7 @@ final class NamesDriver extends AbstractDriverMiddleware
         );
     }
 
-    private function createTranslator(StaticServerVersionProvider|DriverConnection $versionProvider): SqlTranslator
+    private function createTranslator(StaticServerVersionProvider | DriverConnection $versionProvider): SqlTranslator
     {
         $capabilities = DatabaseCapabilitiesResolver::find($this->getDatabasePlatform($versionProvider));
 

@@ -1,0 +1,116 @@
+# Copy of actions/composer-install/action.yml from https://github.com/ibexa/gh-workflows at b680e71a6163
+# Copyright (C) Ibexa AS. License: GNU General Public License, version 2.
+# Changed: a failed download of the list of advisories is tried again, and then replaced by the copy beside this file.
+
+name: "Configure tokens for private packages and install PHP Dependencies with Composer using optionally dependencies.json"
+author: 'Ibexa AS'
+description: >-
+    Configures GitHub App tokens and installs PHP dependencies using Composer. 
+    If a dependencies.json file is present, it updates composer.json accordingly before installation.
+
+inputs:
+    gh-client-id:
+        description: 'GitHub App ID'
+        required: false
+    gh-client-secret:
+        description: 'GitHub App secret'
+        required: false
+    satis-network-key:
+        description: 'Satis Network Key'
+        required: false
+    satis-network-token:
+        description: 'Satis Network Token'
+        required: false
+    php-version:
+        description: >-
+            PHP version to set up (passed to setup-php). When empty, falls back to the calling job's
+            `matrix.php` for backwards compatibility. Jobs without a PHP matrix should set it explicitly,
+            otherwise setup-php installs its default (latest stable) PHP.
+        required: false
+    php-extensions:
+        description: 'Comma-separated list of PHP extensions to install'
+        required: false
+        default: 'pdo_sqlite, gd'
+    coverage:
+        description: 'Code coverage driver for setup-php (e.g. none, xdebug, pcov)'
+        required: false
+        default: 'none'
+    composer-options:
+        description: 'Additional options to pass to composer'
+        required: false
+    ci-scripts-ref:
+        description: "The branch/ref from ibexa/ci-scripts repository that should be used"
+        required: false
+        default: "main"
+
+runs:
+    using: "composite"
+    steps:
+        -   if: ${{ inputs.gh-client-id != '' && inputs.gh-client-secret != '' }}
+            uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+            id: generate_token
+            with:
+                client-id: ${{ inputs.gh-client-id }}
+                private-key: ${{ inputs.gh-client-secret }}
+                owner: ${{ github.repository_owner }}
+
+        -   name: Setup PHP Action
+            uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+            id: setup_php
+            with:
+                php-version: ${{ inputs.php-version != '' && inputs.php-version || matrix.php }}
+                coverage: ${{ inputs.coverage }}
+                extensions: ${{ inputs.php-extensions }}
+                tools: cs2pr
+            env:
+                # Blacksmith runners count as self-hosted, so setup-php would install
+                # PHP through apt; this opts in to the GitHub-hosted builds cache.
+                # No effect on GitHub-hosted runners.
+                use_builds_cache: true
+
+        -   if: ${{ inputs.satis-network-key != '' && inputs.satis-network-token != '' }}
+            name: Add composer keys for private packagist
+            shell: bash
+            run: composer config http-basic.updates.ibexa.co $SATIS_NETWORK_KEY $SATIS_NETWORK_TOKEN
+            env:
+                SATIS_NETWORK_KEY: ${{ inputs.satis-network-key }}
+                SATIS_NETWORK_TOKEN: ${{ inputs.satis-network-token }}
+
+        -   if: steps.generate_token.outputs.token != ''
+            name: Add composer key for GitHub App
+            shell: bash
+            run: composer config github-oauth.github.com $GITHUB_TOKEN
+            env:
+                GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
+
+        -   name: 'Process dependencies.json and update composer.json'
+            shell: bash
+            run: |
+                if [[ -f dependencies.json ]]
+                then
+                  "${GITHUB_ACTION_PATH}/composer-replace-dependencies.bash" dependencies.json
+                fi
+            env:
+                GITHUB_ACTION_PATH: ${{ github.action_path }}
+
+        -   name: 'Ignore known unsolvable advisories'
+            shell: bash
+            run: |
+                script=$(mktemp)
+                if ! curl -fsSL --retry 5 --retry-all-errors --max-time 60 \
+                    "https://raw.githubusercontent.com/ibexa/ci-scripts/${CI_SCRIPTS_REF}/bin/_common/configure_composer_audit_ignores.sh" \
+                    --output "$script"
+                then
+                    echo "::notice::The current list of advisories is not available, the copy in this repository is used."
+                    cp "${GITHUB_ACTION_PATH}/configure-audit-ignores.sh" "$script"
+                fi
+                bash "$script" "$PHP_VERSION"
+            env:
+                GITHUB_ACTION_PATH: ${{ github.action_path }}
+                CI_SCRIPTS_REF: ${{ inputs.ci-scripts-ref }}
+                PHP_VERSION: ${{ steps.setup_php.outputs.php-version }}
+
+        -   uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+            with:
+                dependency-versions: highest
+                composer-options: ${{ inputs.composer-options }}

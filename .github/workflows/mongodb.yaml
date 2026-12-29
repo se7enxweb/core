@@ -54,7 +54,7 @@ jobs:
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
                     php-extensions: mongodb, pcntl, posix, pdo_sqlite, pdo_mysql, pdo_pgsql, gd
@@ -159,7 +159,7 @@ jobs:
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
                     php-extensions: mongodb, pcntl, posix, pdo_sqlite, pdo_mysql, pdo_pgsql, gd
@@ -185,6 +185,14 @@ jobs:
                     vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never \
                         --testsuite integration_core,integration_repository_installer $SQL_TESTS --display-skipped --display-incomplete \
                         --log-junit results/repository.xml | tee results/repository.log
+
+            -   name: Measure a large deletion in parts of 500 and saves by 8 programs
+                if: always() && matrix.database == 'mongodb'
+                run: |
+                    sed -i 's/\(locations_removed_at_once:\) 3$/\1 500/' tests/integration/Core/Resources/settings/override.yml
+                    grep locations_removed_at_once tests/integration/Core/Resources/settings/override.yml
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never \
+                        tests/performance/RemovalAndParallelSavesTest.php
 
             -   uses: actions/upload-artifact@v4
                 if: always()
