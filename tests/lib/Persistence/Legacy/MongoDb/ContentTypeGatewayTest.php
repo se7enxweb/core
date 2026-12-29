@@ -124,7 +124,9 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
 
             return $g->loadTypeData($typeId, Type::STATUS_DEFINED);
         }];
-        yield 'update type' => [static fn (Gateway $g) => $g->updateType(4, 0, self::getType())];
+        yield 'update type' => [static function (Gateway $g): void {
+            $g->updateType(4, 0, self::getType());
+        }];
         yield 'update field' => [static function (Gateway $g): array {
             [, $fieldId] = self::createType($g);
             $field = self::getField();
@@ -155,7 +157,9 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
             $g->deleteGroupAssignment(2, 4, 0);
         }];
         yield 'assign a group that is not there' => [
-            static fn (Gateway $g) => $g->insertGroupAssignment(4711, 4, 0),
+            static function (Gateway $g): void {
+                $g->insertGroupAssignment(4711, 4, 0);
+            },
         ];
         yield 'drafts of a user' => [static function (Gateway $g): void {
             self::createType($g);
