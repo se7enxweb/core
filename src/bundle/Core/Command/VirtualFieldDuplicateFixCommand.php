@@ -164,13 +164,16 @@ final class VirtualFieldDuplicateFixCommand extends Command
         Stopwatch $stopwatch
     ): int {
         $stopwatch->start('total_count', 'sql');
-        $query = $this->connection->createQueryBuilder()
+        $duplicates = $this->connection->createQueryBuilder()
             ->select('COUNT(a.id) as instances')
             ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
             ->from(Gateway::CONTENT_FIELD_TABLE, 'a')
-            ->having('instances > 1');
+            ->having('COUNT(a.id) > 1');
 
-        $count = (int) $query->executeQuery()->rowCount();
+        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
+        $count = (int)$this->connection->fetchOne(
+            sprintf('SELECT COUNT(*) FROM (%s) duplicates', $duplicates->getSQL())
+        );
 
         if ($count > 0) {
             $style->warning(
