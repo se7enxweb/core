@@ -538,8 +538,11 @@ final class SqlStructureReader
         return isset($this->tokens[$position]) ? $position : null;
     }
 
-    private function getPrevious(int $position): ?int
+    private function getPrevious(?int $position): ?int
     {
+        if ($position === null) {
+            return null;
+        }
         do {
             --$position;
         } while ($position >= 0 && $this->tokens[$position][0] === SqlTokenizer::SPACE);

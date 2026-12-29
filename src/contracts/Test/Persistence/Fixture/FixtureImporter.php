@@ -14,8 +14,6 @@ use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Schema\Column;
 use Ibexa\Contracts\Core\Test\Persistence\AppendOnlyFixture;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 
 /**
  * Database fixture importer.
@@ -29,8 +27,10 @@ final class FixtureImporter
     /** @var array<string, string|null> */
     private static array $resetSequenceStatements = [];
 
-    public function __construct(Connection $connection)
-    {
+    public function __construct(
+        Connection $connection,
+        private readonly ?RowConverterInterface $rowConverter = null
+    ) {
         $this->connection = $connection;
     }
 
@@ -53,41 +53,15 @@ final class FixtureImporter
                 return !empty($tableData);
             }
         );
-        $exponentialNames = NamesMiddleware::isUsedBy($this->connection) ? new ExponentialNames() : null;
         foreach ($nonEmptyTablesData as $table => $rows) {
             foreach ($rows as $row) {
-                if ($exponentialNames !== null) {
-                    $row = $this->getStoredRow($exponentialNames, $table, $row);
-                }
-                $this->connection->insert($table, $row);
+                $this->connection->insert($table, $this->rowConverter?->convert($table, $row) ?? $row);
             }
         }
 
         if ($this->connection->getDatabasePlatform()->supportsSequences()) {
             $this->resetSequences($tablesList);
         }
-    }
-
-    /**
-     * The row as Exponential stores it. The connection translates the names of tables and columns, but not values.
-     *
-     * @param array<string, mixed> $row
-     *
-     * @return array<string, mixed>
-     */
-    private function getStoredRow(
-        ExponentialNames $names,
-        string $table,
-        array $row
-    ): array {
-        if (isset($row['data_type_string'])) {
-            $row['data_type_string'] = $names->getStoredFieldType($row['data_type_string']);
-        }
-        if ($table === 'ibexa_object_state_group' && isset($row['identifier'])) {
-            $row['identifier'] = $names->getStoredObjectStateGroup($row['identifier']);
-        }
-
-        return $row;
     }
 
     /**
@@ -179,7 +153,9 @@ final class FixtureImporter
     private function findAutoincrementColumn(array $columns): ?Column
     {
         foreach ($columns as $column) {
-            if ($column->getAutoincrement()) {
+            // Doctrine reports only identity columns. The ids in the tables of Exponential are SERIAL columns.
+            $default = $column->getDefault();
+            if ($column->getAutoincrement() || (is_string($default) && str_starts_with($default, 'nextval('))) {
                 return $column;
             }
         }
