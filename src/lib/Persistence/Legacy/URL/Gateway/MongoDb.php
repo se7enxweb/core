@@ -138,7 +138,7 @@ final class MongoDb extends Gateway
     /**
      * What is asked about the use of an address has to be true for one and the same use.
      *
-     * @param \Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion[] $criteria
+     * @param Criterion[] $criteria
      *
      * @return array<string, mixed>
      */
@@ -161,7 +161,7 @@ final class MongoDb extends Gateway
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion[] $criteria
+     * @param Criterion[] $criteria
      *
      * @return array<string, mixed>
      */

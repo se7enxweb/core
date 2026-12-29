@@ -18,17 +18,17 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
  */
 final class Order
 {
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Storage */
+    /** @var Storage */
     private $storage;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\Target */
+    /** @var Target */
     private $target;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortKey[] */
+    /** @var SortKey[] */
     private $keys;
 
     /**
-     * @param \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortKey[] $keys
+     * @param SortKey[] $keys
      */
     public function __construct(
         Storage $storage,
@@ -113,7 +113,10 @@ final class Order
             $values[$i][] = $key;
         }
 
-        uasort($values, static function (array $a, array $b) use ($directions): int {
+        uasort($values, static function (
+            array $a,
+            array $b
+        ) use ($directions): int {
             foreach ($directions as $part => $direction) {
                 if ($a[$part] === null || $b[$part] === null) {
                     // PHP takes null for the same as 0 and ''

@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler;
 
+use Ibexa\Contracts\Core\Persistence\Content\Type\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Target\MapLocationTarget;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\FieldType\MapLocation\MapLocationStorage\Gateway\DoctrineStorage as MapLocationStorage;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
@@ -26,10 +28,10 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortKey;
  */
 final class FieldHandler implements SortClauseHandler
 {
-    /** @var \Ibexa\Contracts\Core\Persistence\Content\Type\Handler */
+    /** @var Handler */
     private $contentTypeHandler;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages */
+    /** @var FieldLanguages */
     private $languages;
 
     public function __construct(
@@ -67,7 +69,7 @@ final class FieldHandler implements SortClauseHandler
             return null;
         }
 
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Target\MapLocationTarget $target */
+        /** @var MapLocationTarget $target */
         $target = $sortClause->targetData;
         $definitionId = $this->getDefinitionId($target->typeIdentifier, $target->fieldIdentifier);
 
@@ -143,7 +145,7 @@ final class FieldHandler implements SortClauseHandler
      */
     private function loadDistances(
         array $fields,
-        SortClause\Target\MapLocationTarget $center,
+        MapLocationTarget $center,
         Context $context
     ): array {
         $correction = cos(deg2rad($center->latitude)) ** 2;

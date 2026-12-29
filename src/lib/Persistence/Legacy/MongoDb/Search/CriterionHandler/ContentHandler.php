@@ -32,7 +32,7 @@ final class ContentHandler extends BaseHandler
         Criterion\SectionId::class => 'section_id',
     ];
 
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator */
+    /** @var MaskGenerator */
     private $languageMaskGenerator;
 
     public function __construct(MaskGenerator $languageMaskGenerator)

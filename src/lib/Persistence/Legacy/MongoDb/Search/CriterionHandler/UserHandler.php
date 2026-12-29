@@ -28,7 +28,7 @@ use RuntimeException;
  */
 final class UserHandler extends BaseHandler
 {
-    /** @var \Ibexa\Core\Persistence\TransformationProcessor */
+    /** @var TransformationProcessor */
     private $transformationProcessor;
 
     public function __construct(TransformationProcessor $transformationProcessor)

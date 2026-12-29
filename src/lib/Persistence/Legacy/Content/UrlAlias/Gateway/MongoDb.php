@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway;
 
+use Ibexa\Contracts\Core\Persistence\Content\UrlAlias\Handler;
 use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
@@ -19,7 +20,7 @@ use RuntimeException;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence UrlAlias Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\UrlAlias\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {

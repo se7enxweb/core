@@ -22,9 +22,7 @@ use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
  */
 class PassingTypeHandler implements Handler
 {
-    public function __construct(protected readonly Handler $handler)
-    {
-    }
+    public function __construct(protected readonly Handler $handler) {}
 
     public function createGroup(GroupCreateStruct $group)
     {

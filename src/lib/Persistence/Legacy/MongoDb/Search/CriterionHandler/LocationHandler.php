@@ -28,7 +28,7 @@ final class LocationHandler extends BaseHandler
         Criterion\ParentLocationId::class => 'parent_node_id',
     ];
 
-    /** @var \Ibexa\Contracts\Core\Repository\PermissionResolver */
+    /** @var PermissionResolver */
     private $permissionResolver;
 
     public function __construct(PermissionResolver $permissionResolver)

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
 
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 
@@ -32,13 +33,13 @@ final class Finder
 
     private const PORTION = 200;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Storage */
+    /** @var Storage */
     private $storage;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter */
+    /** @var CriteriaConverter */
     private $criteriaConverter;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseConverter */
+    /** @var SortClauseConverter */
     private $sortClauseConverter;
 
     /** @var int */
@@ -60,7 +61,7 @@ final class Finder
     }
 
     /**
-     * @param \Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition $always what is asked in addition to the criterion
+     * @param Condition $always what is asked in addition to the criterion
      * @param array{languages?: string[], useAlwaysAvailable?: bool} $languageSettings
      */
     public function count(
@@ -76,8 +77,8 @@ final class Finder
     }
 
     /**
-     * @param \Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition $always what is asked in addition to the criterion
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause[] $sortClauses
+     * @param Condition $always what is asked in addition to the criterion
+     * @param SortClause[] $sortClauses
      * @param int $limit 0 for all
      * @param array{languages?: string[], useAlwaysAvailable?: bool} $languageSettings
      *
@@ -309,7 +310,10 @@ final class Finder
                     ['contentobject_id' => ['ids' => array_column($portion, 'id')]],
                     [$target->getKey() => 1]
                 );
-                usort($portion, static function (array $a, array $b) use ($position, $target): int {
+                usort($portion, static function (
+                    array $a,
+                    array $b
+                ) use ($position, $target): int {
                     return [$position[$a['contentobject_id']], $a[$target->getKey()]]
                         <=> [$position[$b['contentobject_id']], $b[$target->getKey()]];
                 });

@@ -20,14 +20,14 @@ final class CriteriaConverter
 {
     public const HANDLER_TAG = 'ibexa.mongodb.search.criterion_handler';
 
-    /** @var iterable<\Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler> */
+    /** @var iterable<CriterionHandler> */
     private $handlers;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers */
+    /** @var SqlHandlers */
     private $sqlHandlers;
 
     /**
-     * @param iterable<\Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler> $handlers
+     * @param iterable<CriterionHandler> $handlers
      */
     public function __construct(
         iterable $handlers,
@@ -89,7 +89,7 @@ final class CriteriaConverter
     }
 
     /**
-     * @param \Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition[] $conditions
+     * @param Condition[] $conditions
      */
     public function matchAll(array $conditions): Condition
     {
@@ -134,7 +134,7 @@ final class CriteriaConverter
     }
 
     /**
-     * @param \Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition[] $conditions
+     * @param Condition[] $conditions
      */
     private function matchAny(
         array $conditions,

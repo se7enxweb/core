@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\User\Role\Gateway;
 
+use Ibexa\Contracts\Core\Persistence\User\Handler;
 use Ibexa\Contracts\Core\Persistence\User\Policy;
 use Ibexa\Contracts\Core\Persistence\User\Role;
 use Ibexa\Contracts\Core\Persistence\User\RoleUpdateStruct;
@@ -20,7 +21,7 @@ use Ibexa\Core\Persistence\Legacy\User\Role\Gateway;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence User Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\User\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {

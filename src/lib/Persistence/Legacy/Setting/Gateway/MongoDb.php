@@ -8,13 +8,14 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Setting\Gateway;
 
+use Ibexa\Contracts\Core\Persistence\Setting\Handler;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\Setting\Gateway;
 
 /**
  * @internal Gateway implementation is considered internal. Use Persistence Setting Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Setting\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {

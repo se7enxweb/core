@@ -16,7 +16,7 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
  */
 final class MongoDbObjectStateHandler extends ObjectStateHandler
 {
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Storage */
+    /** @var Storage */
     private $storage;
 
     public function __construct(Storage $storage)

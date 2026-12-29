@@ -477,7 +477,7 @@ final class Storage
      *
      * @return array<string, mixed>
      *
-     * @throws \Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException where SQL refuses NULL
+     * @throws MissingValueException where SQL refuses NULL
      */
     public function toDocument(
         string $table,

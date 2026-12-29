@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
 
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 
 /**
@@ -17,7 +18,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler
  */
 final class FieldLanguages
 {
-    /** @var \Ibexa\Contracts\Core\Persistence\Content\Language\Handler */
+    /** @var Handler */
     private $languageHandler;
 
     public function __construct(LanguageHandler $languageHandler)

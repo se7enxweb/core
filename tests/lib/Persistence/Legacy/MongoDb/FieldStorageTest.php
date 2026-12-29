@@ -67,7 +67,11 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
      */
     public static function provideKeywordCalls(): iterable
     {
-        $load = static function (KeywordStorage\Gateway $gateway, int $id, int $version): mixed {
+        $load = static function (
+            KeywordStorage\Gateway $gateway,
+            int $id,
+            int $version
+        ): mixed {
             $field = self::createField($id, $version);
             $gateway->getFieldData($field);
 

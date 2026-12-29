@@ -19,7 +19,7 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
  */
 final class MongoDbRelationListConverter extends RelationListConverter
 {
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Storage */
+    /** @var Storage */
     private $storage;
 
     public function __construct(Storage $storage)

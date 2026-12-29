@@ -57,7 +57,7 @@ final class CommonHandler implements SortClauseHandler
         SortClause\Trash\UserLogin::class => ['owner_id', UserGateway::USER_TABLE, 'contentobject_id', 'login'],
     ];
 
-    /** @var \Ibexa\Contracts\Core\Repository\PermissionResolver */
+    /** @var PermissionResolver */
     private $permissionResolver;
 
     public function __construct(PermissionResolver $permissionResolver)
@@ -164,7 +164,10 @@ final class CommonHandler implements SortClauseHandler
         Storage $storage,
         int $direction
     ): SortKey {
-        return SortKey::values([$direction], static function (array $contentIds, array $keys) use ($storage): array {
+        return SortKey::values([$direction], static function (
+            array $contentIds,
+            array $keys
+        ) use ($storage): array {
             $mainIds = array_flip($storage->findColumn(
                 LocationGateway::CONTENT_TREE_TABLE,
                 'node_id',
@@ -183,7 +186,10 @@ final class CommonHandler implements SortClauseHandler
     ): SortKey {
         $userId = $this->permissionResolver->getCurrentUserReference()->getUserId();
 
-        return SortKey::values([$direction], function (array $contentIds, array $keys) use ($context, $userId): array {
+        return SortKey::values([$direction], function (
+            array $contentIds,
+            array $keys
+        ) use ($context, $userId): array {
             $storage = $context->getStorage();
             $locationIds = $keys;
             if ($context->getTarget()->isContent()) {
@@ -212,7 +218,10 @@ final class CommonHandler implements SortClauseHandler
         ?int $seed,
         int $direction
     ): SortKey {
-        return SortKey::values([$direction], static function (array $contentIds, array $keys) use ($seed): array {
+        return SortKey::values([$direction], static function (
+            array $contentIds,
+            array $keys
+        ) use ($seed): array {
             return array_map(static function (int $key) use ($seed): array {
                 return [$seed === null ? random_int(0, PHP_INT_MAX) : crc32($seed . ':' . $key)];
             }, $keys);

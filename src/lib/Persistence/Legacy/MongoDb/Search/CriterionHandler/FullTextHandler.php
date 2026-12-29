@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler;
 
-use Ibexa\Core\Persistence\TransformationProcessor;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
@@ -16,6 +15,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Context;
+use Ibexa\Core\Persistence\TransformationProcessor;
 use Ibexa\Core\Search\Legacy\Content\WordIndexer\Repository\SearchIndex;
 
 /**
@@ -25,10 +25,10 @@ use Ibexa\Core\Search\Legacy\Content\WordIndexer\Repository\SearchIndex;
  */
 final class FullTextHandler extends BaseHandler
 {
-    /** @var \Ibexa\Core\Persistence\TransformationProcessor */
+    /** @var TransformationProcessor */
     private $transformationProcessor;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator */
+    /** @var MaskGenerator */
     private $languageMaskGenerator;
 
     /** @var array{stopWordThresholdFactor: float|int, enableWildcards: bool, commands: string[]} */

@@ -399,7 +399,7 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * @return array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface>
+     * @return array<string, CriterionInterface>
      */
     private static function getCriteria(): array
     {
@@ -470,7 +470,7 @@ final class SearchComparisonTest extends AbstractTestCase
     /**
      * Criteria that the filters do not have.
      *
-     * @return array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface>
+     * @return array<string, CriterionInterface>
      */
     private static function getSearchCriteria(): array
     {
@@ -533,7 +533,7 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * @return array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface>
+     * @return array<string, CriterionInterface>
      */
     private static function getLocationCriteria(): array
     {
@@ -548,7 +548,7 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * @return array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause>
+     * @return array<string, SortClause>
      */
     private static function getSortClauses(): array
     {
@@ -563,7 +563,7 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * @return array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause>
+     * @return array<string, SortClause>
      */
     private static function getFieldSortClauses(): array
     {
@@ -574,7 +574,7 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * @return array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause>
+     * @return array<string, SortClause>
      */
     private static function getLocationSortClauses(): array
     {
@@ -587,9 +587,9 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * @param array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause> $sortClauses
+     * @param array<string, SortClause> $sortClauses
      *
-     * @return array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause>
+     * @return array<string, SortClause>
      */
     private static function bothDirections(array $sortClauses): array
     {
@@ -603,12 +603,12 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * @param array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause> $sortClauses
-     * @param array<string, \Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface> $criteria
+     * @param array<string, SortClause> $sortClauses
+     * @param array<string, CriterionInterface> $criteria
      */
     private function assertSameSearch(
-        ContentGateway|LocationGateway $sql,
-        ContentGateway|LocationGateway $mongoDb,
+        ContentGateway | LocationGateway $sql,
+        ContentGateway | LocationGateway $mongoDb,
         string $key,
         SortClause $last,
         array $sortClauses,
@@ -804,7 +804,7 @@ final class SearchComparisonTest extends AbstractTestCase
     }
 
     /**
-     * @return array{\Ibexa\Core\Persistence\Legacy\Filter\CriterionVisitor, \Ibexa\Core\Persistence\Legacy\Filter\SortClauseVisitor}
+     * @return array{CriterionVisitor, SortClauseVisitor}
      */
     private function createFilterVisitors(): array
     {

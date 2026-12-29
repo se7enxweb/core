@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\User\Gateway;
 
 use Ibexa\Contracts\Core\Persistence\User;
+use Ibexa\Contracts\Core\Persistence\User\Handler;
 use Ibexa\Contracts\Core\Persistence\User\UserTokenUpdateStruct;
 use Ibexa\Core\FieldType\User\UserStorage\Gateway\DoctrineStorage;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
@@ -18,7 +19,7 @@ use Ibexa\Core\Persistence\Legacy\User\Role\Gateway as RoleGateway;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence User Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\User\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {

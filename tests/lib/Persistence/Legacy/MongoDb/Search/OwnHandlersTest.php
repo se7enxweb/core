@@ -62,7 +62,7 @@ final class OwnHandlersTest extends BaseGatewayComparisonTestCase
     }
 
     /**
-     * @param \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler[] $handlers
+     * @param SortClauseHandler[] $handlers
      *
      * @return array<string, int>
      */

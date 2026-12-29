@@ -65,7 +65,7 @@ final class CommandTimes implements CommandSubscriber
         );
     }
 
-    private function add(CommandSucceededEvent|CommandFailedEvent $event): void
+    private function add(CommandSucceededEvent | CommandFailedEvent $event): void
     {
         $name = $event->getCommandName() . ' ' . ($this->collections[$event->getRequestId()] ?? '');
         unset($this->collections[$event->getRequestId()]);

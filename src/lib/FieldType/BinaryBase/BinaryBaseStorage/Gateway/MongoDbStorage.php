@@ -169,7 +169,7 @@ abstract class MongoDbStorage extends Gateway
      */
     private function getKey(
         array $fieldIds,
-        int|string $versionNo
+        int | string $versionNo
     ): array {
         return ['contentobject_attribute_id' => ['in' => array_values($fieldIds)], 'version' => (int)$versionNo];
     }

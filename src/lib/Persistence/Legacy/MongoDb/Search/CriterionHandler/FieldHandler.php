@@ -8,15 +8,13 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler;
 
+use Ibexa\Contracts\Core\Persistence\Content\Type\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
-use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter;
-use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
-use Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers;
-use Ibexa\Core\Persistence\TransformationProcessor;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\FieldTypeService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Value\MapLocationValue;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\FieldType\Keyword\KeywordStorage\Gateway\DoctrineStorage as KeywordStorage;
@@ -25,7 +23,11 @@ use Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Context;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers;
+use Ibexa\Core\Persistence\TransformationProcessor;
 use RuntimeException;
 
 /**
@@ -63,25 +65,25 @@ final class FieldHandler extends BaseHandler
     private const DEGREE_KM = 111.195;
     private const EARTH_RADIUS = 6371.01;
 
-    /** @var \Ibexa\Contracts\Core\Persistence\Content\Type\Handler */
+    /** @var Handler */
     private $contentTypeHandler;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry */
+    /** @var ConverterRegistry */
     private $converterRegistry;
 
-    /** @var \Ibexa\Contracts\Core\Repository\FieldTypeService */
+    /** @var FieldTypeService */
     private $fieldTypeService;
 
-    /** @var \Ibexa\Core\Persistence\TransformationProcessor */
+    /** @var TransformationProcessor */
     private $transformationProcessor;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages */
+    /** @var FieldLanguages */
     private $languages;
 
     /** @var array<string, string> */
     private $fieldTypes;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers */
+    /** @var SqlHandlers */
     private $sqlHandlers;
 
     /**
@@ -387,7 +389,7 @@ final class FieldHandler extends BaseHandler
         if (!isset($definitions['ibexa_gmap_location'])) {
             throw $this->createNothingFoundException((string)$criterion->target);
         }
-        /** @var \Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Value\MapLocationValue $center */
+        /** @var MapLocationValue $center */
         $center = $criterion->valueData;
         $distances = array_map('floatval', $this->getValues($criterion));
         $limits = [];
@@ -449,7 +451,7 @@ final class FieldHandler extends BaseHandler
      * @return array<string, mixed>
      */
     private function getSquare(
-        Criterion\Value\MapLocationValue $center,
+        MapLocationValue $center,
         float $distance
     ): array {
         $latitude = deg2rad($center->latitude);

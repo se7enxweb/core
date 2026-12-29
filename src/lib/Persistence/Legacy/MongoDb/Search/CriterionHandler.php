@@ -16,7 +16,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 interface CriterionHandler
 {
     /**
-     * @return \Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition|null null for a criterion of another handler
+     * @return Condition|null null for a criterion of another handler
      */
     public function getCondition(
         CriterionInterface $criterion,

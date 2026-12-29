@@ -9,7 +9,9 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\MongoDb;
 
 use Ibexa\Contracts\Core\Persistence\TransactionHandler as TransactionHandlerInterface;
+use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler as CachingLanguageHandler;
+use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler as CachingContentTypeHandler;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 
@@ -18,13 +20,13 @@ use Ibexa\DoctrineSchema\MongoDb\Connection;
  */
 final class TransactionHandler implements TransactionHandlerInterface
 {
-    /** @var \Ibexa\DoctrineSchema\MongoDb\Connection */
+    /** @var Connection */
     private $connection;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler|null */
+    /** @var MemoryCachingHandler|null */
     private $contentTypeHandler;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler|null */
+    /** @var CachingHandler|null */
     private $languageHandler;
 
     public function __construct(

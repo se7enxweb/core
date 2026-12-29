@@ -18,14 +18,14 @@ final class SortClauseConverter
 {
     public const HANDLER_TAG = 'ibexa.mongodb.search.sort_clause_handler';
 
-    /** @var iterable<\Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler> */
+    /** @var iterable<SortClauseHandler> */
     private $handlers;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers */
+    /** @var SqlHandlers */
     private $sqlHandlers;
 
     /**
-     * @param iterable<\Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler> $handlers
+     * @param iterable<SortClauseHandler> $handlers
      */
     public function __construct(
         iterable $handlers,
@@ -36,7 +36,7 @@ final class SortClauseConverter
     }
 
     /**
-     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause[] $sortClauses
+     * @param SortClause[] $sortClauses
      */
     public function getOrder(
         array $sortClauses,

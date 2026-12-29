@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Gateway;
 
 use Ibexa\Contracts\Core\Persistence\Content\UrlWildcard;
+use Ibexa\Contracts\Core\Persistence\Content\UrlWildcard\Handler;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\Query\SortClause;
@@ -20,7 +21,7 @@ use RuntimeException;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence UrlWildcard Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\UrlWildcard\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {

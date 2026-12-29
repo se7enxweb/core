@@ -17,10 +17,10 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
  */
 final class Context
 {
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Storage */
+    /** @var Storage */
     private $storage;
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Search\Target */
+    /** @var Target */
     private $target;
 
     /** @var array{languages?: string[], useAlwaysAvailable?: bool} */

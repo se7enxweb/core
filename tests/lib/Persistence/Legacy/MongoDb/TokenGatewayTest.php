@@ -71,14 +71,20 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
      */
     public static function provideCalls(): iterable
     {
-        yield 'types' => [static function (TokenTypeGateway $types, TokenGateway $tokens): array {
+        yield 'types' => [static function (
+            TokenTypeGateway $types,
+            TokenGateway $tokens
+        ): array {
             $id = $types->insert('first');
             $types->insert('second');
             $types->deleteByIdentifier('second');
 
             return [$types->getTypeById($id), $types->getTypeByIdentifier('first')];
         }];
-        yield 'type that is gone' => [static function (TokenTypeGateway $types, TokenGateway $tokens): array {
+        yield 'type that is gone' => [static function (
+            TokenTypeGateway $types,
+            TokenGateway $tokens
+        ): array {
             $id = $types->insert('first');
             $types->deleteById($id);
 
@@ -87,7 +93,10 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
         yield 'type that is not there' => [
             static fn (TokenTypeGateway $types, TokenGateway $tokens): array => $types->getTypeByIdentifier('none'),
         ];
-        yield 'read' => [static function (TokenTypeGateway $types, TokenGateway $tokens): array {
+        yield 'read' => [static function (
+            TokenTypeGateway $types,
+            TokenGateway $tokens
+        ): array {
             $type = $types->insert('first');
             $id = $tokens->insert($type, 'abc', 'own', self::TTL);
             $tokens->insert($type, 'def', null, self::TTL);
@@ -99,7 +108,10 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
                 $tokens->getTokenById($id),
             ];
         }];
-        yield 'of another type' => [static function (TokenTypeGateway $types, TokenGateway $tokens): array {
+        yield 'of another type' => [static function (
+            TokenTypeGateway $types,
+            TokenGateway $tokens
+        ): array {
             $tokens->insert($types->insert('first'), 'abc', null, self::TTL);
             $types->insert('second');
 
@@ -108,7 +120,10 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
         yield 'not there' => [
             static fn (TokenTypeGateway $types, TokenGateway $tokens): array => $tokens->getTokenById(4711),
         ];
-        yield 'revoke and delete' => [static function (TokenTypeGateway $types, TokenGateway $tokens): void {
+        yield 'revoke and delete' => [static function (
+            TokenTypeGateway $types,
+            TokenGateway $tokens
+        ): void {
             $type = $types->insert('first');
             $other = $types->insert('second');
             $tokens->revoke($tokens->insert($type, 'a', 'one', self::TTL));
@@ -120,7 +135,10 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
             $tokens->insert($other, 'd', null, -100000);
             $tokens->deleteExpired($type);
         }];
-        yield 'delete what is too old' => [static function (TokenTypeGateway $types, TokenGateway $tokens): void {
+        yield 'delete what is too old' => [static function (
+            TokenTypeGateway $types,
+            TokenGateway $tokens
+        ): void {
             $type = $types->insert('first');
             $tokens->insert($type, 'a', null, -100000);
             $tokens->insert($type, 'b', null, self::TTL);

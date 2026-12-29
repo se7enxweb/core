@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\MongoDb;
 
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
+use Ibexa\DoctrineSchema\MongoDb\CollectionProvider;
 
 /**
  * @internal
@@ -16,7 +17,7 @@ use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 final class CollectionDefinitionsFactory
 {
     /**
-     * @param iterable<\Ibexa\DoctrineSchema\MongoDb\CollectionProvider> $providers of packages with own collections
+     * @param iterable<CollectionProvider> $providers of packages with own collections
      */
     public static function create(iterable $providers): CollectionDefinitions
     {

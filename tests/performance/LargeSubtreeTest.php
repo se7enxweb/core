@@ -38,7 +38,10 @@ final class LargeSubtreeTest extends BaseTestCase
                 $this->createFolder(['eng-GB' => "Folder $i"], $branchId);
             }
         });
-        $copy = static function (int $sourceId, int $parentId) use ($locationService): void {
+        $copy = static function (
+            int $sourceId,
+            int $parentId
+        ) use ($locationService): void {
             $locationService->copySubtree(
                 $locationService->loadLocation($sourceId),
                 $locationService->loadLocation($parentId)

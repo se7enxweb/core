@@ -21,7 +21,7 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
  */
 final class MongoDb implements IndexerGateway
 {
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Storage */
+    /** @var Storage */
     private $storage;
 
     public function __construct(Storage $storage)
@@ -111,7 +111,7 @@ final class MongoDb implements IndexerGateway
      *
      * @param array<string, mixed> $filter
      *
-     * @return \Generator<int, int[]>
+     * @return Generator<int, int[]>
      */
     private function walk(
         string $table,

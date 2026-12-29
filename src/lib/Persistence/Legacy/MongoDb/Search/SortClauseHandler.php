@@ -16,7 +16,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 interface SortClauseHandler
 {
     /**
-     * @return \Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortKey|null null for a sort clause of another handler
+     * @return SortKey|null null for a sort clause of another handler
      */
     public function getSortKey(
         SortClause $sortClause,

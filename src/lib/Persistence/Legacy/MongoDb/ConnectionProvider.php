@@ -23,7 +23,7 @@ use LogicException;
  */
 final class ConnectionProvider
 {
-    /** @var array<string, \Ibexa\DoctrineSchema\MongoDb\Connection> */
+    /** @var array<string, Connection> */
     private array $connections = [];
 
     public static function isMongoDb(DoctrineConnection $connection): bool
