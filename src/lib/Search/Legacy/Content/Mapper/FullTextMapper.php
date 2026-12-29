@@ -37,16 +37,22 @@ class FullTextMapper
      */
     protected $contentTypeHandler;
 
+    private ?ContentTypeHandler $uncachedContentTypeHandler;
+
     /**
      * @param FieldRegistry $fieldRegistry
      * @param ContentTypeHandler $contentTypeHandler
+     * @param ContentTypeHandler|null $uncachedContentTypeHandler reads a type with all its field definitions at once.
+     *        It must not cache: with an old definition the index would stay wrong until the content is indexed again.
      */
     public function __construct(
         FieldRegistry $fieldRegistry,
-        ContentTypeHandler $contentTypeHandler
+        ContentTypeHandler $contentTypeHandler,
+        ?ContentTypeHandler $uncachedContentTypeHandler = null
     ) {
         $this->fieldRegistry = $fieldRegistry;
         $this->contentTypeHandler = $contentTypeHandler;
+        $this->uncachedContentTypeHandler = $uncachedContentTypeHandler;
     }
 
     /**
@@ -82,11 +88,10 @@ class FullTextMapper
     protected function getFullTextValues(Content $content): array
     {
         $fullTextValues = [];
+        $fieldDefinitions = $this->loadFieldDefinitions($content);
         foreach ($content->fields as $field) {
-            $fieldDefinition = $this->contentTypeHandler->getFieldDefinition(
-                $field->fieldDefinitionId,
-                Type::STATUS_DEFINED
-            );
+            $fieldDefinition = $fieldDefinitions[$field->fieldDefinitionId]
+                ?? $this->contentTypeHandler->getFieldDefinition($field->fieldDefinitionId, Type::STATUS_DEFINED);
             if (!$fieldDefinition->isSearchable) {
                 continue;
             }
@@ -117,6 +122,34 @@ class FullTextMapper
         }
 
         return $fullTextValues;
+    }
+
+    /**
+     * Reads the field definitions of one content item together, and anew for each item.
+     *
+     * @return array<int, Type\FieldDefinition> by id; what is missing here is read one by one
+     */
+    private function loadFieldDefinitions(Content $content): array
+    {
+        if ($this->uncachedContentTypeHandler === null || count($content->fields) < 2) {
+            return [];
+        }
+
+        try {
+            $type = $this->uncachedContentTypeHandler->load(
+                $content->versionInfo->contentInfo->contentTypeId,
+                Type::STATUS_DEFINED
+            );
+        } catch (NotFoundException) {
+            return [];
+        }
+
+        $fieldDefinitions = [];
+        foreach ($type->fieldDefinitions as $fieldDefinition) {
+            $fieldDefinitions[$fieldDefinition->id] = $fieldDefinition;
+        }
+
+        return $fieldDefinitions;
     }
 
     private function extractFullTextField(
