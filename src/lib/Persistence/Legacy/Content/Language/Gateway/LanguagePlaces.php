@@ -15,8 +15,8 @@ use RuntimeException;
  * Chooses the place (bit) of a new language, by the same rule on every database.
  *
  * A removed language may have left its bit behind in rows: on a database shared with Exponential in drafts, old
- * versions, names, URL aliases and object states, and everywhere in tags. A new language on that bit would take them
- * over.
+ * versions, names, URL aliases, object states and workflow events, and everywhere in tags. A new language on that bit
+ * would take them over.
  *
  * @internal
  */
