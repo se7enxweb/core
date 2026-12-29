@@ -54,6 +54,7 @@ services:
         arguments:
             - '@Ibexa\Core\Search\Common\FieldRegistry'
             - '@Ibexa\Contracts\Core\Persistence\Content\Type\Handler'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Type\Handler.inner'
 
     ibexa.search.legacy.fulltext_mapper:
         alias: Ibexa\Core\Search\Legacy\Content\Mapper\FullTextMapper
