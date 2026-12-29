@@ -239,7 +239,58 @@ class Handler implements BaseContentHandler
         $versionNo,
         MetadataUpdateStruct $metaDataUpdateStruct
     ) {
-        $versionInfo = $this->loadVersionInfo($contentId, $versionNo);
+        $this->publishLoadedVersion(
+            $contentId,
+            $versionNo,
+            $this->loadVersionInfo($contentId, $versionNo),
+            $metaDataUpdateStruct
+        );
+
+        return $this->load($contentId, $versionNo);
+    }
+
+    /**
+     * Publishes what copy() has just returned, without reading it again before and after.
+     *
+     * A class that extends this one may do more when it copies, loads or publishes, so it goes through its publish().
+     *
+     * @internal for copying a subtree
+     */
+    public function publishCopy(
+        Content $copy,
+        MetadataUpdateStruct $metaDataUpdateStruct
+    ): void {
+        $contentInfo = $copy->versionInfo->contentInfo;
+        if (static::class !== self::class) {
+            $this->publish($contentInfo->id, $contentInfo->currentVersionNo, $metaDataUpdateStruct);
+
+            return;
+        }
+
+        // The languages as they are stored: the initial one counts even when no field is written in it
+        $versionInfo = clone $copy->versionInfo;
+        $versionInfo->languageCodes = array_values(
+            array_unique([$versionInfo->initialLanguageCode, ...$versionInfo->languageCodes])
+        );
+
+        $this->publishLoadedVersion(
+            $contentInfo->id,
+            $contentInfo->currentVersionNo,
+            $versionInfo,
+            $metaDataUpdateStruct
+        );
+    }
+
+    /**
+     * @param int $contentId
+     * @param int $versionNo
+     */
+    private function publishLoadedVersion(
+        $contentId,
+        $versionNo,
+        VersionInfo $versionInfo,
+        MetadataUpdateStruct $metaDataUpdateStruct
+    ): void {
         // Set always available name for the content
         $metaDataUpdateStruct->name = $versionInfo->names[$versionInfo->contentInfo->mainLanguageCode];
 
@@ -268,8 +319,6 @@ class Handler implements BaseContentHandler
 
         $this->locationGateway->updateLocationsContentVersionNo($contentId, $versionNo);
         $this->contentGateway->setPublishedStatus($contentId, $versionNo);
-
-        return $this->load($contentId, $versionNo);
     }
 
     /**
