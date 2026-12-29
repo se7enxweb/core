@@ -97,8 +97,9 @@ If Exponential keeps its files in a cluster (`file.ini`, `FileHandler`), only th
 Set `io.metadata_handler` and `io.binarydata_handler` to the same storage.
 
 Both can use one cluster table, `ezdfsfile`. With `ibexa.shared_database.names: exponential` the connection of the
-cluster has the names of Exponential, like those of the repositories. On PostgreSQL let Exponential create the table: in
-the table of the platform `expired` is a boolean, which Exponential cannot write.
+cluster has the names of Exponential, like those of the repositories. If the table is missing,
+`exponential:database:adopt` creates it so that both can write to it. On PostgreSQL, a table the platform created earlier
+has a boolean column `expired`, which Exponential cannot write; the command lists it and does not change it.
 
 A connection the project defines for itself is not translated, as it can lead to another database. To switch the names on
 for one, define a service for it:

@@ -131,6 +131,26 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         self::assertSame($rows, $this->database->countRows());
     }
 
+    /**
+     * PostgreSQL refuses to compare a boolean with a number, and to store a number in it.
+     */
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testExponentialCanUseTheClusterTable(): void
+    {
+        $this->connection->executeStatement(
+            'INSERT INTO ezdfsfile (name_hash, name, name_trunk, datatype, scope, size, mtime, expired)'
+            . " VALUES ('hash', 'var/a.png', 'var/a.png', 'image/png', 'image', 1, 1, 1)"
+        );
+        $this->connection->executeStatement("UPDATE ezdfsfile SET expired = 0 WHERE name_hash = 'hash' AND expired = 1");
+
+        self::assertSame(
+            'var/a.png',
+            $this->connection->fetchOne("SELECT name FROM ezdfsfile WHERE name_hash = 'hash' AND expired = 0")
+        );
+
+        $this->connection->executeStatement("DELETE FROM ezdfsfile WHERE name_hash = 'hash'");
+    }
+
     #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
     public function testMigrationsRunAfterwards(): void
     {
