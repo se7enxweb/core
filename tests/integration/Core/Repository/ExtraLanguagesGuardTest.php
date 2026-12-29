@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Integration\Core\Repository;
 use Doctrine\DBAL\Connection;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
+use Psr\Cache\CacheItemPoolInterface;
 use RuntimeException;
 
 /**
@@ -48,6 +49,13 @@ final class ExtraLanguagesGuardTest extends RepositoryTestCase
         $folder = $this->createFolder(['eng-GB' => 'Saved'], 2);
 
         self::assertSame('Saved', $folder->getName());
+        self::assertFalse(
+            $this->getConnection()->fetchOne(
+                'SELECT value FROM ' . self::TABLE . ' WHERE name = ?',
+                [ExtraLanguagesGuard::PLATFORM_NAME]
+            ),
+            'This version does not know the languages from the 63rd on and must not say so'
+        );
     }
 
     private function assertRefused(callable $save): void
@@ -71,7 +79,9 @@ final class ExtraLanguagesGuardTest extends RepositoryTestCase
         }
 
         // The kernel is new for every test, a cache on disk or in Redis is not
-        self::getContainer()->get('ibexa.cache_pool')->clear();
+        $cache = self::getContainer()->get('ibexa.cache_pool');
+        self::assertInstanceOf(CacheItemPoolInterface::class, $cache);
+        $cache->clear();
     }
 
     private function getConnection(): Connection
