@@ -3,6 +3,8 @@ imports:
 
 parameters:
     ibexa.api.role.policy_map: {}
+    # Set by the bundle from the setting "ibexa.shared_database.node_or_subtree_policies"
+    ibexa.shared_database.node_or_subtree_policies: false
 
 services:
     ## Implemented Limitations

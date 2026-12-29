@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\DependencyInjection;
 
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ExponentialNamesPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\QueryTypePass;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigParser;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\ParserInterface;
@@ -159,6 +160,8 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         $this->handleRouting($config, $container, $loader);
         // Public API loading
         $this->handleApiLoading($container, $loader);
+        // Overrides the default in roles.yml, loaded with the API
+        $this->registerSharedDatabaseConfiguration($config, $container);
         $this->handleTemplating($container, $loader);
         $this->handleSessionLoading($container, $loader);
         $this->handleCache($config, $container, $loader);
@@ -336,6 +339,23 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         ContainerBuilder $container
     ): void {
         $container->setParameter('ibexa.ui.translations.enabled', $config['ui']['translations']['enabled'] ?? false);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function registerSharedDatabaseConfiguration(
+        array $config,
+        ContainerBuilder $container
+    ): void {
+        $container->setParameter(
+            OpaqueFieldTypesPass::PARAMETER,
+            $config['shared_database']['opaque_field_types']
+        );
+        $container->setParameter(
+            'ibexa.shared_database.node_or_subtree_policies',
+            $config['shared_database']['node_or_subtree_policies']
+        );
     }
 
     /**
