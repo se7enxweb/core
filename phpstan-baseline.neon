@@ -13279,7 +13279,7 @@ parameters:
 			path: src/lib/Persistence/Legacy/Filter/CriterionQueryBuilder/User/UserEmailQueryBuilder.php
 
 		-
-			message: '#^Parameter \#1 \$value of method Ibexa\\Core\\Persistence\\Legacy\\Filter\\CriterionQueryBuilder\\User\\BaseUserCriterionQueryBuilder\:\:transformCriterionValueForLikeExpression\(\) expects string, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
+			message: '#^Parameter \#1 \$value of method Ibexa\\Core\\Persistence\\Legacy\\Filter\\CriterionQueryBuilder\\User\\BaseUserCriterionQueryBuilder\:\:createLikePattern\(\) expects string, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/lib/Persistence/Legacy/Filter/CriterionQueryBuilder/User/UserEmailQueryBuilder.php
@@ -13297,7 +13297,7 @@ parameters:
 			path: src/lib/Persistence/Legacy/Filter/CriterionQueryBuilder/User/UserLoginQueryBuilder.php
 
 		-
-			message: '#^Parameter \#1 \$value of method Ibexa\\Core\\Persistence\\Legacy\\Filter\\CriterionQueryBuilder\\User\\BaseUserCriterionQueryBuilder\:\:transformCriterionValueForLikeExpression\(\) expects string, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
+			message: '#^Parameter \#1 \$value of method Ibexa\\Core\\Persistence\\Legacy\\Filter\\CriterionQueryBuilder\\User\\BaseUserCriterionQueryBuilder\:\:createLikePattern\(\) expects string, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/lib/Persistence/Legacy/Filter/CriterionQueryBuilder/User/UserLoginQueryBuilder.php
@@ -17203,7 +17203,7 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/FieldValue/Handler.php
 
 		-
-			message: '#^Parameter \#1 \$string of method Ibexa\\Core\\Search\\Legacy\\Content\\Common\\Gateway\\CriterionHandler\\FieldValue\\Handler\:\:prepareLikeString\(\) expects string, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
+			message: '#^Parameter \#1 \$string of method Ibexa\\Core\\Search\\Legacy\\Content\\Common\\Gateway\\CriterionHandler\\FieldValue\\Handler\:\:lowerCase\(\) expects string, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
 			identifier: argument.type
 			count: 2
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/FieldValue/Handler.php
@@ -17227,9 +17227,9 @@ parameters:
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/FieldValue/Handler.php
 
 		-
-			message: '#^Parameter \#1 \$string of method Ibexa\\Core\\Search\\Legacy\\Content\\Common\\Gateway\\CriterionHandler\\FieldValue\\Handler\:\:prepareLikeString\(\) expects string, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
+			message: '#^Parameter \#1 \$string of method Ibexa\\Core\\Search\\Legacy\\Content\\Common\\Gateway\\CriterionHandler\\FieldValue\\Handler\:\:lowerCase\(\) expects string, array\<bool\|float\|int\|string\>\|bool\|float\|int\|string given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: src/lib/Search/Legacy/Content/Common/Gateway/CriterionHandler/FieldValue/Handler/Collection.php
 
 		-
