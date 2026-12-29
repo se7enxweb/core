@@ -195,7 +195,11 @@ final class NamesSchemaManager extends AbstractSchemaManager
     {
         $constraint = $this->innerManager->introspectTablePrimaryKeyConstraint($this->getStoredTableName($tableName));
 
-        return $constraint?->edit()
+        if ($constraint === null) {
+            return null;
+        }
+
+        return $constraint->edit()
             ->setColumnNames(...$this->renameColumnNames($tableName, $constraint->getColumnNames()))
             ->create();
     }
@@ -311,11 +315,15 @@ final class NamesSchemaManager extends AbstractSchemaManager
         }
     }
 
+    /**
+     * @return non-empty-string
+     */
     private function getStoredName(string $platformName): string
     {
         [$schema, $name] = self::split($platformName);
         $storedName = $this->names->getStoredTable(strtolower($name));
 
+        /** @var non-empty-string */
         return $storedName === strtolower($name) ? $platformName : $schema . $storedName;
     }
 
