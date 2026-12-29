@@ -1,0 +1,62 @@
+name: Shared database commands check
+
+# One job, four throwaway databases, one after the other.
+on:
+    push:
+        branches: [shared-database-commands-4.6-check]
+
+jobs:
+    check:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 40
+        env:
+            EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 3
+            - uses: actions/checkout@v4
+              with:
+                  repository: se7enxweb/exponential
+                  ref: main
+                  path: var/exponential
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  coverage: none
+                  extensions: pdo_pgsql, pdo_mysql, pdo_sqlite, gd
+            - run: composer update --no-interaction --no-progress
+            - run: composer show | grep -E 'doctrine/(orm|dbal|migrations|doctrine)|se7enxweb/doctrine'
+            - name: Unit test
+              run: vendor/bin/phpunit -c phpunit.xml --filter SharedDatabaseCommandListenerTest
+            - name: Start the databases
+              run: |
+                  docker run -d --name pg -p 35432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb postgres:14
+                  docker run -d --name my -p 33306:3306 -e MYSQL_ROOT_PASSWORD=mysql -e MYSQL_DATABASE=testdb mysql:8.4
+                  docker run -d --name ma -p 33307:3306 -e MARIADB_ROOT_PASSWORD=mysql -e MARIADB_DATABASE=testdb mariadb:11.4
+                  ok() { for i in $(seq 45); do "$@" >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
+                  ok docker exec pg pg_isready -h 127.0.0.1 -U postgres
+                  ok docker exec my mysql -h127.0.0.1 -uroot -pmysql -e 'SELECT 1' testdb
+                  ok docker exec ma mariadb -h127.0.0.1 -uroot -pmysql -e 'SELECT 1' testdb
+            - name: Without the listener, has to fail
+              run: |
+                  git show HEAD~2:src/bundle/Core/Resources/config/services.yml > services.old
+                  cp src/bundle/Core/Resources/config/services.yml services.new
+                  cp services.old src/bundle/Core/Resources/config/services.yml
+                  export DATABASE_URL="pgsql://postgres:postgres@127.0.0.1:35432/testdb?server_version=10"
+                  if vendor/bin/phpunit -c phpunit-integration-shared-database.xml --filter SharedDatabaseCommandsTest --testdox > without.txt 2>&1; then cat without.txt; exit 1; fi
+                  cat without.txt
+                  cp services.new src/bundle/Core/Resources/config/services.yml
+                  git diff --exit-code -- src
+            - name: PostgreSQL
+              if: always()
+              run: DATABASE_URL="pgsql://postgres:postgres@127.0.0.1:35432/testdb?server_version=10" vendor/bin/phpunit -c phpunit-integration-shared-database.xml --fail-on-skipped --testdox
+            - name: SQLite
+              if: always()
+              run: vendor/bin/phpunit -c phpunit-integration-shared-database.xml --fail-on-skipped --testdox
+            - name: MySQL
+              if: always()
+              run: DATABASE_URL="mysql://root:mysql@127.0.0.1:33306/testdb" vendor/bin/phpunit -c phpunit-integration-shared-database.xml --fail-on-skipped --testdox
+            - name: MariaDB
+              if: always()
+              run: DATABASE_URL="mysql://root:mysql@127.0.0.1:33307/testdb?serverVersion=mariadb-11.4.0" vendor/bin/phpunit -c phpunit-integration-shared-database.xml --fail-on-skipped --testdox
