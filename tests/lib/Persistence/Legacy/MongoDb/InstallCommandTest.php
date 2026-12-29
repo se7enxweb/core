@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Doctrine\Bundle\DoctrineBundle\ConnectionFactory;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
+use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory;
@@ -88,7 +89,8 @@ final class InstallCommandTest extends TestCase
         array $input = [],
         bool $interactive = false
     ): CommandTester {
-        $installer = $this->createMock(Installer::class);
+        // The command also calls setOutput(), which the interface does not have
+        $installer = $this->createMock(CoreInstaller::class);
         $installer->expects($installations)->method('importData');
         $command = new InstallPlatformCommand(
             (new MongoDbConnectionFactory(new ConnectionFactory()))->createConnection(['url' => $url]),

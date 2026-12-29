@@ -87,17 +87,29 @@ final class FieldDefinitionsTest extends BaseTestCase
         PersistenceHandler $handler,
         int $numberOfFields
     ): Content {
-        $fields = [];
+        $contentTypeService = $this->getRepository()->getContentTypeService();
+        $typeIdentifier = "measured_$numberOfFields";
+        $typeStruct = $contentTypeService->newContentTypeCreateStruct($typeIdentifier);
+        $typeStruct->mainLanguageCode = 'eng-GB';
+        $typeStruct->names = ['eng-GB' => $typeIdentifier];
         for ($i = 1; $i <= $numberOfFields; ++$i) {
-            $fields["field_$i"] = 'ibexa_string';
+            $definition = $contentTypeService->newFieldDefinitionCreateStruct("field_$i", 'ibexa_string');
+            // Two fields of a content type cannot have the same position
+            $definition->position = $i;
+            $typeStruct->addFieldDefinition($definition);
         }
+        $contentTypeService->publishContentTypeDraft($contentTypeService->createContentType(
+            $typeStruct,
+            [$contentTypeService->loadContentTypeGroupByIdentifier('Content')]
+        ));
+
         $contentService = $this->getRepository()->getContentService();
         $struct = $contentService->newContentCreateStruct(
-            $this->createSimpleContentType("measured_$numberOfFields", 'eng-GB', $fields),
+            $contentTypeService->loadContentTypeByIdentifier($typeIdentifier),
             'eng-GB'
         );
-        foreach (array_keys($fields) as $identifier) {
-            $struct->setField($identifier, "Text of $identifier");
+        for ($i = 1; $i <= $numberOfFields; ++$i) {
+            $struct->setField("field_$i", "Text of field_$i");
         }
         $content = $contentService->publishVersion($contentService->createContent($struct)->versionInfo);
 
