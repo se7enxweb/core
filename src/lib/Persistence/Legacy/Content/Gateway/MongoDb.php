@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Persistence\Content;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
@@ -36,7 +37,7 @@ use Throwable;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence Content Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {

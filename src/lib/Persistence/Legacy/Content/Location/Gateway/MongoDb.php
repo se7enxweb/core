@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Location\Gateway;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\Location;
 use Ibexa\Contracts\Core\Persistence\Content\Location\CreateStruct;
+use Ibexa\Contracts\Core\Persistence\Content\Location\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Location\UpdateStruct;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
@@ -25,7 +26,7 @@ use RuntimeException;
 /**
  * @internal Gateway implementation is considered internal. Use Persistence Location Handler instead.
  *
- * @see \Ibexa\Contracts\Core\Persistence\Content\Location\Handler
+ * @see Handler
  */
 final class MongoDb extends Gateway
 {
