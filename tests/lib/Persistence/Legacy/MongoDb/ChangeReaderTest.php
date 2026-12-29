@@ -40,7 +40,7 @@ final class ChangeReaderTest extends BaseGatewayComparisonTestCase
 
         $this->storage->update('ibexa_content_tree', ['node_id' => 5], ['modified_subnode' => 2000]);
         $this->storage->update('ibexa_content_tree', ['node_id' => 2], ['modified_subnode' => 3000]);
-        $locations = $this->reader->readChanges(1000, [])['locations'];
+        $locations = $this->reader->readChanges(1500, [])['locations'];
 
         self::assertSame([2, 5], array_keys($locations));
         $row = $this->storage->findOne('ibexa_content_tree', ['node_id' => 5]);
