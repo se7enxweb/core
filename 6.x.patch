@@ -1,0 +1,721 @@
+diff --git a/phpunit-integration-legacy-solr.xml b/phpunit-integration-legacy-solr.xml
+index b2772d37c..b7b605741 100644
+--- a/phpunit-integration-legacy-solr.xml
++++ b/phpunit-integration-legacy-solr.xml
+@@ -32,6 +32,7 @@
+       <exclude>tests/integration/Core/Repository/SerializationTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</exclude>
++      <exclude>tests/integration/Core/IO/ClusterTableTest.php</exclude>
+       <exclude>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</exclude>
+       <exclude>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentService/CopyTranslationsFromPublishedVersionTest.php</exclude>
+diff --git a/phpunit-integration-legacy.xml b/phpunit-integration-legacy.xml
+index 9dc3039b5..dcbac52ae 100644
+--- a/phpunit-integration-legacy.xml
++++ b/phpunit-integration-legacy.xml
+@@ -31,6 +31,7 @@
+       <exclude>tests/integration/Core/Repository/SerializationTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</exclude>
++      <exclude>tests/integration/Core/IO/ClusterTableTest.php</exclude>
+       <exclude>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</exclude>
+       <exclude>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentService/CopyTranslationsFromPublishedVersionTest.php</exclude>
+diff --git a/phpunit-integration.xml b/phpunit-integration.xml
+index df52630c5..a9cf8b302 100644
+--- a/phpunit-integration.xml
++++ b/phpunit-integration.xml
+@@ -24,6 +24,7 @@
+       <file>tests/integration/Core/Repository/SerializationTest.php</file>
+       <file>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</file>
+       <file>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</file>
++      <file>tests/integration/Core/IO/ClusterTableTest.php</file>
+       <file>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</file>
+       <file>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</file>
+       <file>tests/integration/Core/Repository/ContentService/CopyTranslationsFromPublishedVersionTest.php</file>
+diff --git a/src/bundle/Core/Command/VirtualFieldDuplicateFixCommand.php b/src/bundle/Core/Command/VirtualFieldDuplicateFixCommand.php
+index e7995659b..a83480e6c 100644
+--- a/src/bundle/Core/Command/VirtualFieldDuplicateFixCommand.php
++++ b/src/bundle/Core/Command/VirtualFieldDuplicateFixCommand.php
+@@ -164,13 +164,16 @@ final class VirtualFieldDuplicateFixCommand extends Command
+         Stopwatch $stopwatch
+     ): int {
+         $stopwatch->start('total_count', 'sql');
+-        $query = $this->connection->createQueryBuilder()
++        $duplicates = $this->connection->createQueryBuilder()
+             ->select('COUNT(a.id) as instances')
+             ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+             ->from(Gateway::CONTENT_FIELD_TABLE, 'a')
+-            ->having('instances > 1');
++            ->having('COUNT(a.id) > 1');
+ 
+-        $count = (int) $query->executeQuery()->rowCount();
++        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
++        $count = (int)$this->connection->fetchOne(
++            sprintf('SELECT COUNT(*) FROM (%s) duplicates', $duplicates->getSQL())
++        );
+ 
+         if ($count > 0) {
+             $style->warning(
+diff --git a/src/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReader.php b/src/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReader.php
+index 1e1b75fa0..54c1142ef 100644
+--- a/src/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReader.php
++++ b/src/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReader.php
+@@ -59,7 +59,11 @@ class LegacyStorageImageFileRowReader implements ImageFileRowReader
+             throw new LogicException('Uninitialized reader. You must call init() before getRow()');
+         }
+ 
++        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
++        $countQuery = $this->connection->createQueryBuilder();
++        $countQuery->select('COUNT(*)')->from(DoctrineStorage::IMAGE_FILE_TABLE);
++
+         /** @phpstan-var int<0, max> */
+-        return $this->result->rowCount();
++        return (int)$countQuery->executeQuery()->fetchOne();
+     }
+ }
+diff --git a/src/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReader.php b/src/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReader.php
+index 4303949f9..9987fbdc1 100644
+--- a/src/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReader.php
++++ b/src/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReader.php
+@@ -60,8 +60,12 @@ abstract class LegacyStorageFileRowReader implements FileRowReaderInterface
+             throw new LogicException('Uninitialized reader. You must call init() before getCount()');
+         }
+ 
++        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
++        $countQuery = $this->connection->createQueryBuilder();
++        $countQuery->select('COUNT(*)')->from($this->getStorageTable());
++
+         /** @var int<0, max> */
+-        return $this->result->rowCount();
++        return (int)$countQuery->executeQuery()->fetchOne();
+     }
+ 
+     /**
+diff --git a/src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php b/src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php
+index 268bcd2c7..7d8d8d262 100644
+--- a/src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php
++++ b/src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php
+@@ -24,7 +24,7 @@ use Ibexa\Core\IO\UrlDecorator;
+  *
+  * It will prevent simultaneous writes to the same file.
+  *
+- * @phpstan-type TLegacyDFSBinaryFileData array{id: string, name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired: bool, status: bool}
++ * @phpstan-type TLegacyDFSRow array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired?: bool|int, status: bool|int}
+  */
+ class LegacyDFSCluster implements IOMetadataHandler
+ {
+@@ -76,6 +76,8 @@ class LegacyDFSCluster implements IOMetadataHandler
+                 'size' => $params['size'],
+                 'scope' => $params['scope'],
+                 'datatype' => $params['datatype'],
++                // Exponential keeps the row of a file it deletes, with expired = 1
++                'expired' => 0,
+             ], [
+                 'name_hash' => $params['name_hash'],
+             ]);
+@@ -118,35 +120,12 @@ class LegacyDFSCluster implements IOMetadataHandler
+     {
+         $path = $this->addPrefix($spiBinaryFileId);
+ 
+-        $queryBuilder = $this->db->createQueryBuilder();
+-        $result = $queryBuilder
+-            ->select(
+-                'e.name_hash',
+-                'e.name',
+-                'e.name_trunk',
+-                'e.datatype',
+-                'e.scope',
+-                'e.size',
+-                'e.mtime',
+-                'e.expired',
+-                'e.status',
+-            )
+-            ->from(self::DFS_FILE_TABLE, 'e')
+-            ->andWhere('e.name_hash = :name_hash')
+-            ->andWhere('e.expired != true')
+-            ->andWhere('e.mtime > 0')
+-            ->setParameter('name_hash', md5($path))
+-            ->executeQuery()
+-        ;
+-
+-        if ($result->rowCount() === 0) {
++        $file = $this->fetchRow($path);
++        if ($file === null) {
+             throw new BinaryFileNotFoundException($path);
+         }
+ 
+-        /** @phpstan-var TLegacyDFSBinaryFileData $row */
+-        $row = $result->fetchAssociative() + ['id' => $spiBinaryFileId];
+-
+-        return $this->mapArrayToSPIBinaryFile($row);
++        return $this->mapArrayToSPIBinaryFile($file + ['id' => $spiBinaryFileId]);
+     }
+ 
+     /**
+@@ -158,28 +137,7 @@ class LegacyDFSCluster implements IOMetadataHandler
+     {
+         $path = $this->addPrefix($spiBinaryFileId);
+ 
+-        $queryBuilder = $this->db->createQueryBuilder();
+-        $result = $queryBuilder
+-            ->select(
+-                'e.name_hash',
+-                'e.name',
+-                'e.name_trunk',
+-                'e.datatype',
+-                'e.scope',
+-                'e.size',
+-                'e.mtime',
+-                'e.expired',
+-                'e.status',
+-            )
+-            ->from(self::DFS_FILE_TABLE, 'e')
+-            ->andWhere('e.name_hash = :name_hash')
+-            ->andWhere('e.expired != true')
+-            ->andWhere('e.mtime > 0')
+-            ->setParameter('name_hash', md5($path))
+-            ->executeQuery()
+-        ;
+-
+-        return $result->rowCount() === 1;
++        return $this->fetchRow($path) !== null;
+     }
+ 
+     protected function getNameTrunk(SPIBinaryFileCreateStruct $binaryFileCreateStruct): string
+@@ -229,24 +187,11 @@ class LegacyDFSCluster implements IOMetadataHandler
+      */
+     public function getMimeType(string $spiBinaryFileId): string
+     {
+-        $queryBuilder = $this->db->createQueryBuilder();
+-        $result = $queryBuilder
+-            ->select('e.datatype')
+-            ->from(self::DFS_FILE_TABLE, 'e')
+-            ->andWhere('e.name_hash = :name_hash')
+-            ->andWhere('e.expired != true')
+-            ->andWhere('e.mtime > 0')
+-            ->setParameter('name_hash', md5($this->addPrefix($spiBinaryFileId)))
+-            ->executeQuery()
+-        ;
+-
+-        if ($result->rowCount() === 0) {
++        $row = $this->fetchRow($this->addPrefix($spiBinaryFileId));
++        if ($row === null) {
+             throw new BinaryFileNotFoundException($spiBinaryFileId);
+         }
+ 
+-        /** @var array{datatype: string} $row */
+-        $row = $result->fetchAssociative();
+-
+         return $row['datatype'];
+     }
+ 
+@@ -297,4 +242,43 @@ class LegacyDFSCluster implements IOMetadataHandler
+ 
+         return $spiBinaryFile;
+     }
++
++    /**
++     * Returns the row of a file, or null if there is none or the file is expired.
++     *
++     * "expired" is not a condition of the query: in the table of the platform it is a boolean, in the one Exponential
++     * creates a number, and PostgreSQL does not compare a number with a boolean.
++     *
++     * @phpstan-return TLegacyDFSRow|null
++     *
++     * @throws Exception Any unhandled DBAL exception
++     */
++    private function fetchRow(string $path): ?array
++    {
++        $queryBuilder = $this->db->createQueryBuilder();
++        $result = $queryBuilder
++            ->select(
++                'e.name_hash',
++                'e.name',
++                'e.name_trunk',
++                'e.datatype',
++                'e.scope',
++                'e.size',
++                'e.mtime',
++                'e.expired',
++                'e.status',
++            )
++            ->from(self::DFS_FILE_TABLE, 'e')
++            ->andWhere('e.name_hash = :name_hash')
++            ->andWhere('e.mtime > 0')
++            ->setParameter('name_hash', md5($path))
++            ->executeQuery()
++        ;
++
++        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
++        /** @phpstan-var TLegacyDFSRow|false $row */
++        $row = $result->fetchAssociative();
++
++        return $row === false || !empty($row['expired']) ? null : $row;
++    }
+ }
+diff --git a/tests/bundle/Core/Command/VirtualFieldDuplicateFixCommandTest.php b/tests/bundle/Core/Command/VirtualFieldDuplicateFixCommandTest.php
+new file mode 100644
+index 000000000..f7b4e3b32
+--- /dev/null
++++ b/tests/bundle/Core/Command/VirtualFieldDuplicateFixCommandTest.php
+@@ -0,0 +1,65 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Bundle\Core\Command;
++
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Bundle\Core\Command\VirtualFieldDuplicateFixCommand;
++use PHPUnit\Framework\TestCase;
++use Symfony\Component\Console\Tester\CommandTester;
++
++/**
++ * Runs on a real database: SQLite does not report how many rows a SELECT found.
++ */
++final class VirtualFieldDuplicateFixCommandTest extends TestCase
++{
++    public function testDuplicatesAreFoundAndRemoved(): void
++    {
++        $connection = $this->createDatabase([[1, 1], [2, 1], [3, 1], [4, 2], [5, 3], [6, 3]]);
++        $tester = new CommandTester(new VirtualFieldDuplicateFixCommand($connection));
++
++        self::assertSame(0, $tester->execute([], ['interactive' => false]));
++        self::assertStringContainsString('Found 2 of affected attributes', $tester->getDisplay());
++        self::assertStringContainsString('Removed total of 3 duplicate database rows', $tester->getDisplay());
++        self::assertEquals([1, 4, 5], $connection->fetchFirstColumn('SELECT id FROM ibexa_content_field ORDER BY id'));
++    }
++
++    public function testACleanDatabaseIsLeftAlone(): void
++    {
++        $connection = $this->createDatabase([[1, 1], [2, 2]]);
++        $tester = new CommandTester(new VirtualFieldDuplicateFixCommand($connection));
++
++        self::assertSame(0, $tester->execute([], ['interactive' => false]));
++        self::assertStringContainsString('Database is clean', $tester->getDisplay());
++        self::assertEquals(2, $connection->fetchOne('SELECT COUNT(*) FROM ibexa_content_field'));
++    }
++
++    /**
++     * @param array<array{int, int}> $rows id and content id
++     */
++    private function createDatabase(array $rows): Connection
++    {
++        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
++        $connection->executeStatement(
++            'CREATE TABLE ibexa_content_field (id INTEGER, version INTEGER, content_type_field_definition_id INTEGER, '
++            . 'contentobject_id INTEGER, language_id INTEGER)'
++        );
++        foreach ($rows as [$id, $contentId]) {
++            $connection->insert('ibexa_content_field', [
++                'id' => $id,
++                'version' => 1,
++                'content_type_field_definition_id' => 4,
++                'contentobject_id' => $contentId,
++                'language_id' => 2,
++            ]);
++        }
++
++        return $connection;
++    }
++}
+diff --git a/tests/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReaderTest.php b/tests/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReaderTest.php
+new file mode 100644
+index 000000000..1edfd5cec
+--- /dev/null
++++ b/tests/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReaderTest.php
+@@ -0,0 +1,35 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Bundle\Core\Imagine\VariationPurger;
++
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Bundle\Core\Imagine\VariationPurger\LegacyStorageImageFileRowReader;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Runs on a real database: SQLite does not report how many rows a SELECT found.
++ */
++final class LegacyStorageImageFileRowReaderTest extends TestCase
++{
++    public function testRowsAreCountedAndRead(): void
++    {
++        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
++        $connection->executeStatement('CREATE TABLE ibexa_image_file (filepath TEXT NOT NULL)');
++        $connection->insert('ibexa_image_file', ['filepath' => 'var/images/a.png']);
++        $connection->insert('ibexa_image_file', ['filepath' => 'var/images/b.png']);
++
++        $reader = new LegacyStorageImageFileRowReader($connection);
++        $reader->init();
++
++        self::assertSame(2, $reader->getCount());
++        self::assertSame('var/images/a.png', $reader->getRow());
++        self::assertSame('var/images/b.png', $reader->getRow());
++        self::assertNull($reader->getRow());
++    }
++}
+diff --git a/tests/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReaderTest.php b/tests/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReaderTest.php
+new file mode 100644
+index 000000000..49333861a
+--- /dev/null
++++ b/tests/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReaderTest.php
+@@ -0,0 +1,57 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Bundle\IO\Migration\FileLister\FileRowReader;
++
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageBinaryFileRowReader;
++use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageFileRowReader;
++use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageMediaFileRowReader;
++use PHPUnit\Framework\Attributes\DataProvider;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Runs on a real database: SQLite does not report how many rows a SELECT found.
++ */
++final class LegacyStorageFileRowReaderTest extends TestCase
++{
++    /**
++     * @param class-string<LegacyStorageFileRowReader> $class
++     */
++    #[DataProvider('provideReaders')]
++    public function testRowsAreCountedAndRead(
++        string $class,
++        string $table
++    ): void {
++        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
++        $connection->executeStatement("CREATE TABLE $table (filename TEXT NOT NULL, mime_type TEXT NOT NULL)");
++
++        $reader = new $class($connection);
++        $reader->init();
++        self::assertSame(0, $reader->getCount());
++
++        $connection->insert($table, ['filename' => 'a.pdf', 'mime_type' => 'application/pdf']);
++        $connection->insert($table, ['filename' => 'b.mp4', 'mime_type' => 'video/mp4']);
++
++        $reader->init();
++        self::assertSame(2, $reader->getCount());
++        self::assertSame('application/a.pdf', $reader->getRow());
++        self::assertSame(2, $reader->getCount());
++        self::assertSame('video/b.mp4', $reader->getRow());
++        self::assertNull($reader->getRow());
++    }
++
++    /**
++     * @return iterable<string, array{class-string, string}>
++     */
++    public static function provideReaders(): iterable
++    {
++        yield 'files' => [LegacyStorageBinaryFileRowReader::class, 'ibexa_binary_file'];
++        yield 'media' => [LegacyStorageMediaFileRowReader::class, 'ibexa_media'];
++    }
++}
+diff --git a/tests/integration/Core/IO/ClusterTableTest.php b/tests/integration/Core/IO/ClusterTableTest.php
+new file mode 100644
+index 000000000..3e24ad50c
+--- /dev/null
++++ b/tests/integration/Core/IO/ClusterTableTest.php
+@@ -0,0 +1,106 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Integration\Core\IO;
++
++use DateTime;
++use Doctrine\DBAL\Connection;
++use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
++use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
++use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
++use PHPUnit\Framework\Attributes\CoversClass;
++use PHPUnit\Framework\Attributes\DataProvider;
++
++/**
++ * Reads the file cluster from a table as Exponential creates it: "expired" is a number there, not a boolean.
++ */
++#[CoversClass(LegacyDFSCluster::class)]
++final class ClusterTableTest extends IbexaKernelTestCase
++{
++    private const string FILE = 'images/a.png';
++
++    private Connection $connection;
++
++    private LegacyDFSCluster $handler;
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        $this->connection = self::getServiceByClassName(Connection::class);
++        // A temporary table hides the one of the platform and needs no change of the schema
++        $this->connection->executeStatement(
++            $this->connection->getDatabasePlatform()->getCreateTemporaryTableSnippetSQL()
++            . ' ' . LegacyDFSCluster::DFS_FILE_TABLE
++            . ' (name_hash VARCHAR(34) NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL,'
++            . ' name_trunk VARCHAR(255) NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL,'
++            . ' size BIGINT DEFAULT 0 NOT NULL, mtime BIGINT DEFAULT 0 NOT NULL,'
++            . ' expired SMALLINT DEFAULT 0 NOT NULL, status SMALLINT DEFAULT 0 NOT NULL)'
++        );
++        $this->handler = new LegacyDFSCluster($this->connection);
++    }
++
++    protected function tearDown(): void
++    {
++        $this->connection->executeStatement(
++            $this->connection->getDatabasePlatform()->getDropTemporaryTableSQL(LegacyDFSCluster::DFS_FILE_TABLE)
++        );
++
++        parent::tearDown();
++    }
++
++    public function testAFileIsFound(): void
++    {
++        $this->insertFile(1307155200, 0);
++
++        self::assertTrue($this->handler->exists(self::FILE));
++        self::assertSame('image/png', $this->handler->getMimeType(self::FILE));
++        $file = $this->handler->load(self::FILE);
++        self::assertEquals(123, $file->size);
++        self::assertEquals(new DateTime('@1307155200'), $file->mtime);
++    }
++
++    #[DataProvider('provideDeletedFiles')]
++    public function testADeletedFileIsNotFound(
++        int $time,
++        int $expired
++    ): void {
++        $this->insertFile($time, $expired);
++
++        self::assertFalse($this->handler->exists(self::FILE));
++        $this->expectException(BinaryFileNotFoundException::class);
++        $this->handler->load(self::FILE);
++    }
++
++    /**
++     * @return iterable<string, array{int, int}>
++     */
++    public static function provideDeletedFiles(): iterable
++    {
++        yield 'expired and time' => [-1307155200, 1];
++        yield 'only expired' => [1307155200, 1];
++        yield 'only time' => [-1307155200, 0];
++    }
++
++    private function insertFile(
++        int $time,
++        int $expired
++    ): void {
++        $this->connection->insert(LegacyDFSCluster::DFS_FILE_TABLE, [
++            'name' => self::FILE,
++            'name_trunk' => self::FILE,
++            'name_hash' => md5(self::FILE),
++            'datatype' => 'image/png',
++            'scope' => 'image',
++            'size' => 123,
++            'mtime' => $time,
++            'expired' => $expired,
++            'status' => 0,
++        ]);
++    }
++}
+diff --git a/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterDatabaseTest.php b/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterDatabaseTest.php
+new file mode 100644
+index 000000000..eba594354
+--- /dev/null
++++ b/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterDatabaseTest.php
+@@ -0,0 +1,98 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Core\IO\IOMetadataHandler;
++
++use DateTime;
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
++use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
++use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Runs the file cluster on a real database: SQLite does not report how many rows a SELECT found.
++ */
++final class LegacyDFSClusterDatabaseTest extends TestCase
++{
++    private Connection $connection;
++
++    private LegacyDFSCluster $handler;
++
++    protected function setUp(): void
++    {
++        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
++        $this->connection->executeStatement(
++            'CREATE TABLE ibexa_dfs_file (name_hash VARCHAR(34) PRIMARY KEY NOT NULL, name TEXT NOT NULL, '
++            . 'name_trunk TEXT NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL, '
++            . 'size BIGINT NOT NULL DEFAULT 0, mtime INTEGER NOT NULL DEFAULT 0, expired BOOLEAN NOT NULL DEFAULT 0, '
++            . 'status BOOLEAN NOT NULL DEFAULT 0)'
++        );
++        $this->handler = new LegacyDFSCluster($this->connection);
++
++        $this->store(123, 1307155200);
++    }
++
++    public function testAStoredFileIsFound(): void
++    {
++        self::assertTrue($this->handler->exists('images/a.png'));
++        self::assertSame('image/png', $this->handler->getMimeType('images/a.png'));
++
++        $file = $this->handler->load('images/a.png');
++        self::assertSame('images/a.png', $file->id);
++        self::assertEquals(123, $file->size);
++        self::assertEquals(new DateTime('@1307155200'), $file->mtime);
++    }
++
++    public function testAMissingFileDoesNotExist(): void
++    {
++        self::assertFalse($this->handler->exists('images/b.png'));
++    }
++
++    public function testLoadingAMissingFileFails(): void
++    {
++        $this->expectException(BinaryFileNotFoundException::class);
++        $this->handler->load('images/b.png');
++    }
++
++    public function testMimeTypeOfAMissingFileFails(): void
++    {
++        $this->expectException(BinaryFileNotFoundException::class);
++        $this->handler->getMimeType('images/b.png');
++    }
++
++    /**
++     * Exponential keeps the row of a file it deletes: expired is 1 and the time becomes negative.
++     */
++    public function testAFileExponentialDeletedIsFoundWhenItIsWrittenAgain(): void
++    {
++        $this->connection->executeStatement('UPDATE ibexa_dfs_file SET mtime = -ABS(mtime), expired = 1');
++        self::assertFalse($this->handler->exists('images/a.png'));
++
++        $this->store(456, 1307155300);
++
++        self::assertTrue($this->handler->exists('images/a.png'));
++        self::assertSame('image/png', $this->handler->getMimeType('images/a.png'));
++        $file = $this->handler->load('images/a.png');
++        self::assertEquals(456, $file->size);
++        self::assertEquals(new DateTime('@1307155300'), $file->mtime);
++    }
++
++    private function store(
++        int $size,
++        int $time
++    ): void {
++        $file = new BinaryFileCreateStruct();
++        $file->id = 'images/a.png';
++        $file->mimeType = 'image/png';
++        $file->size = $size;
++        $file->mtime = new DateTime('@' . $time);
++        $this->handler->create($file);
++    }
++}
+diff --git a/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterTest.php b/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterTest.php
+index 2ca6b6500..8253fc57a 100644
+--- a/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterTest.php
++++ b/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterTest.php
+@@ -111,7 +111,7 @@ class LegacyDFSClusterTest extends TestCase
+ 
+     public function testLoad(): void
+     {
+-        $this->setupQueryBuilderLoad(1, ['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
++        $this->setupQueryBuilderLoad(['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
+ 
+         $expectedSpiBinaryFile = new SPIBinaryFile();
+         $expectedSpiBinaryFile->id = 'prefix/my/file.png';
+@@ -126,7 +126,7 @@ class LegacyDFSClusterTest extends TestCase
+ 
+     public function testLoadNotFound(): void
+     {
+-        $this->setupQueryBuilderLoad(0, null);
++        $this->setupQueryBuilderLoad(false);
+ 
+         $this->expectException(BinaryFileNotFoundException::class);
+         $this->handler->load('prefix/my/file.png');
+@@ -134,14 +134,14 @@ class LegacyDFSClusterTest extends TestCase
+ 
+     public function testExists(): void
+     {
+-        $this->setupQueryBuilderLoad(1, null);
++        $this->setupQueryBuilderLoad(['name_hash' => md5('prefix/my/file.png')]);
+ 
+         self::assertTrue($this->handler->exists('prefix/my/file.png'));
+     }
+ 
+     public function testExistsNot(): void
+     {
+-        $this->setupQueryBuilderLoad(0, null);
++        $this->setupQueryBuilderLoad(false);
+ 
+         self::assertFalse($this->handler->exists('prefix/my/file.png'));
+     }
+@@ -198,28 +198,15 @@ class LegacyDFSClusterTest extends TestCase
+     }
+ 
+     /**
+-     * @param array<mixed>|null $result
++     * @param array<mixed>|false $result
+      */
+-    private function setupQueryBuilderLoad(
+-        int $rowCount,
+-        ?array $result
+-    ): void {
++    private function setupQueryBuilderLoad(array | false $result): void
++    {
+         $resultMock = $this->createMock(Result::class);
+         $resultMock
+             ->expects($this->once())
+-            ->method('rowCount')
+-            ->willReturn($rowCount);
+-
+-        if ($result === null) {
+-            $resultMock
+-                ->expects($this->never())
+-                ->method('fetchAssociative');
+-        } else {
+-            $resultMock
+-                ->expects($this->once())
+-                ->method('fetchAssociative')
+-                ->willReturn($result);
+-        }
++            ->method('fetchAssociative')
++            ->willReturn($result);
+ 
+         $this->qbMock
+             ->expects($this->once())

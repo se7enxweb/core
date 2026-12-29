@@ -1,0 +1,109 @@
+name: File cluster check
+
+on:
+    push:
+        branches:
+            - 'cluster-files-check'
+
+env:
+    COMPOSER_NO_AUDIT: 1
+
+jobs:
+    proof:
+        name: 5.0 without the fixes, with the first, with both (8.3, SQLite and PostgreSQL)
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        services:
+            postgres:
+                image: postgres:18
+                ports:
+                    - 5432
+                env:
+                    POSTGRES_PASSWORD: postgres
+                    POSTGRES_DB: testdb
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+        env:
+            COMPOSER_ROOT_VERSION: 5.0.x-dev
+        steps:
+            -   uses: actions/checkout@v4
+                with:
+                    ref: 0c95c3c27881956b0bdf70bd571bdb6170604162
+            -   uses: actions/checkout@v4
+                with:
+                    path: .check
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with:
+                    php-version: '8.3'
+            -   name: Three rounds
+                run: bash .check/proof.sh
+                env:
+                    PG: "pgsql://postgres:postgres@localhost:${{ job.services.postgres.ports[5432] }}/testdb?server_version=10"
+            -   name: Code style
+                if: always()
+                run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff -v
+            -   name: PHPStan
+                if: always()
+                run: vendor/bin/phpstan analyse --no-progress
+
+    main:
+        name: main, static checks and unit tests (8.4)
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            COMPOSER_ROOT_VERSION: 5.0.x-dev
+        steps:
+            -   uses: actions/checkout@v4
+                with:
+                    ref: 23a7e8063c7ea7a045e2a9ace5481ca1026c0f00
+            -   uses: actions/checkout@v4
+                with:
+                    path: .check
+            -   run: git apply --index .check/main.patch
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with:
+                    php-version: '8.4'
+            -   name: Code style
+                run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff -v
+            -   name: PHPStan
+                if: always()
+                run: vendor/bin/phpstan analyse --no-progress
+            -   name: Unit tests
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml
+
+    line6:
+        name: 6.x, static checks and unit tests (8.5)
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            COMPOSER_ROOT_VERSION: 6.0.x-dev
+        steps:
+            -   uses: actions/checkout@v4
+                with:
+                    ref: 7cf1ffd654c36ae2612e822194434908d8027654
+            -   uses: actions/checkout@v4
+                with:
+                    path: .check
+            -   run: git apply --index .check/6.x.patch
+            -   run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+            -   name: Code style
+                run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff -v
+            -   name: Deptrac
+                if: always()
+                run: composer run-script deptrac
+            -   name: PHPStan
+                if: always()
+                run: vendor/bin/phpstan analyse --no-progress
+            -   name: Unit tests
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml
+            -   name: The new integration test on SQLite
+                if: always()
+                run: vendor/bin/phpunit -c phpunit-integration.xml --filter ClusterTableTest
