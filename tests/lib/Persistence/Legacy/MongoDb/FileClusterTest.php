@@ -14,6 +14,7 @@ use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
 use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
 use Ibexa\Core\IO\IOMetadataHandler\MongoDbCluster;
 use Ibexa\Core\IO\UrlDecorator;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class FileClusterTest extends BaseGatewayComparisonTestCase
 {
@@ -61,18 +62,31 @@ final class FileClusterTest extends BaseGatewayComparisonTestCase
         $this->cluster->delete('images/a.jpg');
     }
 
-    public function testFileThatExponentialDeletedIsGoneUntilItIsWrittenAgain(): void
-    {
+    #[DataProvider('provideMarksOfDeletedFiles')]
+    public function testFileThatExponentialDeletedIsGoneUntilItIsWrittenAgain(
+        int $time,
+        int $expired
+    ): void {
         $this->create('images/a.jpg', 100);
         $this->storage->getConnection()->update(
             'ezdfsfile',
             ['_id' => md5('var/site/storage/images/a.jpg')],
-            ['$set' => ['mtime' => -1700000000, 'expired' => 1]]
+            ['$set' => ['mtime' => $time, 'expired' => $expired]]
         );
         self::assertFalse($this->cluster->exists('images/a.jpg'));
 
         $this->create('images/a.jpg', 100);
         self::assertTrue($this->cluster->exists('images/a.jpg'));
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function provideMarksOfDeletedFiles(): iterable
+    {
+        yield 'expired and time' => [-1700000000, 1];
+        yield 'only expired' => [1700000000, 1];
+        yield 'only time' => [-1700000000, 0];
     }
 
     public function testDirectoryIsDeletedWithoutItsNeighbors(): void

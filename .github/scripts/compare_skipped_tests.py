@@ -20,6 +20,14 @@ SQL_ONLY = {
         'the sort clause is written with Doctrine, MongoDB refuses it with a message',
         [TESTS + r'\Repository\Filtering\LegacyContentFilteringTest::testDoctrineSortClauseIsRefusedOnMongoDb'],
     ),
+    TESTS + r'\IO\ClusterTableTest': (
+        'reads an SQL table as Exponential creates it',
+        [MONGODB + r'\FileClusterTest::testFileThatExponentialDeletedIsGoneUntilItIsWrittenAgain'],
+    ),
+    TESTS + r'\Repository\Parallel\ContentServiceTest::testPublishMultipleVersions': (
+        'waits for a row lock of SQL; MongoDB refuses at once',
+        [TESTS + r'\Persistence\MongoDb\ParallelChangesTest::testAPublicationAtTheSameTimeIsRefusedAndTheDraftStays'],
+    ),
     TESTS + r'\SchemaAlignmentTest': (
         'compares SQL tables with the SQL migrations; MongoDB has the collections of Exponential',
         [SCHEMA + r'\MongoDb\ExponentialSchemaTest', SCHEMA + r'\MongoDb\SchemaInstallerTest'],
