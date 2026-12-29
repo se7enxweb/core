@@ -186,11 +186,20 @@ jobs:
                         --testsuite integration_core,integration_repository_installer $SQL_TESTS --display-skipped --display-incomplete \
                         --log-junit results/repository.xml | tee results/repository.log
 
-            -   name: Measure a large subtree with parts of 500
+            -   name: Measure a large subtree with the settings of a site
                 if: always()
                 run: |
-                    sed -i 's/\(locations_removed_at_once:\) 3$/\1 500/' tests/integration/Core/Resources/settings/override.yml
-                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never tests/performance/LargeSubtreeTest.php
+                    settings=tests/integration/Core/Resources/settings/override.yml
+                    sed -i -e 's/\(locations_removed_at_once:\) 3$/\1 500/' -e '/cache.inmemory.ttl: 0$/d' "$settings"
+                    failed=0
+                    for ids in $([ "${{ matrix.database }}" = mongodb ] && echo 1 100 || echo 100); do
+                        sed -i '/ids_reserved_at_once/d' "$settings"
+                        sed -i "s/^\( *\)ibexa.mongodb.locations_removed_at_once: 500$/&\n\1ibexa.mongodb.ids_reserved_at_once: $ids/" "$settings"
+                        grep 'ibexa.mongodb' "$settings"
+                        vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never \
+                            tests/performance/LargeSubtreeTest.php || failed=1
+                    done
+                    exit "$failed"
 
             -   name: Measure saves by 8 programs
                 if: always() && matrix.database == 'mongodb'

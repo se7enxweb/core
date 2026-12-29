@@ -8,10 +8,17 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Performance;
 
+use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
+
+use function MongoDB\Driver\Monitoring\addSubscriber;
+use function MongoDB\Driver\Monitoring\removeSubscriber;
+
+require_once __DIR__ . '/CommandTimes.php';
 
 /**
  * Not part of a suite: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/performance/LargeSubtreeTest.php.
@@ -23,41 +30,71 @@ final class LargeSubtreeTest extends BaseTestCase
         $this->expectNotToPerformAssertions();
         $locationService = $this->getRepository()->getLocationService();
         $rootId = (int)$this->createFolder(['eng-GB' => 'Root'], 2)->contentInfo->getMainLocationId();
+        $targetId = (int)$this->createFolder(['eng-GB' => 'Target'], 2)->contentInfo->getMainLocationId();
         $branchId = (int)$this->createFolder(['eng-GB' => 'Branch'], $rootId)->contentInfo->getMainLocationId();
 
-        $start = microtime(true);
-        for ($i = 0; $i < 50; ++$i) {
-            $this->createFolder(['eng-GB' => "Folder $i"], $branchId);
-        }
-        $this->report('create and publish 50 folders', $start);
-
-        $copy = static function (int $sourceId, int $targetId) use ($locationService): void {
+        $this->measure('create and publish 50 folders', function () use ($branchId): void {
+            for ($i = 0; $i < 50; ++$i) {
+                $this->createFolder(['eng-GB' => "Folder $i"], $branchId);
+            }
+        });
+        $copy = static function (int $sourceId, int $parentId) use ($locationService): void {
             $locationService->copySubtree(
                 $locationService->loadLocation($sourceId),
-                $locationService->loadLocation($targetId)
+                $locationService->loadLocation($parentId)
             );
         };
-        $this->logEveryCommand(true);
-        $copy($branchId, $rootId);
-        $this->logEveryCommand(false);
 
-        foreach ([9, 10, 10, 9] as $times) {
-            $start = microtime(true);
-            for ($i = 0; $i < $times; ++$i) {
+        $this->logEveryCommand(true);
+        $this->measure('copy 51 locations', static fn () => $copy($branchId, $rootId), 51);
+        $this->logEveryCommand(false);
+        // The tree is built in many transactions, so nothing below depends on one large copy
+        $this->measure('copy 51 locations, 38 times', static function () use ($copy, $branchId, $rootId): void {
+            for ($i = 0; $i < 38; ++$i) {
                 $copy($branchId, $rootId);
             }
-            $this->report("copy $times subtrees of 51", $start);
-            if ($times === 9 && !isset($isCopied)) {
-                $isCopied = true;
-                $start = microtime(true);
-                $copy($rootId, 2);
-                $this->report('copy 562 locations in one transaction', $start);
-            }
-        }
+        });
 
+        $load = static fn (int $id) => $locationService->loadLocation($id);
+        $this->measure('hide 2,041 locations', static fn () => $locationService->hideLocation($load($rootId)));
+        $this->measure('show 2,041 locations', static fn () => $locationService->unhideLocation($load($rootId)));
+        $move = static fn () => $locationService->moveSubtree($load($rootId), $load($targetId));
+        $this->measure('move 2,041 locations', $move, 2041);
+        $this->measure('copy 2,041 locations in one transaction', static fn () => $copy($rootId, 2), 2041);
+        $this->measure(
+            'delete 2,041 locations',
+            static fn () => $locationService->deleteLocation($load($rootId)),
+            2041
+        );
+    }
+
+    /**
+     * @param callable(): mixed $action
+     * @param int $items lists the commands of MongoDB per item, when given
+     */
+    private function measure(
+        string $what,
+        callable $action,
+        int $items = 0
+    ): void {
+        $commands = $items > 0 && MongoDbDriver::getUrl($this->getRawDatabaseConnection()) !== null
+            ? new CommandTimes()
+            : null;
+        if ($commands !== null) {
+            addSubscriber($commands);
+        }
+        $error = '';
         $start = microtime(true);
-        $locationService->deleteLocation($locationService->loadLocation($rootId));
-        $this->report('delete 2,041 locations', $start);
+        try {
+            $action();
+        } catch (BadStateException | TransactionConflictException $e) {
+            $error = ' REFUSED: ' . $e->getMessage();
+        }
+        fwrite(STDOUT, sprintf("MEASURED %s: %.2f s%s\n", $what, microtime(true) - $start, $error));
+        if ($commands !== null) {
+            removeSubscriber($commands);
+            fwrite(STDOUT, $commands->getSummary($items));
+        }
     }
 
     /**
@@ -73,12 +110,5 @@ final class LargeSubtreeTest extends BaseTestCase
             (string)preg_replace('#^(mongodb(?:\+srv)?://[^/]+)/[^?]*#', '$1/admin', $url)
         ));
         $admin->runOutsideTransaction(['profile' => 0, 'slowms' => $isOn ? 0 : 100]);
-    }
-
-    private function report(
-        string $what,
-        float $start
-    ): void {
-        fwrite(STDOUT, sprintf("MEASURED %s: %.1f s\n", $what, microtime(true) - $start));
     }
 }
