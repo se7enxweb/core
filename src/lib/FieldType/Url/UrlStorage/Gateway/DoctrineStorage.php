@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
 
 class DoctrineStorage extends Gateway
@@ -132,6 +133,8 @@ class DoctrineStorage extends Gateway
     /**
      * Create link to URL with $urlId for field with $fieldId in $versionNo.
      *
+     * A version is stored several times while it is edited; a link it already has is not added again.
+     *
      * @param int $urlId
      * @param int $fieldId
      * @param int $versionNo
@@ -141,6 +144,10 @@ class DoctrineStorage extends Gateway
         $fieldId,
         $versionNo
     ) {
+        if ($this->isUrlLinked((int)$urlId, (int)$fieldId, (int)$versionNo)) {
+            return;
+        }
+
         $query = $this->connection->createQueryBuilder();
 
         $query
@@ -158,6 +165,25 @@ class DoctrineStorage extends Gateway
         ;
 
         $query->executeStatement();
+    }
+
+    private function isUrlLinked(
+        int $urlId,
+        int $fieldId,
+        int $versionNo
+    ): bool {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('COUNT(*)')
+            ->from($this->connection->quoteSingleIdentifier(self::URL_LINK_TABLE))
+            ->where($query->expr()->eq('contentobject_attribute_id', ':contentobject_attribute_id'))
+            ->andWhere($query->expr()->eq('contentobject_attribute_version', ':contentobject_attribute_version'))
+            ->andWhere($query->expr()->eq('url_id', ':url_id'))
+            ->setParameter('contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('contentobject_attribute_version', $versionNo, ParameterType::INTEGER)
+            ->setParameter('url_id', $urlId, ParameterType::INTEGER);
+
+        return (int)$query->executeQuery()->fetchOne() > 0;
     }
 
     /**
@@ -237,7 +263,9 @@ class DoctrineStorage extends Gateway
      *
      * That could be avoided if the feature is implemented there.
      *
-     * URL is orphaned if it is not linked to a content attribute through ibexa_url_content_link table.
+     * URL is orphaned if it is not linked to a content attribute through ibexa_url_content_link table. That is not known
+     * in a database of Exponential: its fields can have the ID of a URL in their own data without a link, so there an
+     * unused URL is kept.
      *
      * @param int[] $potentiallyOrphanedUrls
      */
@@ -266,7 +294,7 @@ class DoctrineStorage extends Gateway
         $statement = $query->executeQuery();
 
         $ids = $statement->fetchFirstColumn();
-        if (empty($ids)) {
+        if (empty($ids) || ExponentialDatabase::isUsedBy($this->connection)) {
             return;
         }
 
