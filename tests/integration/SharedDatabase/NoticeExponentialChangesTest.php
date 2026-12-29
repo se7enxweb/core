@@ -72,6 +72,9 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     public static function tearDownAfterClass(): void
     {
         if (self::$installation !== null) {
+            self::bootKernel();
+            (new ExponentialDatabase(self::getConnection(), (string)getenv('EXPONENTIAL_DIR')))->drop();
+            self::ensureKernelShutdown();
             self::$installation->remove();
         }
         parent::tearDownAfterClass();
