@@ -102,7 +102,8 @@ Missing columns
 
 These commands of Doctrine compare the whole database with what the platform or the entities of the project describe, and
 remove the rest or write a migration that does. On a database Exponential uses they stop with a message. That includes a
-project that contains Exponential, with the legacy bridge or with `exponential_root`:
+project that contains Exponential, with the legacy bridge or with `exponential_root`. Set `exponential_root` as well when
+Exponential runs outside the project on a database that has a release entry of the platform:
 
 - `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
 - `doctrine:schema:update --complete` (without `--complete` it removes no tables, and runs)
