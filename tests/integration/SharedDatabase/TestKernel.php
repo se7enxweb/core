@@ -58,6 +58,9 @@ final class TestKernel extends IbexaTestKernel
                     ],
                 ],
             ]);
+            $container->loadFromExtension('doctrine_migrations', [
+                'migrations_paths' => ['App\\Migrations' => '%kernel.cache_dir%'],
+            ]);
             $container->loadFromExtension('ibexa', [
                 'shared_database' => [
                     'opaque_field_types' => ['cjwnewsletterlist', 'ezinisetting', 'ezpackage', 'ezxmltext'],
