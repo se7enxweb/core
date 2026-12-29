@@ -27,6 +27,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
  * What Exponential changes in the database shows in the platform without clearing a cache by hand.
@@ -59,7 +60,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $database = new ExponentialDatabase(self::getConnection(), $directory);
         $database->create();
         $database->mixCollations();
-        $application = new Application(self::$kernel);
+        $application = new Application(self::getBootedKernel());
         $command = new CommandTester(
             $application->find('exponential:database:adopt')
         );
@@ -81,7 +82,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::$class = CachingTestKernel::class;
         $this->nextRequest();
         // A server that starts
-        (new Filesystem())->remove(self::$kernel->getCacheDir() . '/exponential_changes');
+        (new Filesystem())->remove(self::getBootedKernel()->getCacheDir() . '/exponential_changes');
         $this->check();
         $this->checkContent();
     }
@@ -98,7 +99,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->settle();
         self::assertSame('Before', $this->loadName($content->id));
 
-        $this->getConnection()->update(
+        self::getConnection()->update(
             'ezcontentobject_attribute',
             ['data_text' => 'After'],
             ['contentobject_id' => $content->id, 'data_type_string' => 'ezstring', 'data_text' => 'Before']
@@ -119,7 +120,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->loadName($other->id);
 
         // Without a trace, so that only the cache knows the old name
-        $this->getConnection()->update(
+        self::getConnection()->update(
             'ezcontentobject_attribute',
             ['data_text' => 'Not from the cache'],
             ['contentobject_id' => $other->id, 'data_type_string' => 'ezstring', 'data_text' => 'Other']
@@ -138,7 +139,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->settle();
         self::assertFalse($this->loadLocation($childId)->invisible);
 
-        $this->getConnection()->executeStatement(
+        self::getConnection()->executeStatement(
             'UPDATE ezcontentobject_tree SET is_invisible = 1, modified_subnode = ? WHERE path_string LIKE ?',
             [time(), "%/$parent/%"]
         );
@@ -149,11 +150,11 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         // The location that is moved gets the time, the ones below do not
         $this->settle();
         self::assertStringContainsString("/2/$parent/$childId/", $this->loadLocation($childId)->pathString);
-        $this->getConnection()->executeStatement(
+        self::getConnection()->executeStatement(
             'UPDATE ezcontentobject_tree SET path_string = REPLACE(path_string, ?, ?) WHERE path_string LIKE ?',
             ["/2/$parent/", "/2/$target/$parent/", "%/$parent/%"]
         );
-        $this->getConnection()->update('ezcontentobject_tree', ['parent_node_id' => $target], ['node_id' => $parent]);
+        self::getConnection()->update('ezcontentobject_tree', ['parent_node_id' => $target], ['node_id' => $parent]);
         $this->touchPath($parent);
         $this->check();
         self::assertStringContainsString("/$target/$parent/$childId/", $this->loadLocation($childId)->pathString);
@@ -161,7 +162,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         // Of a removed one only the parent is left
         $this->settle();
         $this->loadLocation($childId);
-        $this->getConnection()->delete('ezcontentobject_tree', ['node_id' => $childId]);
+        self::getConnection()->delete('ezcontentobject_tree', ['node_id' => $childId]);
         $this->touchPath($parent);
         $this->check();
         $this->expectException(NotFoundException::class);
@@ -181,7 +182,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->checkContent();
         $this->loadLocation($removed);
 
-        $this->getConnection()->delete('ezcontentobject_tree', ['node_id' => $removed]);
+        self::getConnection()->delete('ezcontentobject_tree', ['node_id' => $removed]);
         $this->touchPath($published);
         $this->check();
         $this->checkContent();
@@ -196,7 +197,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->letAnonymousRead(new SectionLimitation(['limitationValues' => [self::STANDARD_SECTION_ID]]));
         $this->assertAnonymousMayRead($content->id);
 
-        $this->getConnection()->update(
+        self::getConnection()->update(
             'ezcontentobject',
             ['section_id' => self::OTHER_SECTION_ID],
             ['id' => $content->id]
@@ -211,13 +212,13 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     public function testVisitorLosesAccessWithTheState(): void
     {
         $content = $this->createFolder('Public', self::ROOT_LOCATION_ID);
-        [$from, $to] = array_map('intval', $this->getConnection()->fetchFirstColumn(
+        [$from, $to] = array_map('intval', self::getConnection()->fetchFirstColumn(
             'SELECT id FROM ezcobj_state ORDER BY group_id, priority'
         ));
         $this->letAnonymousRead(new ObjectStateLimitation(['limitationValues' => [$from]]));
         $this->assertAnonymousMayRead($content->id);
 
-        self::assertSame(1, $this->getConnection()->update(
+        self::assertSame(1, self::getConnection()->update(
             'ezcobj_state_link',
             ['contentobject_state_id' => $to],
             ['contentobject_id' => $content->id, 'contentobject_state_id' => $from]
@@ -232,7 +233,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->letAnonymousRead(null);
         $this->assertAnonymousMayRead($content->id);
 
-        $this->getConnection()->executeStatement(
+        self::getConnection()->executeStatement(
             "DELETE FROM ezpolicy WHERE module_name = 'content' AND function_name = 'read' AND role_id IN " .
             '(SELECT role_id FROM ezuser_role WHERE contentobject_id IN (?, ?))',
             [self::ANONYMOUS_ID, 42]
@@ -247,7 +248,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->letAnonymousRead(null);
         $this->assertAnonymousMayRead($content->id);
 
-        $this->getConnection()->executeStatement(
+        self::getConnection()->executeStatement(
             'DELETE FROM ezuser_role WHERE contentobject_id IN (?, ?)',
             [self::ANONYMOUS_ID, 42]
         );
@@ -260,24 +261,24 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $repository = $this->getRepository();
         $folder = $repository->getContentTypeService()->loadContentTypeByIdentifier('folder');
         self::assertSame('Standard', $this->loadSectionName());
-        self::assertFalse($folder->isContainer === false);
+        self::assertFalse($folder->isContainer() === false);
 
-        $this->getConnection()->update('ezsection', ['name' => 'Öffentlich, geändert'], ['id' => 1]);
+        self::getConnection()->update('ezsection', ['name' => 'Öffentlich, geändert'], ['id' => 1]);
         $this->check();
         self::assertSame('Öffentlich, geändert', $this->loadSectionName());
 
-        $this->getConnection()->update(
+        self::getConnection()->update(
             'ezcontentclass',
             ['is_container' => 0, 'modified' => time() + 5],
             ['id' => $folder->id, 'version' => 0]
         );
         $this->check();
         self::assertFalse(
-            $this->getRepository()->getContentTypeService()->loadContentTypeByIdentifier('folder')->isContainer
+            $this->getRepository()->getContentTypeService()->loadContentTypeByIdentifier('folder')->isContainer()
         );
 
         $count = count([...$this->getRepository()->getContentLanguageService()->loadLanguages()]);
-        $this->getConnection()->insert('ezcontent_language', [
+        self::getConnection()->insert('ezcontent_language', [
             'id' => 1024, 'locale' => 'nor-NO', 'name' => 'Norsk', 'disabled' => 0,
         ]);
         $this->check();
@@ -288,7 +289,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     {
         $userService = $this->getRepository()->getUserService();
         $userService->loadUserByLogin('admin');
-        $this->getConnection()->update(
+        self::getConnection()->update(
             'ezuser',
             ['password_hash' => password_hash('new in Exponential', PASSWORD_BCRYPT), 'password_hash_type' => 7],
             ['contentobject_id' => self::ADMIN_ID]
@@ -311,7 +312,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->checkContent();
         $this->loadName($content->id);
 
-        $this->getConnection()->update(
+        self::getConnection()->update(
             'ezcontentobject_attribute',
             ['data_text' => 'Not from the cache'],
             ['contentobject_id' => $content->id, 'data_type_string' => 'ezstring', 'data_text' => 'Own']
@@ -329,7 +330,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->settle();
         $this->checkContent();
         $this->loadName($old->id);
-        $this->getConnection()->update(
+        self::getConnection()->update(
             'ezcontentobject_attribute',
             ['data_text' => 'Not from the cache'],
             ['contentobject_id' => $old->id, 'data_type_string' => 'ezstring', 'data_text' => 'Old']
@@ -344,14 +345,14 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     public function testPagesAreServedWhenTheCheckFails(): void
     {
         $content = $this->createFolder('Served', self::ROOT_LOCATION_ID);
-        $connection = $this->getConnection();
+        $connection = self::getConnection();
         $connection->executeStatement('ALTER TABLE ezurlwildcard RENAME TO ezurlwildcard_away');
         try {
             $this->check();
             $this->checkContent();
             self::assertSame('Served', $this->loadName($content->id));
         } finally {
-            $this->getConnection()->executeStatement('ALTER TABLE ezurlwildcard_away RENAME TO ezurlwildcard');
+            self::getConnection()->executeStatement('ALTER TABLE ezurlwildcard_away RENAME TO ezurlwildcard');
         }
     }
 
@@ -362,7 +363,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     {
         $this->nextRequest();
         $this->setBack('changes');
-        $response = self::$kernel->handle(Request::create('/exponential/check-changes'));
+        $response = self::getBootedKernel()->handle(Request::create('/exponential/check-changes'));
         self::assertSame(204, $response->getStatusCode());
         $this->nextRequest();
     }
@@ -382,7 +383,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
 
     private function setBack(string $name): void
     {
-        foreach (glob(self::$kernel->getCacheDir() . "/exponential_changes/$name-*.json") ?: [] as $file) {
+        foreach (glob(self::getBootedKernel()->getCacheDir() . "/exponential_changes/$name-*.json") ?: [] as $file) {
             touch($file, time() - 60);
         }
     }
@@ -408,11 +409,11 @@ final class NoticeExponentialChangesTest extends KernelTestCase
      */
     private function touchPath(int $locationId): void
     {
-        $path = (string)$this->getConnection()->fetchOne(
+        $path = (string)self::getConnection()->fetchOne(
             'SELECT path_string FROM ezcontentobject_tree WHERE node_id = ?',
             [$locationId]
         );
-        $this->getConnection()->executeStatement(
+        self::getConnection()->executeStatement(
             'UPDATE ezcontentobject_tree SET modified_subnode = ? WHERE node_id IN (?)',
             [time(), array_map('intval', explode('/', trim($path, '/')))],
             [ParameterType::INTEGER, ArrayParameterType::INTEGER]
@@ -484,7 +485,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
 
     private function getMainLocationId(Content $content): int
     {
-        return (int)$this->getConnection()->fetchOne(
+        return (int)self::getConnection()->fetchOne(
             'SELECT main_node_id FROM ezcontentobject_tree WHERE contentobject_id = ?',
             [$content->id]
         );
@@ -514,6 +515,13 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         );
 
         return $repository;
+    }
+
+    private static function getBootedKernel(): KernelInterface
+    {
+        self::assertNotNull(self::$kernel);
+
+        return self::$kernel;
     }
 
     private static function getConnection(): Connection

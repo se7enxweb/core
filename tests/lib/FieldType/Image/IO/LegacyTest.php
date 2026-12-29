@@ -390,7 +390,7 @@ final class LegacyTest extends TestCase
      */
     public function testGetFileInputStream(): void
     {
-        $binaryFile = new BinaryFile();
+        $binaryFile = new BinaryFile(['id' => 'path/file.png']);
         $this->publishedIoServiceMock
             ->expects($this->once())
             ->method('getFileInputStream')

@@ -46,7 +46,7 @@ final class ReadSettingsTest extends TestCase
         $siteAccesses = $settings->getArray('', 'site.ini', 'SiteAccessSettings', 'AvailableSiteAccessList');
         array_unshift($siteAccesses, SettingsReader::GLOBAL_CONTEXT);
         $process = new Process(
-            [PHP_BINARY, '-d', 'memory_limit=1G', __DIR__ . '/_fixtures/read_settings.php', json_encode($siteAccesses)],
+            [PHP_BINARY, '-d', 'memory_limit=1G', __DIR__ . '/_fixtures/read_settings.php', json_encode($siteAccesses, JSON_THROW_ON_ERROR)],
             $this->installation->getRoot()
         );
         $process->mustRun();

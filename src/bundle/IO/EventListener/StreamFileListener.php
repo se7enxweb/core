@@ -37,8 +37,8 @@ class StreamFileListener implements EventSubscriberInterface
 
     /** The headers Exponential's server rules send with SVG images: opened directly, they run and load nothing */
     private const array SVG_HEADERS = [
-        'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'",
-        'X-Content-Type-Options' => 'nosniff',
+        'Content-Security-Policy' => ["sandbox; default-src 'none'; style-src 'unsafe-inline'"],
+        'X-Content-Type-Options' => ['nosniff'],
     ];
 
     private IOServiceInterface $ioService;
