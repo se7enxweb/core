@@ -8,8 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core;
 
+use Ibexa\Contracts\Core\Persistence\Content\Type;
+use Ibexa\Contracts\Core\Persistence\Handler as PersistenceHandler;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Test\Core\IbexaKernelTestCase;
+use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
@@ -30,5 +33,17 @@ final class BasicKernelTest extends IbexaKernelTestCase
         $router = self::getContainer()->get('router');
         $router->match('/');
         $this->expectNotToPerformAssertions();
+    }
+
+    public function testFieldDefinitionsCanBeReadPastEveryCache(): void
+    {
+        $handler = $this->getIbexaTestCore()
+            ->getServiceByClassName(PersistenceHandler::class)
+            ->contentTypeHandler();
+        self::assertInstanceOf(UncachedFieldDefinitionLoader::class, $handler);
+
+        $folderId = $handler->loadByIdentifier('folder')->id;
+
+        self::assertNotEmpty($handler->loadFieldDefinitionsUncached($folderId, Type::STATUS_DEFINED));
     }
 }

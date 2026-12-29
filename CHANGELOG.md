@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: The search index in the database reads the field definitions of an
+  item together instead of one by one. Items with three or more fields are
+  indexed faster. A project that extends or replaces one of the
+  content type handlers is asked for each definition as before.
 - Fixed: An error of the database is reported as a `DatabaseException` in five
   more places: loading the content types that have a field of a certain type,
   and reading, counting, listing and saving user preferences. The first one let

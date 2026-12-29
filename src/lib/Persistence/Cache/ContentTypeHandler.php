@@ -16,9 +16,10 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\Group\UpdateStruct as GroupUpd
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandlerInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Type\UpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
+use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
 use Psr\Cache\InvalidArgumentException;
 
-class ContentTypeHandler extends AbstractInMemoryPersistenceHandler implements ContentTypeHandlerInterface
+class ContentTypeHandler extends AbstractInMemoryPersistenceHandler implements ContentTypeHandlerInterface, UncachedFieldDefinitionLoader
 {
     private const TYPE_IDENTIFIER = 'type';
     private const TYPE_GROUP_IDENTIFIER = 'type_group';
@@ -500,6 +501,18 @@ class ContentTypeHandler extends AbstractInMemoryPersistenceHandler implements C
         $this->logger->logCall(__METHOD__, ['field' => $id, 'status' => $status]);
 
         return $this->persistenceHandler->contentTypeHandler()->getFieldDefinition($id, $status);
+    }
+
+    public function loadFieldDefinitionsUncached(
+        int $contentTypeId,
+        int $status
+    ): ?array {
+        $this->logger->logCall(__METHOD__, ['type' => $contentTypeId, 'status' => $status]);
+        $innerHandler = $this->persistenceHandler->contentTypeHandler();
+
+        return static::class === self::class && $innerHandler instanceof UncachedFieldDefinitionLoader
+            ? $innerHandler->loadFieldDefinitionsUncached($contentTypeId, $status)
+            : null;
     }
 
     /**

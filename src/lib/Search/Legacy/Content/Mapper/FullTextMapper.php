@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Search\Field;
 use Ibexa\Contracts\Core\Search\FieldType;
+use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
 use Ibexa\Core\Search\Common\FieldRegistry;
 use Ibexa\Core\Search\Legacy\Content\FullTextData;
 use Ibexa\Core\Search\Legacy\Content\FullTextValue;
@@ -82,11 +83,10 @@ class FullTextMapper
     protected function getFullTextValues(Content $content): array
     {
         $fullTextValues = [];
+        $fieldDefinitions = $this->loadFieldDefinitions($content);
         foreach ($content->fields as $field) {
-            $fieldDefinition = $this->contentTypeHandler->getFieldDefinition(
-                $field->fieldDefinitionId,
-                Type::STATUS_DEFINED
-            );
+            $fieldDefinition = $fieldDefinitions[$field->fieldDefinitionId]
+                ?? $this->contentTypeHandler->getFieldDefinition($field->fieldDefinitionId, Type::STATUS_DEFINED);
             if (!$fieldDefinition->isSearchable) {
                 continue;
             }
@@ -117,6 +117,24 @@ class FullTextMapper
         }
 
         return $fullTextValues;
+    }
+
+    /**
+     * Reads the field definitions of one content item together, and anew for each item: with an old definition from a
+     * cache the index would stay wrong until the content is indexed again.
+     *
+     * @return array<int, Type\FieldDefinition> by id; what is missing here is read one by one
+     */
+    private function loadFieldDefinitions(Content $content): array
+    {
+        if (!$this->contentTypeHandler instanceof UncachedFieldDefinitionLoader || count($content->fields) < 2) {
+            return [];
+        }
+
+        return $this->contentTypeHandler->loadFieldDefinitionsUncached(
+            $content->versionInfo->contentInfo->contentTypeId,
+            Type::STATUS_DEFINED
+        ) ?? [];
     }
 
     private function extractFullTextField(
