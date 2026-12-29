@@ -551,15 +551,13 @@ class LocationHandlerTest extends TestCase
                 return true;
             });
 
-        // copy(), publish() and (later) loadContentInfo() are all called on the content handler
-        // mock in a single global order: copy()/publish() alternate per content id, then
+        // copy(), publishCopy() and (later) loadContentInfo() are all called on the content handler
+        // mock in a single global order: copy()/publishCopy() alternate per content id, then
         // loadContentInfo() is called twice at the end.
         $contentHandlerInvocationOrder = 0;
 
         $copyExpectedArgs = [];
         $copyReturnValues = [];
-        $publishExpectedArgs = [];
-        $publishReturnValues = [];
         foreach ($contentIds as $contentId) {
             $copyExpectedArgs[] = [$contentId, 1];
             $copyReturnValues[] = new Content(
@@ -570,20 +568,6 @@ class LocationHandlerTest extends TestCase
                                 [
                                     'id' => $contentId + $offset,
                                     'currentVersionNo' => 1,
-                                ]
-                            ),
-                        ]
-                    ),
-                ]
-            );
-            $publishExpectedArgs[] = [$contentId + $offset, 1];
-            $publishReturnValues[] = new Content(
-                [
-                    'versionInfo' => new VersionInfo(
-                        [
-                            'contentInfo' => new ContentInfo(
-                                [
-                                    'id' => $contentId + $offset,
                                 ]
                             ),
                         ]
@@ -609,18 +593,13 @@ class LocationHandlerTest extends TestCase
 
         $this->contentHandler
             ->expects($this->exactly(count($contentIds)))
-            ->method('publish')
+            ->method('publishCopy')
             ->willReturnCallback(static function (
-                int $contentId,
-                int $versionNo,
-                Content\MetadataUpdateStruct $metadataUpdateStruct
-            ) use (&$contentHandlerInvocationOrder, $publishExpectedArgs, $publishReturnValues): Content {
+                Content $copy
+            ) use (&$contentHandlerInvocationOrder, $copyReturnValues): void {
                 $order = $contentHandlerInvocationOrder++;
-                self::assertSame(1, $order % 2, sprintf('Expected publish() at an odd invocation order, got %d', $order));
-                $index = intdiv($order, 2);
-                self::assertSame($publishExpectedArgs[$index], [$contentId, $versionNo]);
-
-                return $publishReturnValues[$index];
+                self::assertSame(1, $order % 2, sprintf('Expected publishCopy() at an odd invocation order, got %d', $order));
+                self::assertSame($copyReturnValues[intdiv($order, 2)], $copy);
             });
 
         $locationCreateStructReturnValues = [];

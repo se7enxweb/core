@@ -293,6 +293,59 @@ class ContentHandlerTest extends TestCase
         $handler->publish(23, 1, $metadataUpdateStruct);
     }
 
+    public function testPublishCopyReadsNothingAgain(): void
+    {
+        $handler = $this->getContentHandler();
+        $copy = $this->getCopy();
+        $metadataUpdateStruct = new MetadataUpdateStruct();
+
+        $this->getGatewayMock()->expects($this->never())->method('load');
+        $this->getGatewayMock()->expects($this->never())->method('loadVersionInfo');
+        $this->getGatewayMock()
+            ->expects($this->once())
+            ->method('updateContent')
+            ->with(
+                23,
+                $metadataUpdateStruct,
+                self::callback(static function (VersionInfo $versionInfo): bool {
+                    // stored with the version, although no field is written in it
+                    return $versionInfo->languageCodes === ['eng-GB', 'ger-DE'];
+                })
+            );
+        $this->getGatewayMock()->expects($this->once())->method('setPublishedStatus')->with(23, 4);
+
+        $handler->publishCopy($copy, $metadataUpdateStruct);
+
+        self::assertSame('Copy', $metadataUpdateStruct->name);
+        self::assertSame(['ger-DE'], $copy->versionInfo->languageCodes);
+    }
+
+    public function testPublishCopyGoesThroughPublishOfAnExtendingClass(): void
+    {
+        $handler = $this->getPartlyMockedHandler(['publish']);
+        $metadataUpdateStruct = new MetadataUpdateStruct();
+        $handler->expects($this->once())->method('publish')->with(23, 4, $metadataUpdateStruct);
+
+        $handler->publishCopy($this->getCopy(), $metadataUpdateStruct);
+    }
+
+    private function getCopy(): Content
+    {
+        return new Content([
+            'versionInfo' => new VersionInfo([
+                'versionNo' => 4,
+                'initialLanguageCode' => 'eng-GB',
+                'languageCodes' => ['ger-DE'],
+                'names' => ['eng-GB' => 'Copy'],
+                'contentInfo' => new ContentInfo([
+                    'id' => 23,
+                    'currentVersionNo' => 4,
+                    'mainLanguageCode' => 'eng-GB',
+                ]),
+            ]),
+        ]);
+    }
+
     public function testPublish(): void
     {
         $handler = $this->getPartlyMockedHandler(['loadVersionInfo', 'setStatus']);
