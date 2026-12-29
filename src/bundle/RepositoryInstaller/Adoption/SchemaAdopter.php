@@ -13,6 +13,7 @@ use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ColumnEditor;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Index\IndexedColumn;
 use Doctrine\DBAL\Schema\Index\IndexType;
@@ -55,6 +56,9 @@ final class SchemaAdopter
     private const array TEXT_TYPES = [Types::STRING, Types::TEXT, Types::JSON, Types::ASCII_STRING];
 
     private const array NUMBER_TYPES = [Types::FLOAT, Types::DECIMAL];
+
+    /** Both kernels write to it: Exponential has numbers where the platform has booleans */
+    private const string CLUSTER_TABLE = 'ibexa_dfs_file';
 
     /** The length of a string column without one of its own */
     private const int DEFAULT_STRING_LENGTH = 255;
@@ -103,6 +107,7 @@ final class SchemaAdopter
 
         $plan = new AdoptionPlan();
         foreach ($this->schemaBuilder->buildSchema()->getTables() as $table) {
+            $table = $this->adjustClusterTable($table);
             $existingName = $existingTables[strtolower($this->getName($table))] ?? null;
             if ($existingName === null) {
                 $plan->addTable($table);
@@ -385,8 +390,7 @@ final class SchemaAdopter
     private function getFamily(string $type): string
     {
         if (isset(self::INTEGER_SIZES[$type])) {
-            // PostgreSQL neither compares nor converts between boolean and integer
-            return $type === Types::BOOLEAN && $this->getDatabaseName() === DatabasePlatformName::PostgreSQL
+            return $type === Types::BOOLEAN && $this->isBooleanATypeOfItsOwn()
                 ? Types::BOOLEAN
                 : Types::INTEGER;
         }
@@ -395,6 +399,39 @@ final class SchemaAdopter
         }
 
         return in_array($type, self::NUMBER_TYPES, true) ? Types::FLOAT : $type;
+    }
+
+    /**
+     * PostgreSQL neither compares nor converts between boolean and integer.
+     */
+    private function isBooleanATypeOfItsOwn(): bool
+    {
+        return $this->getDatabaseName() === DatabasePlatformName::PostgreSQL;
+    }
+
+    private function adjustClusterTable(Table $table): Table
+    {
+        if (
+            $this->names === null
+            || $this->getName($table) !== self::CLUSTER_TABLE
+            || !$this->isBooleanATypeOfItsOwn()
+        ) {
+            return $table;
+        }
+
+        $editor = $table->edit();
+        foreach ($table->getColumns() as $column) {
+            if ($column->getTypeName() === Types::BOOLEAN) {
+                $editor->modifyColumn(
+                    $column->getObjectName(),
+                    static function (ColumnEditor $column): void {
+                        $column->setTypeName(Types::SMALLINT);
+                    }
+                );
+            }
+        }
+
+        return $editor->create();
     }
 
     private function getLength(Column $column): int
