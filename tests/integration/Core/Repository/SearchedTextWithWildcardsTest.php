@@ -6,7 +6,7 @@
  */
 declare(strict_types=1);
 
-namespace Ibexa\Tests\Integration\LegacySearchEngine;
+namespace Ibexa\Tests\Integration\Core\Repository;
 
 use Closure;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
