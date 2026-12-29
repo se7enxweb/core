@@ -18,7 +18,7 @@ jobs:
         steps:
             -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
@@ -58,7 +58,7 @@ jobs:
         steps:
             -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
@@ -122,7 +122,7 @@ jobs:
         steps:
             -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
@@ -184,7 +184,7 @@ jobs:
         steps:
             -   uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
 
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}
@@ -242,7 +242,7 @@ jobs:
                     composer require --no-update "ibexa/solr:$VERSION"
 
             -   name: Install Composer dependencies
-                uses: ibexa/gh-workflows/actions/composer-install@main
+                uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
                     gh-client-id: ${{ secrets.AUTOMATION_CLIENT_ID }}

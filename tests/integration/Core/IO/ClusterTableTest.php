@@ -10,12 +10,14 @@ namespace Ibexa\Tests\Integration\Core\IO;
 
 use DateTime;
 use Doctrine\DBAL\Connection;
+use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
 use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
 
 /**
- * Reads the file cluster from a table as Exponential creates it: "expired" is a number there, not a boolean.
+ * Reads the file cluster from a table as Exponential creates it: "expired" is a number there, not a boolean, and not
+ * every database has the column "status".
  *
  * @covers \Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster
  */
@@ -39,7 +41,7 @@ final class ClusterTableTest extends IbexaKernelTestCase
             . ' (name_hash VARCHAR(34) NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL,'
             . ' name_trunk VARCHAR(255) NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL,'
             . ' size BIGINT DEFAULT 0 NOT NULL, mtime BIGINT DEFAULT 0 NOT NULL,'
-            . ' expired SMALLINT DEFAULT 0 NOT NULL, status SMALLINT DEFAULT 0 NOT NULL)'
+            . ' expired SMALLINT DEFAULT 0 NOT NULL)'
         );
         $this->handler = new LegacyDFSCluster($this->connection);
     }
@@ -62,6 +64,19 @@ final class ClusterTableTest extends IbexaKernelTestCase
         $file = $this->handler->load(self::FILE);
         self::assertEquals(123, $file->size);
         self::assertEquals(new DateTime('@1307155200'), $file->mtime);
+    }
+
+    public function testAWrittenFileIsFound(): void
+    {
+        $createStruct = new BinaryFileCreateStruct();
+        $createStruct->id = self::FILE;
+        $createStruct->mimeType = 'image/png';
+        $createStruct->size = 456;
+        $createStruct->mtime = new DateTime('@1307155200');
+
+        $this->handler->create($createStruct);
+
+        self::assertEquals(456, $this->handler->load(self::FILE)->size);
     }
 
     /**
@@ -101,7 +116,6 @@ final class ClusterTableTest extends IbexaKernelTestCase
             'size' => 123,
             'mtime' => $time,
             'expired' => $expired,
-            'status' => 0,
         ]);
     }
 }
