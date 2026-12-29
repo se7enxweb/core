@@ -20,6 +20,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(MongoDb::class)]
 final class TokenGatewayTest extends BaseGatewayComparisonTestCase
 {
+    /** Below a minute: the comparison counts such times as the current one, as a second can pass between two calls */
+    private const int TTL = 30;
+
     /**
      * @param callable(TokenTypeGateway, TokenGateway): mixed $call
      */
@@ -53,6 +56,16 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
         self::assertSame([], $this->storage->find(SqlTokenGateway::TABLE_NAME));
     }
 
+    public function testTimeOfExpiry(): void
+    {
+        $type = (new TokenTypeMongoDb($this->storage))->insert('first');
+        $id = (new MongoDb($this->storage))->insert($type, 'a', null, 1000);
+        $token = $this->storage->findOne(SqlTokenGateway::TABLE_NAME, ['id' => $id]);
+
+        self::assertNotNull($token);
+        self::assertSame(1000, $token['expires'] - $token['created']);
+    }
+
     /**
      * @return iterable<string, array{callable(TokenTypeGateway, TokenGateway): mixed}>
      */
@@ -76,8 +89,8 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
         ];
         yield 'read' => [static function (TokenTypeGateway $types, TokenGateway $tokens): array {
             $type = $types->insert('first');
-            $id = $tokens->insert($type, 'abc', 'own', 1000);
-            $tokens->insert($type, 'def', null, 1000);
+            $id = $tokens->insert($type, 'abc', 'own', self::TTL);
+            $tokens->insert($type, 'def', null, self::TTL);
 
             return [
                 $tokens->getToken('first', 'abc'),
@@ -87,7 +100,7 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
             ];
         }];
         yield 'of another type' => [static function (TokenTypeGateway $types, TokenGateway $tokens): array {
-            $tokens->insert($types->insert('first'), 'abc', null, 1000);
+            $tokens->insert($types->insert('first'), 'abc', null, self::TTL);
             $types->insert('second');
 
             return $tokens->getToken('second', 'abc');
@@ -98,11 +111,11 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
         yield 'revoke and delete' => [static function (TokenTypeGateway $types, TokenGateway $tokens): void {
             $type = $types->insert('first');
             $other = $types->insert('second');
-            $tokens->revoke($tokens->insert($type, 'a', 'one', 1000));
-            $tokens->insert($type, 'b', 'two', 1000);
-            $tokens->insert($other, 'b', 'two', 1000);
+            $tokens->revoke($tokens->insert($type, 'a', 'one', self::TTL));
+            $tokens->insert($type, 'b', 'two', self::TTL);
+            $tokens->insert($other, 'b', 'two', self::TTL);
             $tokens->revokeByIdentifier($type, 'two');
-            $tokens->delete($tokens->insert($type, 'c', null, 1000));
+            $tokens->delete($tokens->insert($type, 'c', null, self::TTL));
             $tokens->insert($type, 'd', null, -100000);
             $tokens->insert($other, 'd', null, -100000);
             $tokens->deleteExpired($type);
@@ -110,7 +123,7 @@ final class TokenGatewayTest extends BaseGatewayComparisonTestCase
         yield 'delete what is too old' => [static function (TokenTypeGateway $types, TokenGateway $tokens): void {
             $type = $types->insert('first');
             $tokens->insert($type, 'a', null, -100000);
-            $tokens->insert($type, 'b', null, 1000);
+            $tokens->insert($type, 'b', null, self::TTL);
             $tokens->deleteExpired();
         }];
     }

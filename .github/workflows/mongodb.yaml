@@ -74,6 +74,7 @@ jobs:
                     cd /tmp/doctrine-schema
                     composer update --no-interaction --no-progress -q
                     MONGODB_URL=mongodb://127.0.0.1:27017/ MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27018 vendor/bin/phpunit -c phpunit.xml tests/lib/MongoDb
+                    vendor/bin/phpunit -c phpunit.xml tests/lib/Doctrine/ConnectionFactoriesTest.php
 
             -   name: Compare upper and lower case with MySQL and PostgreSQL
                 if: always()
