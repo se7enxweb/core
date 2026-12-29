@@ -74,7 +74,7 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $this->storage,
             $this->getLanguageHandler(),
             $this->getLanguageMaskGenerator(),
-            new FieldTypeAliasResolver(new FieldTypeAliasRegistry())
+            $this->createFieldTypeAliasResolver()
         );
         $expected = $this->getDatabaseConnection()->fetchFirstColumn(
             'SELECT id FROM ' . Gateway::CONTENT_ITEM_TABLE . ' WHERE content_type_id = 3 ORDER BY id'
