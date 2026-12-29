@@ -109,7 +109,7 @@ jobs:
                     exit "${failed:-0}"
 
             -   name: Measure reading field definitions one by one and together
-                if: always()
+                if: always() && matrix.mongodb == '8.0'
                 run: |
                     for database in mysql://mysql:mysql@127.0.0.1:3306/testdb?serverVersion=8.4 pgsql://postgres:postgres@127.0.0.1:5432/testdb; do
                         echo "== ${database%%:*}"
