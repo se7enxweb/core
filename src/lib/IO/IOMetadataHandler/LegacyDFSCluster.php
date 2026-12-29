@@ -76,6 +76,8 @@ class LegacyDFSCluster implements IOMetadataHandler
                 'size' => $params['size'],
                 'scope' => $params['scope'],
                 'datatype' => $params['datatype'],
+                // Exponential keeps the row of a file it deletes, with expired = 1
+                'expired' => 0,
             ], [
                 'name_hash' => $params['name_hash'],
             ]);
