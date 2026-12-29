@@ -299,8 +299,7 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
     private static function toText(array $rows): string
     {
         return json_encode(array_map(static function (array $row): array {
-            // The last two are written by Exponential only, the Platform has no such columns
-            unset($row['modified_subnode'], $row['trashed'], $row['trashed_by'], $row['trashed_via']);
+            unset($row['modified_subnode'], $row['trashed']);
             ksort($row);
 
             return $row;

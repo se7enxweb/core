@@ -17,13 +17,11 @@ use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCr
 use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
-use Ibexa\Core\Base\Exceptions\NotFoundException;
-use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
-use Ibexa\Core\FieldType\FieldTypeAliasResolver;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -37,14 +35,15 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
     public function testSameAsSql(callable $call): void
     {
         $connection = $this->getDatabaseConnection();
-        $aliases = new FieldTypeAliasResolver(new FieldTypeAliasRegistry());
+        $aliases = MongoDbDatabase::createFieldTypeAliasResolver();
         $sql = new DoctrineDatabase(
             $connection,
             $this->createCountingGateway(),
             new DoctrineDatabase\QueryBuilder($connection),
             $this->getLanguageHandler(),
             $this->getLanguageMaskGenerator(),
-            $aliases
+            $aliases,
+            new ExponentialNames()
         );
         $mongoDb = new MongoDb(
             $this->storage,
@@ -62,54 +61,8 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
                 Gateway::CONTENT_FIELD_TABLE,
                 Gateway::CONTENT_NAME_TABLE,
                 Gateway::CONTENT_RELATION_TABLE,
-            ],
-            // SQL copies relations in any order, so the copies get their ids in any order
-            [Gateway::CONTENT_RELATION_TABLE => ['id']]
+            ]
         );
-        self::assertSame(
-            $this->toRelations($connection->fetchAllAssociative('SELECT * FROM ' . Gateway::CONTENT_RELATION_TABLE)),
-            $this->toRelations($this->storage->find(Gateway::CONTENT_RELATION_TABLE)),
-            'A relation is missing or was changed'
-        );
-    }
-
-    /**
-     * What relations say, without the ids they have. Relations that occur twice are listed twice.
-     *
-     * @param array<int, array<string, mixed>> $rows
-     *
-     * @return string[]
-     */
-    private function toRelations(array $rows): array
-    {
-        self::assertCount(count($rows), array_unique(array_column($rows, 'id')), 'Two relations have the same id');
-        $relations = array_map(static fn (array $row): string => sprintf(
-            'from %d in version %d to %d, type %d, field %d',
-            $row['from_contentobject_id'],
-            $row['from_contentobject_version'],
-            $row['to_contentobject_id'],
-            $row['relation_type'],
-            $row['content_type_field_definition_id']
-        ), $rows);
-        sort($relations);
-
-        return $relations;
-    }
-
-    /**
-     * SQL refuses it too, as the row would have no language.
-     */
-    public function testContentThatIsNotThereGetsNoName(): void
-    {
-        $gateway = new MongoDb(
-            $this->storage,
-            $this->getLanguageHandler(),
-            $this->getLanguageMaskGenerator(),
-            new FieldTypeAliasResolver(new FieldTypeAliasRegistry())
-        );
-
-        $this->expectException(NotFoundException::class);
-        $gateway->setName(4711, 1, 'Nobody', 'eng-US');
     }
 
     /**
@@ -121,7 +74,7 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $this->storage,
             $this->getLanguageHandler(),
             $this->getLanguageMaskGenerator(),
-            new FieldTypeAliasResolver(new FieldTypeAliasRegistry())
+            MongoDbDatabase::createFieldTypeAliasResolver()
         );
         $expected = $this->getDatabaseConnection()->fetchFirstColumn(
             'SELECT id FROM ' . Gateway::CONTENT_ITEM_TABLE . ' WHERE content_type_id = 3 ORDER BY id'
@@ -322,6 +275,9 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $g->setName(10, 2, 'New name', 'eng-US');
             $g->setName(10, 2, 'Second name', 'eng-GB');
             $g->setName(10, 20, 'Name of a new version', 'eng-US');
+        }];
+        yield 'name of a content that is not there' => [static function (Gateway $g): void {
+            $g->setName(4711, 1, 'Nobody', 'eng-US');
         }];
         yield 'relations' => [static function (Gateway $g): array {
             $id = self::createRelations($g);

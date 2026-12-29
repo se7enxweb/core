@@ -9,6 +9,11 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Doctrine\DBAL\Connection as SqlConnection;
+use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
+use Ibexa\Core\FieldType\FieldTypeAliasResolver;
+use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
@@ -34,6 +39,39 @@ final class MongoDbDatabase
         $url = getenv('MONGODB_URL');
 
         return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /**
+     * Gives the SQL database what one of Exponential has and the schema of the Platform has not: the stored names of the
+     * field types, and the columns that say who moved something to the trash.
+     */
+    public static function useSchemaOfExponential(SqlConnection $sql): void
+    {
+        foreach ((new ExponentialNames())->getFieldTypes() as $identifier => $storedIdentifier) {
+            foreach ([ContentTypeGateway::FIELD_DEFINITION_TABLE, ContentGateway::CONTENT_FIELD_TABLE] as $table) {
+                $sql->update(
+                    $table,
+                    ['data_type_string' => $storedIdentifier],
+                    ['data_type_string' => $identifier]
+                );
+            }
+        }
+        foreach (['trashed_by INTEGER DEFAULT 0 NOT NULL', "trashed_via VARCHAR(100) DEFAULT '' NOT NULL"] as $column) {
+            $sql->executeStatement(sprintf('ALTER TABLE %s ADD %s', LocationGateway::TRASH_TABLE, $column));
+        }
+    }
+
+    /**
+     * Knows the stored names of all field types, as the one of an installation does.
+     */
+    public static function createFieldTypeAliasResolver(): FieldTypeAliasResolver
+    {
+        $registry = new FieldTypeAliasRegistry();
+        foreach ((new ExponentialNames())->getFieldTypes() as $identifier => $storedIdentifier) {
+            $registry->register($storedIdentifier, $identifier);
+        }
+
+        return new FieldTypeAliasResolver($registry);
     }
 
     public static function fill(SqlConnection $sql): Storage

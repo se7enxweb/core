@@ -795,8 +795,8 @@ final class SearchComparisonTest extends AbstractTestCase
         $lines = [];
         foreach ($rows as $row) {
             foreach ($row as $column => $value) {
-                if (preg_match('/^(sort_column_|ibexa_filter_sort_|trashed_by$|trashed_via$)/', $column) === 1) {
-                    // Help columns of SQL, and what Exponential notes about the trash
+                if (preg_match('/^(sort_column_|ibexa_filter_sort_)/', $column) === 1) {
+                    // Help columns of SQL
                     unset($row[$column]);
                 } elseif (is_array($value)) {
                     $row[$column] = $this->toSortedText($value);

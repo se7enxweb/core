@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb\Search;
 use Ibexa\Contracts\Core\Repository\FieldType;
 use Ibexa\Contracts\Core\Repository\FieldTypeService;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
+use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\FieldType\TextLine\Value as TextLineValue;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
 use Ibexa\Core\Persistence\Legacy\Content\Mapper as ContentMapper;
@@ -46,8 +47,14 @@ trait SearchOnMongoDb
             LanguageAwareTestCase::setUp();
             $this->insertDatabaseFixture(__DIR__ . '/../../../../Search/Legacy/_fixtures/full_dump.php');
             $this->addSqlRows();
+            MongoDbDatabase::useSchemaOfExponential($this->getDatabaseConnection());
             self::$storage = MongoDbDatabase::fill($this->getDatabaseConnection());
         }
+    }
+
+    protected function getFieldTypeAliasResolver(): FieldTypeAliasResolverInterface
+    {
+        return MongoDbDatabase::createFieldTypeAliasResolver();
     }
 
     /**

@@ -607,9 +607,9 @@ final class MongoDb extends Gateway
         string $languageCode
     ): void {
         $language = $this->languageHandler->loadByLanguageCode($languageCode);
-        $content = $this->storage->findOne(self::CONTENT_ITEM_TABLE, ['id' => $contentId])
-            ?? throw new NotFoundException('content', $contentId);
-        $isMainLanguage = $content['initial_language_id'] === $language->id
+        $content = $this->storage->findOne(self::CONTENT_ITEM_TABLE, ['id' => $contentId]);
+        $isMainLanguage = $content !== null
+            && $content['initial_language_id'] === $language->id
             && ($content['language_mask'] & $language->id) !== 0;
 
         $key = [
@@ -619,7 +619,12 @@ final class MongoDb extends Gateway
         ];
         $values = [
             'name' => $name,
-            'language_id' => $isMainLanguage ? $language->id | self::ALWAYS_AVAILABLE : $language->id,
+            // Without the content there is no language, and the name is refused
+            'language_id' => match (true) {
+                $content === null => null,
+                $isMainLanguage => $language->id | self::ALWAYS_AVAILABLE,
+                default => $language->id,
+            },
             'real_translation' => $language->languageCode,
         ];
         if ($this->storage->count(self::CONTENT_NAME_TABLE, $key) > 0) {
@@ -785,7 +790,9 @@ final class MongoDb extends Gateway
     ): void {
         $filter = ['from_contentobject_id' => $originalContentId]
             + ($versionNo ? ['from_contentobject_version' => $versionNo] : []);
-        foreach ($this->storage->find(self::CONTENT_RELATION_TABLE, $filter, ['id' => 1]) as $relation) {
+        // In the order of the index "from", in which SQL copies them
+        $order = ['from_contentobject_version' => 1, 'content_type_field_definition_id' => 1, 'id' => 1];
+        foreach ($this->storage->find(self::CONTENT_RELATION_TABLE, $filter, $order) as $relation) {
             $this->storage->insert(
                 self::CONTENT_RELATION_TABLE,
                 ['id' => null, 'from_contentobject_id' => $copiedContentId] + $relation

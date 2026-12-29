@@ -8,7 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
+use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\DoctrineSchema\MongoDb\Exception\DuplicateKeyException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
 use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 use Throwable;
 
@@ -19,6 +23,12 @@ use Throwable;
  */
 abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
 {
+    /** The same refusal of the database, SQL => MongoDB */
+    private const array REFUSALS = [
+        NotNullConstraintViolationException::class => MissingValueException::class,
+        UniqueConstraintViolationException::class => DuplicateKeyException::class,
+    ];
+
     protected Storage $storage;
 
     protected function setUp(): void
@@ -28,6 +38,7 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
         }
         parent::setUp();
         $this->insertFixtures();
+        MongoDbDatabase::useSchemaOfExponential($this->getDatabaseConnection());
         $this->storage = MongoDbDatabase::fill($this->getDatabaseConnection());
     }
 
@@ -37,12 +48,6 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
     protected function insertFixtures(): void
     {
         $this->insertSharedDatabaseFixture();
-        // One old name is left in the test data; MongoDB gives the name of the Platform for it
-        $this->getDatabaseConnection()->update(
-            'ibexa_content_type_field_definition',
-            ['data_type_string' => 'ibexa_selection'],
-            ['data_type_string' => 'ezselection']
-        );
     }
 
     protected function createCountingGateway(): CountingGateway
@@ -87,7 +92,7 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
         try {
             $result = $call();
         } catch (Throwable $e) {
-            return get_class($e);
+            return self::REFUSALS[get_class($e)] ?? get_class($e);
         }
 
         return is_array($result) ? $this->normalize($result) : $result;

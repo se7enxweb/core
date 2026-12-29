@@ -648,11 +648,13 @@ final class Storage
     }
 
     /**
+     * The value as the database has it, for a comparison with a row that was read.
+     *
      * @param mixed $value
      *
      * @return mixed
      */
-    private function toStoredValue(
+    public function toStoredValue(
         string $table,
         string $column,
         $value
@@ -670,6 +672,9 @@ final class Storage
     }
 
     /**
+     * Identifiers of field types stay as they are stored: like those of the SQL gateways, they are resolved by the
+     * callers of the gateways.
+     *
      * @param mixed $value
      *
      * @return mixed
@@ -679,14 +684,7 @@ final class Storage
         string $column,
         $value
     ) {
-        if (!is_string($value)) {
-            return $value;
-        }
-        if ($column === 'data_type_string') {
-            return $this->names->getPlatformFieldType($value);
-        }
-
-        return $table === 'ibexa_object_state_group' && $column === 'identifier'
+        return is_string($value) && $table === 'ibexa_object_state_group' && $column === 'identifier'
             ? $this->names->getPlatformObjectStateGroup($value)
             : $value;
     }
