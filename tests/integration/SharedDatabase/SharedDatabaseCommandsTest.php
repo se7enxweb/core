@@ -59,12 +59,9 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
             $factory->getSchemaProvider()->createSchema(),
             $this->connection->getDatabasePlatform()
         );
-        self::assertStringContainsString('DROP TABLE ' . self::EXPONENTIAL_TABLE, implode("\n", $sql));
+        self::assertRemovesTableOfExponential($sql);
 
-        self::assertStringContainsString(
-            'DROP TABLE ' . self::EXPONENTIAL_TABLE,
-            implode("\n", $this->getUpdateSql(null, false))
-        );
+        self::assertRemovesTableOfExponential($this->getUpdateSql(null, false));
     }
 
     /**
@@ -83,10 +80,7 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
      */
     public function testEntityOfAProjectChangesATableOfExponential(): void
     {
-        self::assertStringContainsString(
-            'DROP TABLE ' . self::EXPONENTIAL_TABLE,
-            implode("\n", $this->getDropSql('site'))
-        );
+        self::assertRemovesTableOfExponential($this->getDropSql('site'));
         // SQLite creates the table anew without the columns
         self::assertMatchesRegularExpression('/\bDROP\b/', implode("\n", $this->getUpdateSql('site', true)));
     }
@@ -104,8 +98,9 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         $tester = $this->runInApplication($input);
 
         self::assertSame(ConsoleCommandEvent::RETURN_CODE_DISABLED, $tester->getStatusCode(), $tester->getDisplay());
-        self::assertStringContainsString('Exponential uses this database too', $tester->getDisplay());
-        self::assertStringContainsString('doctrine:migrations:generate', $tester->getDisplay());
+        $display = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+        self::assertStringContainsString('Exponential uses this database too', $display);
+        self::assertStringContainsString('doctrine:migrations:generate', $display);
         self::assertSame($tables, $this->connection->getSchemaManager()->listTableNames());
     }
 
@@ -145,7 +140,10 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         $tester = $this->runInApplication($input);
 
         self::assertNotSame(ConsoleCommandEvent::RETURN_CODE_DISABLED, $tester->getStatusCode());
-        self::assertStringNotContainsString('was not run', $tester->getDisplay());
+        self::assertStringNotContainsString(
+            'was not run',
+            (string)preg_replace('/\s+/', ' ', $tester->getDisplay())
+        );
         self::assertSame([], array_diff($tables, $this->connection->getSchemaManager()->listTableNames()));
     }
 
@@ -161,6 +159,17 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         yield 'migrations for a database of the project' => [
             ['command' => 'doctrine:migrations:diff', '--em' => 'project'],
         ];
+    }
+
+    /**
+     * @param string[] $sql
+     */
+    private static function assertRemovesTableOfExponential(array $sql): void
+    {
+        self::assertMatchesRegularExpression(
+            '/DROP TABLE (IF EXISTS )?["`]?' . self::EXPONENTIAL_TABLE . '\b/',
+            implode("\n", $sql)
+        );
     }
 
     /**
