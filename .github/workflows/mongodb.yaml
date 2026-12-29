@@ -201,6 +201,32 @@ jobs:
                     done
                     exit "$failed"
 
+            -   name: Copy 1,000 locations over a slower network, before and after both changes
+                if: always() && matrix.database == 'mongodb'
+                env:
+                    NETWORK_DEVICE: docker0
+                    BEFORE: 8a1ff414591d79a5ea6393de5757fe89d89aca68
+                    WITHOUT_READING_AGAIN: 62b616b3ace06d3a99c9c43c04018939d0bd6ec8
+                run: |
+                    sudo modprobe sch_netem || sudo apt-get install -y -q "linux-modules-extra-$(uname -r)"
+                    limit() {
+                        docker exec replica mongosh --quiet --eval \
+                            "db.adminCommand({ setParameter: 1, transactionLifetimeLimitSeconds: $1 }).ok"
+                    }
+                    limit 600
+                    head=$(git rev-parse HEAD)
+                    git fetch -q --depth 1 origin "$BEFORE" "$WITHOUT_READING_AGAIN"
+                    failed=0
+                    for step in "before:$BEFORE" "without reading again:$WITHOUT_READING_AGAIN" "in blocks:$head"; do
+                        echo "== ${step%:*}"
+                        git checkout -q "${step##*:}" -- src/lib/Persistence
+                        vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never \
+                            tests/performance/SlowNetworkTest.php || failed=1
+                    done
+                    git checkout -q "$head" -- src/lib/Persistence
+                    limit 60
+                    exit "$failed"
+
             -   name: Measure saves by 8 programs
                 if: always() && matrix.database == 'mongodb'
                 run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never tests/performance/ParallelSavesTest.php
