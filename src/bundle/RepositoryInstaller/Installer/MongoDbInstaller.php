@@ -137,7 +137,8 @@ final class MongoDbInstaller implements Installer
         foreach ($documents as $collection => $rows) {
             $field = $this->definitions->getCounterField($collection);
             if ($field !== null && $rows !== []) {
-                $this->idGenerator->notice($collection, $field, max(array_map('intval', array_column($rows, $field))));
+                $ids = array_map('intval', array_column($rows, $field));
+                $this->idGenerator->notice($collection, $field, max([0, ...$ids]));
             }
         }
     }

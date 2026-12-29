@@ -121,7 +121,9 @@ final class MaintenanceTest extends BaseGatewayComparisonTestCase
                 $g->findDates($types, $from, $to, 1000, 10),
             ]];
         }
-        yield 'date changed' => [static fn (Gateway $g): bool => $g->updateDate(1, 1, 1234567) === null];
+        yield 'date changed' => [static function (Gateway $g): void {
+            $g->updateDate(1, 1, 1234567);
+        }];
         yield 'duplicates' => [static function (Gateway $g): array {
             $results = [];
             foreach ($g->findDuplicateFields() as $field) {

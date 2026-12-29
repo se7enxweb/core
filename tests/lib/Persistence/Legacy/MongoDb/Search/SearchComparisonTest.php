@@ -17,8 +17,10 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Repository\Values\Filter\CriterionQueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause;
+use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder;
 use Ibexa\Core\Persistence\Doctrine\JoinedTablesTracker;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase as SqlLocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\MongoDb as MongoDbLocationGateway;
@@ -35,8 +37,10 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Order;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler;
 use Ibexa\Core\Search\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Search\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Tests\Core\Search\Legacy\Content\AbstractTestCase;
@@ -158,11 +162,11 @@ final class SearchComparisonTest extends AbstractTestCase
         $tracker = new JoinedTablesTracker();
         $sql = new ContentGateway\DoctrineDatabase(
             $this->getDatabaseConnection(),
-            new CriteriaConverter($this->createAll([
+            new CriteriaConverter($this->createAll(CriterionHandler::class, [
                 $handlers . 'Common/Gateway/CriterionHandler/*.php',
                 $handlers . 'Gateway/CriterionHandler/*.php',
             ], [$tracker])),
-            new SortClauseConverter($this->createAll([$handlers . 'Common/Gateway/SortClauseHandler/*.php'])),
+            new SortClauseConverter($this->createAll(SortClauseHandler::class, [$handlers . 'Common/Gateway/SortClauseHandler/*.php'])),
             $this->getLanguageHandler()
         );
 
@@ -185,12 +189,12 @@ final class SearchComparisonTest extends AbstractTestCase
         $tracker = new JoinedTablesTracker();
         $sql = new LocationGateway\DoctrineDatabase(
             $this->getDatabaseConnection(),
-            new CriteriaConverter($this->createAll([
+            new CriteriaConverter($this->createAll(CriterionHandler::class, [
                 $handlers . 'Common/Gateway/CriterionHandler/*.php',
                 $handlers . 'Location/Gateway/CriterionHandler/*.php',
                 $handlers . 'Location/Gateway/CriterionHandler/Location/*.php',
             ], [$tracker])),
-            new SortClauseConverter($this->createAll([
+            new SortClauseConverter($this->createAll(SortClauseHandler::class, [
                 $handlers . 'Common/Gateway/SortClauseHandler/*.php',
                 $handlers . 'Location/Gateway/SortClauseHandler/Location/*.php',
             ])),
@@ -325,11 +329,11 @@ final class SearchComparisonTest extends AbstractTestCase
         $handlers = 'src/lib/Search/Legacy/Content/';
         $sql = new ContentGateway\DoctrineDatabase(
             $this->getDatabaseConnection(),
-            new CriteriaConverter($this->createAll([
+            new CriteriaConverter($this->createAll(CriterionHandler::class, [
                 $handlers . 'Common/Gateway/CriterionHandler/*.php',
                 $handlers . 'Gateway/CriterionHandler/*.php',
             ], [new JoinedTablesTracker()])),
-            new SortClauseConverter($this->createAll([$handlers . 'Common/Gateway/SortClauseHandler/*.php'])),
+            new SortClauseConverter($this->createAll(SortClauseHandler::class, [$handlers . 'Common/Gateway/SortClauseHandler/*.php'])),
             $this->getLanguageHandler()
         );
         $platform = $this->getDatabaseConnection()->getDatabasePlatform();
@@ -475,6 +479,8 @@ final class SearchComparisonTest extends AbstractTestCase
     private static function getSearchCriteria(): array
     {
         $munich = [48.137, 11.575];
+        $is = new Criterion\Field('name', Operator::EQ, 'Users');
+        $contains = new Criterion\Field('name', Operator::CONTAINS, 'Er');
         $criteria = [
             'name of the content' => new Criterion\ContentName('*er*'),
             'full text' => new Criterion\FullText('ibexa planet'),
@@ -491,16 +497,16 @@ final class SearchComparisonTest extends AbstractTestCase
             'date' => new Criterion\Field('publish_date', Operator::GT, 0),
             'yes' => new Criterion\Field('enable_comments', Operator::EQ, true),
             'unknown field' => new Criterion\Field('no_such_field', Operator::EQ, 1),
+            'field is' => $is,
+            'field contains' => $contains,
         ];
         foreach ([
-            'is' => [Operator::EQ, 'Users'],
             'in' => [Operator::IN, ['Users', 'media', 'Setup']],
             'between' => [Operator::BETWEEN, ['a', 'm']],
             'greater' => [Operator::GT, 'm'],
             'greater or same' => [Operator::GTE, 'users'],
             'less' => [Operator::LT, 'm'],
             'less or same' => [Operator::LTE, 'media'],
-            'contains' => [Operator::CONTAINS, 'Er'],
             'like' => [Operator::LIKE, 'a*s'],
             'special characters' => [Operator::LIKE, '*.(%_*'],
         ] as $name => [$operator, $value]) {
@@ -521,14 +527,14 @@ final class SearchComparisonTest extends AbstractTestCase
 
         return $criteria + [
             'field and type' => new Criterion\LogicalAnd([
-                $criteria['field contains'],
+                $contains,
                 new Criterion\ContentTypeId([1, 3]),
             ]),
             'field or location' => new Criterion\LogicalOr([
-                $criteria['field is'],
+                $is,
                 new Criterion\ParentLocationId(2),
             ]),
-            'not a field' => new Criterion\LogicalNot($criteria['field contains']),
+            'not a field' => new Criterion\LogicalNot($contains),
         ];
     }
 
@@ -733,7 +739,7 @@ final class SearchComparisonTest extends AbstractTestCase
                 $answers[] = $ask();
             } catch (MissingHandlerException $e) {
                 // SQL has a general error for a criterion and another one for a sort clause
-                $answers[] = (str_ends_with(is_string($answers[0]) ? $answers[0] : '', 'RuntimeException')
+                $answers[] = (str_ends_with(is_string($answers[0] ?? null) ? $answers[0] : '', 'RuntimeException')
                     ? RuntimeException::class
                     : NotImplementedException::class) . ': ' . $e->getMessage();
             } catch (Throwable $e) {
@@ -811,13 +817,13 @@ final class SearchComparisonTest extends AbstractTestCase
         $builders = 'src/lib/Persistence/Legacy/Filter/';
         $criterionBuilders = new ArrayObject();
         $visitor = new CriterionVisitor($criterionBuilders);
-        $criterionBuilders->exchangeArray($this->createAll([
+        $criterionBuilders->exchangeArray($this->createAll(CriterionQueryBuilder::class, [
             $builders . 'CriterionQueryBuilder/*.php',
             $builders . 'CriterionQueryBuilder/*/*.php',
             $builders . 'CriterionQueryBuilder/*/*/*.php',
         ], [$visitor]));
 
-        return [$visitor, new SortClauseVisitor($this->createAll([
+        return [$visitor, new SortClauseVisitor($this->createAll(SortClauseQueryBuilder::class, [
             $builders . 'SortClauseQueryBuilder/*/*.php',
             $builders . 'SortClauseQueryBuilder/*/*/*.php',
         ]))];
@@ -826,12 +832,16 @@ final class SearchComparisonTest extends AbstractTestCase
     /**
      * Creates every class in these files, as the container does.
      *
+     * @template T of object
+     *
+     * @param class-string<T> $type
      * @param string[] $patterns
      * @param object[] $services
      *
-     * @return object[]
+     * @return T[]
      */
     private function createAll(
+        string $type,
         array $patterns,
         array $services = []
     ): array {
@@ -881,7 +891,9 @@ final class SearchComparisonTest extends AbstractTestCase
                 if (!$reflection->isInstantiable()) {
                     continue;
                 }
-                $objects[] = $this->createObject($reflection, $services);
+                $object = $this->createObject($reflection, $services);
+                self::assertInstanceOf($type, $object);
+                $objects[] = $object;
             }
         }
 

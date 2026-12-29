@@ -86,6 +86,9 @@ abstract class MongoDbStorage extends Gateway
         ] + $this->getAdditionalData($row);
     }
 
+    /**
+     * @param array<int, int|string> $fieldIds
+     */
     public function removeFileReferences(
         array $fieldIds,
         $versionNo
@@ -103,6 +106,8 @@ abstract class MongoDbStorage extends Gateway
     }
 
     /**
+     * @param array<int, int|string> $fieldIds
+     *
      * @return string[]
      */
     public function getReferencedFiles(
@@ -124,6 +129,8 @@ abstract class MongoDbStorage extends Gateway
     }
 
     /**
+     * @param string[] $files
+     *
      * @return array<string, int>
      */
     public function countFileReferences(array $files): array

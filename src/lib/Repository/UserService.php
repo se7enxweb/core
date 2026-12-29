@@ -305,7 +305,9 @@ class UserService implements UserServiceInterface
     public function deleteUserGroup(APIUserGroup $userGroup): array
     {
         $loadedUserGroup = $this->loadUserGroup($userGroup->id);
-        $this->repository->getContentService()->internalPrepareDeletion($loadedUserGroup->id);
+        /** @var ContentService $contentService */
+        $contentService = $this->repository->getContentService();
+        $contentService->internalPrepareDeletion($loadedUserGroup->id);
 
         $this->repository->beginTransaction();
         try {

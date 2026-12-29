@@ -41,7 +41,7 @@ final class MongoDb implements IndexerGateway
             ['modified' => 1]
         ), 'id');
 
-        yield from array_chunk($ids, $iterationCount);
+        yield from array_chunk($ids, max(1, $iterationCount));
     }
 
     public function countContentSince(DateTimeInterface $since): int

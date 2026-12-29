@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\Parallel;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
@@ -41,17 +42,16 @@ abstract class BaseParallelTestCase extends BaseTestCase
         callable $callback
     ): void {
         $connection = $this->getRawDatabaseConnection();
-        if (MongoDbDriver::getUrl($connection) !== null) {
-            // The extension opens connections of its own in a new process
-            $list->addProcess(new Process(self::endWithProcess($callback)));
-
-            return;
-        }
-
-        $process = new Process(self::endWithProcess(static function () use ($callback, $connection): void {
-            $connection->executeQuery('SELECT 1');
+        // The extension of MongoDB opens connections of its own in a new process
+        $isSql = MongoDbDriver::getUrl($connection) === null;
+        $process = new Process(self::endWithProcess(static function () use ($callback, $connection, $isSql): void {
+            if ($isSql) {
+                $connection->executeQuery('SELECT 1');
+            }
             $callback();
-            $connection->close();
+            if ($isSql) {
+                $connection->close();
+            }
         }));
 
         $list->addProcess($process);
@@ -97,7 +97,7 @@ abstract class BaseParallelTestCase extends BaseTestCase
     /**
      * An error must not leave the process: PHPUnit would catch it there and run all the other tests a second time.
      */
-    private static function endWithProcess(callable $callback): callable
+    private static function endWithProcess(callable $callback): Closure
     {
         return static function () use ($callback): void {
             try {

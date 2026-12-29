@@ -143,7 +143,7 @@ final class Order
      * @param int[] $contentIds
      * @param int[] $keys
      *
-     * @return array<int, array<int, mixed>|null>
+     * @return array<int, array<int, mixed>>
      */
     private function loadValues(
         SortKey $sortKey,

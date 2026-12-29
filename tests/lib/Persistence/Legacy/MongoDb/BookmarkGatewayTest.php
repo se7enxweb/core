@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class BookmarkGatewayTest extends BaseGatewayComparisonTestCase
 {
     /**
-     * @param callable(Gateway): mixed $call
+     * @param callable(DoctrineDatabase|MongoDb): mixed $call
      */
     #[DataProvider('provideCalls')]
     public function testSameAsSql(callable $call): void
@@ -36,11 +36,11 @@ final class BookmarkGatewayTest extends BaseGatewayComparisonTestCase
     }
 
     /**
-     * @return iterable<string, array{callable(Gateway): mixed}>
+     * @return iterable<string, array{callable(DoctrineDatabase|MongoDb): mixed}>
      */
     public static function provideCalls(): iterable
     {
-        yield 'read' => [static function (Gateway $g): array {
+        yield 'read' => [static function (DoctrineDatabase | MongoDb $g): array {
             $ids = self::insertBookmarks($g);
 
             // Exponential keeps folders and an order of its own in the same rows

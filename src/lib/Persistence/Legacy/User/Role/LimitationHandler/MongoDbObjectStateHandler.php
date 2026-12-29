@@ -24,6 +24,11 @@ final class MongoDbObjectStateHandler extends ObjectStateHandler
         $this->storage = $storage;
     }
 
+    /**
+     * @param array<int, int|string>|null $limitIds
+     *
+     * @return array<string, int[]>
+     */
     protected function getGroupMap(?array $limitIds = null): array
     {
         $filter = $limitIds === null ? [] : ['id' => ['in' => array_map('intval', array_values($limitIds))]];

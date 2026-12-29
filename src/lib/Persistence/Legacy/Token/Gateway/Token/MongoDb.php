@@ -65,6 +65,9 @@ final class MongoDb implements Gateway
         );
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getToken(
         string $tokenType,
         string $token,
@@ -79,6 +82,9 @@ final class MongoDb implements Gateway
         ) ?? throw new NotFound('token', "token: $token, type: $tokenType, identifier: $identifier");
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getTokenById(int $tokenId): array
     {
         return $this->storage->findOne(self::TABLE, ['id' => $tokenId])

@@ -33,14 +33,15 @@ trait FilesInXml
 
         $dom = new DOMDocument();
         $dom->loadXml($xml);
-        if ($dom->documentElement->hasAttribute('dirpath')) {
-            $url = $dom->documentElement->getAttribute('url');
+        $root = $dom->documentElement;
+        if ($root !== null && $root->hasAttribute('dirpath')) {
+            $url = $root->getAttribute('url');
             if (empty($url)) {
                 return null;
             }
 
             $files['original'] = $this->redecorator->redecorateFromTarget($url);
-            foreach ($dom->documentElement->childNodes as $childNode) {
+            foreach ($root->childNodes as $childNode) {
                 /** @var \DOMElement $childNode */
                 if ($childNode->nodeName !== 'alias') {
                     continue;

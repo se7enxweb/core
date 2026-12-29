@@ -56,7 +56,7 @@ final class SortKey
 
     /**
      * @param int[] $directions
-     * @param callable(int[] $contentIds, int[] $keys): array<int, array<int, mixed>|null> $loader gets the ids of the
+     * @param callable(int[] $contentIds, int[] $keys): array<int, array<int, mixed>> $loader gets the ids of the
      *        contents and the keys of the items, and gives the parts of the value for each of them
      */
     public static function values(
@@ -88,7 +88,7 @@ final class SortKey
      * @param int[] $contentIds
      * @param int[] $keys
      *
-     * @return array<int, array<int, mixed>|null>
+     * @return array<int, array<int, mixed>>
      */
     public function loadValues(
         array $contentIds,

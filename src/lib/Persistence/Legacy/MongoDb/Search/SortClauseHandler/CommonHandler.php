@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Target\RandomTarget;
 use Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase as BookmarkGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
@@ -105,9 +106,12 @@ final class CommonHandler implements SortClauseHandler
             return $this->getBookmarkKey($context, $direction);
         }
 
-        return $sortClause instanceof SortClause\Random
-            ? $this->getRandomKey($sortClause->targetData->seed ?? null, $direction)
-            : null;
+        if (!$sortClause instanceof SortClause\Random) {
+            return null;
+        }
+        $target = $sortClause->targetData;
+
+        return $this->getRandomKey($target instanceof RandomTarget ? $target->seed : null, $direction);
     }
 
     private function getMainLocationKey(

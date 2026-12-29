@@ -1669,7 +1669,7 @@ class ContentHandlerTest extends TestCase
      *
      * @param string[] $methods
      *
-     * @return Handler
+     * @return Handler&MockObject
      */
     protected function getPartlyMockedHandler(array $methods)
     {

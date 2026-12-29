@@ -29,21 +29,33 @@ final class MongoDb extends Gateway
 
     public function __construct(private readonly Storage $storage) {}
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function load(int $userId): array
     {
         return $this->findUsers(['contentobject_id' => $userId]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadByLogin(string $login): array
     {
         return $this->findUsers(['login' => ['sameText' => $login]]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadByEmail(string $email): array
     {
         return $this->findUsers(['email' => ['sameText' => $email]]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadUserByToken(string $hash): array
     {
         $userIds = $this->storage->findColumn(
@@ -80,6 +92,9 @@ final class MongoDb extends Gateway
         $this->storage->update(self::USER_ACCOUNTKEY_TABLE, ['hash_key' => $hash], ['time' => 0]);
     }
 
+    /**
+     * @param array<string, string[]> $limitation
+     */
     public function assignRole(
         int $contentId,
         int $roleId,

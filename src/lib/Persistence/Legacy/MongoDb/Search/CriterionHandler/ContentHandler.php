@@ -137,7 +137,7 @@ final class ContentHandler extends BaseHandler
             $filter['group_id'] = ['in' => $context->getStorage()->findColumn(
                 ObjectStateGateway::OBJECT_STATE_GROUP_TABLE,
                 'id',
-                ['identifier' => ['in' => array_values((array)$criterion->target)]]
+                ['identifier' => ['in' => [$criterion->target]]]
             )];
         }
 

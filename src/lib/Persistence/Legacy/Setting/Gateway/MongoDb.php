@@ -44,6 +44,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadSetting(
         string $group,
         string $identifier
@@ -51,6 +54,9 @@ final class MongoDb extends Gateway
         return $this->findSetting(['group' => $group, 'identifier' => $identifier]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadSettingById(int $id): ?array
     {
         return $this->findSetting(['id' => $id]);

@@ -87,9 +87,9 @@ final class ServicesTest extends TestCase
         foreach ($wrappers as $name => $wrapper) {
             $gateway = $container->get('ibexa.persistence.legacy.' . $name . '.gateway');
             self::assertInstanceOf($wrapper, $gateway);
-            self::assertInstanceOf(
+            self::assertSame(
                 str_replace('ExceptionConversion', $isMongoDb ? 'MongoDb' : 'DoctrineDatabase', $wrapper),
-                (new ReflectionProperty($wrapper, 'innerGateway'))->getValue($gateway)
+                get_debug_type((new ReflectionProperty($wrapper, 'innerGateway'))->getValue($gateway))
             );
             self::assertInstanceOf(
                 ExtraLanguagesGuard::class,

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Performance;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
+use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
@@ -41,15 +42,15 @@ final class LargeSubtreeTest extends BaseTestCase
         $copy = static function (
             int $sourceId,
             int $parentId
-        ) use ($locationService): void {
-            $locationService->copySubtree(
+        ) use ($locationService): Location {
+            return $locationService->copySubtree(
                 $locationService->loadLocation($sourceId),
                 $locationService->loadLocation($parentId)
             );
         };
 
         $this->logEveryCommand(true);
-        $this->measure('copy 51 locations', static fn () => $copy($branchId, $rootId), 51);
+        $this->measure('copy 51 locations', static fn (): Location => $copy($branchId, $rootId), 51);
         $this->logEveryCommand(false);
         // The tree is built in many transactions, so nothing below depends on one large copy
         $this->measure('copy 51 locations, 38 times', static function () use ($copy, $branchId, $rootId): void {
@@ -58,15 +59,19 @@ final class LargeSubtreeTest extends BaseTestCase
             }
         });
 
-        $load = static fn (int $id) => $locationService->loadLocation($id);
-        $this->measure('hide 2,041 locations', static fn () => $locationService->hideLocation($load($rootId)));
-        $this->measure('show 2,041 locations', static fn () => $locationService->unhideLocation($load($rootId)));
-        $move = static fn () => $locationService->moveSubtree($load($rootId), $load($targetId));
+        $load = static fn (int $id): Location => $locationService->loadLocation($id);
+        $this->measure('hide 2,041 locations', static fn (): Location => $locationService->hideLocation($load($rootId)));
+        $this->measure('show 2,041 locations', static fn (): Location => $locationService->unhideLocation($load($rootId)));
+        $move = static function () use ($locationService, $load, $rootId, $targetId): void {
+            $locationService->moveSubtree($load($rootId), $load($targetId));
+        };
         $this->measure('move 2,041 locations', $move, 2041);
-        $this->measure('copy 2,041 locations in one transaction', static fn () => $copy($rootId, 2), 2041);
+        $this->measure('copy 2,041 locations in one transaction', static fn (): Location => $copy($rootId, 2), 2041);
         $this->measure(
             'delete 2,041 locations',
-            static fn () => $locationService->deleteLocation($load($rootId)),
+            static function () use ($locationService, $load, $rootId): void {
+                $locationService->deleteLocation($load($rootId));
+            },
             2041
         );
     }

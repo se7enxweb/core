@@ -58,11 +58,17 @@ final class MongoDb extends Gateway
         $this->storage->delete(self::URL_WILDCARD_TABLE, ['id' => $id]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadUrlWildcardData(int $id): array
     {
         return $this->storage->findOne(self::URL_WILDCARD_TABLE, ['id' => $id]) ?? [];
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadUrlWildcardsData(
         int $offset = 0,
         int $limit = -1
@@ -70,6 +76,9 @@ final class MongoDb extends Gateway
         return $this->storage->find(self::URL_WILDCARD_TABLE, [], ['id' => 1], $offset, max($limit, 0));
     }
 
+    /**
+     * @param SortClause[] $sortClauses
+     */
     public function find(
         Criterion $criterion,
         int $offset,
@@ -113,6 +122,9 @@ final class MongoDb extends Gateway
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadUrlWildcardBySourceUrl(string $sourceUrl): array
     {
         return $this->storage->findOne(self::URL_WILDCARD_TABLE, ['source_url' => $sourceUrl]) ?? [];

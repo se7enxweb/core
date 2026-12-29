@@ -50,24 +50,24 @@ final class SetupFactory extends Legacy
             $this->getService(CollectionDefinitions::class),
             $this->getService(Storage::class),
             $this->getService(IdGenerator::class),
-            $this->getService('ibexa.mongodb.names', ExponentialNames::class)
+            $this->getService(ExponentialNames::class, 'ibexa.mongodb.names')
         );
     }
 
     /**
      * @template T of object
      *
-     * @param class-string<T>|string $id
-     * @param class-string<T>|null $class
+     * @param class-string<T> $class
+     * @param string|null $id the class when not given
      *
      * @return T
      */
     private function getService(
-        string $id,
-        ?string $class = null
+        string $class,
+        ?string $id = null
     ): object {
+        $id ??= $class;
         $service = $this->getServiceContainer()->get($id);
-        $class ??= $id;
         if (!$service instanceof $class) {
             throw new RuntimeException(sprintf('The service "%s" is no %s', $id, $class));
         }

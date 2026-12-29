@@ -27,6 +27,11 @@ final class MongoDbRelationListConverter extends RelationListConverter
         $this->storage = $storage;
     }
 
+    /**
+     * @param mixed[] $destinationContentIds
+     *
+     * @return array<int|string, mixed>
+     */
     protected function getRelationXmlHashFromDB(array $destinationContentIds): array
     {
         if ($destinationContentIds === []) {

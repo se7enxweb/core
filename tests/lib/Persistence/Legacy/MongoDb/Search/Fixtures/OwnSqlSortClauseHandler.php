@@ -19,6 +19,9 @@ final class OwnSqlSortClauseHandler extends SortClauseHandler
         return $sortClause instanceof OwnSortClause;
     }
 
+    /**
+     * @return string[]
+     */
     public function applySelect(
         QueryBuilder $query,
         SortClause $sortClause,

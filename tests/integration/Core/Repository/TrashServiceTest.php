@@ -1358,7 +1358,7 @@ class TrashServiceTest extends BaseTrashServiceTestCase
             $locationService->loadLocation((int)$root->contentInfo->getMainLocationId())
         );
 
-        self::assertNotNull($trashItem);
+        self::assertInstanceOf(TrashItem::class, $trashItem);
         $removed = $trashItem->getRemovedLocationContentIdMap();
         self::assertSame(array_key_first($removed), $trashItem->id);
         ksort($removed);

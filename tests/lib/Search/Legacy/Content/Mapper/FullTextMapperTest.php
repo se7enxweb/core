@@ -263,9 +263,9 @@ final class FullTextMapperTest extends TestCase
             'fields' => $fields,
         ]);
 
-        return array_map(
+        return array_values(array_map(
             static fn ($value): int => $value->fieldDefinitionId,
             $mapper->mapContent($content)->values
-        );
+        ));
     }
 }

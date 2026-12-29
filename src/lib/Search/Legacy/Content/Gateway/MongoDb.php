@@ -30,6 +30,9 @@ final class MongoDb extends Gateway
         private readonly MaskGenerator $languageMaskGenerator
     ) {}
 
+    /**
+     * @param array{languages?: string[], useAlwaysAvailable?: bool} $languageFilter
+     */
     public function find(
         CriterionInterface $criterion,
         $offset,

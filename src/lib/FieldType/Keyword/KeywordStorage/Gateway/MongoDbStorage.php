@@ -24,13 +24,16 @@ final class MongoDbStorage extends Gateway
 
     public function __construct(private readonly Storage $storage) {}
 
+    /**
+     * @param int $contentTypeId
+     */
     public function storeFieldData(
         Field $field,
         $contentTypeId
     ): void {
         $keywords = array_values(array_unique(array_map('strval', $field->value->externalData ?? [])));
         if ($keywords === []) {
-            $this->deleteFieldData($field->id, $field->versionNo);
+            $this->deleteFieldData((int)$field->id, (int)$field->versionNo);
 
             return;
         }
@@ -77,6 +80,10 @@ final class MongoDbStorage extends Gateway
         ));
     }
 
+    /**
+     * @param int $fieldId
+     * @param int $versionNo
+     */
     public function deleteFieldData(
         $fieldId,
         $versionNo

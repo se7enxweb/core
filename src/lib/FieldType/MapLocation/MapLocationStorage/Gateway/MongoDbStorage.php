@@ -65,6 +65,9 @@ final class MongoDbStorage extends Gateway
         )[0] ?? null;
     }
 
+    /**
+     * @param array<int, int|string> $fieldIds
+     */
     public function deleteFieldData(
         VersionInfo $versionInfo,
         array $fieldIds

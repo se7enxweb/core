@@ -12,6 +12,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Target\FieldTarget;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Target\MapLocationTarget;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\FieldType\MapLocation\MapLocationStorage\Gateway\DoctrineStorage as MapLocationStorage;
@@ -48,6 +49,7 @@ final class FieldHandler implements SortClauseHandler
     ): ?SortKey {
         $direction = $sortClause->direction === Query::SORT_ASC ? 1 : -1;
         if ($sortClause instanceof SortClause\Field) {
+            /** @var FieldTarget $target */
             $target = $sortClause->targetData;
             $definitionId = $this->getDefinitionId($target->typeIdentifier, $target->fieldIdentifier);
 

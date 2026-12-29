@@ -10,7 +10,9 @@ namespace Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content;
 
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion;
+use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
@@ -59,12 +61,16 @@ final class MongoDb implements Gateway
         return $limit === null ? $count : min($count, $limit);
     }
 
+    /**
+     * @return iterable<array<string, mixed>>
+     */
     public function find(
         FilteringCriterion $criterion,
         array $sortClauses,
         int $limit,
         int $offset
     ): iterable {
+        /** @var array<SortClause&FilteringSortClause> $sortClauses */
         $found = $this->finder->find(
             Target::content(true),
             $criterion,

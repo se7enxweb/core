@@ -32,11 +32,19 @@ final class MongoDb extends Gateway
         $this->storage->delete(self::TABLE, ['id' => $id]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadBookmarkDataById(int $id): array
     {
         return $this->storage->find(self::TABLE, ['id' => $id]);
     }
 
+    /**
+     * @param int[] $locationIds
+     *
+     * @return array<int, array<string, mixed>>
+     */
     public function loadBookmarkDataByUserIdAndLocationId(
         int $userId,
         array $locationIds

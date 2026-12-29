@@ -41,12 +41,18 @@ final class MongoDb implements Gateway
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getTypeById(int $typeId): array
     {
         return $this->storage->findOne(self::TABLE, ['id' => $typeId])
             ?? throw new NotFound('token_type', "id: $typeId");
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getTypeByIdentifier(string $identifier): array
     {
         return $this->storage->findOne(self::TABLE, ['identifier' => $identifier])

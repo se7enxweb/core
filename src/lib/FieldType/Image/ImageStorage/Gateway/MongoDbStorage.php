@@ -50,6 +50,8 @@ final class MongoDbStorage extends Gateway
     }
 
     /**
+     * @param int[] $fieldIds
+     *
      * @return array<int, string|null>
      */
     public function getXmlForImages(

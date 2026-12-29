@@ -72,12 +72,18 @@ final class MongoDb extends Gateway
         int $limit
     ): array {
         // The order makes sure that no field is left out or changed twice when the next part is read
-        return $this->aggregateDates($fieldTypes, $from, $to, [
+        $rows = $this->aggregateDates($fieldTypes, $from, $to, [
             ['$sort' => ['id' => 1, 'version' => 1]],
             ['$skip' => $offset],
             ['$limit' => $limit],
             ['$project' => ['_id' => 0, 'id' => 1, 'version' => 1, 'data_int' => 1]],
         ]);
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int)$row['id'],
+            'version' => (int)$row['version'],
+            'data_int' => (int)$row['data_int'],
+        ], $rows);
     }
 
     public function updateDate(

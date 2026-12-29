@@ -29,12 +29,12 @@ class PassingTypeHandler implements Handler
         return $this->handler->createGroup($group);
     }
 
-    public function updateGroup(GroupUpdateStruct $group)
+    public function updateGroup(GroupUpdateStruct $group): mixed
     {
         return $this->handler->updateGroup($group);
     }
 
-    public function deleteGroup($groupId)
+    public function deleteGroup($groupId): mixed
     {
         return $this->handler->deleteGroup($groupId);
     }
@@ -44,6 +44,9 @@ class PassingTypeHandler implements Handler
         return $this->handler->loadGroup($groupId);
     }
 
+    /**
+     * @param int[] $groupIds
+     */
     public function loadGroups(array $groupIds)
     {
         return $this->handler->loadGroups($groupIds);
@@ -66,6 +69,9 @@ class PassingTypeHandler implements Handler
         return $this->handler->loadContentTypes($groupId, $status);
     }
 
+    /**
+     * @param int[] $contentTypeIds
+     */
     public function loadContentTypeList(array $contentTypeIds): array
     {
         return $this->handler->loadContentTypeList($contentTypeIds);
@@ -109,14 +115,14 @@ class PassingTypeHandler implements Handler
         $contentTypeId,
         $status,
         UpdateStruct $contentType
-    ) {
+    ): mixed {
         return $this->handler->update($contentTypeId, $status, $contentType);
     }
 
     public function delete(
         $contentTypeId,
         $status
-    ) {
+    ): mixed {
         return $this->handler->delete($contentTypeId, $status);
     }
 
@@ -139,7 +145,7 @@ class PassingTypeHandler implements Handler
         $groupId,
         $contentTypeId,
         $status
-    ) {
+    ): mixed {
         return $this->handler->unlink($groupId, $contentTypeId, $status);
     }
 
@@ -147,7 +153,7 @@ class PassingTypeHandler implements Handler
         $groupId,
         $contentTypeId,
         $status
-    ) {
+    ): mixed {
         return $this->handler->link($groupId, $contentTypeId, $status);
     }
 
@@ -183,15 +189,18 @@ class PassingTypeHandler implements Handler
         $contentTypeId,
         $status,
         FieldDefinition $fieldDefinition
-    ) {
+    ): mixed {
         return $this->handler->updateFieldDefinition($contentTypeId, $status, $fieldDefinition);
     }
 
-    public function publish($contentTypeId)
+    public function publish($contentTypeId): mixed
     {
         return $this->handler->publish($contentTypeId);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getSearchableFieldMap()
     {
         return $this->handler->getSearchableFieldMap();

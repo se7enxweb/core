@@ -52,6 +52,9 @@ final class MongoDb extends Gateway
         return $role;
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRole(
         int $roleId,
         int $status = Role::STATUS_DEFINED
@@ -59,6 +62,9 @@ final class MongoDb extends Gateway
         return $this->findRolesWithPolicies(['id' => $roleId] + $this->getStatusFilter($status));
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRoleByIdentifier(
         string $identifier,
         int $status = Role::STATUS_DEFINED
@@ -66,16 +72,25 @@ final class MongoDb extends Gateway
         return $this->findRolesWithPolicies(['name' => $identifier] + $this->getStatusFilter($status));
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRoleDraftByRoleId(int $roleId): array
     {
         return $this->findRolesWithPolicies(['version' => $roleId]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRoles(int $status = Role::STATUS_DEFINED): array
     {
         return $this->findRolesWithPolicies($this->getStatusFilter($status));
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRolesForContentObjects(
         array $contentIds,
         int $status = Role::STATUS_DEFINED
@@ -118,11 +133,17 @@ final class MongoDb extends Gateway
         return $rows;
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRoleAssignment(int $roleAssignmentId): array
     {
         return $this->findAssignments(['id' => $roleAssignmentId]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRoleAssignmentsByGroupId(
         int $groupId,
         bool $inherited = false
@@ -133,11 +154,17 @@ final class MongoDb extends Gateway
         return $this->findAssignments(['contentobject_id' => ['in' => $groupIds]]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRoleAssignmentsByRoleId(int $roleId): array
     {
         return $this->findAssignments(['role_id' => $roleId]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadRoleAssignmentsByRoleIdWithOffsetAndLimit(
         int $roleId,
         int $offset,
@@ -151,6 +178,9 @@ final class MongoDb extends Gateway
         return count($this->findAssignmentsOfPublished($roleId));
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadPoliciesByUserId(int $userId): array
     {
         $groupIds = $this->fetchUserGroups($userId);
@@ -211,6 +241,9 @@ final class MongoDb extends Gateway
         return $policy;
     }
 
+    /**
+     * @param array<string, string[]> $limitations
+     */
     public function addPolicyLimitations(
         int $policyId,
         array $limitations

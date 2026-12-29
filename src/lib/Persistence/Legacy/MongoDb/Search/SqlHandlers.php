@@ -30,26 +30,26 @@ final class SqlHandlers
     private const CORE = 'Ibexa\\Core\\';
     private const CORE_CONTRACTS = 'Ibexa\\Contracts\\Core\\';
 
-    /** @var string[] */
+    /** @var class-string[] */
     private $filterCriterionHandlers;
 
-    /** @var string[] */
+    /** @var class-string[] */
     private $searchCriterionHandlers;
 
-    /** @var string[] */
+    /** @var class-string[] */
     private $filterSortClauseHandlers;
 
-    /** @var string[] */
+    /** @var class-string[] */
     private $searchSortClauseHandlers;
 
     /** @var array<string, string> */
     private $fieldValueHandlers;
 
     /**
-     * @param string[] $filterCriterionHandlers
-     * @param string[] $searchCriterionHandlers
-     * @param string[] $filterSortClauseHandlers
-     * @param string[] $searchSortClauseHandlers
+     * @param class-string[] $filterCriterionHandlers
+     * @param class-string[] $searchCriterionHandlers
+     * @param class-string[] $filterSortClauseHandlers
+     * @param class-string[] $searchSortClauseHandlers
      * @param array<string, string> $fieldValueHandlers field type => class of what compares its values in SQL
      */
     public function __construct(
@@ -115,7 +115,7 @@ final class SqlHandlers
     }
 
     /**
-     * @param string[] $classes
+     * @param class-string[] $classes
      */
     private function find(
         array $classes,
@@ -131,6 +131,9 @@ final class SqlHandlers
         return null;
     }
 
+    /**
+     * @param class-string $class
+     */
     private function accepts(
         string $class,
         string $method,

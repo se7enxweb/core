@@ -208,8 +208,8 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
     public function testUrls(): void
     {
         $call = static function (UrlStorage\Gateway $gateway): array {
-            $one = $gateway->insertUrl('https://example.com/one');
-            $two = $gateway->insertUrl('https://example.com/two');
+            $one = (int)$gateway->insertUrl('https://example.com/one');
+            $two = (int)$gateway->insertUrl('https://example.com/two');
             foreach ([[$one, 500, 1], [$two, 500, 1], [$two, 501, 1], [$one, 502, 1]] as [$url, $field, $version]) {
                 $gateway->linkUrl($url, $field, $version);
             }
@@ -362,13 +362,13 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
                     $gateway->hasImageReference('/var/images/c.jpg', 29),
                 ],
                 [$gateway->getImagesData(0, 100)],
-                // The only version shows it, so nothing else needs the file
-                $gateway->removeImageReferences('/var/images/a.jpg', 1, 28),
-                // Seen from another version, version 1 still shows it
-                $gateway->removeImageReferences('/var/images/a.jpg', 2, 28),
-                [$gateway->countImageReferences('/var/images/a.jpg')],
-                [$gateway->getNodePathString($version)],
             ];
+            // The only version shows it, so nothing else needs the file
+            $gateway->removeImageReferences('/var/images/a.jpg', 1, 28);
+            // Seen from another version, version 1 still shows it
+            $gateway->removeImageReferences('/var/images/a.jpg', 2, 28);
+            $results[] = [$gateway->countImageReferences('/var/images/a.jpg')];
+            $results[] = [$gateway->getNodePathString($version)];
 
             return $results;
         };

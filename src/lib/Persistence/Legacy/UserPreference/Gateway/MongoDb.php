@@ -30,6 +30,9 @@ final class MongoDb extends Gateway
         return $current['id'];
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function getUserPreferenceByUserIdAndName(
         int $userId,
         string $name
@@ -37,6 +40,9 @@ final class MongoDb extends Gateway
         return $this->storage->find(self::TABLE, ['user_id' => $userId, 'name' => $name], ['id' => 1]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadUserPreferences(
         int $userId,
         int $offset = 0,

@@ -68,12 +68,18 @@ final class DoctrineDatabase extends Gateway
         int $offset,
         int $limit
     ): array {
-        return $this->createQueryForDates($fieldTypes, $from, $to)
+        $rows = $this->createQueryForDates($fieldTypes, $from, $to)
             ->select('a.id, a.version, a.data_int')
             ->setFirstResult($offset)
             ->setMaxResults($limit)
             ->executeQuery()
             ->fetchAllAssociative();
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int)$row['id'],
+            'version' => (int)$row['version'],
+            'data_int' => (int)$row['data_int'],
+        ], $rows);
     }
 
     public function updateDate(

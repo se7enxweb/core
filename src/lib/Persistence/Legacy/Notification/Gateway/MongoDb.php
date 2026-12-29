@@ -37,6 +37,9 @@ final class MongoDb extends Gateway
         ]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function getNotificationById(int $notificationId): array
     {
         return $this->storage->find(self::TABLE, ['id' => $notificationId]);
@@ -64,7 +67,7 @@ final class MongoDb extends Gateway
 
     public function updateNotification(Notification $notification): void
     {
-        if (!isset($notification->id) || !is_numeric($notification->id)) {
+        if ((int)$notification->id <= 0) {
             throw new InvalidArgumentException('id', 'Cannot update the notification');
         }
         $this->storage->update(
@@ -78,7 +81,7 @@ final class MongoDb extends Gateway
         int $userId,
         ?NotificationQuery $query = null
     ): int {
-        return $this->storage->count(self::TABLE, $this->getFilter($userId, $query));
+        return max(0, $this->storage->count(self::TABLE, $this->getFilter($userId, $query)));
     }
 
     public function countUserPendingNotifications(int $userId): int

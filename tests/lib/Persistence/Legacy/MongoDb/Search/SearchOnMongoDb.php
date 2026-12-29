@@ -16,9 +16,11 @@ use Ibexa\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
 use Ibexa\Core\Persistence\Legacy\Content\Mapper as ContentMapper;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Repository\Values\User\UserReference;
+use Ibexa\Core\Search\Common\FieldRegistry;
 use Ibexa\Core\Search\Legacy\Content\Gateway\MongoDb as ContentGateway;
 use Ibexa\Core\Search\Legacy\Content\Handler;
 use Ibexa\Core\Search\Legacy\Content\Location\Gateway\MongoDb as LocationGateway;
+use Ibexa\Core\Search\Legacy\Content\Mapper\FullTextMapper;
 use Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway\MongoDb as WordIndexer;
 use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 use Ibexa\Tests\Core\Persistence\Legacy\MongoDb\MongoDbDatabase;
@@ -118,7 +120,7 @@ trait SearchOnMongoDb
             $contentMapper,
             $locationMapper,
             $services->languageHandler,
-            $this->getFullTextMapper($services->contentTypeHandler)
+            new FullTextMapper(self::createStub(FieldRegistry::class), $services->contentTypeHandler)
         );
     }
 }

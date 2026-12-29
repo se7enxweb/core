@@ -49,22 +49,21 @@ final class RefusedCopyTest extends BaseTestCase
         $target = $locationService->loadLocation($targetId);
         $before = $this->readDatabase();
 
-        $error = null;
-        $this->withShortTransactions(1, static function () use ($locationService, $source, $target, &$error): void {
-            $slowServer = self::createSlowServer();
-            addSubscriber($slowServer);
-            try {
-                $locationService->copySubtree($source, $target);
-            } catch (BadStateException $e) {
-                $error = $e;
-            } finally {
-                removeSubscriber($slowServer);
-            }
-        });
-
-        self::assertInstanceOf(BadStateException::class, $error);
-        self::assertStringContainsString('the subtree with 10 Locations was not copied', $error->getMessage());
-        self::assertStringContainsString('transactionLifetimeLimitSeconds allows 1 seconds', $error->getMessage());
+        try {
+            $this->withShortTransactions(1, static function () use ($locationService, $source, $target): void {
+                $slowServer = self::createSlowServer();
+                addSubscriber($slowServer);
+                try {
+                    $locationService->copySubtree($source, $target);
+                } finally {
+                    removeSubscriber($slowServer);
+                }
+            });
+            self::fail('The subtree was copied');
+        } catch (BadStateException $e) {
+            self::assertStringContainsString('the subtree with 10 Locations was not copied', $e->getMessage());
+            self::assertStringContainsString('transactionLifetimeLimitSeconds allows 1 seconds', $e->getMessage());
+        }
         self::assertSame($before, $this->readDatabase());
 
         $copy = $locationService->copySubtree($source, $target);

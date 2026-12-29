@@ -170,15 +170,17 @@ final class MongoDb extends Gateway
         $usages = $this->findUsagesOfLinks([]);
         foreach ($criteria as $criterion) {
             $contentIds = array_values(array_unique(array_column($usages, 'content')));
-            $usages = $criterion instanceof Criterion\VisibleOnly
-                ? $this->keepVisible($usages, $contentIds)
-                : $this->keepSections($usages, $contentIds, $criterion instanceof Criterion\SectionIdentifier
-                    ? $this->storage->findColumn(
-                        SectionGateway::CONTENT_SECTION_TABLE,
-                        'id',
-                        ['identifier' => ['in' => array_values($criterion->sectionIdentifiers)]]
-                    )
-                    : array_values($criterion->sectionIds));
+            if ($criterion instanceof Criterion\VisibleOnly) {
+                $usages = $this->keepVisible($usages, $contentIds);
+            } elseif ($criterion instanceof Criterion\SectionIdentifier) {
+                $usages = $this->keepSections($usages, $contentIds, $this->storage->findColumn(
+                    SectionGateway::CONTENT_SECTION_TABLE,
+                    'id',
+                    ['identifier' => ['in' => array_values($criterion->sectionIdentifiers)]]
+                ));
+            } elseif ($criterion instanceof Criterion\SectionId) {
+                $usages = $this->keepSections($usages, $contentIds, array_values($criterion->sectionIds));
+            }
         }
 
         return ['id' => ['in' => array_values(array_unique(array_column($usages, 'url')))]];

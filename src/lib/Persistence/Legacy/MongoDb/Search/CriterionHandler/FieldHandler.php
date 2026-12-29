@@ -24,6 +24,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Context;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers;
@@ -402,7 +403,7 @@ final class FieldHandler extends BaseHandler
             MapLocationStorage::MAP_LOCATION_TABLE,
             ['contentobject_attribute_id', 'contentobject_version', 'latitude', 'longitude'],
             isset($comparison['lt']) || isset($comparison['lte'])
-                ? $this->getSquare($center, max($distances))
+                ? $this->getSquare($center, max([0.0, ...$distances]))
                 : []
         );
         if ($points === null) {

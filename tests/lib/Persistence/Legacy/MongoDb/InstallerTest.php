@@ -59,7 +59,9 @@ final class InstallerTest extends TestCase
         // Exponential looks for its own names
         self::assertNotNull($connection->findOne('ezcontentobject', ['id' => 14]));
 
-        $highest = max($this->storage->findColumn(Gateway::CONTENT_ITEM_TABLE, 'id'));
+        $ids = $this->storage->findColumn(Gateway::CONTENT_ITEM_TABLE, 'id');
+        self::assertNotEmpty($ids);
+        $highest = max($ids);
         self::assertSame($highest + 1, $this->storage->getNextId(Gateway::CONTENT_ITEM_TABLE));
     }
 
