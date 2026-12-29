@@ -73,6 +73,9 @@ final class SettingsMapper
     /** @var string[] settings of the project that keep a storage of its own */
     private $storageSettings = [];
 
+    /** @var array<string, string[]> languages Exponential does not use, by the setting of the project that names them */
+    private $languageSettings = [];
+
     /** @var array<string, string[]> groups of the project by siteaccess */
     private $groups = [];
 
@@ -135,7 +138,8 @@ final class SettingsMapper
      *     settings: list<array{string, string, string, bool}>,
      *     left_out: array<string, string>,
      *     notes: string[],
-     *     storage_settings: string[]
+     *     storage_settings: string[],
+     *     language_settings: array<string, string[]>
      * }
      */
     public function getReport(): array
@@ -148,6 +152,7 @@ final class SettingsMapper
             'left_out' => $this->leftOut,
             'notes' => array_values(array_unique($this->notes)),
             'storage_settings' => array_values(array_unique($this->storageSettings)),
+            'language_settings' => $this->languageSettings,
         ];
     }
 
@@ -190,6 +195,11 @@ final class SettingsMapper
             if ($this->isStorageOfProject($siteAccess)) {
                 $this->keepStorage($siteAccess);
                 $this->rows[] = [$siteAccess, 'storage', '', false];
+            }
+        }
+        if ($languages !== []) {
+            foreach (array_unique(array_merge($siteAccesses, $projectSiteAccesses)) as $siteAccess) {
+                $this->findOtherLanguages($siteAccess, $languages);
             }
         }
 
@@ -368,6 +378,30 @@ final class SettingsMapper
         }
     }
 
+    /**
+     * Finds the languages the project names and no siteaccess of Exponential uses: the database may not have them.
+     *
+     * @param string[] $languages the ones of Exponential
+     */
+    private function findOtherLanguages(
+        string $siteAccess,
+        array $languages
+    ): void {
+        foreach ($this->getScopes($siteAccess) as $origin) {
+            $parameter = self::PARAMETER_PREFIX . $origin . '.languages';
+            $values = [
+                sprintf('ibexa.system.%s.languages', $origin) => $this->getFromProject(['system', $origin, 'languages']),
+                'parameters: ' . $parameter => $this->projectParameters[$parameter] ?? null,
+            ];
+            foreach ($values as $setting => $value) {
+                $others = array_values(array_diff(array_filter((array)$value, 'is_string'), $languages));
+                if ($others !== []) {
+                    $this->languageSettings[$setting] = $others;
+                }
+            }
+        }
+    }
+
     private function mapTreeRoot(string $siteAccess): void
     {
         $page = $this->settings->getString($siteAccess, 'site.ini', 'SiteSettings', 'IndexPage');
@@ -526,7 +560,7 @@ final class SettingsMapper
                 }
                 $filters[$name] = [
                     'name' => $name,
-                    'params' => array_map(static function (string $param) {
+                    'params' => array_map(static function (string $param): int | string {
                         return ctype_digit($param) ? (int)$param : $param;
                     }, $params === '' ? [] : array_map('trim', explode(';', $params))),
                 ];

@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\FieldType\Image\ImageStorage\Gateway;
 use Ibexa\Core\IO\Exception\InvalidBinaryFileIdException;
 use Ibexa\Core\IO\UrlRedecoratorInterface;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 
@@ -197,12 +198,13 @@ class DoctrineStorage extends Gateway
                     ),
                     $deleteQuery->expr()->like(
                         $this->connection->quoteSingleIdentifier('filepath'),
-                        ':likePath'
+                        ':likePath',
+                        LikePattern::ESCAPE
                     )
                 )
             )
             ->setParameter('fieldId', $fieldId, ParameterType::INTEGER)
-            ->setParameter('likePath', $path . '%')
+            ->setParameter('likePath', LikePattern::escape($path) . '%')
         ;
 
         $deleteQuery->executeStatement();

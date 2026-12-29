@@ -61,6 +61,11 @@ ibexa:
 With this line images and files are **not** shared: remove it. `exponential:settings:show` and
 `exponential:database:adopt` name the setting as long as it is there.
 
+The same goes for `languages`. When the project names languages that no siteaccess of Exponential uses,
+`exponential:settings:show` lists them with the setting they come from. If the content is not in these languages, its
+pages are not found and the administration shows no content. Without the setting, the platform takes the languages of
+Exponential.
+
 ## Siteaccesses that are left out
 
 - **Protected with a login** (`RequireUserLogin`, which is Exponential's default). The platform does not ask for a
@@ -90,6 +95,23 @@ group on new directories, set the setgid bit once on the storage directory.
 
 If Exponential keeps its files in a cluster (`file.ini`, `FileHandler`), only the names of the directories are taken.
 Set `io.metadata_handler` and `io.binarydata_handler` to the same storage.
+
+Both can use one cluster table, `ezdfsfile`. With `ibexa.shared_database.names: exponential` the connection of the
+cluster has the names of Exponential, like those of the repositories. If the table is missing,
+`exponential:database:adopt` creates it so that both can write to it. On PostgreSQL, a table the platform created earlier
+has a boolean column `expired`, which Exponential cannot write; the command lists it and does not change it.
+
+A connection the project defines for itself is not translated, as it can lead to another database. To switch the names on
+for one, define a service for it:
+
+```yaml
+services:
+    app.exponential_names.reports:
+        class: Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware
+        arguments: ['@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames']
+        tags:
+            - { name: doctrine.middleware, connection: reports, priority: -1000 }
+```
 
 ### Serving the images
 

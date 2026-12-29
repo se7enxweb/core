@@ -106,12 +106,33 @@ Missing columns
 | The database has no content items: its installation was not finished. | Finish the installation of Exponential first. |
 | The database has the table names of the platform ("ibexa_content"): there is nothing to adopt. | It is the database of a platform. Remove `ibexa.shared_database.names` if it is set. |
 | The database has the table names of Exponential ("ezcontentobject"), and the platform is not set to use them. | Set `names` or `exponential_root`, see above. |
+| Nothing was changed. These columns have no type, and the platform cannot read their tables | Only on SQLite. Create each named table again with a type for every column and copy its rows. Tables the platform does not use can stay as they are. |
 | Nothing was changed. Add --backup-exists to confirm that a backup of the database exists. | Make the backup, then add the option. |
 | Images and files are not shared with Exponential | Set [`exponential_root`](exponential-settings.md) and remove `var_dir` from the project. |
 | RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Record the migration instead of running it: `ibexa:doctrine:migrations:version --add`. |
 
 `exponential:install` refuses the database of an Exponential installation and names this command. Its option
 `--delete-existing-content` would delete the content of Exponential: never use it on a shared database.
+
+## Commands that are stopped
+
+These commands of Doctrine compare the whole database with what the platform and the entities of the project describe, and
+remove the rest or write a migration that does. On a database Exponential uses they stop with a message. That includes a
+project that contains Exponential, with the legacy bridge or with `exponential_root`. Set `exponential_root` as well when
+Exponential runs outside the project on a database that has a release entry of the platform:
+
+- `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
+- `doctrine:schema:update` and `doctrine:schema:drop`
+
+Write the migrations of the project by hand: `doctrine:migrations:generate` creates an empty one. A project that has a
+database of its own can use the commands there: `--em` selects its entity manager. `doctrine:migrations:diff` uses `--conn`
+only when `doctrine_migrations.connection` is set, and ignores it otherwise.
+
+They also stop when the database cannot be read, because it is then not known whether Exponential uses it.
+
+On any other database they run, and also propose to remove tables that Doctrine does not know, such as those of
+extensions and bundles, or tables from before an upgrade. Read the generated migration before you run it, or exclude the
+tables with `schema_filter`.
 
 ## Afterwards
 
