@@ -23,6 +23,7 @@ use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Cache\Identifier\CacheIdentifierGeneratorInterface;
 use Ibexa\Core\Persistence\Cache\InMemory\InMemoryCache;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler;
+use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
 use Ibexa\Core\Search\Common\FieldRegistry;
 use Ibexa\Core\Search\Legacy\Content\Mapper\FullTextMapper;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -41,8 +42,6 @@ final class FullTextMapperTest extends TestCase
     /** @var array<int, bool> what is stored: whether the field definition with this id is searchable */
     private array $stored = [1 => true, 2 => true];
 
-    private bool $typeExists = true;
-
     /** @var list<string> */
     private array $reads = [];
 
@@ -54,12 +53,38 @@ final class FullTextMapperTest extends TestCase
         self::assertSame(['type'], $this->reads);
     }
 
-    public function testWithoutTheUncachedHandlerDefinitionsAreReadOneByOne(): void
+    public function testReplacedHandlerIsAskedForEachDefinition(): void
     {
-        $mapper = new FullTextMapper($this->createFieldRegistry(), $this->createStoredHandler());
+        $handler = self::createStub(Handler::class);
+        $handler->method('getFieldDefinition')->willReturnCallback($this->readDefinition(...));
+
+        $mapper = new FullTextMapper($this->createFieldRegistry(), $handler);
 
         self::assertSame([1, 2, 1, 2], $this->getIndexedDefinitions($mapper));
         self::assertSame(['definition', 'definition', 'definition', 'definition'], $this->reads);
+    }
+
+    public function testExtendedHandlerIsAskedForEachDefinition(): void
+    {
+        $handler = new class(
+            $this->createStoredHandler(),
+            new InMemoryCache(self::HOUR),
+            self::createStub(CacheIdentifierGeneratorInterface::class)
+        ) extends MemoryCachingHandler {
+            public function getFieldDefinition(
+                $id,
+                $status
+            ): FieldDefinition {
+                $fieldDefinition = parent::getFieldDefinition($id, $status);
+                $fieldDefinition->isSearchable = $id === 2;
+
+                return $fieldDefinition;
+            }
+        };
+
+        $mapper = new FullTextMapper($this->createFieldRegistry(), $handler);
+
+        self::assertSame([2, 2], $this->getIndexedDefinitions($mapper));
     }
 
     /**
@@ -129,7 +154,6 @@ final class FullTextMapperTest extends TestCase
     {
         [, $mapper] = $this->startProcess();
         $this->getIndexedDefinitions($mapper);
-        $this->typeExists = false;
         $this->stored = [];
 
         $this->expectException(NotFoundException::class);
@@ -145,39 +169,49 @@ final class FullTextMapperTest extends TestCase
         $generator->method('generateKey')->willReturnCallback(
             static fn (string $pattern, array $values = []): string => $pattern . '-' . implode('-', $values)
         );
-        $stored = $this->createStoredHandler();
-        $handler = new MemoryCachingHandler($stored, new InMemoryCache(self::HOUR), $generator);
+        $handler = new MemoryCachingHandler($this->createStoredHandler(), new InMemoryCache(self::HOUR), $generator);
 
-        return [$handler, new FullTextMapper($this->createFieldRegistry(), $handler, $stored)];
+        return [$handler, new FullTextMapper($this->createFieldRegistry(), $handler)];
     }
 
     private function createStoredHandler(): Handler
     {
-        $handler = self::createStub(Handler::class);
-        $handler->method('load')->willReturnCallback(function (int $id): Type {
+        $handler = self::createStubForIntersectionOfInterfaces([Handler::class, UncachedFieldDefinitionLoader::class]);
+        $handler->method('load')->willReturnCallback(fn (int $id): Type => new Type([
+            'id' => $id,
+            'identifier' => 'article',
+            'remoteId' => 'article',
+            'status' => Type::STATUS_DEFINED,
+            'fieldDefinitions' => $this->createDefinitions(),
+        ]));
+        $handler->method('loadFieldDefinitionsUncached')->willReturnCallback(function (): array {
             $this->reads[] = 'type';
-            if (!$this->typeExists) {
-                throw new NotFoundException('type', $id);
-            }
 
-            return new Type([
-                'id' => $id,
-                'identifier' => 'article',
-                'remoteId' => 'article',
-                'status' => Type::STATUS_DEFINED,
-                'fieldDefinitions' => array_map($this->createDefinition(...), array_keys($this->stored)),
-            ]);
+            return $this->createDefinitions();
         });
-        $handler->method('getFieldDefinition')->willReturnCallback(function (int $id): FieldDefinition {
-            $this->reads[] = 'definition';
-            if (!isset($this->stored[$id])) {
-                throw new NotFoundException('definition', $id);
-            }
-
-            return $this->createDefinition($id);
-        });
+        $handler->method('getFieldDefinition')->willReturnCallback($this->readDefinition(...));
 
         return $handler;
+    }
+
+    private function readDefinition(int $id): FieldDefinition
+    {
+        $this->reads[] = 'definition';
+
+        return $this->createDefinitions()[$id] ?? throw new NotFoundException('definition', $id);
+    }
+
+    /**
+     * @return array<int, FieldDefinition>
+     */
+    private function createDefinitions(): array
+    {
+        $definitions = [];
+        foreach (array_keys($this->stored) as $id) {
+            $definitions[$id] = $this->createDefinition($id);
+        }
+
+        return $definitions;
     }
 
     private function createDefinition(int $id): FieldDefinition
