@@ -34,8 +34,7 @@ final class Type implements CriterionHandler
             'type',
             $queryBuilder->createNamedParameter(
                 $criterion->forward ? self::FORWARD : self::DIRECT,
-                ParameterType::INTEGER,
-                ':type'
+                ParameterType::INTEGER
             )
         );
     }
