@@ -66,7 +66,7 @@ final class DeleteContentTranslationCommandTest extends AbstractCommandLockTestC
 
         self::assertSame(0, $tester->getStatusCode());
         self::assertStringContainsString('Translation deleted', $tester->getDisplay());
-        self::assertFalse(self::getDoctrineConnection()->isTransactionActive());
+        self::assertFalse($this->isTransactionActive());
 
         $versionInfo = self::getContentService()->loadVersionInfoById($content->id);
         self::assertSame($remaining, $versionInfo->contentInfo->mainLanguageCode);
@@ -114,7 +114,7 @@ final class DeleteContentTranslationCommandTest extends AbstractCommandLockTestC
             self::assertStringContainsString('has been changed in the meantime', $e->getMessage());
         }
 
-        self::assertFalse(self::getDoctrineConnection()->isTransactionActive());
+        self::assertFalse($this->isTransactionActive());
         self::assertNotSame([], $before);
         self::assertSame($before, $this->fetchContentRows($content));
     }
@@ -199,10 +199,10 @@ final class DeleteContentTranslationCommandTest extends AbstractCommandLockTestC
     private function fetchContentRows(Content $content): array
     {
         return $this->fetchRows([
-            "SELECT * FROM ibexa_content WHERE id = {$content->id}",
-            "SELECT * FROM ibexa_content_version WHERE contentobject_id = {$content->id} ORDER BY id",
-            "SELECT * FROM ibexa_content_field WHERE contentobject_id = {$content->id} ORDER BY id, version",
-            "SELECT * FROM ibexa_content_name WHERE contentobject_id = {$content->id} ORDER BY content_version, content_translation",
+            'ibexa_content' => ['id' => $content->id],
+            'ibexa_content_version' => ['contentobject_id' => $content->id],
+            'ibexa_content_field' => ['contentobject_id' => $content->id],
+            'ibexa_content_name' => ['contentobject_id' => $content->id],
         ]);
     }
 }

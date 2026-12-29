@@ -37,12 +37,12 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
 
         self::assertStringNotContainsString('No changes made', $display);
         self::assertSame(1, substr_count($display, 'Content type "user" needs to be updated'));
-        self::assertFalse(self::getDoctrineConnection()->isTransactionActive());
+        self::assertFalse($this->isTransactionActive());
 
         $processed = substr_count($display, 'Processed user');
         self::assertGreaterThan(1, $processed);
-        $query = 'SELECT contentobject_id FROM ibexa_user WHERE password_updated_at = 1';
-        self::assertCount($processed, $this->fetchRows([$query])[$query]);
+        $rows = $this->fetchRows(['ibexa_user' => ['password_updated_at' => 1]]);
+        self::assertCount($processed, $rows['ibexa_user']);
     }
 
     /**
@@ -93,9 +93,9 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
     private function fetchUserRows(): array
     {
         return $this->fetchRows([
-            'SELECT * FROM ibexa_user ORDER BY contentobject_id',
-            'SELECT * FROM ibexa_content_type ORDER BY id, status',
-            'SELECT * FROM ibexa_content_type_field_definition ORDER BY id, status',
+            'ibexa_user' => [],
+            'ibexa_content_type' => [],
+            'ibexa_content_type_field_definition' => [],
         ]);
     }
 }
