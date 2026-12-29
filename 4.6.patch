@@ -1,0 +1,902 @@
+diff --git a/src/bundle/Core/Command/CompleteRelationListsCommand.php b/src/bundle/Core/Command/CompleteRelationListsCommand.php
+new file mode 100644
+index 000000000..b94cf34bf
+--- /dev/null
++++ b/src/bundle/Core/Command/CompleteRelationListsCommand.php
+@@ -0,0 +1,120 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Bundle\Core\Command;
++
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\CompletionResult;
++use Symfony\Component\Console\Command\Command;
++use Symfony\Component\Console\Input\InputInterface;
++use Symfony\Component\Console\Input\InputOption;
++use Symfony\Component\Console\Output\OutputInterface;
++use Symfony\Component\Console\Style\SymfonyStyle;
++
++final class CompleteRelationListsCommand extends Command
++{
++    private const DEFAULT_BATCH_SIZE = 500;
++
++    protected static $defaultName = 'exponential:content:complete-relation-lists';
++
++    protected static $defaultDescription = 'Adds missing attributes to the stored lists of relation list fields.';
++
++    private Completer $completer;
++
++    public function __construct(
++        Completer $completer
++    ) {
++        parent::__construct();
++
++        $this->completer = $completer;
++    }
++
++    protected function configure(): void
++    {
++        $this
++            ->addOption(
++                'dry-run',
++                null,
++                InputOption::VALUE_NONE,
++                'Only count, change nothing'
++            )
++            ->addOption(
++                'batch-size',
++                'b',
++                InputOption::VALUE_REQUIRED,
++                'Number of fields per portion. Each portion is saved on its own.',
++                self::DEFAULT_BATCH_SIZE
++            )
++            ->setHelp(
++                <<<EOT
++The command <info>%command.name%</info> stores relation lists completely: it adds the version, location, parent location, content type and remote id where an item of a list does not have them yet. It covers all versions of the content.
++
++Values that are stored already are never changed. Items whose related content does not exist or has no main location stay as they are and are counted. The command can be repeated at any time.
++
++Before you continue:
++- Make sure to back up your database.
++- Run the command with <info>--dry-run</info> first. It only counts.
++- Run this command in production environment using <info>--env=prod</info>
++EOT
++            );
++    }
++
++    protected function execute(
++        InputInterface $input,
++        OutputInterface $output
++    ): int {
++        $style = new SymfonyStyle($input, $output);
++
++        $batchSize = (int)$input->getOption('batch-size');
++        if ($batchSize < 1) {
++            $style->error('The batch size has to be 1 or more.');
++
++            return Command::INVALID;
++        }
++
++        $dryRun = (bool)$input->getOption('dry-run');
++
++        $total = new CompletionResult();
++        $style->progressStart($this->completer->countFields());
++        foreach ($this->completer->complete($batchSize, $dryRun) as $result) {
++            $total->add($result);
++            $style->progressAdvance($result->fields);
++        }
++        $style->progressFinish();
++
++        $style->table(
++            ['', 'Count'],
++            [
++                ['Fields read', $total->fields],
++                ['Fields without a list', $total->emptyFields],
++                ['Fields with an unreadable list', $total->unreadableFields],
++                [$dryRun ? 'Fields to complete' : 'Fields completed', $total->completedFields],
++                [$dryRun ? 'Items to complete' : 'Items completed', $total->completedItems],
++                ['Incomplete items left as they are', $total->itemsLeftAlone],
++                ['Fields changed by someone else meanwhile', $total->changedFields],
++            ]
++        );
++
++        if ($dryRun) {
++            $style->success('Dry run: nothing was changed.');
++
++            return Command::SUCCESS;
++        }
++
++        if ($total->changedFields > 0) {
++            $style->warning('Some fields were saved by someone else meanwhile and were left alone. Run the command again.');
++        }
++
++        $style->success('Done.');
++        if ($total->completedFields > 0) {
++            $style->note('If Exponential uses the same database, clear its content cache.');
++        }
++
++        return Command::SUCCESS;
++    }
++}
+diff --git a/src/bundle/Core/Resources/config/commands.yml b/src/bundle/Core/Resources/config/commands.yml
+index 236b4f3c0..8411c44c6 100644
+--- a/src/bundle/Core/Resources/config/commands.yml
++++ b/src/bundle/Core/Resources/config/commands.yml
+@@ -74,6 +74,12 @@ services:
+         tags:
+             - { name: console.command }
+ 
++    Ibexa\Bundle\Core\Command\CompleteRelationListsCommand:
++        arguments:
++            $completer: '@Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer'
++        tags:
++            - { name: console.command }
++
+     # Dedicated services for commands
+     Ibexa\Bundle\Core\Command\Indexer\ContentIdList\ContentTypeInputGeneratorStrategy:
+         autowire: true
+diff --git a/src/lib/Persistence/Legacy/Content/RelationList/Completer.php b/src/lib/Persistence/Legacy/Content/RelationList/Completer.php
+new file mode 100644
+index 000000000..ccba6b7ad
+--- /dev/null
++++ b/src/lib/Persistence/Legacy/Content/RelationList/Completer.php
+@@ -0,0 +1,243 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Core\Persistence\Legacy\Content\RelationList;
++
++use DOMDocument;
++use DOMElement;
++use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
++use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter;
++use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
++
++/**
++ * Adds the missing attributes to the items of stored relation lists.
++ *
++ * The attributes are the ones the converter stores for the related content. Values that are
++ * stored already, the order of the items and everything else in the list stay as they are.
++ * Items whose related content does not exist or has no main location are not changed.
++ *
++ * @internal
++ */
++final class Completer
++{
++    private const ITEM_ATTRIBUTES = [
++        'contentobject-version',
++        'node-id',
++        'parent-node-id',
++        'contentclass-id',
++        'contentclass-identifier',
++        'contentobject-remote-id',
++    ];
++
++    /** Databases limit the number of values in one query */
++    private const CONTENT_IDS_PER_QUERY = 500;
++
++    private Gateway $gateway;
++
++    private Converter $relationListConverter;
++
++    public function __construct(
++        Gateway $gateway,
++        Converter $relationListConverter
++    ) {
++        $this->gateway = $gateway;
++        $this->relationListConverter = $relationListConverter;
++    }
++
++    public function countFields(): int
++    {
++        return $this->gateway->countFields($this->gateway->getFieldTypeNames());
++    }
++
++    /**
++     * Completes all stored lists and returns one result per portion of fields.
++     *
++     * @return iterable<CompletionResult>
++     */
++    public function complete(
++        int $portionSize,
++        bool $dryRun
++    ): iterable {
++        $fieldTypeNames = $this->gateway->getFieldTypeNames();
++        $fieldId = 0;
++        $versionNo = 0;
++        do {
++            $fields = $this->gateway->loadFieldsAfter($fieldTypeNames, $fieldId, $versionNo, $portionSize);
++            if ($fields === []) {
++                return;
++            }
++
++            $last = $fields[count($fields) - 1];
++            $fieldId = $last['id'];
++            $versionNo = $last['version'];
++
++            yield $this->completeFields($fields, $dryRun);
++        } while (count($fields) === $portionSize);
++    }
++
++    /**
++     * @param list<array{id: int, version: int, data_text: string}> $fields
++     */
++    private function completeFields(
++        array $fields,
++        bool $dryRun
++    ): CompletionResult {
++        $result = new CompletionResult();
++        $result->fields = count($fields);
++
++        $incomplete = [];
++        $contentIds = [];
++        foreach ($fields as $field) {
++            if (trim($field['data_text']) === '') {
++                ++$result->emptyFields;
++                continue;
++            }
++
++            $document = $this->parse($field['data_text']);
++            if ($document === null) {
++                ++$result->unreadableFields;
++                continue;
++            }
++
++            $items = $this->findIncompleteItems($document);
++            if ($items === []) {
++                continue;
++            }
++
++            $incomplete[] = ['field' => $field, 'document' => $document, 'items' => $items];
++            foreach ($items as $item) {
++                $contentIds[(int)$item->getAttribute('contentobject-id')] = true;
++            }
++        }
++
++        $attributes = $this->loadAttributes(array_keys($contentIds));
++
++        $changes = [];
++        $completedItems = [];
++        foreach ($incomplete as $entry) {
++            $completed = 0;
++            foreach ($entry['items'] as $item) {
++                $contentId = (int)$item->getAttribute('contentobject-id');
++                if (!isset($attributes[$contentId]) || !$this->completeItem($item, $attributes[$contentId])) {
++                    ++$result->itemsLeftAlone;
++                    continue;
++                }
++                ++$completed;
++            }
++
++            if ($completed === 0) {
++                continue;
++            }
++
++            $changes[] = [
++                'id' => $entry['field']['id'],
++                'version' => $entry['field']['version'],
++                'expected' => $entry['field']['data_text'],
++                'new' => (string)$entry['document']->saveXML(),
++            ];
++            $completedItems[] = $completed;
++        }
++
++        $written = $dryRun ? array_keys($changes) : $this->gateway->updateLists($changes);
++        foreach ($written as $position) {
++            ++$result->completedFields;
++            $result->completedItems += $completedItems[$position];
++        }
++        $result->changedFields = count($changes) - count($written);
++
++        return $result;
++    }
++
++    private function parse(string $list): ?DOMDocument
++    {
++        $document = new DOMDocument('1.0', 'utf-8');
++        $useInternalErrors = libxml_use_internal_errors(true);
++        try {
++            return $document->loadXML($list, LIBXML_NONET) ? $document : null;
++        } finally {
++            libxml_clear_errors();
++            libxml_use_internal_errors($useInternalErrors);
++        }
++    }
++
++    /**
++     * @return list<DOMElement>
++     */
++    private function findIncompleteItems(DOMDocument $document): array
++    {
++        $items = [];
++        foreach ($document->getElementsByTagName('relation-item') as $item) {
++            foreach (self::ITEM_ATTRIBUTES as $name) {
++                if (!$item->hasAttribute($name)) {
++                    $items[] = $item;
++                    break;
++                }
++            }
++        }
++
++        return $items;
++    }
++
++    /**
++     * Returns the attributes of all related content that has a main location.
++     *
++     * @param int[] $contentIds
++     *
++     * @return array<int, array<string, string>>
++     */
++    private function loadAttributes(array $contentIds): array
++    {
++        $attributes = [];
++        foreach (array_chunk($contentIds, self::CONTENT_IDS_PER_QUERY) as $ids) {
++            $value = new FieldValue();
++            $value->data = ['destinationContentIds' => $ids];
++            $value->sortKey = '';
++            $stored = new StorageFieldValue();
++            $this->relationListConverter->toStorageValue($value, $stored);
++
++            $document = $this->parse((string)$stored->dataText);
++            if ($document === null) {
++                continue;
++            }
++
++            foreach ($document->getElementsByTagName('relation-item') as $item) {
++                if (!$item->hasAttribute('node-id')) {
++                    continue;
++                }
++
++                $values = [];
++                foreach (self::ITEM_ATTRIBUTES as $name) {
++                    if ($item->hasAttribute($name)) {
++                        $values[$name] = $item->getAttribute($name);
++                    }
++                }
++                $attributes[(int)$item->getAttribute('contentobject-id')] = $values;
++            }
++        }
++
++        return $attributes;
++    }
++
++    /**
++     * @param array<string, string> $attributes
++     */
++    private function completeItem(
++        DOMElement $item,
++        array $attributes
++    ): bool {
++        $changed = false;
++        foreach ($attributes as $name => $value) {
++            if (!$item->hasAttribute($name)) {
++                $item->setAttribute($name, $value);
++                $changed = true;
++            }
++        }
++
++        return $changed;
++    }
++}
+diff --git a/src/lib/Persistence/Legacy/Content/RelationList/CompletionResult.php b/src/lib/Persistence/Legacy/Content/RelationList/CompletionResult.php
+new file mode 100644
+index 000000000..f21ed414c
+--- /dev/null
++++ b/src/lib/Persistence/Legacy/Content/RelationList/CompletionResult.php
+@@ -0,0 +1,49 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Core\Persistence\Legacy\Content\RelationList;
++
++/**
++ * What was found, and written, in the stored relation lists.
++ *
++ * @internal
++ */
++final class CompletionResult
++{
++    /** Fields that were read */
++    public int $fields = 0;
++
++    /** Fields without a stored list */
++    public int $emptyFields = 0;
++
++    /** Fields with a list that is not readable XML */
++    public int $unreadableFields = 0;
++
++    /** Fields that were completed, or would be */
++    public int $completedFields = 0;
++
++    /** Items that were completed, or would be */
++    public int $completedItems = 0;
++
++    /** Incomplete items that stay as they are */
++    public int $itemsLeftAlone = 0;
++
++    /** Fields that were saved by someone else in the meantime */
++    public int $changedFields = 0;
++
++    public function add(self $other): void
++    {
++        $this->fields += $other->fields;
++        $this->emptyFields += $other->emptyFields;
++        $this->unreadableFields += $other->unreadableFields;
++        $this->completedFields += $other->completedFields;
++        $this->completedItems += $other->completedItems;
++        $this->itemsLeftAlone += $other->itemsLeftAlone;
++        $this->changedFields += $other->changedFields;
++    }
++}
+diff --git a/src/lib/Persistence/Legacy/Content/RelationList/Gateway.php b/src/lib/Persistence/Legacy/Content/RelationList/Gateway.php
+new file mode 100644
+index 000000000..67c3af4b8
+--- /dev/null
++++ b/src/lib/Persistence/Legacy/Content/RelationList/Gateway.php
+@@ -0,0 +1,50 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Core\Persistence\Legacy\Content\RelationList;
++
++/**
++ * Reads and writes the stored lists of relation list fields.
++ *
++ * @internal
++ */
++abstract class Gateway
++{
++    /**
++     * @return string[] the names under which relation list fields are stored in this database
++     */
++    abstract public function getFieldTypeNames(): array;
++
++    /**
++     * @param string[] $fieldTypeNames
++     */
++    abstract public function countFields(array $fieldTypeNames): int;
++
++    /**
++     * Returns the next fields, of all versions, in the order of field id and version.
++     *
++     * @param string[] $fieldTypeNames
++     *
++     * @return list<array{id: int, version: int, data_text: string}>
++     */
++    abstract public function loadFieldsAfter(
++        array $fieldTypeNames,
++        int $fieldId,
++        int $versionNo,
++        int $limit
++    ): array;
++
++    /**
++     * Writes the given lists in one transaction. A list that is not the expected one any more is left alone.
++     *
++     * @param list<array{id: int, version: int, expected: string, new: string}> $changes
++     *
++     * @return list<int> the positions in $changes that were written
++     */
++    abstract public function updateLists(array $changes): array;
++}
+diff --git a/src/lib/Persistence/Legacy/Content/RelationList/Gateway/DoctrineDatabase.php b/src/lib/Persistence/Legacy/Content/RelationList/Gateway/DoctrineDatabase.php
+new file mode 100644
+index 000000000..ee653cbbe
+--- /dev/null
++++ b/src/lib/Persistence/Legacy/Content/RelationList/Gateway/DoctrineDatabase.php
+@@ -0,0 +1,143 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway;
++
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\ParameterType;
++use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway;
++
++/**
++ * @internal
++ */
++final class DoctrineDatabase extends Gateway
++{
++    private const FIELD_TYPE_IDENTIFIER = 'ezobjectrelationlist';
++
++    private Connection $connection;
++
++    public function __construct(
++        Connection $connection
++    ) {
++        $this->connection = $connection;
++    }
++
++    public function getFieldTypeNames(): array
++    {
++        return [self::FIELD_TYPE_IDENTIFIER];
++    }
++
++    public function countFields(array $fieldTypeNames): int
++    {
++        if ($fieldTypeNames === []) {
++            return 0;
++        }
++
++        $query = $this->connection->createQueryBuilder();
++        $query
++            ->select('COUNT(id)')
++            ->from(ContentGateway::CONTENT_FIELD_TABLE)
++            ->where($query->expr()->in('data_type_string', ':names'))
++            ->setParameter('names', $fieldTypeNames, Connection::PARAM_STR_ARRAY);
++
++        return (int)$query->execute()->fetchOne();
++    }
++
++    public function loadFieldsAfter(
++        array $fieldTypeNames,
++        int $fieldId,
++        int $versionNo,
++        int $limit
++    ): array {
++        if ($fieldTypeNames === []) {
++            return [];
++        }
++
++        $query = $this->connection->createQueryBuilder();
++        $query
++            ->select('id', 'version', 'data_text')
++            ->from(ContentGateway::CONTENT_FIELD_TABLE)
++            ->where($query->expr()->in('data_type_string', ':names'))
++            ->andWhere('id > :after_id OR (id = :same_id AND version > :after_version)')
++            ->orderBy('id', 'ASC')
++            ->addOrderBy('version', 'ASC')
++            ->setMaxResults($limit)
++            ->setParameter('names', $fieldTypeNames, Connection::PARAM_STR_ARRAY)
++            ->setParameter('after_id', $fieldId, ParameterType::INTEGER)
++            ->setParameter('same_id', $fieldId, ParameterType::INTEGER)
++            ->setParameter('after_version', $versionNo, ParameterType::INTEGER);
++
++        $fields = [];
++        foreach ($query->execute()->fetchAllAssociative() as $row) {
++            $fields[] = [
++                'id' => (int)$row['id'],
++                'version' => (int)$row['version'],
++                'data_text' => (string)$row['data_text'],
++            ];
++        }
++
++        return $fields;
++    }
++
++    public function updateLists(array $changes): array
++    {
++        if ($changes === []) {
++            return [];
++        }
++
++        return $this->connection->transactional(function () use ($changes): array {
++            $written = [];
++            foreach ($changes as $position => $change) {
++                if ($this->loadListForUpdate($change['id'], $change['version']) !== $change['expected']) {
++                    continue;
++                }
++
++                $query = $this->connection->createQueryBuilder();
++                $query
++                    ->update(ContentGateway::CONTENT_FIELD_TABLE)
++                    ->set('data_text', ':data_text')
++                    ->where('id = :id')
++                    ->andWhere('version = :version')
++                    ->setParameter('data_text', $change['new'], ParameterType::STRING)
++                    ->setParameter('id', $change['id'], ParameterType::INTEGER)
++                    ->setParameter('version', $change['version'], ParameterType::INTEGER)
++                    ->execute();
++                $written[] = $position;
++            }
++
++            return $written;
++        });
++    }
++
++    private function loadListForUpdate(
++        int $fieldId,
++        int $versionNo
++    ): ?string {
++        $query = $this->connection->createQueryBuilder();
++        $query
++            ->select('data_text')
++            ->from(ContentGateway::CONTENT_FIELD_TABLE)
++            ->where('id = :id')
++            ->andWhere('version = :version')
++            ->setParameter('id', $fieldId, ParameterType::INTEGER)
++            ->setParameter('version', $versionNo, ParameterType::INTEGER);
++
++        // Empty on databases that have no row locks
++        $lock = $this->connection->getDatabasePlatform()->getForUpdateSQL();
++        $list = $this->connection
++            ->executeQuery(
++                rtrim($query->getSQL() . ' ' . $lock),
++                $query->getParameters(),
++                $query->getParameterTypes()
++            )
++            ->fetchOne();
++
++        return is_string($list) ? $list : null;
++    }
++}
+diff --git a/src/lib/Resources/settings/storage_engines/legacy/content.yml b/src/lib/Resources/settings/storage_engines/legacy/content.yml
+index fa9b13d1d..07dd5a306 100644
+--- a/src/lib/Resources/settings/storage_engines/legacy/content.yml
++++ b/src/lib/Resources/settings/storage_engines/legacy/content.yml
+@@ -71,3 +71,12 @@ services:
+             - '@ibexa.spi.persistence.legacy.language.handler'
+             - "@logger"
+         lazy: true
++
++    Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway\DoctrineDatabase:
++        arguments:
++            $connection: '@ibexa.persistence.connection'
++
++    Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer:
++        arguments:
++            $gateway: '@Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway\DoctrineDatabase'
++            $relationListConverter: '@Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationListConverter'
+diff --git a/tests/lib/Persistence/Legacy/Content/RelationList/CompleterTest.php b/tests/lib/Persistence/Legacy/Content/RelationList/CompleterTest.php
+new file mode 100644
+index 000000000..c1261da90
+--- /dev/null
++++ b/tests/lib/Persistence/Legacy/Content/RelationList/CompleterTest.php
+@@ -0,0 +1,227 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Core\Persistence\Legacy\Content\RelationList;
++
++use Ibexa\Bundle\Core\Command\CompleteRelationListsCommand;
++use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationListConverter;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\CompletionResult;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway\DoctrineDatabase;
++use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
++use Symfony\Component\Console\Command\Command;
++use Symfony\Component\Console\Tester\CommandTester;
++
++/**
++ * @covers \Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer
++ * @covers \Ibexa\Core\Persistence\Legacy\Content\RelationList\CompletionResult
++ * @covers \Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway\DoctrineDatabase
++ * @covers \Ibexa\Bundle\Core\Command\CompleteRelationListsCommand
++ */
++final class CompleterTest extends TestCase
++{
++    private const TYPE = 'ezobjectrelationlist';
++
++    private const COMPLETE_ITEM = '<relation-item priority="1" contentobject-id="193" contentobject-version="4"'
++        . ' node-id="195" parent-node-id="2" contentclass-id="57" contentclass-identifier="person"'
++        . ' contentobject-remote-id="content-remote"/>';
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        $connection = $this->getDatabaseConnection();
++        $connection->insert('ezcontentclass', ['id' => 57, 'version' => 0, 'identifier' => 'person']);
++        $connection->insert('ezcontentobject', [
++            'id' => 193,
++            'contentclass_id' => 57,
++            'current_version' => 4,
++            'remote_id' => 'content-remote',
++        ]);
++        $connection->insert('ezcontentobject', [
++            'id' => 194,
++            'contentclass_id' => 57,
++            'current_version' => 1,
++            'remote_id' => 'no-location-remote',
++        ]);
++        $connection->insert('ezcontentobject_tree', [
++            'node_id' => 195,
++            'main_node_id' => 195,
++            'parent_node_id' => 2,
++            'contentobject_id' => 193,
++            'path_string' => '/1/2/195/',
++            'remote_id' => 'location-remote',
++        ]);
++    }
++
++    public function testAllVersionsAreCompleted(): void
++    {
++        $this->insertField(1, 1, $this->xml('<relation-item priority="1" contentobject-id="193"/>'));
++        $this->insertField(1, 2, $this->xml('<relation-item priority="1" contentobject-id="193"/>'));
++
++        $result = $this->complete();
++
++        self::assertSame(2, $result->completedFields);
++        self::assertSame(2, $result->completedItems);
++        self::assertXmlStringEqualsXmlString($this->xml(self::COMPLETE_ITEM), $this->loadList(1, 1));
++        self::assertXmlStringEqualsXmlString($this->xml(self::COMPLETE_ITEM), $this->loadList(1, 2));
++
++        $second = $this->complete();
++        self::assertSame(2, $second->fields);
++        self::assertSame(0, $second->completedFields);
++        self::assertSame(0, $second->itemsLeftAlone);
++    }
++
++    public function testStoredValuesAndOrderStay(): void
++    {
++        $this->insertField(1, 1, $this->xml(
++            '<relation-item priority="7" contentobject-id="193" contentobject-version="2" custom="x"/>'
++            . str_replace('priority="1"', 'priority="3"', self::COMPLETE_ITEM)
++        ));
++
++        self::assertSame(1, $this->complete()->completedItems);
++        self::assertXmlStringEqualsXmlString(
++            $this->xml(
++                '<relation-item priority="7" contentobject-id="193" contentobject-version="2" custom="x" node-id="195"'
++                . ' parent-node-id="2" contentclass-id="57" contentclass-identifier="person"'
++                . ' contentobject-remote-id="content-remote"/>'
++                . str_replace('priority="1"', 'priority="3"', self::COMPLETE_ITEM)
++            ),
++            $this->loadList(1, 1)
++        );
++    }
++
++    public function testItemsWithoutLocationOrContentStayAsTheyAre(): void
++    {
++        $list = $this->xml(
++            '<relation-item priority="1" contentobject-id="194"/><relation-item priority="2" contentobject-id="9999"/>'
++        );
++        $this->insertField(1, 1, $list);
++
++        $result = $this->complete();
++
++        self::assertSame(2, $result->itemsLeftAlone);
++        self::assertSame(0, $result->completedFields);
++        self::assertSame($list, $this->loadList(1, 1));
++    }
++
++    public function testEmptyUnreadableAndOtherFieldsAreNotChanged(): void
++    {
++        $this->insertField(1, 1, null);
++        $this->insertField(2, 1, '');
++        $this->insertField(3, 1, '<related-objects><relation-list>');
++        $other = $this->xml('<relation-item priority="1" contentobject-id="193"/>');
++        $this->insertField(4, 1, $other, 'ezstring');
++
++        $result = $this->complete();
++
++        self::assertSame(3, $result->fields);
++        self::assertSame(2, $result->emptyFields);
++        self::assertSame(1, $result->unreadableFields);
++        self::assertNull($this->loadList(1, 1));
++        self::assertSame('', $this->loadList(2, 1));
++        self::assertSame('<related-objects><relation-list>', $this->loadList(3, 1));
++        self::assertSame($other, $this->loadList(4, 1));
++    }
++
++    public function testMoreFieldsThanOnePortion(): void
++    {
++        foreach ([1, 2, 3] as $fieldId) {
++            foreach ([1, 2, 3] as $versionNo) {
++                $this->insertField($fieldId, $versionNo, $this->xml('<relation-item priority="1" contentobject-id="193"/>'));
++            }
++        }
++
++        $result = $this->complete(2);
++
++        self::assertSame(9, $result->fields);
++        self::assertSame(9, $result->completedFields);
++        self::assertSame(0, $this->complete(2)->completedFields);
++    }
++
++    public function testListThatWasSavedMeanwhileIsNotOverwritten(): void
++    {
++        $this->insertField(1, 1, 'saved meanwhile');
++        $gateway = $this->createGateway();
++
++        self::assertSame([], $gateway->updateLists([
++            ['id' => 1, 'version' => 1, 'expected' => 'as it was read', 'new' => 'completed'],
++        ]));
++        self::assertSame('saved meanwhile', $this->loadList(1, 1));
++    }
++
++    public function testCommandChangesNothingInDryRun(): void
++    {
++        $list = $this->xml('<relation-item priority="1" contentobject-id="193"/>');
++        $this->insertField(1, 1, $list);
++        $tester = new CommandTester(new CompleteRelationListsCommand($this->createCompleter()));
++
++        self::assertSame(Command::SUCCESS, $tester->execute(['--dry-run' => true]));
++        self::assertMatchesRegularExpression('/Items to complete\s+1\s/', $tester->getDisplay());
++        self::assertSame($list, $this->loadList(1, 1));
++
++        self::assertSame(Command::SUCCESS, $tester->execute([]));
++        self::assertMatchesRegularExpression('/Items completed\s+1\s/', $tester->getDisplay());
++        self::assertXmlStringEqualsXmlString($this->xml(self::COMPLETE_ITEM), $this->loadList(1, 1));
++
++        self::assertSame(Command::INVALID, $tester->execute(['--batch-size' => '0']));
++    }
++
++    private function complete(int $portionSize = 500): CompletionResult
++    {
++        $total = new CompletionResult();
++        foreach ($this->createCompleter()->complete($portionSize, false) as $result) {
++            $total->add($result);
++        }
++
++        return $total;
++    }
++
++    private function createCompleter(): Completer
++    {
++        return new Completer($this->createGateway(), new RelationListConverter($this->getDatabaseConnection()));
++    }
++
++    private function createGateway(): DoctrineDatabase
++    {
++        return new DoctrineDatabase($this->getDatabaseConnection());
++    }
++
++    private function xml(string $items): string
++    {
++        return '<?xml version="1.0" encoding="utf-8"?>' . "\n"
++            . '<related-objects><relation-list>' . $items . '</relation-list></related-objects>' . "\n";
++    }
++
++    private function insertField(
++        int $fieldId,
++        int $versionNo,
++        ?string $list,
++        string $type = self::TYPE
++    ): void {
++        $this->getDatabaseConnection()->insert('ezcontentobject_attribute', [
++            'id' => $fieldId,
++            'version' => $versionNo,
++            'contentobject_id' => 50,
++            'data_type_string' => $type,
++            'data_text' => $list,
++        ]);
++    }
++
++    private function loadList(
++        int $fieldId,
++        int $versionNo
++    ): ?string {
++        $list = $this->getDatabaseConnection()->fetchOne(
++            'SELECT data_text FROM ezcontentobject_attribute WHERE id = ? AND version = ?',
++            [$fieldId, $versionNo]
++        );
++
++        return $list === null ? null : (string)$list;
++    }
++}

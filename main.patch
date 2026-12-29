@@ -1,0 +1,2807 @@
+diff --git a/phpunit-integration-legacy-solr.xml b/phpunit-integration-legacy-solr.xml
+index 3c048e39d..6a96bd6a2 100644
+--- a/phpunit-integration-legacy-solr.xml
++++ b/phpunit-integration-legacy-solr.xml
+@@ -27,6 +27,7 @@
+       <exclude>tests/integration/Core/Repository/SerializationTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</exclude>
++      <exclude>tests/integration/Core/IO/ClusterTableTest.php</exclude>
+       <exclude>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</exclude>
+       <exclude>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentService/CopyTranslationsFromPublishedVersionTest.php</exclude>
+diff --git a/phpunit-integration-legacy.xml b/phpunit-integration-legacy.xml
+index 3a033f95a..202948f08 100644
+--- a/phpunit-integration-legacy.xml
++++ b/phpunit-integration-legacy.xml
+@@ -24,6 +24,7 @@
+       <exclude>tests/integration/Core/Repository/SerializationTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</exclude>
++      <exclude>tests/integration/Core/IO/ClusterTableTest.php</exclude>
+       <exclude>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</exclude>
+       <exclude>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ContentService/CopyTranslationsFromPublishedVersionTest.php</exclude>
+diff --git a/phpunit-integration.xml b/phpunit-integration.xml
+index 294113ecb..610bce388 100644
+--- a/phpunit-integration.xml
++++ b/phpunit-integration.xml
+@@ -23,6 +23,7 @@
+             <file>tests/integration/Core/Repository/SerializationTest.php</file>
+             <file>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</file>
+             <file>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</file>
++            <file>tests/integration/Core/IO/ClusterTableTest.php</file>
+             <file>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</file>
+             <file>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</file>
+             <file>tests/integration/Core/Repository/ContentService/CopyTranslationsFromPublishedVersionTest.php</file>
+diff --git a/src/bundle/Core/Command/CleanupVersionsCommand.php b/src/bundle/Core/Command/CleanupVersionsCommand.php
+index 169c2acf5..a88fc4a0f 100644
+--- a/src/bundle/Core/Command/CleanupVersionsCommand.php
++++ b/src/bundle/Core/Command/CleanupVersionsCommand.php
+@@ -8,6 +8,7 @@
+ namespace Ibexa\Bundle\Core\Command;
+ 
+ use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\ParameterType;
+ use Exception;
+ use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
+ use Ibexa\Contracts\Core\Repository\Repository;
+@@ -259,7 +260,8 @@ EOT
+                 ->join('c', ContentTypeGateway::CONTENT_TYPE_TABLE, 'cl', 'cl.id = c.content_type_id')
+                 ->groupBy('c.id', 'v.status')
+                 ->having('count(c.id) > :keep');
+-        $query->setParameter('keep', $keep);
++        // As text, the number would be larger than every count on SQLite
++        $query->setParameter('keep', (int)$keep, ParameterType::INTEGER);
+ 
+         if ($status !== self::VERSION_ALL) {
+             $query->where('v.status = :status');
+diff --git a/src/bundle/Core/Command/CompleteRelationListsCommand.php b/src/bundle/Core/Command/CompleteRelationListsCommand.php
+new file mode 100644
+index 000000000..c7035e26d
+--- /dev/null
++++ b/src/bundle/Core/Command/CompleteRelationListsCommand.php
+@@ -0,0 +1,117 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Bundle\Core\Command;
++
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\CompletionResult;
++use Symfony\Component\Console\Attribute\AsCommand;
++use Symfony\Component\Console\Command\Command;
++use Symfony\Component\Console\Input\InputInterface;
++use Symfony\Component\Console\Input\InputOption;
++use Symfony\Component\Console\Output\OutputInterface;
++use Symfony\Component\Console\Style\SymfonyStyle;
++
++#[AsCommand(
++    name: 'exponential:content:complete-relation-lists',
++    description: 'Adds missing attributes to the stored lists of relation list fields.'
++)]
++final class CompleteRelationListsCommand extends Command
++{
++    private const DEFAULT_BATCH_SIZE = 500;
++
++    public function __construct(
++        private readonly Completer $completer
++    ) {
++        parent::__construct();
++    }
++
++    protected function configure(): void
++    {
++        $this
++            ->addOption(
++                'dry-run',
++                null,
++                InputOption::VALUE_NONE,
++                'Only count, change nothing'
++            )
++            ->addOption(
++                'batch-size',
++                'b',
++                InputOption::VALUE_REQUIRED,
++                'Number of fields per portion. Each portion is saved on its own.',
++                self::DEFAULT_BATCH_SIZE
++            )
++            ->setHelp(
++                <<<EOT
++The command <info>%command.name%</info> stores relation lists completely: it adds the version, location, parent location, content type and remote id where an item of a list does not have them yet. It covers all versions of the content.
++
++Values that are stored already are never changed. Items whose related content does not exist or has no main location stay as they are and are counted. The command can be repeated at any time.
++
++Before you continue:
++- Make sure to back up your database.
++- Run the command with <info>--dry-run</info> first. It only counts.
++- Run this command in production environment using <info>--env=prod</info>
++EOT
++            );
++    }
++
++    protected function execute(
++        InputInterface $input,
++        OutputInterface $output
++    ): int {
++        $style = new SymfonyStyle($input, $output);
++
++        $batchSize = (int)$input->getOption('batch-size');
++        if ($batchSize < 1) {
++            $style->error('The batch size has to be 1 or more.');
++
++            return Command::INVALID;
++        }
++
++        $dryRun = (bool)$input->getOption('dry-run');
++
++        $total = new CompletionResult();
++        $style->progressStart($this->completer->countFields());
++        foreach ($this->completer->complete($batchSize, $dryRun) as $result) {
++            $total->add($result);
++            $style->progressAdvance($result->fields);
++        }
++        $style->progressFinish();
++
++        $style->table(
++            ['', 'Count'],
++            [
++                ['Fields read', $total->fields],
++                ['Fields without a list', $total->emptyFields],
++                ['Fields with an unreadable list', $total->unreadableFields],
++                [$dryRun ? 'Fields to complete' : 'Fields completed', $total->completedFields],
++                [$dryRun ? 'Items to complete' : 'Items completed', $total->completedItems],
++                ['Incomplete items left as they are', $total->itemsLeftAlone],
++                ['Fields changed by someone else meanwhile', $total->changedFields],
++            ]
++        );
++
++        if ($dryRun) {
++            $style->success('Dry run: nothing was changed.');
++
++            return Command::SUCCESS;
++        }
++
++        if ($total->changedFields > 0) {
++            $style->warning('Some fields were saved by someone else meanwhile and were left alone. Run the command again.');
++        }
++
++        $style->success('Done.');
++        if ($total->completedFields > 0) {
++            $style->note('If Exponential uses the same database, clear its content cache.');
++        }
++
++        return Command::SUCCESS;
++    }
++}
+diff --git a/src/bundle/Core/Command/VirtualFieldDuplicateFixCommand.php b/src/bundle/Core/Command/VirtualFieldDuplicateFixCommand.php
+index 6caf3ab4f..2e1863a44 100644
+--- a/src/bundle/Core/Command/VirtualFieldDuplicateFixCommand.php
++++ b/src/bundle/Core/Command/VirtualFieldDuplicateFixCommand.php
+@@ -163,13 +163,16 @@ final class VirtualFieldDuplicateFixCommand extends Command
+         Stopwatch $stopwatch
+     ): int {
+         $stopwatch->start('total_count', 'sql');
+-        $query = $this->connection->createQueryBuilder()
++        $duplicates = $this->connection->createQueryBuilder()
+             ->select('COUNT(a.id) as instances')
+             ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+             ->from(Gateway::CONTENT_FIELD_TABLE, 'a')
+-            ->having('instances > 1');
++            ->having('COUNT(a.id) > 1');
+ 
+-        $count = (int) $query->executeQuery()->rowCount();
++        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
++        $count = (int)$this->connection->fetchOne(
++            sprintf('SELECT COUNT(*) FROM (%s) duplicates', $duplicates->getSQL())
++        );
+ 
+         if ($count > 0) {
+             $style->warning(
+diff --git a/src/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReader.php b/src/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReader.php
+index 1e1b75fa0..54c1142ef 100644
+--- a/src/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReader.php
++++ b/src/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReader.php
+@@ -59,7 +59,11 @@ class LegacyStorageImageFileRowReader implements ImageFileRowReader
+             throw new LogicException('Uninitialized reader. You must call init() before getRow()');
+         }
+ 
++        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
++        $countQuery = $this->connection->createQueryBuilder();
++        $countQuery->select('COUNT(*)')->from(DoctrineStorage::IMAGE_FILE_TABLE);
++
+         /** @phpstan-var int<0, max> */
+-        return $this->result->rowCount();
++        return (int)$countQuery->executeQuery()->fetchOne();
+     }
+ }
+diff --git a/src/bundle/Core/Resources/config/commands.yml b/src/bundle/Core/Resources/config/commands.yml
+index 046cdd281..12535d162 100644
+--- a/src/bundle/Core/Resources/config/commands.yml
++++ b/src/bundle/Core/Resources/config/commands.yml
+@@ -76,6 +76,12 @@ services:
+         tags:
+             - { name: console.command }
+ 
++    Ibexa\Bundle\Core\Command\CompleteRelationListsCommand:
++        arguments:
++            $completer: '@Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer'
++        tags:
++            - { name: console.command }
++
+     # Dedicated services for commands
+     Ibexa\Bundle\Core\Command\Indexer\ContentIdList\ContentTypeInputGeneratorStrategy:
+         autowire: true
+diff --git a/src/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReader.php b/src/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReader.php
+index 4303949f9..9987fbdc1 100644
+--- a/src/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReader.php
++++ b/src/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReader.php
+@@ -60,8 +60,12 @@ abstract class LegacyStorageFileRowReader implements FileRowReaderInterface
+             throw new LogicException('Uninitialized reader. You must call init() before getCount()');
+         }
+ 
++        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
++        $countQuery = $this->connection->createQueryBuilder();
++        $countQuery->select('COUNT(*)')->from($this->getStorageTable());
++
+         /** @var int<0, max> */
+-        return $this->result->rowCount();
++        return (int)$countQuery->executeQuery()->fetchOne();
+     }
+ 
+     /**
+diff --git a/src/lib/FieldType/BinaryBase/BinaryBaseStorage/Gateway/DoctrineStorage.php b/src/lib/FieldType/BinaryBase/BinaryBaseStorage/Gateway/DoctrineStorage.php
+index 955383532..056fed3d9 100644
+--- a/src/lib/FieldType/BinaryBase/BinaryBaseStorage/Gateway/DoctrineStorage.php
++++ b/src/lib/FieldType/BinaryBase/BinaryBaseStorage/Gateway/DoctrineStorage.php
+@@ -189,7 +189,7 @@ abstract class DoctrineStorage extends Gateway
+             ->setParameter('versionNo', $versionInfo->versionNo, ParameterType::INTEGER)
+         ;
+ 
+-        $updateQuery->executeQuery();
++        $updateQuery->executeStatement();
+     }
+ 
+     /**
+diff --git a/src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php b/src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php
+index 268bcd2c7..7d8d8d262 100644
+--- a/src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php
++++ b/src/lib/IO/IOMetadataHandler/LegacyDFSCluster.php
+@@ -24,7 +24,7 @@ use Ibexa\Core\IO\UrlDecorator;
+  *
+  * It will prevent simultaneous writes to the same file.
+  *
+- * @phpstan-type TLegacyDFSBinaryFileData array{id: string, name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired: bool, status: bool}
++ * @phpstan-type TLegacyDFSRow array{name_hash: string, name: string, name_trunk: string, datatype: string, scope: string, size: int, mtime: int, expired?: bool|int, status: bool|int}
+  */
+ class LegacyDFSCluster implements IOMetadataHandler
+ {
+@@ -76,6 +76,8 @@ class LegacyDFSCluster implements IOMetadataHandler
+                 'size' => $params['size'],
+                 'scope' => $params['scope'],
+                 'datatype' => $params['datatype'],
++                // Exponential keeps the row of a file it deletes, with expired = 1
++                'expired' => 0,
+             ], [
+                 'name_hash' => $params['name_hash'],
+             ]);
+@@ -118,35 +120,12 @@ class LegacyDFSCluster implements IOMetadataHandler
+     {
+         $path = $this->addPrefix($spiBinaryFileId);
+ 
+-        $queryBuilder = $this->db->createQueryBuilder();
+-        $result = $queryBuilder
+-            ->select(
+-                'e.name_hash',
+-                'e.name',
+-                'e.name_trunk',
+-                'e.datatype',
+-                'e.scope',
+-                'e.size',
+-                'e.mtime',
+-                'e.expired',
+-                'e.status',
+-            )
+-            ->from(self::DFS_FILE_TABLE, 'e')
+-            ->andWhere('e.name_hash = :name_hash')
+-            ->andWhere('e.expired != true')
+-            ->andWhere('e.mtime > 0')
+-            ->setParameter('name_hash', md5($path))
+-            ->executeQuery()
+-        ;
+-
+-        if ($result->rowCount() === 0) {
++        $file = $this->fetchRow($path);
++        if ($file === null) {
+             throw new BinaryFileNotFoundException($path);
+         }
+ 
+-        /** @phpstan-var TLegacyDFSBinaryFileData $row */
+-        $row = $result->fetchAssociative() + ['id' => $spiBinaryFileId];
+-
+-        return $this->mapArrayToSPIBinaryFile($row);
++        return $this->mapArrayToSPIBinaryFile($file + ['id' => $spiBinaryFileId]);
+     }
+ 
+     /**
+@@ -158,28 +137,7 @@ class LegacyDFSCluster implements IOMetadataHandler
+     {
+         $path = $this->addPrefix($spiBinaryFileId);
+ 
+-        $queryBuilder = $this->db->createQueryBuilder();
+-        $result = $queryBuilder
+-            ->select(
+-                'e.name_hash',
+-                'e.name',
+-                'e.name_trunk',
+-                'e.datatype',
+-                'e.scope',
+-                'e.size',
+-                'e.mtime',
+-                'e.expired',
+-                'e.status',
+-            )
+-            ->from(self::DFS_FILE_TABLE, 'e')
+-            ->andWhere('e.name_hash = :name_hash')
+-            ->andWhere('e.expired != true')
+-            ->andWhere('e.mtime > 0')
+-            ->setParameter('name_hash', md5($path))
+-            ->executeQuery()
+-        ;
+-
+-        return $result->rowCount() === 1;
++        return $this->fetchRow($path) !== null;
+     }
+ 
+     protected function getNameTrunk(SPIBinaryFileCreateStruct $binaryFileCreateStruct): string
+@@ -229,24 +187,11 @@ class LegacyDFSCluster implements IOMetadataHandler
+      */
+     public function getMimeType(string $spiBinaryFileId): string
+     {
+-        $queryBuilder = $this->db->createQueryBuilder();
+-        $result = $queryBuilder
+-            ->select('e.datatype')
+-            ->from(self::DFS_FILE_TABLE, 'e')
+-            ->andWhere('e.name_hash = :name_hash')
+-            ->andWhere('e.expired != true')
+-            ->andWhere('e.mtime > 0')
+-            ->setParameter('name_hash', md5($this->addPrefix($spiBinaryFileId)))
+-            ->executeQuery()
+-        ;
+-
+-        if ($result->rowCount() === 0) {
++        $row = $this->fetchRow($this->addPrefix($spiBinaryFileId));
++        if ($row === null) {
+             throw new BinaryFileNotFoundException($spiBinaryFileId);
+         }
+ 
+-        /** @var array{datatype: string} $row */
+-        $row = $result->fetchAssociative();
+-
+         return $row['datatype'];
+     }
+ 
+@@ -297,4 +242,43 @@ class LegacyDFSCluster implements IOMetadataHandler
+ 
+         return $spiBinaryFile;
+     }
++
++    /**
++     * Returns the row of a file, or null if there is none or the file is expired.
++     *
++     * "expired" is not a condition of the query: in the table of the platform it is a boolean, in the one Exponential
++     * creates a number, and PostgreSQL does not compare a number with a boolean.
++     *
++     * @phpstan-return TLegacyDFSRow|null
++     *
++     * @throws Exception Any unhandled DBAL exception
++     */
++    private function fetchRow(string $path): ?array
++    {
++        $queryBuilder = $this->db->createQueryBuilder();
++        $result = $queryBuilder
++            ->select(
++                'e.name_hash',
++                'e.name',
++                'e.name_trunk',
++                'e.datatype',
++                'e.scope',
++                'e.size',
++                'e.mtime',
++                'e.expired',
++                'e.status',
++            )
++            ->from(self::DFS_FILE_TABLE, 'e')
++            ->andWhere('e.name_hash = :name_hash')
++            ->andWhere('e.mtime > 0')
++            ->setParameter('name_hash', md5($path))
++            ->executeQuery()
++        ;
++
++        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
++        /** @phpstan-var TLegacyDFSRow|false $row */
++        $row = $result->fetchAssociative();
++
++        return $row === false || !empty($row['expired']) ? null : $row;
++    }
+ }
+diff --git a/src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListConverter.php b/src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListConverter.php
+index b9361e332..a137372a1 100644
+--- a/src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListConverter.php
++++ b/src/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListConverter.php
+@@ -53,6 +53,10 @@ class RelationListConverter implements Converter
+             $row = $data[$id][0];
+             $row['ibexa_content_id'] = $id;
+             $row['priority'] = (++$priority);
++            if (!isset($row['ibexa_content_tree_node_id'])) {
++                // The version is only stored together with the location of the item
++                unset($row['ibexa_content_current_version']);
++            }
+ 
+             $relationItem = $doc->createElement('relation-item');
+             foreach (self::dbAttributeMap() as $domAttrKey => $propertyKey) {
+@@ -292,12 +296,12 @@ class RelationListConverter implements Converter
+         $query
+             ->select(
+                 'c.id',
+-                'c.remote_id',
+-                'c.current_version',
+-                'c.content_type_id',
+-                't.node_id',
+-                't.parent_node_id',
+-                'ct.identifier',
++                'c.remote_id AS ibexa_content_remote_id',
++                'c.current_version AS ibexa_content_current_version',
++                'c.content_type_id AS ibexa_content_content_type_id',
++                't.node_id AS ibexa_content_tree_node_id',
++                't.parent_node_id AS ibexa_content_tree_parent_node_id',
++                'ct.identifier AS ibexa_content_type_identifier',
+             )
+             ->from(ContentGateway::CONTENT_ITEM_TABLE, 'c')
+             ->leftJoin(
+diff --git a/src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php b/src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php
+index c9e40325a..20876a91d 100644
+--- a/src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php
++++ b/src/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabase.php
+@@ -10,6 +10,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Gateway;
+ use Doctrine\DBAL\Connection;
+ use Doctrine\DBAL\ConnectionException;
+ use Doctrine\DBAL\Exception;
++use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+ use Doctrine\DBAL\FetchMode;
+ use Doctrine\DBAL\ParameterType;
+ use Doctrine\DBAL\Platforms\AbstractPlatform;
+@@ -59,6 +60,8 @@ final class DoctrineDatabase extends Gateway
+      */
+     private const int REMOVE_ALWAYS_AVAILABLE_LANG_MASK_OPERAND = -2;
+ 
++    private const int MAX_INSERT_FIELD_ATTEMPTS = 5;
++
+     public function __construct(
+         protected Connection $connection,
+         private readonly SharedGateway $sharedGateway,
+@@ -535,19 +538,29 @@ final class DoctrineDatabase extends Gateway
+         $this->setInsertFieldValues($query, $content, $field, $value);
+ 
+         // Insert with auto increment ID
+-        $nextId = $this->sharedGateway->getColumnNextIntegerValue(
+-            self::CONTENT_FIELD_TABLE,
+-            'id',
+-            self::CONTENT_FIELD_SEQ
+-        );
+-        // avoid trying to insert NULL to trigger default column value behavior
+-        if (null !== $nextId) {
+-            $query
+-                ->setValue('id', ':field_id')
+-                ->setParameter('field_id', $nextId, ParameterType::INTEGER);
+-        }
++        for ($attempt = 1; ; ++$attempt) {
++            $nextId = $this->sharedGateway->getColumnNextIntegerValue(
++                self::CONTENT_FIELD_TABLE,
++                'id',
++                self::CONTENT_FIELD_SEQ
++            );
++            // avoid trying to insert NULL to trigger default column value behavior
++            if (null !== $nextId) {
++                $query
++                    ->setValue('id', ':field_id')
++                    ->setParameter('field_id', $nextId, ParameterType::INTEGER);
++            }
+ 
+-        $query->executeStatement();
++            try {
++                $query->executeStatement();
++                break;
++            } catch (UniqueConstraintViolationException $e) {
++                // Outside a transaction another process can take the pre-determined id before this insert
++                if (null === $nextId || $attempt >= self::MAX_INSERT_FIELD_ATTEMPTS) {
++                    throw $e;
++                }
++            }
++        }
+ 
+         return (int)$this->sharedGateway->getLastInsertedId(self::CONTENT_FIELD_SEQ);
+     }
+@@ -1851,7 +1864,7 @@ final class DoctrineDatabase extends Gateway
+ 
+         $statement = $query->executeQuery();
+ 
+-        return array_map('intval', $statement->fetchAllAssociative());
++        return array_map('intval', $statement->fetchFirstColumn());
+     }
+ 
+     public function loadVersionedNameData(array $rows): array
+@@ -1930,6 +1943,7 @@ final class DoctrineDatabase extends Gateway
+      *
+      * @throws ConnectionException
+      * @throws Exception
++     * @throws BadStateException
+      */
+     public function deleteTranslationFromContent(
+         int $contentId,
+@@ -2064,7 +2078,7 @@ final class DoctrineDatabase extends Gateway
+             ->setParameter('contentId', $contentId)
+         ;
+ 
+-        $rowCount = $query->executeQuery();
++        $rowCount = $query->executeStatement();
+ 
+         // no rows updated means that most likely somehow it was the last remaining translation
+         if ($rowCount === 0) {
+diff --git a/src/lib/Persistence/Legacy/Content/Location/Gateway/DoctrineDatabase.php b/src/lib/Persistence/Legacy/Content/Location/Gateway/DoctrineDatabase.php
+index fbd9e33f0..52e9449c8 100644
+--- a/src/lib/Persistence/Legacy/Content/Location/Gateway/DoctrineDatabase.php
++++ b/src/lib/Persistence/Legacy/Content/Location/Gateway/DoctrineDatabase.php
+@@ -852,7 +852,7 @@ final class DoctrineDatabase extends Gateway
+                     'is_hidden' => ParameterType::INTEGER,
+                 ]
+             );
+-        $query->executeQuery();
++        $query->executeStatement();
+     }
+ 
+     public function deleteNodeAssignment(
+diff --git a/src/lib/Persistence/Legacy/Content/RelationList/Completer.php b/src/lib/Persistence/Legacy/Content/RelationList/Completer.php
+new file mode 100644
+index 000000000..c3ebb028e
+--- /dev/null
++++ b/src/lib/Persistence/Legacy/Content/RelationList/Completer.php
+@@ -0,0 +1,237 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Core\Persistence\Legacy\Content\RelationList;
++
++use DOMDocument;
++use DOMElement;
++use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
++use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter;
++use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
++
++/**
++ * Adds the missing attributes to the items of stored relation lists.
++ *
++ * The attributes are the ones the converter stores for the related content. Values that are
++ * stored already, the order of the items and everything else in the list stay as they are.
++ * Items whose related content does not exist or has no main location are not changed.
++ *
++ * @internal
++ */
++final class Completer
++{
++    private const ITEM_ATTRIBUTES = [
++        'contentobject-version',
++        'node-id',
++        'parent-node-id',
++        'contentclass-id',
++        'contentclass-identifier',
++        'contentobject-remote-id',
++    ];
++
++    /** Databases limit the number of values in one query */
++    private const CONTENT_IDS_PER_QUERY = 500;
++
++    public function __construct(
++        private readonly Gateway $gateway,
++        private readonly Converter $relationListConverter
++    ) {
++    }
++
++    public function countFields(): int
++    {
++        return $this->gateway->countFields($this->gateway->getFieldTypeNames());
++    }
++
++    /**
++     * Completes all stored lists and returns one result per portion of fields.
++     *
++     * @return iterable<CompletionResult>
++     */
++    public function complete(
++        int $portionSize,
++        bool $dryRun
++    ): iterable {
++        $fieldTypeNames = $this->gateway->getFieldTypeNames();
++        $fieldId = 0;
++        $versionNo = 0;
++        do {
++            $fields = $this->gateway->loadFieldsAfter($fieldTypeNames, $fieldId, $versionNo, $portionSize);
++            if ($fields === []) {
++                return;
++            }
++
++            $last = $fields[count($fields) - 1];
++            $fieldId = $last['id'];
++            $versionNo = $last['version'];
++
++            yield $this->completeFields($fields, $dryRun);
++        } while (count($fields) === $portionSize);
++    }
++
++    /**
++     * @param list<array{id: int, version: int, data_text: string}> $fields
++     */
++    private function completeFields(
++        array $fields,
++        bool $dryRun
++    ): CompletionResult {
++        $result = new CompletionResult();
++        $result->fields = count($fields);
++
++        $incomplete = [];
++        $contentIds = [];
++        foreach ($fields as $field) {
++            if (trim($field['data_text']) === '') {
++                ++$result->emptyFields;
++                continue;
++            }
++
++            $document = $this->parse($field['data_text']);
++            if ($document === null) {
++                ++$result->unreadableFields;
++                continue;
++            }
++
++            $items = $this->findIncompleteItems($document);
++            if ($items === []) {
++                continue;
++            }
++
++            $incomplete[] = ['field' => $field, 'document' => $document, 'items' => $items];
++            foreach ($items as $item) {
++                $contentIds[(int)$item->getAttribute('contentobject-id')] = true;
++            }
++        }
++
++        $attributes = $this->loadAttributes(array_keys($contentIds));
++
++        $changes = [];
++        $completedItems = [];
++        foreach ($incomplete as $entry) {
++            $completed = 0;
++            foreach ($entry['items'] as $item) {
++                $contentId = (int)$item->getAttribute('contentobject-id');
++                if (!isset($attributes[$contentId]) || !$this->completeItem($item, $attributes[$contentId])) {
++                    ++$result->itemsLeftAlone;
++                    continue;
++                }
++                ++$completed;
++            }
++
++            if ($completed === 0) {
++                continue;
++            }
++
++            $changes[] = [
++                'id' => $entry['field']['id'],
++                'version' => $entry['field']['version'],
++                'expected' => $entry['field']['data_text'],
++                'new' => (string)$entry['document']->saveXML(),
++            ];
++            $completedItems[] = $completed;
++        }
++
++        $written = $dryRun ? array_keys($changes) : $this->gateway->updateLists($changes);
++        foreach ($written as $position) {
++            ++$result->completedFields;
++            $result->completedItems += $completedItems[$position];
++        }
++        $result->changedFields = count($changes) - count($written);
++
++        return $result;
++    }
++
++    private function parse(string $list): ?DOMDocument
++    {
++        $document = new DOMDocument('1.0', 'utf-8');
++        $useInternalErrors = libxml_use_internal_errors(true);
++        try {
++            return $document->loadXML($list, LIBXML_NONET) ? $document : null;
++        } finally {
++            libxml_clear_errors();
++            libxml_use_internal_errors($useInternalErrors);
++        }
++    }
++
++    /**
++     * @return list<DOMElement>
++     */
++    private function findIncompleteItems(DOMDocument $document): array
++    {
++        $items = [];
++        foreach ($document->getElementsByTagName('relation-item') as $item) {
++            foreach (self::ITEM_ATTRIBUTES as $name) {
++                if (!$item->hasAttribute($name)) {
++                    $items[] = $item;
++                    break;
++                }
++            }
++        }
++
++        return $items;
++    }
++
++    /**
++     * Returns the attributes of all related content that has a main location.
++     *
++     * @param int[] $contentIds
++     *
++     * @return array<int, array<string, string>>
++     */
++    private function loadAttributes(array $contentIds): array
++    {
++        $attributes = [];
++        foreach (array_chunk($contentIds, self::CONTENT_IDS_PER_QUERY) as $ids) {
++            $value = new FieldValue();
++            $value->data = ['destinationContentIds' => $ids];
++            $value->sortKey = '';
++            $stored = new StorageFieldValue();
++            $this->relationListConverter->toStorageValue($value, $stored);
++
++            $document = $this->parse((string)$stored->dataText);
++            if ($document === null) {
++                continue;
++            }
++
++            foreach ($document->getElementsByTagName('relation-item') as $item) {
++                if (!$item->hasAttribute('node-id')) {
++                    continue;
++                }
++
++                $values = [];
++                foreach (self::ITEM_ATTRIBUTES as $name) {
++                    if ($item->hasAttribute($name)) {
++                        $values[$name] = $item->getAttribute($name);
++                    }
++                }
++                $attributes[(int)$item->getAttribute('contentobject-id')] = $values;
++            }
++        }
++
++        return $attributes;
++    }
++
++    /**
++     * @param array<string, string> $attributes
++     */
++    private function completeItem(
++        DOMElement $item,
++        array $attributes
++    ): bool {
++        $changed = false;
++        foreach ($attributes as $name => $value) {
++            if (!$item->hasAttribute($name)) {
++                $item->setAttribute($name, $value);
++                $changed = true;
++            }
++        }
++
++        return $changed;
++    }
++}
+diff --git a/src/lib/Persistence/Legacy/Content/RelationList/CompletionResult.php b/src/lib/Persistence/Legacy/Content/RelationList/CompletionResult.php
+new file mode 100644
+index 000000000..f21ed414c
+--- /dev/null
++++ b/src/lib/Persistence/Legacy/Content/RelationList/CompletionResult.php
+@@ -0,0 +1,49 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Core\Persistence\Legacy\Content\RelationList;
++
++/**
++ * What was found, and written, in the stored relation lists.
++ *
++ * @internal
++ */
++final class CompletionResult
++{
++    /** Fields that were read */
++    public int $fields = 0;
++
++    /** Fields without a stored list */
++    public int $emptyFields = 0;
++
++    /** Fields with a list that is not readable XML */
++    public int $unreadableFields = 0;
++
++    /** Fields that were completed, or would be */
++    public int $completedFields = 0;
++
++    /** Items that were completed, or would be */
++    public int $completedItems = 0;
++
++    /** Incomplete items that stay as they are */
++    public int $itemsLeftAlone = 0;
++
++    /** Fields that were saved by someone else in the meantime */
++    public int $changedFields = 0;
++
++    public function add(self $other): void
++    {
++        $this->fields += $other->fields;
++        $this->emptyFields += $other->emptyFields;
++        $this->unreadableFields += $other->unreadableFields;
++        $this->completedFields += $other->completedFields;
++        $this->completedItems += $other->completedItems;
++        $this->itemsLeftAlone += $other->itemsLeftAlone;
++        $this->changedFields += $other->changedFields;
++    }
++}
+diff --git a/src/lib/Persistence/Legacy/Content/RelationList/Gateway.php b/src/lib/Persistence/Legacy/Content/RelationList/Gateway.php
+new file mode 100644
+index 000000000..67c3af4b8
+--- /dev/null
++++ b/src/lib/Persistence/Legacy/Content/RelationList/Gateway.php
+@@ -0,0 +1,50 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Core\Persistence\Legacy\Content\RelationList;
++
++/**
++ * Reads and writes the stored lists of relation list fields.
++ *
++ * @internal
++ */
++abstract class Gateway
++{
++    /**
++     * @return string[] the names under which relation list fields are stored in this database
++     */
++    abstract public function getFieldTypeNames(): array;
++
++    /**
++     * @param string[] $fieldTypeNames
++     */
++    abstract public function countFields(array $fieldTypeNames): int;
++
++    /**
++     * Returns the next fields, of all versions, in the order of field id and version.
++     *
++     * @param string[] $fieldTypeNames
++     *
++     * @return list<array{id: int, version: int, data_text: string}>
++     */
++    abstract public function loadFieldsAfter(
++        array $fieldTypeNames,
++        int $fieldId,
++        int $versionNo,
++        int $limit
++    ): array;
++
++    /**
++     * Writes the given lists in one transaction. A list that is not the expected one any more is left alone.
++     *
++     * @param list<array{id: int, version: int, expected: string, new: string}> $changes
++     *
++     * @return list<int> the positions in $changes that were written
++     */
++    abstract public function updateLists(array $changes): array;
++}
+diff --git a/src/lib/Persistence/Legacy/Content/RelationList/Gateway/DoctrineDatabase.php b/src/lib/Persistence/Legacy/Content/RelationList/Gateway/DoctrineDatabase.php
+new file mode 100644
+index 000000000..6b2274eda
+--- /dev/null
++++ b/src/lib/Persistence/Legacy/Content/RelationList/Gateway/DoctrineDatabase.php
+@@ -0,0 +1,154 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway;
++
++use Doctrine\DBAL\ArrayParameterType;
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\ParameterType;
++use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
++use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway;
++
++/**
++ * @internal
++ */
++final class DoctrineDatabase extends Gateway
++{
++    private const FIELD_TYPE_IDENTIFIER = 'ibexa_object_relation_list';
++
++    public function __construct(
++        private readonly Connection $connection,
++        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver
++    ) {
++    }
++
++    public function getFieldTypeNames(): array
++    {
++        $names = $this->connection->createQueryBuilder()
++            ->select('DISTINCT data_type_string')
++            ->from(ContentGateway::CONTENT_FIELD_TABLE)
++            ->executeQuery()
++            ->fetchFirstColumn();
++
++        return array_values(
++            array_filter(
++                array_map('strval', $names),
++                fn (string $name): bool => $this->fieldTypeAliasResolver->resolveIdentifier($name) === self::FIELD_TYPE_IDENTIFIER
++            )
++        );
++    }
++
++    public function countFields(array $fieldTypeNames): int
++    {
++        if ($fieldTypeNames === []) {
++            return 0;
++        }
++
++        $query = $this->connection->createQueryBuilder();
++        $query
++            ->select('COUNT(id)')
++            ->from(ContentGateway::CONTENT_FIELD_TABLE)
++            ->where($query->expr()->in('data_type_string', ':names'))
++            ->setParameter('names', $fieldTypeNames, ArrayParameterType::STRING);
++
++        return (int)$query->executeQuery()->fetchOne();
++    }
++
++    public function loadFieldsAfter(
++        array $fieldTypeNames,
++        int $fieldId,
++        int $versionNo,
++        int $limit
++    ): array {
++        if ($fieldTypeNames === []) {
++            return [];
++        }
++
++        $query = $this->connection->createQueryBuilder();
++        $query
++            ->select('id', 'version', 'data_text')
++            ->from(ContentGateway::CONTENT_FIELD_TABLE)
++            ->where($query->expr()->in('data_type_string', ':names'))
++            ->andWhere('id > :after_id OR (id = :same_id AND version > :after_version)')
++            ->orderBy('id', 'ASC')
++            ->addOrderBy('version', 'ASC')
++            ->setMaxResults($limit)
++            ->setParameter('names', $fieldTypeNames, ArrayParameterType::STRING)
++            ->setParameter('after_id', $fieldId, ParameterType::INTEGER)
++            ->setParameter('same_id', $fieldId, ParameterType::INTEGER)
++            ->setParameter('after_version', $versionNo, ParameterType::INTEGER);
++
++        $fields = [];
++        foreach ($query->executeQuery()->fetchAllAssociative() as $row) {
++            $fields[] = [
++                'id' => (int)$row['id'],
++                'version' => (int)$row['version'],
++                'data_text' => (string)$row['data_text'],
++            ];
++        }
++
++        return $fields;
++    }
++
++    public function updateLists(array $changes): array
++    {
++        if ($changes === []) {
++            return [];
++        }
++
++        return $this->connection->transactional(function () use ($changes): array {
++            $written = [];
++            foreach ($changes as $position => $change) {
++                if ($this->loadListForUpdate($change['id'], $change['version']) !== $change['expected']) {
++                    continue;
++                }
++
++                $query = $this->connection->createQueryBuilder();
++                $query
++                    ->update(ContentGateway::CONTENT_FIELD_TABLE)
++                    ->set('data_text', ':data_text')
++                    ->where('id = :id')
++                    ->andWhere('version = :version')
++                    ->setParameter('data_text', $change['new'], ParameterType::STRING)
++                    ->setParameter('id', $change['id'], ParameterType::INTEGER)
++                    ->setParameter('version', $change['version'], ParameterType::INTEGER)
++                    ->executeStatement();
++                $written[] = $position;
++            }
++
++            return $written;
++        });
++    }
++
++    private function loadListForUpdate(
++        int $fieldId,
++        int $versionNo
++    ): ?string {
++        $query = $this->connection->createQueryBuilder();
++        $query
++            ->select('data_text')
++            ->from(ContentGateway::CONTENT_FIELD_TABLE)
++            ->where('id = :id')
++            ->andWhere('version = :version')
++            ->setParameter('id', $fieldId, ParameterType::INTEGER)
++            ->setParameter('version', $versionNo, ParameterType::INTEGER);
++
++        // Empty on databases that have no row locks
++        $lock = $this->connection->getDatabasePlatform()->getForUpdateSQL();
++        $list = $this->connection
++            ->executeQuery(
++                rtrim($query->getSQL() . ' ' . $lock),
++                $query->getParameters(),
++                $query->getParameterTypes()
++            )
++            ->fetchOne();
++
++        return is_string($list) ? $list : null;
++    }
++}
+diff --git a/src/lib/Persistence/Legacy/SharedGateway/DatabasePlatform/SqliteGateway.php b/src/lib/Persistence/Legacy/SharedGateway/DatabasePlatform/SqliteGateway.php
+index 4f3e98d0e..5700c31c5 100644
+--- a/src/lib/Persistence/Legacy/SharedGateway/DatabasePlatform/SqliteGateway.php
++++ b/src/lib/Persistence/Legacy/SharedGateway/DatabasePlatform/SqliteGateway.php
+@@ -8,6 +8,8 @@ declare(strict_types=1);
+ 
+ namespace Ibexa\Core\Persistence\Legacy\SharedGateway\DatabasePlatform;
+ 
++use Doctrine\DBAL\Exception;
++use Doctrine\DBAL\ParameterType;
+ use Ibexa\Core\Base\Exceptions\DatabaseException;
+ 
+ final class SqliteGateway extends AbstractGateway
+@@ -17,21 +19,91 @@ final class SqliteGateway extends AbstractGateway
+      */
+     private const FATAL_ERROR_CODE = 7;
+ 
++    /**
++     * The largest id that also fits into the integer columns of the other database platforms.
++     */
+     private const DB_INT_MAX = 2147483647;
+ 
+     /** @var array<string, int> */
+     private array $lastInsertedIds = [];
+ 
++    /**
++     * Returns the maximum + 1, the same rule Exponential uses for these tables on SQLite.
++     *
++     * Where the largest possible id is taken already, the id comes from the widest free range below it.
++     *
++     * @throws Exception
++     */
+     public function getColumnNextIntegerValue(
+         string $tableName,
+         string $columnName,
+         string $sequenceName
+     ): ?int {
++        $platform = $this->connection->getDatabasePlatform();
++        $table = $platform->quoteSingleIdentifier($tableName);
++        $column = $platform->quoteSingleIdentifier($columnName);
++
+         $lastId = $this->lastInsertedIds[$sequenceName] ?? 0;
+-        $nextId = (int)hrtime(true) % self::DB_INT_MAX;
++        $maxId = (int)$this->connection->fetchOne("SELECT MAX($column) FROM $table");
++
++        $nextId = max($maxId, $lastId, 0) + 1;
++        if ($nextId > self::DB_INT_MAX) {
++            $nextId = $this->getFreeIdBelowLimit($table, $column, $lastId) ?? $nextId;
++        }
++
++        return $this->lastInsertedIds[$sequenceName] = $nextId;
++    }
++
++    /**
++     * Earlier versions gave random ids up to the limit, so the maximum says nothing about the ids that are free.
++     *
++     * @return int|null null if every id up to the limit is taken
++     *
++     * @throws Exception
++     */
++    private function getFreeIdBelowLimit(
++        string $table,
++        string $column,
++        int $lastId
++    ): ?int {
++        // Go on in the range found before, without looking at the whole table again
++        if ($lastId > 0 && $lastId < self::DB_INT_MAX) {
++            $isTaken = $this->connection->fetchOne(
++                "SELECT 1 FROM $table WHERE $column = :id LIMIT 1",
++                ['id' => $lastId + 1],
++                ['id' => ParameterType::INTEGER]
++            );
++            if (false === $isTaken) {
++                return $lastId + 1;
++            }
++        }
++
++        // One id can have several rows, one for each version. "next_taken" is the next id that is taken.
++        $range = $this->connection->fetchAssociative(
++            <<<SQL
++            SELECT
++                taken.id AS id,
++                COALESCE(
++                    (SELECT MIN(other.$column) FROM $table other WHERE other.$column > taken.id AND other.$column <= :max),
++                    :max + 1
++                ) AS next_taken
++            FROM (
++                SELECT 0 AS id
++                UNION
++                SELECT $column FROM $table WHERE $column > 0 AND $column <= :max
++            ) taken
++            ORDER BY next_taken - taken.id DESC, taken.id ASC
++            LIMIT 1
++            SQL,
++            ['max' => self::DB_INT_MAX],
++            ['max' => ParameterType::INTEGER]
++        );
++
++        if (false === $range || (int)$range['next_taken'] - (int)$range['id'] < 2) {
++            return null;
++        }
+ 
+-        // $lastId === $nextId shouldn't happen using high-resolution time, but better safe than sorry
+-        return $this->lastInsertedIds[$sequenceName] = $lastId === $nextId ? $nextId + 1 : $nextId;
++        return (int)$range['id'] + 1;
+     }
+ 
+     /**
+diff --git a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/Pattern.php b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/Pattern.php
+index 43cb6126f..c1a9f394c 100644
+--- a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/Pattern.php
++++ b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/Pattern.php
+@@ -36,8 +36,7 @@ class Pattern implements CriterionHandler
+             'url',
+             $queryBuilder->createNamedParameter(
+                 '%' . $criterion->pattern . '%',
+-                ParameterType::STRING,
+-                ':pattern'
++                ParameterType::STRING
+             )
+         );
+     }
+diff --git a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/SectionId.php b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/SectionId.php
+index 310c982ba..972529f2d 100644
+--- a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/SectionId.php
++++ b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/SectionId.php
+@@ -39,8 +39,7 @@ class SectionId extends Base
+             'c.section_id',
+             $queryBuilder->createNamedParameter(
+                 $criterion->sectionIds,
+-                Connection::PARAM_INT_ARRAY,
+-                ':section_ids'
++                Connection::PARAM_INT_ARRAY
+             )
+         );
+     }
+diff --git a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/SectionIdentifier.php b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/SectionIdentifier.php
+index 3e172ac1e..29b37ae08 100644
+--- a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/SectionIdentifier.php
++++ b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/SectionIdentifier.php
+@@ -36,19 +36,20 @@ class SectionIdentifier extends Base
+         $this->joinContentObjectAttribute($queryBuilder);
+         $this->joinContentObject($queryBuilder);
+ 
+-        $queryBuilder->innerJoin(
+-            'c',
+-            SectionGateway::CONTENT_SECTION_TABLE,
+-            's',
+-            'c.section_id = s.id'
+-        );
++        if (!$this->hasJoinedTable($queryBuilder, SectionGateway::CONTENT_SECTION_TABLE)) {
++            $queryBuilder->innerJoin(
++                'c',
++                SectionGateway::CONTENT_SECTION_TABLE,
++                's',
++                'c.section_id = s.id'
++            );
++        }
+ 
+         return $queryBuilder->expr()->in(
+             's.identifier',
+             $queryBuilder->createNamedParameter(
+                 $criterion->sectionIdentifiers,
+-                Connection::PARAM_STR_ARRAY,
+-                ':section_identifiers'
++                Connection::PARAM_STR_ARRAY
+             )
+         );
+     }
+diff --git a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/Validity.php b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/Validity.php
+index daea6e8e7..41403ce29 100644
+--- a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/Validity.php
++++ b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/Validity.php
+@@ -36,8 +36,7 @@ class Validity implements CriterionHandler
+             'is_valid',
+             $queryBuilder->createNamedParameter(
+                 (int)$criterion->isValid,
+-                ParameterType::INTEGER,
+-                ':is_valid'
++                ParameterType::INTEGER
+             )
+         );
+     }
+diff --git a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/VisibleOnly.php b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/VisibleOnly.php
+index 25dc9c263..7ab8f1b2d 100644
+--- a/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/VisibleOnly.php
++++ b/src/lib/Persistence/Legacy/URL/Query/CriterionHandler/VisibleOnly.php
+@@ -34,15 +34,17 @@ class VisibleOnly extends Base
+         $this->joinContentObjectLink($queryBuilder);
+         $this->joinContentObjectAttribute($queryBuilder);
+ 
+-        $queryBuilder->innerJoin(
+-            'f_def',
+-            Gateway::CONTENT_TREE_TABLE,
+-            't',
+-            $queryBuilder->expr()->and(
+-                't.contentobject_id = f_def.contentobject_id',
+-                't.contentobject_version = f_def.version'
+-            )
+-        );
++        if (!$this->hasJoinedTable($queryBuilder, Gateway::CONTENT_TREE_TABLE)) {
++            $queryBuilder->innerJoin(
++                'f_def',
++                Gateway::CONTENT_TREE_TABLE,
++                't',
++                $queryBuilder->expr()->and(
++                    't.contentobject_id = f_def.contentobject_id',
++                    't.contentobject_version = f_def.version'
++                )
++            );
++        }
+ 
+         return $queryBuilder->expr()->eq(
+             't.is_invisible',
+diff --git a/src/lib/Resources/settings/storage_engines/legacy/content.yml b/src/lib/Resources/settings/storage_engines/legacy/content.yml
+index 4c9885041..ee12deee6 100644
+--- a/src/lib/Resources/settings/storage_engines/legacy/content.yml
++++ b/src/lib/Resources/settings/storage_engines/legacy/content.yml
+@@ -74,3 +74,13 @@ services:
+             - '@ibexa.spi.persistence.legacy.language.handler'
+             - "@logger"
+         lazy: true
++
++    Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway\DoctrineDatabase:
++        arguments:
++            $connection: '@ibexa.persistence.connection'
++            $fieldTypeAliasResolver: '@Ibexa\Core\FieldType\FieldTypeAliasResolverInterface'
++
++    Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer:
++        arguments:
++            $gateway: '@Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway\DoctrineDatabase'
++            $relationListConverter: '@Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationListConverter'
+diff --git a/tests/bundle/Core/Command/CleanupVersionsCommandTest.php b/tests/bundle/Core/Command/CleanupVersionsCommandTest.php
+new file mode 100644
+index 000000000..c5f1dad19
+--- /dev/null
++++ b/tests/bundle/Core/Command/CleanupVersionsCommandTest.php
+@@ -0,0 +1,65 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Bundle\Core\Command;
++
++use Closure;
++use Ibexa\Bundle\Core\Command\CleanupVersionsCommand;
++use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
++use Ibexa\Contracts\Core\Repository\Repository;
++use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
++
++/**
++ * @covers \Ibexa\Bundle\Core\Command\CleanupVersionsCommand
++ */
++final class CleanupVersionsCommandTest extends TestCase
++{
++    public function testContentWithMoreVersionsThanKeptIsFound(): void
++    {
++        $connection = $this->getDatabaseConnection();
++        $connection->insert('ibexa_content_type', ['id' => 4, 'identifier' => 'user']);
++        foreach ([11 => 2, 14 => 1] as $contentId => $versionCount) {
++            $connection->insert('ibexa_content', ['id' => $contentId, 'content_type_id' => 4]);
++            for ($versionNo = 1; $versionNo <= $versionCount; ++$versionNo) {
++                $connection->insert('ibexa_content_version', [
++                    'contentobject_id' => $contentId,
++                    'version' => $versionNo,
++                    // archived
++                    'status' => 3,
++                ]);
++            }
++        }
++
++        self::assertSame([11, 14], $this->findContent(0));
++        self::assertSame([11], $this->findContent(1));
++        self::assertSame([], $this->findContent(2));
++    }
++
++    /**
++     * @return int[]
++     */
++    private function findContent(int $keep): array
++    {
++        $command = new CleanupVersionsCommand(
++            $this->createMock(Repository::class),
++            $this->createMock(RepositoryConfigurationProviderInterface::class),
++            $this->getDatabaseConnection()
++        );
++        $find = Closure::bind(
++            function (int $keep): array {
++                return $this->getObjectsIds($keep, CleanupVersionsCommand::VERSION_ARCHIVED);
++            },
++            $command,
++            CleanupVersionsCommand::class
++        );
++        $ids = array_map('intval', $find($keep));
++        sort($ids);
++
++        return $ids;
++    }
++}
+diff --git a/tests/bundle/Core/Command/VirtualFieldDuplicateFixCommandTest.php b/tests/bundle/Core/Command/VirtualFieldDuplicateFixCommandTest.php
+new file mode 100644
+index 000000000..f7b4e3b32
+--- /dev/null
++++ b/tests/bundle/Core/Command/VirtualFieldDuplicateFixCommandTest.php
+@@ -0,0 +1,65 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Bundle\Core\Command;
++
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Bundle\Core\Command\VirtualFieldDuplicateFixCommand;
++use PHPUnit\Framework\TestCase;
++use Symfony\Component\Console\Tester\CommandTester;
++
++/**
++ * Runs on a real database: SQLite does not report how many rows a SELECT found.
++ */
++final class VirtualFieldDuplicateFixCommandTest extends TestCase
++{
++    public function testDuplicatesAreFoundAndRemoved(): void
++    {
++        $connection = $this->createDatabase([[1, 1], [2, 1], [3, 1], [4, 2], [5, 3], [6, 3]]);
++        $tester = new CommandTester(new VirtualFieldDuplicateFixCommand($connection));
++
++        self::assertSame(0, $tester->execute([], ['interactive' => false]));
++        self::assertStringContainsString('Found 2 of affected attributes', $tester->getDisplay());
++        self::assertStringContainsString('Removed total of 3 duplicate database rows', $tester->getDisplay());
++        self::assertEquals([1, 4, 5], $connection->fetchFirstColumn('SELECT id FROM ibexa_content_field ORDER BY id'));
++    }
++
++    public function testACleanDatabaseIsLeftAlone(): void
++    {
++        $connection = $this->createDatabase([[1, 1], [2, 2]]);
++        $tester = new CommandTester(new VirtualFieldDuplicateFixCommand($connection));
++
++        self::assertSame(0, $tester->execute([], ['interactive' => false]));
++        self::assertStringContainsString('Database is clean', $tester->getDisplay());
++        self::assertEquals(2, $connection->fetchOne('SELECT COUNT(*) FROM ibexa_content_field'));
++    }
++
++    /**
++     * @param array<array{int, int}> $rows id and content id
++     */
++    private function createDatabase(array $rows): Connection
++    {
++        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
++        $connection->executeStatement(
++            'CREATE TABLE ibexa_content_field (id INTEGER, version INTEGER, content_type_field_definition_id INTEGER, '
++            . 'contentobject_id INTEGER, language_id INTEGER)'
++        );
++        foreach ($rows as [$id, $contentId]) {
++            $connection->insert('ibexa_content_field', [
++                'id' => $id,
++                'version' => 1,
++                'content_type_field_definition_id' => 4,
++                'contentobject_id' => $contentId,
++                'language_id' => 2,
++            ]);
++        }
++
++        return $connection;
++    }
++}
+diff --git a/tests/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReaderTest.php b/tests/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReaderTest.php
+new file mode 100644
+index 000000000..1edfd5cec
+--- /dev/null
++++ b/tests/bundle/Core/Imagine/VariationPurger/LegacyStorageImageFileRowReaderTest.php
+@@ -0,0 +1,35 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Bundle\Core\Imagine\VariationPurger;
++
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Bundle\Core\Imagine\VariationPurger\LegacyStorageImageFileRowReader;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Runs on a real database: SQLite does not report how many rows a SELECT found.
++ */
++final class LegacyStorageImageFileRowReaderTest extends TestCase
++{
++    public function testRowsAreCountedAndRead(): void
++    {
++        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
++        $connection->executeStatement('CREATE TABLE ibexa_image_file (filepath TEXT NOT NULL)');
++        $connection->insert('ibexa_image_file', ['filepath' => 'var/images/a.png']);
++        $connection->insert('ibexa_image_file', ['filepath' => 'var/images/b.png']);
++
++        $reader = new LegacyStorageImageFileRowReader($connection);
++        $reader->init();
++
++        self::assertSame(2, $reader->getCount());
++        self::assertSame('var/images/a.png', $reader->getRow());
++        self::assertSame('var/images/b.png', $reader->getRow());
++        self::assertNull($reader->getRow());
++    }
++}
+diff --git a/tests/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReaderTest.php b/tests/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReaderTest.php
+new file mode 100644
+index 000000000..a7ed16dd9
+--- /dev/null
++++ b/tests/bundle/IO/Migration/FileLister/FileRowReader/LegacyStorageFileRowReaderTest.php
+@@ -0,0 +1,57 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Bundle\IO\Migration\FileLister\FileRowReader;
++
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageBinaryFileRowReader;
++use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageFileRowReader;
++use Ibexa\Bundle\IO\Migration\FileLister\FileRowReader\LegacyStorageMediaFileRowReader;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Runs on a real database: SQLite does not report how many rows a SELECT found.
++ */
++final class LegacyStorageFileRowReaderTest extends TestCase
++{
++    /**
++     * @dataProvider provideReaders
++     *
++     * @param class-string<LegacyStorageFileRowReader> $class
++     */
++    public function testRowsAreCountedAndRead(
++        string $class,
++        string $table
++    ): void {
++        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
++        $connection->executeStatement("CREATE TABLE $table (filename TEXT NOT NULL, mime_type TEXT NOT NULL)");
++
++        $reader = new $class($connection);
++        $reader->init();
++        self::assertSame(0, $reader->getCount());
++
++        $connection->insert($table, ['filename' => 'a.pdf', 'mime_type' => 'application/pdf']);
++        $connection->insert($table, ['filename' => 'b.mp4', 'mime_type' => 'video/mp4']);
++
++        $reader->init();
++        self::assertSame(2, $reader->getCount());
++        self::assertSame('application/a.pdf', $reader->getRow());
++        self::assertSame(2, $reader->getCount());
++        self::assertSame('video/b.mp4', $reader->getRow());
++        self::assertNull($reader->getRow());
++    }
++
++    /**
++     * @return iterable<string, array{class-string, string}>
++     */
++    public static function provideReaders(): iterable
++    {
++        yield 'files' => [LegacyStorageBinaryFileRowReader::class, 'ibexa_binary_file'];
++        yield 'media' => [LegacyStorageMediaFileRowReader::class, 'ibexa_media'];
++    }
++}
+diff --git a/tests/integration/Core/IO/ClusterTableTest.php b/tests/integration/Core/IO/ClusterTableTest.php
+new file mode 100644
+index 000000000..99d369923
+--- /dev/null
++++ b/tests/integration/Core/IO/ClusterTableTest.php
+@@ -0,0 +1,107 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Integration\Core\IO;
++
++use DateTime;
++use Doctrine\DBAL\Connection;
++use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
++use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
++use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
++
++/**
++ * Reads the file cluster from a table as Exponential creates it: "expired" is a number there, not a boolean.
++ *
++ * @covers \Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster
++ */
++final class ClusterTableTest extends IbexaKernelTestCase
++{
++    private const string FILE = 'images/a.png';
++
++    private Connection $connection;
++
++    private LegacyDFSCluster $handler;
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        $this->connection = self::getServiceByClassName(Connection::class);
++        // A temporary table hides the one of the platform and needs no change of the schema
++        $this->connection->executeStatement(
++            $this->connection->getDatabasePlatform()->getCreateTemporaryTableSnippetSQL()
++            . ' ' . LegacyDFSCluster::DFS_FILE_TABLE
++            . ' (name_hash VARCHAR(34) NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL,'
++            . ' name_trunk VARCHAR(255) NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL,'
++            . ' size BIGINT DEFAULT 0 NOT NULL, mtime BIGINT DEFAULT 0 NOT NULL,'
++            . ' expired SMALLINT DEFAULT 0 NOT NULL, status SMALLINT DEFAULT 0 NOT NULL)'
++        );
++        $this->handler = new LegacyDFSCluster($this->connection);
++    }
++
++    protected function tearDown(): void
++    {
++        $this->connection->executeStatement(
++            $this->connection->getDatabasePlatform()->getDropTemporaryTableSQL(LegacyDFSCluster::DFS_FILE_TABLE)
++        );
++
++        parent::tearDown();
++    }
++
++    public function testAFileIsFound(): void
++    {
++        $this->insertFile(1307155200, 0);
++
++        self::assertTrue($this->handler->exists(self::FILE));
++        self::assertSame('image/png', $this->handler->getMimeType(self::FILE));
++        $file = $this->handler->load(self::FILE);
++        self::assertEquals(123, $file->size);
++        self::assertEquals(new DateTime('@1307155200'), $file->mtime);
++    }
++
++    /**
++     * @dataProvider provideDeletedFiles
++     */
++    public function testADeletedFileIsNotFound(
++        int $time,
++        int $expired
++    ): void {
++        $this->insertFile($time, $expired);
++
++        self::assertFalse($this->handler->exists(self::FILE));
++        $this->expectException(BinaryFileNotFoundException::class);
++        $this->handler->load(self::FILE);
++    }
++
++    /**
++     * @return iterable<string, array{int, int}>
++     */
++    public static function provideDeletedFiles(): iterable
++    {
++        yield 'expired and time' => [-1307155200, 1];
++        yield 'only expired' => [1307155200, 1];
++        yield 'only time' => [-1307155200, 0];
++    }
++
++    private function insertFile(
++        int $time,
++        int $expired
++    ): void {
++        $this->connection->insert(LegacyDFSCluster::DFS_FILE_TABLE, [
++            'name' => self::FILE,
++            'name_trunk' => self::FILE,
++            'name_hash' => md5(self::FILE),
++            'datatype' => 'image/png',
++            'scope' => 'image',
++            'size' => 123,
++            'mtime' => $time,
++            'expired' => $expired,
++            'status' => 0,
++        ]);
++    }
++}
+diff --git a/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterDatabaseTest.php b/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterDatabaseTest.php
+new file mode 100644
+index 000000000..eba594354
+--- /dev/null
++++ b/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterDatabaseTest.php
+@@ -0,0 +1,98 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Core\IO\IOMetadataHandler;
++
++use DateTime;
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
++use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
++use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Runs the file cluster on a real database: SQLite does not report how many rows a SELECT found.
++ */
++final class LegacyDFSClusterDatabaseTest extends TestCase
++{
++    private Connection $connection;
++
++    private LegacyDFSCluster $handler;
++
++    protected function setUp(): void
++    {
++        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
++        $this->connection->executeStatement(
++            'CREATE TABLE ibexa_dfs_file (name_hash VARCHAR(34) PRIMARY KEY NOT NULL, name TEXT NOT NULL, '
++            . 'name_trunk TEXT NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL, '
++            . 'size BIGINT NOT NULL DEFAULT 0, mtime INTEGER NOT NULL DEFAULT 0, expired BOOLEAN NOT NULL DEFAULT 0, '
++            . 'status BOOLEAN NOT NULL DEFAULT 0)'
++        );
++        $this->handler = new LegacyDFSCluster($this->connection);
++
++        $this->store(123, 1307155200);
++    }
++
++    public function testAStoredFileIsFound(): void
++    {
++        self::assertTrue($this->handler->exists('images/a.png'));
++        self::assertSame('image/png', $this->handler->getMimeType('images/a.png'));
++
++        $file = $this->handler->load('images/a.png');
++        self::assertSame('images/a.png', $file->id);
++        self::assertEquals(123, $file->size);
++        self::assertEquals(new DateTime('@1307155200'), $file->mtime);
++    }
++
++    public function testAMissingFileDoesNotExist(): void
++    {
++        self::assertFalse($this->handler->exists('images/b.png'));
++    }
++
++    public function testLoadingAMissingFileFails(): void
++    {
++        $this->expectException(BinaryFileNotFoundException::class);
++        $this->handler->load('images/b.png');
++    }
++
++    public function testMimeTypeOfAMissingFileFails(): void
++    {
++        $this->expectException(BinaryFileNotFoundException::class);
++        $this->handler->getMimeType('images/b.png');
++    }
++
++    /**
++     * Exponential keeps the row of a file it deletes: expired is 1 and the time becomes negative.
++     */
++    public function testAFileExponentialDeletedIsFoundWhenItIsWrittenAgain(): void
++    {
++        $this->connection->executeStatement('UPDATE ibexa_dfs_file SET mtime = -ABS(mtime), expired = 1');
++        self::assertFalse($this->handler->exists('images/a.png'));
++
++        $this->store(456, 1307155300);
++
++        self::assertTrue($this->handler->exists('images/a.png'));
++        self::assertSame('image/png', $this->handler->getMimeType('images/a.png'));
++        $file = $this->handler->load('images/a.png');
++        self::assertEquals(456, $file->size);
++        self::assertEquals(new DateTime('@1307155300'), $file->mtime);
++    }
++
++    private function store(
++        int $size,
++        int $time
++    ): void {
++        $file = new BinaryFileCreateStruct();
++        $file->id = 'images/a.png';
++        $file->mimeType = 'image/png';
++        $file->size = $size;
++        $file->mtime = new DateTime('@' . $time);
++        $this->handler->create($file);
++    }
++}
+diff --git a/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterTest.php b/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterTest.php
+index 5213dc3d2..fac69dd31 100644
+--- a/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterTest.php
++++ b/tests/lib/IO/IOMetadataHandler/LegacyDFSClusterTest.php
+@@ -112,7 +112,7 @@ class LegacyDFSClusterTest extends TestCase
+ 
+     public function testLoad(): void
+     {
+-        $this->setupQueryBuilderLoad(1, ['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
++        $this->setupQueryBuilderLoad(['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
+ 
+         $expectedSpiBinaryFile = new SPIBinaryFile();
+         $expectedSpiBinaryFile->id = 'prefix/my/file.png';
+@@ -127,7 +127,7 @@ class LegacyDFSClusterTest extends TestCase
+ 
+     public function testLoadNotFound(): void
+     {
+-        $this->setupQueryBuilderLoad(0, null);
++        $this->setupQueryBuilderLoad(false);
+ 
+         $this->expectException(BinaryFileNotFoundException::class);
+         $this->handler->load('prefix/my/file.png');
+@@ -135,14 +135,14 @@ class LegacyDFSClusterTest extends TestCase
+ 
+     public function testExists(): void
+     {
+-        $this->setupQueryBuilderLoad(1, null);
++        $this->setupQueryBuilderLoad(['name_hash' => md5('prefix/my/file.png')]);
+ 
+         self::assertTrue($this->handler->exists('prefix/my/file.png'));
+     }
+ 
+     public function testExistsNot(): void
+     {
+-        $this->setupQueryBuilderLoad(0, null);
++        $this->setupQueryBuilderLoad(false);
+ 
+         self::assertFalse($this->handler->exists('prefix/my/file.png'));
+     }
+@@ -192,28 +192,15 @@ class LegacyDFSClusterTest extends TestCase
+     }
+ 
+     /**
+-     * @param array<mixed>|null $result
++     * @param array<mixed>|false $result
+      */
+-    private function setupQueryBuilderLoad(
+-        int $rowCount,
+-        ?array $result
+-    ): void {
++    private function setupQueryBuilderLoad(array | false $result): void
++    {
+         $resultMock = $this->createMock(Result::class);
+         $resultMock
+             ->expects(self::once())
+-            ->method('rowCount')
+-            ->willReturn($rowCount);
+-
+-        if ($result === null) {
+-            $resultMock
+-                ->expects(self::never())
+-                ->method('fetchAssociative');
+-        } else {
+-            $resultMock
+-                ->expects(self::once())
+-                ->method('fetchAssociative')
+-                ->willReturn($result);
+-        }
++            ->method('fetchAssociative')
++            ->willReturn($result);
+ 
+         $this->qbMock
+             ->expects(self::once())
+diff --git a/tests/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListDatabaseTest.php b/tests/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListDatabaseTest.php
+new file mode 100644
+index 000000000..db81c1591
+--- /dev/null
++++ b/tests/lib/Persistence/Legacy/Content/FieldValue/Converter/RelationListDatabaseTest.php
+@@ -0,0 +1,95 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Core\Persistence\Legacy\Content\FieldValue\Converter;
++
++use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
++use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationListConverter;
++use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
++use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
++use SimpleXMLElement;
++
++/**
++ * @covers \Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationListConverter
++ */
++final class RelationListDatabaseTest extends TestCase
++{
++    /**
++     * The stored list has all attributes of an item.
++     */
++    public function testRelationsAreStoredWithAllAttributes(): void
++    {
++        $this->insertSharedDatabaseFixture();
++        $value = new FieldValue();
++        $value->data = ['destinationContentIds' => [14, 987654, 4]];
++        $value->sortKey = false;
++        $stored = new StorageFieldValue();
++        (new RelationListConverter($this->getDatabaseConnection()))->toStorageValue($value, $stored);
++
++        $items = (new SimpleXMLElement($stored->dataText))->xpath('relation-list/relation-item');
++        self::assertIsArray($items);
++        self::assertCount(2, $items);
++        foreach ([14, 4] as $position => $contentId) {
++            $row = $this->getDatabaseConnection()->fetchAssociative(
++                'SELECT c.current_version, c.content_type_id, c.remote_id, t.node_id, t.parent_node_id, ct.identifier'
++                . ' FROM ibexa_content c'
++                . ' INNER JOIN ibexa_content_tree t ON t.contentobject_id = c.id AND t.node_id = t.main_node_id'
++                . ' INNER JOIN ibexa_content_type ct ON ct.id = c.content_type_id AND ct.status = 0'
++                . ' WHERE c.id = ' . $contentId
++            );
++            self::assertIsArray($row);
++            $attributes = [];
++            foreach ($items[$position]->attributes() as $name => $attribute) {
++                $attributes[$name] = (string)$attribute;
++            }
++            self::assertEquals([
++                'priority' => $position + 1,
++                'contentobject-id' => $contentId,
++                'contentobject-version' => $row['current_version'],
++                'node-id' => $row['node_id'],
++                'parent-node-id' => $row['parent_node_id'],
++                'contentclass-id' => $row['content_type_id'],
++                'contentclass-identifier' => $row['identifier'],
++                'contentobject-remote-id' => $row['remote_id'],
++            ], $attributes);
++        }
++    }
++
++    public function testItemWithoutLocationIsStoredWithoutVersion(): void
++    {
++        $this->insertSharedDatabaseFixture();
++        $connection = $this->getDatabaseConnection();
++        $connection->executeStatement('DELETE FROM ibexa_content_tree WHERE contentobject_id = 14');
++        $row = $connection->fetchAssociative(
++            'SELECT c.content_type_id, c.remote_id, ct.identifier FROM ibexa_content c'
++            . ' INNER JOIN ibexa_content_type ct ON ct.id = c.content_type_id AND ct.status = 0 WHERE c.id = 14'
++        );
++        self::assertIsArray($row);
++
++        $value = new FieldValue();
++        $value->data = ['destinationContentIds' => [14]];
++        $value->sortKey = false;
++        $stored = new StorageFieldValue();
++        (new RelationListConverter($connection))->toStorageValue($value, $stored);
++
++        $items = (new SimpleXMLElement($stored->dataText))->xpath('relation-list/relation-item');
++        self::assertIsArray($items);
++        self::assertCount(1, $items);
++        $attributes = [];
++        foreach ($items[0]->attributes() as $name => $attribute) {
++            $attributes[$name] = (string)$attribute;
++        }
++        self::assertEquals([
++            'priority' => 1,
++            'contentobject-id' => 14,
++            'contentclass-id' => $row['content_type_id'],
++            'contentclass-identifier' => $row['identifier'],
++            'contentobject-remote-id' => $row['remote_id'],
++        ], $attributes);
++    }
++}
+diff --git a/tests/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabaseTest.php b/tests/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabaseTest.php
+index 2df0f5783..99bb07de0 100644
+--- a/tests/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabaseTest.php
++++ b/tests/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabaseTest.php
+@@ -7,6 +7,7 @@
+ 
+ namespace Ibexa\Tests\Core\Persistence\Legacy\Content\Gateway;
+ 
++use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+ use Doctrine\DBAL\ParameterType;
+ use Ibexa\Contracts\Core\Persistence\Content;
+ use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
+@@ -18,12 +19,14 @@ use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
+ use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+ use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+ use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
++use Ibexa\Core\Base\Exceptions\BadStateException;
+ use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
+ use Ibexa\Core\FieldType\FieldTypeAliasResolver;
+ use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
+ use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+ use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
+ use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
++use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
+ use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
+ 
+ /**
+@@ -395,6 +398,99 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
+         );
+     }
+ 
++    public function testGetContentIdsByContentTypeId(): void
++    {
++        $gateway = $this->getDatabaseGateway();
++
++        $contentIds = [];
++        foreach ([23, 23, 24, 23] as $i => $typeId) {
++            $struct = $this->getCreateStructFixture();
++            $struct->typeId = $typeId;
++            $struct->remoteId = 'remote_id_' . $i;
++            $contentIds[$typeId][] = $gateway->insertContentObject($struct);
++        }
++
++        self::assertCount(3, array_unique($contentIds[23]));
++        self::assertEqualsCanonicalizing($contentIds[23], $gateway->getContentIdsByContentTypeId(23));
++        self::assertSame($contentIds[24], $gateway->getContentIdsByContentTypeId(24));
++        self::assertSame([], $gateway->getContentIdsByContentTypeId(25));
++    }
++
++    public function testDeleteTranslationFromContentRefusesTheLastOneOfTheContentItem(): void
++    {
++        $gateway = $this->getDatabaseGateway();
++        $connection = $this->getDatabaseConnection();
++
++        $contentId = $gateway->insertContentObject($this->getCreateStructFixture());
++        $version = $this->getVersionFixture();
++        $version->contentInfo->id = $contentId;
++        $gateway->insertVersion($version, []);
++
++        // The content item has eng-US only, its version has eng-US and eng-GB, both are always available
++        $connection->update(Gateway::CONTENT_ITEM_TABLE, ['language_mask' => 3], ['id' => $contentId]);
++        $connection->update(Gateway::CONTENT_VERSION_TABLE, ['language_mask' => 7], ['contentobject_id' => $contentId]);
++
++        try {
++            $gateway->deleteTranslationFromContent($contentId, 'eng-US');
++            self::fail('The last translation of the content item was not refused');
++        } catch (BadStateException $e) {
++            self::assertStringContainsString('only translation', $e->getMessage());
++        }
++
++        $masks = [];
++        foreach ([Gateway::CONTENT_ITEM_TABLE => 'id', Gateway::CONTENT_VERSION_TABLE => 'contentobject_id'] as $table => $column) {
++            $masks[] = (int)$connection->fetchOne("SELECT language_mask FROM $table WHERE $column = $contentId");
++        }
++        self::assertSame([3, 7], $masks);
++    }
++
++    public function testInsertNewFieldTakesAnotherIdWhenTheFirstIsTakenMeanwhile(): void
++    {
++        $content = $this->getContentFixture();
++        $content->versionInfo->contentInfo->id = 2342;
++        $field = $this->getFieldFixture();
++        $value = $this->getStorageValueFixture();
++
++        // Another process stored a field with the id 1 after this one had asked for a free id
++        $field->id = 1;
++        $this->getDatabaseGateway()->insertExistingField($content, $field, $value);
++
++        $sharedGateway = $this->createMock(SharedGateway::class);
++        $sharedGateway
++            ->expects(self::exactly(2))
++            ->method('getColumnNextIntegerValue')
++            ->willReturnOnConsecutiveCalls(1, 2);
++        $sharedGateway->method('getLastInsertedId')->willReturn(2);
++
++        self::assertSame(
++            2,
++            $this->createDatabaseGateway($sharedGateway)->insertNewField($content, $field, $value)
++        );
++        self::assertSame(
++            ['1', '2'],
++            array_map('strval', $this->getDatabaseConnection()->fetchFirstColumn(
++                'SELECT id FROM ' . Gateway::CONTENT_FIELD_TABLE . ' ORDER BY id'
++            ))
++        );
++    }
++
++    public function testInsertNewFieldGivesUpWhenEveryIdIsTaken(): void
++    {
++        $content = $this->getContentFixture();
++        $content->versionInfo->contentInfo->id = 2342;
++        $field = $this->getFieldFixture();
++        $value = $this->getStorageValueFixture();
++
++        $field->id = 1;
++        $this->getDatabaseGateway()->insertExistingField($content, $field, $value);
++
++        $sharedGateway = $this->createMock(SharedGateway::class);
++        $sharedGateway->expects(self::exactly(5))->method('getColumnNextIntegerValue')->willReturn(1);
++
++        $this->expectException(UniqueConstraintViolationException::class);
++        $this->createDatabaseGateway($sharedGateway)->insertNewField($content, $field, $value);
++    }
++
+     public function testInsertNewField()
+     {
+         $content = $this->getContentFixture();
+@@ -1906,20 +2002,26 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
+     protected function getDatabaseGateway(): DoctrineDatabase
+     {
+         if (!isset($this->databaseGateway)) {
+-            $connection = $this->getDatabaseConnection();
+-            $this->databaseGateway = new DoctrineDatabase(
+-                $connection,
+-                $this->getSharedGateway(),
+-                new DoctrineDatabase\QueryBuilder($connection),
+-                $this->getLanguageHandler(),
+-                $this->getLanguageMaskGenerator(),
+-                $this->getFieldTypeAliasResolver()
+-            );
++            $this->databaseGateway = $this->createDatabaseGateway($this->getSharedGateway());
+         }
+ 
+         return $this->databaseGateway;
+     }
+ 
++    private function createDatabaseGateway(SharedGateway $sharedGateway): DoctrineDatabase
++    {
++        $connection = $this->getDatabaseConnection();
++
++        return new DoctrineDatabase(
++            $connection,
++            $sharedGateway,
++            new DoctrineDatabase\QueryBuilder($connection),
++            $this->getLanguageHandler(),
++            $this->getLanguageMaskGenerator(),
++            $this->getFieldTypeAliasResolver()
++        );
++    }
++
+     /**
+      * DoctrineDatabaseTest::getRelationCreateStructFixture().
+      *
+diff --git a/tests/lib/Persistence/Legacy/Content/RelationList/CompleterTest.php b/tests/lib/Persistence/Legacy/Content/RelationList/CompleterTest.php
+new file mode 100644
+index 000000000..bb3a30e74
+--- /dev/null
++++ b/tests/lib/Persistence/Legacy/Content/RelationList/CompleterTest.php
+@@ -0,0 +1,233 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Core\Persistence\Legacy\Content\RelationList;
++
++use Ibexa\Bundle\Core\Command\CompleteRelationListsCommand;
++use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
++use Ibexa\Core\FieldType\FieldTypeAliasResolver;
++use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationListConverter;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\CompletionResult;
++use Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway\DoctrineDatabase;
++use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
++use Symfony\Component\Console\Command\Command;
++use Symfony\Component\Console\Tester\CommandTester;
++
++/**
++ * @covers \Ibexa\Core\Persistence\Legacy\Content\RelationList\Completer
++ * @covers \Ibexa\Core\Persistence\Legacy\Content\RelationList\CompletionResult
++ * @covers \Ibexa\Core\Persistence\Legacy\Content\RelationList\Gateway\DoctrineDatabase
++ * @covers \Ibexa\Bundle\Core\Command\CompleteRelationListsCommand
++ */
++final class CompleterTest extends TestCase
++{
++    private const TYPE = 'ibexa_object_relation_list';
++    private const LEGACY_TYPE = 'ezobjectrelationlist';
++
++    private const COMPLETE_ITEM = '<relation-item priority="1" contentobject-id="193" contentobject-version="4"'
++        . ' node-id="195" parent-node-id="2" contentclass-id="57" contentclass-identifier="person"'
++        . ' contentobject-remote-id="content-remote"/>';
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        $connection = $this->getDatabaseConnection();
++        $connection->insert('ibexa_content_type', ['id' => 57, 'status' => 0, 'identifier' => 'person']);
++        $connection->insert('ibexa_content', [
++            'id' => 193,
++            'content_type_id' => 57,
++            'current_version' => 4,
++            'remote_id' => 'content-remote',
++        ]);
++        $connection->insert('ibexa_content', [
++            'id' => 194,
++            'content_type_id' => 57,
++            'current_version' => 1,
++            'remote_id' => 'no-location-remote',
++        ]);
++        $connection->insert('ibexa_content_tree', [
++            'node_id' => 195,
++            'main_node_id' => 195,
++            'parent_node_id' => 2,
++            'contentobject_id' => 193,
++            'path_string' => '/1/2/195/',
++            'remote_id' => 'location-remote',
++        ]);
++    }
++
++    public function testAllVersionsAndBothFieldTypeNamesAreCompleted(): void
++    {
++        $this->insertField(1, 1, $this->xml('<relation-item priority="1" contentobject-id="193"/>'));
++        $this->insertField(1, 2, $this->xml('<relation-item priority="1" contentobject-id="193"/>'), self::LEGACY_TYPE);
++
++        $result = $this->complete();
++
++        self::assertSame(2, $result->completedFields);
++        self::assertSame(2, $result->completedItems);
++        self::assertXmlStringEqualsXmlString($this->xml(self::COMPLETE_ITEM), $this->loadList(1, 1));
++        self::assertXmlStringEqualsXmlString($this->xml(self::COMPLETE_ITEM), $this->loadList(1, 2));
++
++        $second = $this->complete();
++        self::assertSame(2, $second->fields);
++        self::assertSame(0, $second->completedFields);
++        self::assertSame(0, $second->itemsLeftAlone);
++    }
++
++    public function testStoredValuesAndOrderStay(): void
++    {
++        $this->insertField(1, 1, $this->xml(
++            '<relation-item priority="7" contentobject-id="193" contentobject-version="2" custom="x"/>'
++            . str_replace('priority="1"', 'priority="3"', self::COMPLETE_ITEM)
++        ));
++
++        self::assertSame(1, $this->complete()->completedItems);
++        self::assertXmlStringEqualsXmlString(
++            $this->xml(
++                '<relation-item priority="7" contentobject-id="193" contentobject-version="2" custom="x" node-id="195"'
++                . ' parent-node-id="2" contentclass-id="57" contentclass-identifier="person"'
++                . ' contentobject-remote-id="content-remote"/>'
++                . str_replace('priority="1"', 'priority="3"', self::COMPLETE_ITEM)
++            ),
++            $this->loadList(1, 1)
++        );
++    }
++
++    public function testItemsWithoutLocationOrContentStayAsTheyAre(): void
++    {
++        $list = $this->xml(
++            '<relation-item priority="1" contentobject-id="194"/><relation-item priority="2" contentobject-id="9999"/>'
++        );
++        $this->insertField(1, 1, $list);
++
++        $result = $this->complete();
++
++        self::assertSame(2, $result->itemsLeftAlone);
++        self::assertSame(0, $result->completedFields);
++        self::assertSame($list, $this->loadList(1, 1));
++    }
++
++    public function testEmptyUnreadableAndOtherFieldsAreNotChanged(): void
++    {
++        $this->insertField(1, 1, null);
++        $this->insertField(2, 1, '');
++        $this->insertField(3, 1, '<related-objects><relation-list>');
++        $other = $this->xml('<relation-item priority="1" contentobject-id="193"/>');
++        $this->insertField(4, 1, $other, 'ibexa_string');
++
++        $result = $this->complete();
++
++        self::assertSame(3, $result->fields);
++        self::assertSame(2, $result->emptyFields);
++        self::assertSame(1, $result->unreadableFields);
++        self::assertNull($this->loadList(1, 1));
++        self::assertSame('', $this->loadList(2, 1));
++        self::assertSame('<related-objects><relation-list>', $this->loadList(3, 1));
++        self::assertSame($other, $this->loadList(4, 1));
++    }
++
++    public function testMoreFieldsThanOnePortion(): void
++    {
++        foreach ([1, 2, 3] as $fieldId) {
++            foreach ([1, 2, 3] as $versionNo) {
++                $this->insertField($fieldId, $versionNo, $this->xml('<relation-item priority="1" contentobject-id="193"/>'));
++            }
++        }
++
++        $result = $this->complete(2);
++
++        self::assertSame(9, $result->fields);
++        self::assertSame(9, $result->completedFields);
++        self::assertSame(0, $this->complete(2)->completedFields);
++    }
++
++    public function testListThatWasSavedMeanwhileIsNotOverwritten(): void
++    {
++        $this->insertField(1, 1, 'saved meanwhile');
++        $gateway = $this->createGateway();
++
++        self::assertSame([], $gateway->updateLists([
++            ['id' => 1, 'version' => 1, 'expected' => 'as it was read', 'new' => 'completed'],
++        ]));
++        self::assertSame('saved meanwhile', $this->loadList(1, 1));
++    }
++
++    public function testCommandChangesNothingInDryRun(): void
++    {
++        $list = $this->xml('<relation-item priority="1" contentobject-id="193"/>');
++        $this->insertField(1, 1, $list);
++        $tester = new CommandTester(new CompleteRelationListsCommand($this->createCompleter()));
++
++        self::assertSame(Command::SUCCESS, $tester->execute(['--dry-run' => true]));
++        self::assertMatchesRegularExpression('/Items to complete\s+1\s/', $tester->getDisplay());
++        self::assertSame($list, $this->loadList(1, 1));
++
++        self::assertSame(Command::SUCCESS, $tester->execute([]));
++        self::assertMatchesRegularExpression('/Items completed\s+1\s/', $tester->getDisplay());
++        self::assertXmlStringEqualsXmlString($this->xml(self::COMPLETE_ITEM), $this->loadList(1, 1));
++
++        self::assertSame(Command::INVALID, $tester->execute(['--batch-size' => '0']));
++    }
++
++    private function complete(int $portionSize = 500): CompletionResult
++    {
++        $total = new CompletionResult();
++        foreach ($this->createCompleter()->complete($portionSize, false) as $result) {
++            $total->add($result);
++        }
++
++        return $total;
++    }
++
++    private function createCompleter(): Completer
++    {
++        return new Completer($this->createGateway(), new RelationListConverter($this->getDatabaseConnection()));
++    }
++
++    private function createGateway(): DoctrineDatabase
++    {
++        $registry = new FieldTypeAliasRegistry();
++        $registry->register(self::LEGACY_TYPE, self::TYPE);
++
++        return new DoctrineDatabase($this->getDatabaseConnection(), new FieldTypeAliasResolver($registry));
++    }
++
++    private function xml(string $items): string
++    {
++        return '<?xml version="1.0" encoding="utf-8"?>' . "\n"
++            . '<related-objects><relation-list>' . $items . '</relation-list></related-objects>' . "\n";
++    }
++
++    private function insertField(
++        int $fieldId,
++        int $versionNo,
++        ?string $list,
++        string $type = self::TYPE
++    ): void {
++        $this->getDatabaseConnection()->insert('ibexa_content_field', [
++            'id' => $fieldId,
++            'version' => $versionNo,
++            'contentobject_id' => 50,
++            'data_type_string' => $type,
++            'data_text' => $list,
++        ]);
++    }
++
++    private function loadList(
++        int $fieldId,
++        int $versionNo
++    ): ?string {
++        $list = $this->getDatabaseConnection()->fetchOne(
++            'SELECT data_text FROM ibexa_content_field WHERE id = ? AND version = ?',
++            [$fieldId, $versionNo]
++        );
++
++        return $list === null ? null : (string)$list;
++    }
++}
+diff --git a/tests/lib/Persistence/Legacy/SharedGateway/DatabasePlatform/SqliteGatewayTest.php b/tests/lib/Persistence/Legacy/SharedGateway/DatabasePlatform/SqliteGatewayTest.php
+new file mode 100644
+index 000000000..9eedc820f
+--- /dev/null
++++ b/tests/lib/Persistence/Legacy/SharedGateway/DatabasePlatform/SqliteGatewayTest.php
+@@ -0,0 +1,166 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Core\Persistence\Legacy\SharedGateway\DatabasePlatform;
++
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Core\Persistence\Legacy\SharedGateway\DatabasePlatform\SqliteGateway;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * @covers \Ibexa\Core\Persistence\Legacy\SharedGateway\DatabasePlatform\SqliteGateway
++ */
++final class SqliteGatewayTest extends TestCase
++{
++    private const TABLE = 'ibexa_content_field';
++    private const SEQUENCE = 'ibexa_content_field_id_seq';
++    private const LIMIT = 2147483647;
++
++    private string $file;
++
++    private Connection $connection;
++
++    private SqliteGateway $gateway;
++
++    protected function setUp(): void
++    {
++        $this->file = (string)tempnam(sys_get_temp_dir(), 'sqlite_gateway_');
++        $this->connection = $this->connect();
++        $this->connection->executeStatement(
++            'CREATE TABLE ' . self::TABLE . ' (id INTEGER NOT NULL, version INTEGER NOT NULL, PRIMARY KEY (id, version))'
++        );
++        $this->gateway = new SqliteGateway($this->connection);
++    }
++
++    protected function tearDown(): void
++    {
++        $this->connection->close();
++        @unlink($this->file);
++    }
++
++    public function testFirstIdOfAnEmptyTable(): void
++    {
++        self::assertSame(1, $this->getNextId());
++        self::assertSame(1, $this->gateway->getLastInsertedId(self::SEQUENCE));
++    }
++
++    public function testNextIdFollowsTheMaximumOfAllVersions(): void
++    {
++        $this->insert(7, 1);
++        $this->insert(7, 2);
++        $this->insert(12, 3);
++        $this->insert(9, 4);
++
++        self::assertSame(13, $this->getNextId());
++    }
++
++    public function testEveryIdOfOneRequestIsFree(): void
++    {
++        $ids = [];
++        for ($i = 0; $i < 50; ++$i) {
++            $ids[] = $id = $this->getNextId();
++            $this->insert($id);
++        }
++
++        self::assertSame(range(1, 50), $ids);
++    }
++
++    public function testTwoCallsWithoutAnInsertGiveTwoIds(): void
++    {
++        $this->insert(3);
++
++        self::assertSame([4, 5], [$this->getNextId(), $this->getNextId()]);
++    }
++
++    public function testIdIsFreeWhenAnotherProcessWritesInTheSameFile(): void
++    {
++        $this->insert($this->getNextId());
++
++        $other = $this->connect();
++        $other->insert(self::TABLE, ['id' => 2, 'version' => 1]);
++        $other->insert(self::TABLE, ['id' => 3, 'version' => 1]);
++        $other->close();
++
++        self::assertSame(4, $this->getNextId());
++    }
++
++    public function testLastFreeIdBeforeTheLimitIsUsed(): void
++    {
++        $this->insert(self::LIMIT - 1);
++
++        self::assertSame(self::LIMIT, $this->getNextId());
++    }
++
++    public function testIdsComeFromTheWidestFreeRangeWhenTheLimitIsReached(): void
++    {
++        $this->insert(1);
++        $this->insert(2);
++        $this->insert(500);
++        $this->insert(1000000, 1);
++        $this->insert(1000000, 2);
++        $this->insert(2000000000);
++        $this->insert(self::LIMIT);
++
++        self::assertSame(1000001, $this->getNextId());
++        $this->insert(1000001);
++        self::assertSame(1000002, $this->getNextId());
++        $this->insert(1000002);
++
++        // A new request goes on in the same range
++        $this->gateway = new SqliteGateway($this->connection);
++        self::assertSame(1000003, $this->getNextId());
++    }
++
++    public function testIdTakenByAnotherProcessIsSkippedWhenTheLimitIsReached(): void
++    {
++        $this->insert(self::LIMIT);
++        $this->insert($this->getNextId());
++        $this->insert(2);
++
++        self::assertSame(3, $this->getNextId());
++    }
++
++    public function testIdsAboveTheLimitDoNotHideFreeIds(): void
++    {
++        $this->insert(10);
++        $this->insert(self::LIMIT + 5);
++
++        self::assertSame(11, $this->getNextId());
++    }
++
++    public function testSequencesAreIndependent(): void
++    {
++        $this->connection->executeStatement('CREATE TABLE ezcontentclass (id INTEGER, version INTEGER)');
++        $this->insert(20);
++
++        self::assertSame(21, $this->getNextId());
++        self::assertSame(
++            1,
++            $this->gateway->getColumnNextIntegerValue('ezcontentclass', 'id', 'ezcontentclass_id_seq')
++        );
++        self::assertSame(21, $this->gateway->getLastInsertedId(self::SEQUENCE));
++    }
++
++    private function connect(): Connection
++    {
++        return DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->file]);
++    }
++
++    private function insert(
++        int $id,
++        int $version = 1
++    ): void {
++        $this->connection->insert(self::TABLE, ['id' => $id, 'version' => $version]);
++    }
++
++    private function getNextId(): int
++    {
++        return (int)$this->gateway->getColumnNextIntegerValue(self::TABLE, 'id', self::SEQUENCE);
++    }
++}
+diff --git a/tests/lib/Persistence/Legacy/URL/Gateway/DoctrineDatabaseTest.php b/tests/lib/Persistence/Legacy/URL/Gateway/DoctrineDatabaseTest.php
+index 9d683adb8..57eb0c52a 100644
+--- a/tests/lib/Persistence/Legacy/URL/Gateway/DoctrineDatabaseTest.php
++++ b/tests/lib/Persistence/Legacy/URL/Gateway/DoctrineDatabaseTest.php
+@@ -8,9 +8,11 @@ declare(strict_types=1);
+ 
+ namespace Ibexa\Tests\Core\Persistence\Legacy\URL\Gateway;
+ 
++use Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion;
+ use Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion\MatchAll as MatchAllCriterion;
+ use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
+ use Ibexa\Core\Persistence\Legacy\URL\Query\CriteriaConverter;
++use Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler;
+ use Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler\MatchAll;
+ use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
+ 
+@@ -87,6 +89,97 @@ class DoctrineDatabaseTest extends TestCase
+         );
+     }
+ 
++    public function testFindWithSeveralConditionsOfOneKind(): void
++    {
++        $user = new Criterion\Pattern('USER');
++        $bicycle = new Criterion\Pattern('bicycle');
++        $valid = new Criterion\Validity(true);
++        $invalid = new Criterion\Validity(false);
++
++        self::assertSame([23, 25], $this->findIds(new Criterion\LogicalOr([$user, $bicycle])));
++        self::assertSame([], $this->findIds(new Criterion\LogicalAnd([$user, $bicycle])));
++        self::assertSame([23, 24, 25], $this->findIds(new Criterion\LogicalOr([$valid, $invalid])));
++        self::assertSame([], $this->findIds(new Criterion\LogicalAnd([$valid, $invalid])));
++    }
++
++    public function testFindWithSeveralSectionIds(): void
++    {
++        $this->linkUrlsToContent();
++
++        self::assertSame([23, 25], $this->findIds(new Criterion\LogicalOr([
++            new Criterion\SectionId([23]),
++            new Criterion\SectionId([25]),
++        ])));
++    }
++
++    public function testFindWithSeveralSectionIdentifiers(): void
++    {
++        $this->linkUrlsToContent();
++
++        self::assertSame([23, 25], $this->findIds(new Criterion\LogicalOr([
++            new Criterion\SectionIdentifier(['first']),
++            new Criterion\SectionIdentifier(['third']),
++        ])));
++    }
++
++    public function testFindWithSeveralConditionsOnVisibleContent(): void
++    {
++        $this->linkUrlsToContent();
++
++        self::assertSame([23, 25], $this->findIds(new Criterion\LogicalAnd([
++            new Criterion\VisibleOnly(),
++            new Criterion\VisibleOnly(),
++        ])));
++        self::assertSame([25], $this->findIds(new Criterion\LogicalAnd([
++            new Criterion\VisibleOnly(),
++            new Criterion\SectionIdentifier(['second', 'third']),
++        ])));
++    }
++
++    /**
++     * Links each of the three URLs to one content item in a section of its own. The second item is hidden.
++     */
++    private function linkUrlsToContent(): void
++    {
++        $connection = $this->getDatabaseConnection();
++        foreach ([23 => 'first', 24 => 'second', 25 => 'third'] as $id => $section) {
++            $connection->insert('ibexa_section', ['id' => $id, 'identifier' => $section]);
++            $connection->insert('ibexa_content', ['id' => $id, 'section_id' => $id]);
++            $connection->insert('ibexa_content_field', ['id' => $id, 'version' => 1, 'contentobject_id' => $id]);
++            $connection->insert('ibexa_content_tree', [
++                'node_id' => $id,
++                'contentobject_id' => $id,
++                'contentobject_version' => 1,
++                'is_invisible' => $id === 24 ? 1 : 0,
++            ]);
++            $connection->insert('ibexa_url_content_link', [
++                'url_id' => $id,
++                'contentobject_attribute_id' => $id,
++                'contentobject_attribute_version' => 1,
++            ]);
++        }
++    }
++
++    /**
++     * @return int[]
++     */
++    private function findIds(Criterion $criterion): array
++    {
++        $gateway = new DoctrineDatabase($this->getDatabaseConnection(), new CriteriaConverter([
++            new CriterionHandler\LogicalAnd(),
++            new CriterionHandler\LogicalOr(),
++            new CriterionHandler\Pattern(),
++            new CriterionHandler\Validity(),
++            new CriterionHandler\SectionId(),
++            new CriterionHandler\SectionIdentifier(),
++            new CriterionHandler\VisibleOnly(),
++        ]));
++        $ids = array_map('intval', array_column($gateway->find($criterion, 0, 10)['rows'], 'id'));
++        sort($ids);
++
++        return $ids;
++    }
++
+     /**
+      * Return the DoctrineDatabase gateway to test.
+      */
+diff --git a/tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/PatternTest.php b/tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/PatternTest.php
+index 9be6f3e55..9beadb80f 100644
+--- a/tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/PatternTest.php
++++ b/tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/PatternTest.php
+@@ -49,7 +49,7 @@ class PatternTest extends CriterionHandlerTestCase
+         $queryBuilder
+             ->expects(self::once())
+             ->method('createNamedParameter')
+-            ->with('%' . $criterion->pattern . '%', ParameterType::STRING, ':pattern')
++            ->with('%' . $criterion->pattern . '%', ParameterType::STRING)
+             ->willReturn(':pattern');
+ 
+         $converter = $this->createMock(CriteriaConverter::class);
+diff --git a/tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/ValidityTest.php b/tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/ValidityTest.php
+index d0b9518c5..60e8a44bd 100644
+--- a/tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/ValidityTest.php
++++ b/tests/lib/Persistence/Legacy/URL/Query/CriterionHandler/ValidityTest.php
+@@ -51,7 +51,7 @@ class ValidityTest extends CriterionHandlerTestCase
+         $queryBuilder
+             ->expects(self::any())
+             ->method('createNamedParameter')
+-            ->with((int)$criterion->isValid, ParameterType::INTEGER, ':is_valid')
++            ->with((int)$criterion->isValid, ParameterType::INTEGER)
+             ->willReturn(':is_valid');
+ 
+         $converter = $this->createMock(CriteriaConverter::class);
+diff --git a/tests/lib/Persistence/Legacy/WriteWithReadReplicaTest.php b/tests/lib/Persistence/Legacy/WriteWithReadReplicaTest.php
+new file mode 100644
+index 000000000..da7edb643
+--- /dev/null
++++ b/tests/lib/Persistence/Legacy/WriteWithReadReplicaTest.php
+@@ -0,0 +1,136 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Core\Persistence\Legacy;
++
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
++use Doctrine\DBAL\DriverManager;
++use Ibexa\Contracts\Core\Persistence\Content\Field;
++use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
++use Ibexa\Contracts\Core\Persistence\Content\Location\CreateStruct;
++use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
++use Ibexa\Contracts\Core\Persistence\Filter\Query\CountQueryBuilder;
++use Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage\Gateway\DoctrineStorage;
++use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
++use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase;
++use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
++use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Writes go to the main database, also when a connection has read copies.
++ *
++ * @coversNothing
++ */
++final class WriteWithReadReplicaTest extends TestCase
++{
++    private string $primaryFile;
++
++    private string $replicaFile;
++
++    protected function setUp(): void
++    {
++        $this->primaryFile = (string)tempnam(sys_get_temp_dir(), 'primary_');
++        $this->replicaFile = (string)tempnam(sys_get_temp_dir(), 'replica_');
++
++        foreach ([$this->primaryFile, $this->replicaFile] as $file) {
++            $connection = $this->connectToFile($file);
++            $connection->executeStatement(
++                'CREATE TABLE ibexa_binary_file (contentobject_attribute_id INTEGER, version INTEGER, ' .
++                'filename TEXT, mime_type TEXT, original_filename TEXT, download_count INTEGER)'
++            );
++            $connection->insert('ibexa_binary_file', [
++                'contentobject_attribute_id' => 10,
++                'version' => 1,
++                'filename' => 'file.pdf',
++                'mime_type' => 'application/pdf',
++                'original_filename' => 'old.pdf',
++                'download_count' => 0,
++            ]);
++            $connection->executeStatement(
++                'CREATE TABLE ' . DoctrineDatabase::NODE_ASSIGNMENT_TABLE . ' (contentobject_id INTEGER, ' .
++                'contentobject_version INTEGER, from_node_id INTEGER, is_main INTEGER, op_code INTEGER, ' .
++                'parent_node INTEGER, parent_remote_id TEXT, remote_id TEXT, sort_field INTEGER, ' .
++                'sort_order INTEGER, priority INTEGER, is_hidden INTEGER)'
++            );
++            $connection->close();
++        }
++    }
++
++    protected function tearDown(): void
++    {
++        @unlink($this->primaryFile);
++        @unlink($this->replicaFile);
++    }
++
++    public function testFileReferenceIsUpdatedInTheMainDatabase(): void
++    {
++        $field = new Field([
++            'id' => 10,
++            'value' => new FieldValue([
++                'externalData' => [
++                    'id' => 'application/file.pdf',
++                    'mimeType' => 'application/pdf',
++                    'fileName' => 'new.pdf',
++                    'downloadCount' => 0,
++                ],
++            ]),
++        ]);
++
++        $gateway = new DoctrineStorage($this->connectWithReplica());
++        $gateway->storeFileReference(new VersionInfo(['versionNo' => 1]), $field);
++
++        $query = 'SELECT original_filename FROM ibexa_binary_file';
++        self::assertSame('new.pdf', $this->connectToFile($this->primaryFile)->fetchOne($query));
++        self::assertSame('old.pdf', $this->connectToFile($this->replicaFile)->fetchOne($query));
++    }
++
++    public function testNodeAssignmentIsCreatedInTheMainDatabase(): void
++    {
++        $gateway = new DoctrineDatabase(
++            $this->connectWithReplica(),
++            $this->createMock(MaskGenerator::class),
++            $this->createMock(CriteriaConverter::class),
++            $this->createMock(SortClauseConverter::class),
++            $this->createMock(CountQueryBuilder::class)
++        );
++        $gateway->createNodeAssignment(
++            new CreateStruct([
++                'contentId' => 68,
++                'contentVersion' => 1,
++                'mainLocationId' => true,
++                'priority' => 1,
++                'remoteId' => 'some_id',
++                'sortField' => 2,
++                'sortOrder' => 0,
++                'hidden' => false,
++            ]),
++            77
++        );
++
++        $query = 'SELECT COUNT(*) FROM ' . DoctrineDatabase::NODE_ASSIGNMENT_TABLE;
++        self::assertSame(1, (int)$this->connectToFile($this->primaryFile)->fetchOne($query));
++        self::assertSame(0, (int)$this->connectToFile($this->replicaFile)->fetchOne($query));
++    }
++
++    private function connectWithReplica(): Connection
++    {
++        return DriverManager::getConnection([
++            'wrapperClass' => PrimaryReadReplicaConnection::class,
++            'driver' => 'pdo_sqlite',
++            'primary' => ['path' => $this->primaryFile],
++            'replica' => [['path' => $this->replicaFile]],
++        ]);
++    }
++
++    private function connectToFile(string $file): Connection
++    {
++        return DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $file]);
++    }
++}

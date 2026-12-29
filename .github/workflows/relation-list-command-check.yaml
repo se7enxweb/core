@@ -1,0 +1,213 @@
+name: Relation list command check
+
+on:
+    push:
+        branches:
+            - 'relation-list-command-check'
+
+jobs:
+    line-6-x:
+        name: 6.x, PHP 8.5
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        services:
+            postgres:
+                image: postgres:18
+                ports: ['5432']
+                env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: testdb }
+                options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+            mysql:
+                image: mysql:8.4
+                ports: ['3306']
+                env: { MYSQL_ROOT_PASSWORD: mysql, MYSQL_DATABASE: testdb }
+                options: --health-cmd "mysqladmin ping -h localhost" --health-interval 10s --health-timeout 5s --health-retries 10
+        env:
+            COMPOSER_ROOT_VERSION: 6.0.x-dev
+            COMPOSER_NO_AUDIT: 1
+        steps:
+            -   uses: actions/checkout@v4
+                with: { ref: 7cf1ffd654c36ae2612e822194434908d8027654 }
+            -   uses: actions/checkout@v4
+                with: { path: .check }
+            -   run: git apply --index .check/6.x.patch
+            -   run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
+            -   uses: ./.github/actions/composer-install
+                with: { php-version: '8.5', php-extensions: 'pdo_sqlite, pdo_pgsql, pdo_mysql, gd' }
+            -   name: Deptrac
+                run: composer run-script deptrac
+            -   name: Tests of the command on SQLite
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+            -   name: Tests of the command on PostgreSQL
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+                env: { DATABASE: "pgsql://postgres:postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/testdb" }
+            -   name: Tests of the command on MySQL
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+                env: { DATABASE: "mysql://root:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb" }
+            -   name: Code style
+                if: always()
+                run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff -v
+            -   name: PHPStan
+                if: always()
+                run: vendor/bin/phpstan analyse --no-progress
+            -   name: Unit tests
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml
+            -   name: The command is part of the container
+                if: always()
+                run: vendor/bin/phpunit -c phpunit-integration.xml --filter BasicKernelTest
+
+    line-5-0:
+        name: 5.0, PHP 8.3
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        services:
+            postgres:
+                image: postgres:18
+                ports: ['5432']
+                env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: testdb }
+                options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+            mysql:
+                image: mysql:8.4
+                ports: ['3306']
+                env: { MYSQL_ROOT_PASSWORD: mysql, MYSQL_DATABASE: testdb }
+                options: --health-cmd "mysqladmin ping -h localhost" --health-interval 10s --health-timeout 5s --health-retries 10
+        env:
+            COMPOSER_ROOT_VERSION: 5.0.x-dev
+            COMPOSER_NO_AUDIT: 1
+        steps:
+            -   uses: actions/checkout@v4
+                with: { ref: 0c95c3c27881956b0bdf70bd571bdb6170604162 }
+            -   uses: actions/checkout@v4
+                with: { path: .check }
+            -   run: git apply --index .check/5.0.patch
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with: { php-version: '8.3', php-extensions: 'pdo_sqlite, pdo_pgsql, pdo_mysql, gd' }
+            -   name: Tests of the command on SQLite
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+            -   name: Tests of the command on PostgreSQL
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+                env: { DATABASE: "pgsql://postgres:postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/testdb" }
+            -   name: Tests of the command on MySQL
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+                env: { DATABASE: "mysql://root:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb" }
+            -   name: Code style
+                if: always()
+                run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff -v
+            -   name: PHPStan
+                if: always()
+                run: vendor/bin/phpstan analyse --no-progress
+            -   name: Unit tests
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml
+            -   name: The command is part of the container
+                if: always()
+                run: vendor/bin/phpunit -c phpunit-integration.xml --filter BasicKernelTest
+
+    line-main:
+        name: main, PHP 8.4
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        services:
+            postgres:
+                image: postgres:18
+                ports: ['5432']
+                env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: testdb }
+                options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+            mysql:
+                image: mysql:8.4
+                ports: ['3306']
+                env: { MYSQL_ROOT_PASSWORD: mysql, MYSQL_DATABASE: testdb }
+                options: --health-cmd "mysqladmin ping -h localhost" --health-interval 10s --health-timeout 5s --health-retries 10
+        env:
+            COMPOSER_ROOT_VERSION: 5.0.x-dev
+            COMPOSER_NO_AUDIT: 1
+        steps:
+            -   uses: actions/checkout@v4
+                with: { ref: 23a7e8063c7ea7a045e2a9ace5481ca1026c0f00 }
+            -   uses: actions/checkout@v4
+                with: { path: .check }
+            -   run: git apply --index .check/main.patch
+            -   uses: ibexa/gh-workflows/actions/composer-install@main
+                with: { php-version: '8.4', php-extensions: 'pdo_sqlite, pdo_pgsql, pdo_mysql, gd' }
+            -   name: Tests of the command on SQLite
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+            -   name: Tests of the command on PostgreSQL
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+                env: { DATABASE: "pgsql://postgres:postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/testdb" }
+            -   name: Tests of the command on MySQL
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+                env: { DATABASE: "mysql://root:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb" }
+            -   name: Code style
+                if: always()
+                run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff -v
+            -   name: PHPStan
+                if: always()
+                run: vendor/bin/phpstan analyse --no-progress
+            -   name: Unit tests
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml
+            -   name: The command is part of the container
+                if: always()
+                run: vendor/bin/phpunit -c phpunit-integration.xml --filter BasicKernelTest
+
+    line-4-6:
+        name: 4.6, PHP 7.4
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        services:
+            postgres:
+                image: postgres:18
+                ports: ['5432']
+                env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: testdb }
+                options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+            mysql:
+                image: mysql:8.4
+                ports: ['3306']
+                env: { MYSQL_ROOT_PASSWORD: mysql, MYSQL_DATABASE: testdb }
+                options: --health-cmd "mysqladmin ping -h localhost" --health-interval 10s --health-timeout 5s --health-retries 10
+        env:
+            COMPOSER_ROOT_VERSION: 4.6.x-dev
+            COMPOSER_NO_AUDIT: 1
+        steps:
+            -   uses: actions/checkout@v4
+                with: { ref: 25fee7f8746160e846e79901d376f990c33fbbe1 }
+            -   uses: actions/checkout@v4
+                with: { path: .check }
+            -   run: git apply --index .check/4.6.patch
+            -   uses: shivammathur/setup-php@v2
+                with: { php-version: '7.4', coverage: none, extensions: 'pdo_sqlite, pdo_pgsql, pdo_mysql, gd' }
+            -   run: |
+                    composer require --no-update --no-interaction "se7enxweb/flysystem:^2.5.1" "se7enxweb/jwt:4.3.1" "se7enxweb/graphql-php:^14.11.12" "se7enxweb/twig:~3.11.7 || ~3.19.4"
+                    composer update --no-progress --no-interaction
+            -   name: Tests of the command on SQLite
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+            -   name: Tests of the command on PostgreSQL
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+                env: { DATABASE: "pgsql://postgres:postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/testdb" }
+            -   name: Tests of the command on MySQL
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox --filter 'RelationList.CompleterTest'
+                env: { DATABASE: "mysql://root:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb" }
+            -   name: Code style
+                if: always()
+                run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff -v
+            -   name: PHPStan
+                if: always()
+                run: vendor/bin/phpstan analyse --no-progress
+            -   name: Unit tests
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml
+            -   name: The command is part of the container
+                if: always()
+                run: vendor/bin/phpunit -c phpunit-integration.xml --filter BasicKernelTest
