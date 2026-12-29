@@ -20,6 +20,9 @@ A project can share the database of an Exponential 6 installation, see
 [Using the database of an Exponential installation](doc/exponential-database-adopt.md), and use its settings, see
 [Settings from an Exponential installation](doc/exponential-settings.md).
 
+On SQLite, a database that Exponential up to 6.0.14 uses as well may need a repair, see
+[SQLite: tables that prevent editing](doc/sqlite-keys.md).
+
 Issues and pull requests: https://github.com/se7enxweb/core. The upstream README follows unchanged.
 
 ---
