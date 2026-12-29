@@ -218,7 +218,7 @@ jobs:
     compare:
         name: Compare the skipped tests
         needs: integration
-        if: always()
+        if: ${{ !cancelled() }}
         runs-on: "ubuntu-24.04"
         timeout-minutes: 5
         steps:
