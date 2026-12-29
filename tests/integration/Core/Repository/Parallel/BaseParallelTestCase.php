@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\Parallel;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 use Jenner\SimpleFork\Process;
@@ -41,8 +44,13 @@ abstract class BaseParallelTestCase extends BaseTestCase
         $list->addProcess($process);
     }
 
-    protected function runParallelProcesses(ParallelProcessList $list): void
-    {
+    /**
+     * @param (callable(Connection): void)|null $whileRunning called in this process while the others run
+     */
+    protected function runParallelProcesses(
+        ParallelProcessList $list,
+        ?callable $whileRunning = null
+    ): void {
         $connection = $this->getRawDatabaseConnection();
         // @see https://www.php.net/manual/en/function.pcntl-fork.php#70721
         $connection->close();
@@ -51,10 +59,57 @@ abstract class BaseParallelTestCase extends BaseTestCase
             $process->start();
         }
 
-        foreach ($list as $process) {
-            $process->wait();
+        try {
+            if ($whileRunning !== null) {
+                $whileRunning($connection);
+            }
+        } finally {
+            foreach ($list as $process) {
+                $process->wait();
+            }
         }
 
         $connection->connect();
+    }
+
+    /**
+     * Waits until the given number of other connections is held up in an UPDATE of the given table.
+     *
+     * The caller holds a lock on the row they want to change, so none of them can get past that statement.
+     */
+    protected function waitForBlockedUpdates(
+        Connection $connection,
+        string $table,
+        int $count
+    ): bool {
+        $platform = $connection->getDatabasePlatform();
+        if ($platform instanceof AbstractMySQLPlatform) {
+            // Lists the connections of the own user, needs no further privilege
+            $sql = 'SELECT COUNT(*) FROM information_schema.processlist'
+                . " WHERE db = DATABASE() AND command <> 'Sleep' AND info LIKE :statement";
+        } elseif ($platform instanceof PostgreSQLPlatform) {
+            $sql = 'SELECT COUNT(*) FROM pg_stat_activity'
+                . " WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE :statement";
+        } else {
+            // The list of connections needs special privileges on other databases
+            sleep(5);
+
+            return true;
+        }
+
+        $deadline = microtime(true) + 30;
+        do {
+            // PostgreSQL keeps one picture of the activity per transaction otherwise
+            if ($platform instanceof PostgreSQLPlatform) {
+                $connection->executeQuery('SELECT pg_stat_clear_snapshot()');
+            }
+            $blocked = (int)$connection->fetchOne($sql, ['statement' => 'UPDATE%' . $table . '%']);
+            if ($blocked >= $count) {
+                return true;
+            }
+            usleep(50000);
+        } while (microtime(true) < $deadline);
+
+        return false;
     }
 }

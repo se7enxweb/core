@@ -12,6 +12,7 @@ use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
@@ -64,7 +65,8 @@ final class ContentName extends CriterionHandler
                         $queryBuilder->createNamedParameter(
                             $this->prepareValue($criterion)
                         )
-                    )
+                    ),
+                    LikePattern::ESCAPE
                 )
             );
 
@@ -79,14 +81,7 @@ final class ContentName extends CriterionHandler
         /** @var string $value */
         $value = $criterion->value;
 
-        return str_replace(
-            '*',
-            '%',
-            addcslashes(
-                $value,
-                '%_'
-            )
-        );
+        return LikePattern::fromWildcards($value);
     }
 
     /**
