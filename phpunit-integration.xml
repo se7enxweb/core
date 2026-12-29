@@ -49,6 +49,8 @@
             <file>tests/integration/Core/MVC/Symfony/SiteAccess/ConfigResolverResetTest.php</file>
             <file>tests/integration/Core/TranslationTest.php</file>
             <file>tests/integration/Core/MVC/Symfony/Controller/Content/PreviewControllerScopeRestoreTest.php</file>
+            <file>tests/integration/Core/Command/DeleteContentTranslationCommandTest.php</file>
+            <file>tests/integration/Core/Command/ExpireUserPasswordsCommandTest.php</file>
         </testsuite>
     </testsuites>
     <extensions>
