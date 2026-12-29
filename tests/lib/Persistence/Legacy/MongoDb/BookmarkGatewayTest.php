@@ -56,7 +56,9 @@ final class BookmarkGatewayTest extends BaseGatewayComparisonTestCase
                 $g->loadUserIdsByLocation(new Location(['id' => 5])),
             ];
         }];
-        yield 'delete' => [static fn (Gateway $g) => $g->deleteBookmark(self::insertBookmarks($g)[1])];
+        yield 'delete' => [static function (Gateway $g): void {
+            $g->deleteBookmark(self::insertBookmarks($g)[1]);
+        }];
         yield 'swap' => [static function (Gateway $g): void {
             self::insertBookmarks($g);
             $g->locationSwapped(2, 5);

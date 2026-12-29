@@ -60,7 +60,9 @@ final class NotificationGatewayTest extends BaseGatewayComparisonTestCase
             $update->isPending = false;
             $g->bulkUpdateUserNotifications(14, $update, true, [$third]);
         }];
-        yield 'without an id' => [static fn (Gateway $g) => $g->updateNotification(new Notification())];
+        yield 'without an id' => [static function (Gateway $g): void {
+            $g->updateNotification(new Notification());
+        }];
         yield 'change all' => [static function (Gateway $g): array {
             self::insertNotifications($g);
             $update = new UpdateStruct();

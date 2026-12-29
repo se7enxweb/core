@@ -63,8 +63,12 @@ final class UrlWildcardGatewayTest extends BaseGatewayComparisonTestCase
             'destinationUrl' => '/contact/{1}/',
             'forward' => true,
         ]))];
-        yield 'update' => [static fn (Gateway $g) => $g->updateUrlWildcard(2, '/a/*', '/b/{1}', true)];
-        yield 'delete' => [static fn (Gateway $g) => $g->deleteUrlWildcard(2)];
+        yield 'update' => [static function (Gateway $g): void {
+            $g->updateUrlWildcard(2, '/a/*', '/b/{1}', true);
+        }];
+        yield 'delete' => [static function (Gateway $g): void {
+            $g->deleteUrlWildcard(2);
+        }];
         yield 'load' => [static fn (Gateway $g): array => [
             $g->loadUrlWildcardData(1),
             $g->loadUrlWildcardData(99),

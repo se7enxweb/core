@@ -72,25 +72,41 @@ final class UrlAliasGatewayTest extends BaseGatewayComparisonTestCase
         }];
         yield 'root' => [static fn (Gateway $g): array => [$g->isRootEntry(1), $g->isRootEntry(2), $g->isRootEntry(99)]];
         yield 'publish under a new name' => [
-            static fn (Gateway $g) => $g->cleanupAfterPublish('eznode:314', 2, 6, 0, md5('new')),
+            static function (Gateway $g): void {
+                $g->cleanupAfterPublish('eznode:314', 2, 6, 0, md5('new'));
+            },
         ];
         yield 'publish one of several languages under a new name' => [
-            static fn (Gateway $g) => $g->cleanupAfterPublish('eznode:315', 2, 6, 2, md5('new')),
+            static function (Gateway $g): void {
+                $g->cleanupAfterPublish('eznode:315', 2, 6, 2, md5('new'));
+            },
         ];
         yield 'publish under the same name' => [
-            static fn (Gateway $g) => $g->cleanupAfterPublish('eznode:315', 2, 6, 2, md5('dva')),
+            static function (Gateway $g): void {
+                $g->cleanupAfterPublish('eznode:315', 2, 6, 2, md5('dva'));
+            },
         ];
-        yield 'before a swap' => [static fn (Gateway $g) => $g->historizeBeforeSwap('eznode:316', 7)];
-        yield 'before a swap, one language' => [static fn (Gateway $g) => $g->historizeBeforeSwap('eznode:316', 4)];
+        yield 'before a swap' => [static function (Gateway $g): void {
+            $g->historizeBeforeSwap('eznode:316', 7);
+        }];
+        yield 'before a swap, one language' => [static function (Gateway $g): void {
+            $g->historizeBeforeSwap('eznode:316', 4);
+        }];
         yield 'past by id' => [static function (Gateway $g): void {
             $g->historizeId(3, 2);
             $g->historizeId(2, 2);
         }];
-        yield 'other parent' => [static fn (Gateway $g) => $g->reparent(3, 2)];
+        yield 'other parent' => [static function (Gateway $g): void {
+            $g->reparent(3, 2);
+        }];
         yield 'update' => [
-            static fn (Gateway $g) => $g->updateRow(2, md5('dva'), ['lang_mask' => 2, 'text' => 'Dva', 'link' => 7]),
+            static function (Gateway $g): void {
+                $g->updateRow(2, md5('dva'), ['lang_mask' => 2, 'text' => 'Dva', 'link' => 7]);
+            },
         ];
-        yield 'insert' => [static fn (Gateway $g) => self::insertAliases($g)];
+        yield 'insert' => [static function (Gateway $g): void {
+            self::insertAliases($g);
+        }];
         yield 'next id' => [static fn (Gateway $g): array => [$g->getNextId(), $g->getNextId()]];
         yield 'row' => [static fn (Gateway $g): array => [$g->loadRow(2, md5('dva')), $g->loadRow(2, md5('tri'))]];
         yield 'address' => [static fn (Gateway $g): array => $g->loadUrlAliasData([md5('jedan')])];
@@ -131,7 +147,9 @@ final class UrlAliasGatewayTest extends BaseGatewayComparisonTestCase
 
             return [$g->removeCustomAlias(3, md5('own')), $g->removeCustomAlias(2, md5('dva'))];
         }];
-        yield 'remove' => [static fn (Gateway $g) => $g->remove('eznode:316')];
+        yield 'remove' => [static function (Gateway $g): void {
+            $g->remove('eznode:316');
+        }];
         yield 'remove by id' => [static function (Gateway $g): void {
             self::insertAliases($g);
             $g->remove('eznode:316', 4);
@@ -152,7 +170,9 @@ final class UrlAliasGatewayTest extends BaseGatewayComparisonTestCase
             static fn (Gateway $g): int => $g->getLocationContentMainLanguageId(4711),
         ];
         yield 'remove a language' => [
-            static fn (Gateway $g) => $g->bulkRemoveTranslation(2, ['eznode:314', 'eznode:315', 'eznode:316']),
+            static function (Gateway $g): void {
+                $g->bulkRemoveTranslation(2, ['eznode:314', 'eznode:315', 'eznode:316']);
+            },
         ];
         yield 'translations are gone' => [static function (Gateway $g): void {
             $g->archiveUrlAliasesForDeletedTranslations(316, 3, [2]);

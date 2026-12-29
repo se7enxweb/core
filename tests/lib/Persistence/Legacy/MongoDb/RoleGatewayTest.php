@@ -75,7 +75,9 @@ final class RoleGatewayTest extends BaseGatewayComparisonTestCase
             $g->deleteRole(1);
             $g->publishRoleDraft($draftId, 1);
         }];
-        yield 'publish a new role' => [static fn (Gateway $g) => $g->publishRoleDraft(self::createDraft($g))];
+        yield 'publish a new role' => [static function (Gateway $g): void {
+            $g->publishRoleDraft(self::createDraft($g));
+        }];
         yield 'roles of content' => [static fn (Gateway $g): array => $g->loadRolesForContentObjects([11, 42])];
         yield 'roles of content, not there' => [
             static fn (Gateway $g): array => $g->loadRolesForContentObjects([4711]),
@@ -103,7 +105,9 @@ final class RoleGatewayTest extends BaseGatewayComparisonTestCase
             $struct->identifier = 'Visitor';
             $g->updateRole($struct);
         }];
-        yield 'delete' => [static fn (Gateway $g) => $g->deleteRole(1)];
+        yield 'delete' => [static function (Gateway $g): void {
+            $g->deleteRole(1);
+        }];
         yield 'delete a draft' => [static function (Gateway $g): void {
             $g->deleteRole(1, Role::STATUS_DRAFT);
             $g->deleteRole(self::createDraft($g), Role::STATUS_DRAFT);
