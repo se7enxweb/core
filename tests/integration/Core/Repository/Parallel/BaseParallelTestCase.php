@@ -18,6 +18,7 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 use Jenner\SimpleFork\Process;
+use Throwable;
 
 abstract class BaseParallelTestCase extends BaseTestCase
 {
@@ -40,9 +41,15 @@ abstract class BaseParallelTestCase extends BaseTestCase
         $connection = $this->getRawDatabaseConnection();
 
         $process = new Process(static function () use ($callback, $connection): void {
-            $connection->executeQuery('SELECT 1');
-            $callback();
-            $connection->close();
+            try {
+                $connection->executeQuery('SELECT 1');
+                $callback();
+                $connection->close();
+            } catch (Throwable $e) {
+                // Must not leave this function: this process would go on with the rest of the test suite
+                fwrite(STDERR, $e . PHP_EOL);
+                exit(1);
+            }
         });
 
         $list->addProcess($process);
@@ -74,6 +81,11 @@ abstract class BaseParallelTestCase extends BaseTestCase
         }
 
         $connection->executeQuery('SELECT 1');
+
+        foreach ($list as $process) {
+            self::assertFalse($process->ifSignal(), 'A process was ended by a signal');
+            self::assertSame(0, $process->errno(), 'A process ended with an error, see its message above');
+        }
     }
 
     /**
