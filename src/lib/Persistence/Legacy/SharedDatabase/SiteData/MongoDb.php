@@ -19,10 +19,10 @@ final class MongoDb implements SiteData
 {
     private const TABLE = 'ibexa_site_data';
 
-    /** @var \Ibexa\Core\Persistence\Legacy\MongoDb\Storage */
+    /** @var Storage */
     private $storage;
 
-    /** @var \Ibexa\DoctrineSchema\MongoDb\ConnectionSettings */
+    /** @var ConnectionSettings */
     private $settings;
 
     public function __construct(
