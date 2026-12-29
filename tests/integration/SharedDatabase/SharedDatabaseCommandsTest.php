@@ -57,7 +57,7 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         $factory = self::getContainer()->get(IbexaOnlyDependencyFactory::SERVICE_ID);
         self::assertInstanceOf(DependencyFactory::class, $factory);
         $diffProvider = $factory->getSchemaDiffProvider();
-        self::assertRemovesTablesOfExponential($diffProvider->getSqlDiffToMigrate(
+        self::assertRemovesTable(self::EXPONENTIAL_TABLE, $diffProvider->getSqlDiffToMigrate(
             $diffProvider->createFromSchema(),
             $factory->getSchemaProvider()->createSchema()
         ));
@@ -69,11 +69,11 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         );
         $entityManager = self::getContainer()->get('doctrine')->getManager();
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-        self::assertRemovesTablesOfExponential(
-            (new SchemaTool($entityManager))->getUpdateSchemaSql(
-                array_values($entityManager->getMetadataFactory()->getAllMetadata())
-            )
-        );
+        $schemaTool = new SchemaTool($entityManager);
+        $classes = array_values($entityManager->getMetadataFactory()->getAllMetadata());
+        self::assertRemovesTable(self::EXPONENTIAL_TABLE, $schemaTool->getUpdateSchemaSql($classes));
+        // The connection translates the name to "ezcontentobject"
+        self::assertRemovesTable('ibexa_content', $schemaTool->getDropSchemaSQL($classes));
     }
 
     /**
@@ -144,12 +144,11 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
     /**
      * @param string[] $sql
      */
-    private static function assertRemovesTablesOfExponential(array $sql): void
-    {
-        self::assertMatchesRegularExpression(
-            '/DROP TABLE ["`]?' . self::EXPONENTIAL_TABLE . '\b/',
-            implode("\n", $sql)
-        );
+    private static function assertRemovesTable(
+        string $table,
+        array $sql
+    ): void {
+        self::assertMatchesRegularExpression('/DROP TABLE ["`]?' . $table . '\b/', implode("\n", $sql));
     }
 
     /**
