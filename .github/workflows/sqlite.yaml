@@ -36,7 +36,8 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                php: ['7.4', '8.4']
+                # Exponential 6.0.14 needs PHP 8.1
+                php: ['8.1', '8.4']
         defaults:
             run:
                 working-directory: project
@@ -89,7 +90,8 @@ jobs:
             - name: The fault, Exponential 6.0.14 cannot create content in the database of the released core
               run: |
                   ! bash ../exponential.sh before
-                  grep -q '^FAILED' ../exponential.txt
+                  # Exponential may end the script itself at the refused row
+                  grep -qE '^FAILED|database transaction in .* failed' ../exponential.txt
 
             - name: The platform edits its own content
               run: php ../core/tests/sqlite/edit_content.php
