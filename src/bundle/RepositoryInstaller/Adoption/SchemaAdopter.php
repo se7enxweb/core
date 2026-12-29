@@ -67,7 +67,6 @@ final class SchemaAdopter
 
     public function plan(): AdoptionPlan
     {
-        ForeignColumnTypes::register($this->connection);
         $schemaManager = $this->connection->createSchemaManager();
         $existingTables = [];
         foreach ($schemaManager->introspectTableNames() as $name) {

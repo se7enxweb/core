@@ -28,6 +28,9 @@ final class VersionTableStorage extends NullStorage implements ReferenceAwareExt
     private const string SOURCE_FIELD_ID = 'fieldId';
     private const string SOURCE_VERSION = 'versionNo';
 
+    /**
+     * @param non-empty-string $table
+     */
     public function __construct(
         private readonly Connection $connection,
         private readonly string $table,
