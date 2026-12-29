@@ -285,7 +285,10 @@ final class SearchedTextWithWildcardsTest extends TestCase
      */
     private function fetchIds(QueryBuilder $query): array
     {
-        return array_map('intval', $query->execute()->fetchFirstColumn());
+        return array_map(
+            'intval',
+            $this->connection->fetchFirstColumn($query->getSQL(), $query->getParameters(), $query->getParameterTypes())
+        );
     }
 
     private function createTransformationProcessor(): TransformationProcessor
