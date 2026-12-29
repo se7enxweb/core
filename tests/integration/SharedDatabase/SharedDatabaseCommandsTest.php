@@ -9,10 +9,12 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use Doctrine\Persistence\ManagerRegistry;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\UntypedTables;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaOnlyDependencyFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -65,9 +67,13 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         // On SQLite Doctrine cannot read the tables that have columns without a type
         $untypedTables = UntypedTables::find($this->connection);
         $this->connection->getConfiguration()->setSchemaAssetsFilter(
-            static fn (string $table): bool => !isset($untypedTables[$table])
+            static fn (string | AbstractAsset $asset): bool => !isset(
+                $untypedTables[$asset instanceof AbstractAsset ? $asset->getName() : $asset]
+            )
         );
-        $entityManager = self::getContainer()->get('doctrine')->getManager();
+        $doctrine = self::getContainer()->get('doctrine');
+        self::assertInstanceOf(ManagerRegistry::class, $doctrine);
+        $entityManager = $doctrine->getManager();
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
         $schemaTool = new SchemaTool($entityManager);
         $classes = array_values($entityManager->getMetadataFactory()->getAllMetadata());

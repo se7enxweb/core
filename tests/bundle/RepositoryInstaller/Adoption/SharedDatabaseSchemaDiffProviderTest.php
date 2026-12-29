@@ -58,7 +58,10 @@ final class SharedDatabaseSchemaDiffProviderTest extends TestCase
         $toSchema = $provider->createToSchema($fromSchema);
         $toSchema->dropTable('item');
 
-        self::assertSame(['DROP TABLE item'], $provider->getSqlDiffToMigrate($fromSchema, $toSchema));
+        self::assertSame(
+            ['DROP TABLE item'],
+            str_replace('"', '', $provider->getSqlDiffToMigrate($fromSchema, $toSchema))
+        );
     }
 
     public function testEveryTableIsReadWhenAllHaveTypes(): void

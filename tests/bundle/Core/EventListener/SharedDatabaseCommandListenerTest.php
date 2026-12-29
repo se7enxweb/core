@@ -274,12 +274,12 @@ final class SharedDatabaseCommandListenerTest extends TestCase
             }
         );
         $registry->method('getManager')->willReturnCallback(
-            function (?string $name = null) use ($connections): EntityManagerInterface {
+            static function (?string $name = null) use ($connections): EntityManagerInterface {
                 $name ??= 'default';
                 if (!isset($connections[$name])) {
                     throw new InvalidArgumentException("No manager named $name");
                 }
-                $entityManager = $this->createStub(EntityManagerInterface::class);
+                $entityManager = self::createStub(EntityManagerInterface::class);
                 $entityManager->method('getConnection')->willReturn($connections[$name]);
 
                 return $entityManager;
