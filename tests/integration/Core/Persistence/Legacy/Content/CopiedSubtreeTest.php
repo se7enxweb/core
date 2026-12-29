@@ -56,6 +56,11 @@ final class CopiedSubtreeTest extends BaseTestCase
         $oldWay = new class(...$this->getConstructorArguments($contentHandler)) extends ContentHandler {
             public int $published = 0;
 
+            public function readAhead(array $versionNumbers): void
+            {
+                // reads each original when it is copied
+            }
+
             public function publish(
                 $contentId,
                 $versionNo,

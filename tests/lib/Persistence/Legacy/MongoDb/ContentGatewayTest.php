@@ -24,8 +24,15 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use MongoDB\Driver\Monitoring\CommandFailedEvent;
+use MongoDB\Driver\Monitoring\CommandStartedEvent;
+use MongoDB\Driver\Monitoring\CommandSubscriber;
+use MongoDB\Driver\Monitoring\CommandSucceededEvent;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+
+use function MongoDB\Driver\Monitoring\addSubscriber;
+use function MongoDB\Driver\Monitoring\removeSubscriber;
 
 #[CoversClass(MongoDb::class)]
 final class ContentGatewayTest extends BaseGatewayComparisonTestCase
@@ -129,6 +136,168 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
 
         self::assertGreaterThan(1, count($expected));
         self::assertEqualsCanonicalizing($expected, $gateway->getContentIdsByContentTypeId(3));
+    }
+
+    /**
+     * @return iterable<string, array{int, int, bool}>
+     */
+    public static function provideBlocks(): iterable
+    {
+        yield 'all in one block' => [MongoDb::ITEMS_READ_AHEAD, MongoDb::BYTES_READ_AHEAD, true];
+        yield 'three items' => [3, MongoDb::BYTES_READ_AHEAD, false];
+        yield 'few bytes' => [MongoDb::ITEMS_READ_AHEAD, 2000, false];
+        yield 'each item larger than the limit' => [MongoDb::ITEMS_READ_AHEAD, 1, false];
+    }
+
+    #[DataProvider('provideBlocks')]
+    public function testReadAheadGivesTheSame(
+        int $items,
+        int $bytes,
+        bool $isOneBlock
+    ): void {
+        $plain = $this->createGateway();
+        self::createVersions($plain);
+        foreach ([[4, 1], [10, 2], [10, 21]] as [$contentId, $versionNo]) {
+            $plain->insertRelation(new RelationCreateStruct([
+                'sourceContentId' => $contentId,
+                'sourceContentVersionNo' => $versionNo,
+                'sourceFieldDefinitionId' => 0,
+                'type' => RelationType::COMMON->value,
+                'destinationContentId' => 14,
+            ]));
+        }
+        $versionNumbers = array_column(
+            $this->storage->find(Gateway::CONTENT_ITEM_TABLE, [], ['remote_id' => 1]),
+            'current_version',
+            'id'
+        );
+        self::assertGreaterThan(5, count($versionNumbers));
+        $versionNumbers = [4711 => 1] + $versionNumbers;
+        $copyId = 5000;
+
+        $this->storage->getConnection()->beginTransaction();
+        try {
+            $expected = $actual = [];
+            foreach ($versionNumbers as $contentId => $versionNo) {
+                $expected[$contentId] = $this->readForCopy($plain, $contentId, $versionNo, ++$copyId);
+            }
+
+            $gateway = $this->createGateway($items, $bytes);
+            $commands = $this->countReads(function () use (
+                $gateway,
+                $versionNumbers,
+                &$actual,
+                &$copyId
+            ): void {
+                $gateway->readAhead($versionNumbers);
+                foreach ($versionNumbers as $contentId => $versionNo) {
+                    $actual[$contentId] = $this->readForCopy($gateway, $contentId, $versionNo, ++$copyId);
+                }
+            });
+        } finally {
+            $this->storage->getConnection()->rollBack();
+        }
+
+        self::assertSame($expected, $actual);
+        self::assertNotSame([], $expected[4]['relations']);
+        if ($isOneBlock) {
+            // sizes, items, fields, main locations, versions, names and relations, and the relations the test reads
+            self::assertSame(7 + count($versionNumbers), $commands);
+        }
+    }
+
+    public function testNothingIsKeptAfterTheTransaction(): void
+    {
+        $gateway = $this->createGateway();
+        $connection = $this->storage->getConnection();
+        $connection->beginTransaction();
+        $gateway->readAhead([4 => 1, 10 => 2]);
+        $gateway->load(4, 1);
+        $connection->rollBack();
+
+        $this->storage->update(Gateway::CONTENT_ITEM_TABLE, ['id' => 10], ['name' => 'Changed']);
+        self::assertSame('Changed', $gateway->load(10, 2)[0]['content_name']);
+
+        $connection->beginTransaction();
+        try {
+            self::assertSame('Changed', $gateway->load(10, 2)[0]['content_name']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testNothingIsReadAheadWithoutATransaction(): void
+    {
+        $gateway = $this->createGateway();
+        $gateway->readAhead([4 => 1, 10 => 2]);
+        $gateway->load(4, 1);
+
+        $this->storage->update(Gateway::CONTENT_ITEM_TABLE, ['id' => 10], ['name' => 'Changed']);
+
+        self::assertSame('Changed', $gateway->load(10, 2)[0]['content_name']);
+    }
+
+    /**
+     * @return array{rows: array<mixed>, names: array<mixed>, relations: string[]}
+     */
+    private function readForCopy(
+        Gateway $gateway,
+        int $contentId,
+        int $versionNo,
+        int $copyId
+    ): array {
+        $rows = $gateway->load($contentId, $versionNo);
+        $names = $gateway->loadVersionedNameData([['id' => $contentId, 'version' => $versionNo]]);
+        $gateway->copyRelations($contentId, $copyId, $versionNo);
+        $relations = array_map(
+            static fn (array $row): array => ['from_contentobject_id' => 0] + $row,
+            $this->storage->find(Gateway::CONTENT_RELATION_TABLE, ['from_contentobject_id' => $copyId])
+        );
+
+        return ['rows' => $rows, 'names' => $names, 'relations' => $this->toRelations($relations)];
+    }
+
+    /**
+     * @param callable(): void $call
+     */
+    private function countReads(callable $call): int
+    {
+        $subscriber = new class() implements CommandSubscriber {
+            public int $reads = 0;
+
+            public function commandStarted(CommandStartedEvent $event): void
+            {
+                if (in_array($event->getCommandName(), ['find', 'aggregate'], true)) {
+                    ++$this->reads;
+                }
+            }
+
+            public function commandSucceeded(CommandSucceededEvent $event): void {}
+
+            public function commandFailed(CommandFailedEvent $event): void {}
+        };
+        addSubscriber($subscriber);
+        try {
+            $call();
+        } finally {
+            removeSubscriber($subscriber);
+        }
+
+        return $subscriber->reads;
+    }
+
+    private function createGateway(
+        int $items = MongoDb::ITEMS_READ_AHEAD,
+        int $bytes = MongoDb::BYTES_READ_AHEAD
+    ): MongoDb {
+        return new MongoDb(
+            $this->storage,
+            $this->getLanguageHandler(),
+            $this->getLanguageMaskGenerator(),
+            new FieldTypeAliasResolver(new FieldTypeAliasRegistry()),
+            $items,
+            $bytes
+        );
     }
 
     /**

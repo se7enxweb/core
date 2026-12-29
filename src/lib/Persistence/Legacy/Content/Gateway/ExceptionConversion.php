@@ -578,6 +578,11 @@ final class ExceptionConversion extends Gateway
         }
     }
 
+    public function readAhead(array $versionNumbers): void
+    {
+        $this->innerGateway->readAhead($versionNumbers);
+    }
+
     public function copyRelations(
         int $originalContentId,
         int $copiedContentId,
