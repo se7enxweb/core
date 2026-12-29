@@ -127,8 +127,11 @@ jobs:
               run: |
                   mv var/data_prod.db ../repaired.db
                   php bin/console exponential:install --no-interaction exponential-oss
+                  # another database under the same name: Exponential keeps its languages in a cache of its own
+                  php bin/console --siteaccess=legacy_admin ezpublish:legacy:script bin/php/ezcache.php --clear-all
                   php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
                   bash ../exponential.sh new
+                  sqlite3 var/data_prod.db "SELECT id, locale FROM ezcontent_language" | tee /dev/stderr | grep -q 'ger-DE'
                   php ../core/tests/sqlite/edit_content.php existing new
 
             - name: The same database, used by Exponential main and the platform
