@@ -289,7 +289,7 @@ final class ExceptionConversion extends Gateway
     {
         try {
             return $this->innerGateway->loadTypesDataByFieldDefinitionIdentifier($identifier);
-        } catch (PDOException $e) {
+        } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
         }
     }

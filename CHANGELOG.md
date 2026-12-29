@@ -5,6 +5,12 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: An error of the database is reported as a `DatabaseException` in five
+  more places: loading the content types that have a field of a certain type,
+  and reading, counting, listing and saving user preferences. The first one let
+  the exception of Doctrine DBAL pass, the others threw a `RuntimeException`.
+  `DatabaseException` is a `RuntimeException`, so code that catches that one
+  works as before.
 - Fixed: The file cluster writes a file over the row of a deleted one inside a
   transaction on PostgreSQL. Other errors of the database, for example a missing
   table, are now reported; they used to be answered with a second statement that
