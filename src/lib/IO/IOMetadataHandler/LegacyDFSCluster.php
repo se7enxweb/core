@@ -19,6 +19,7 @@ use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
 use Ibexa\Core\IO\Exception\InvalidBinaryFileIdException;
 use Ibexa\Core\IO\IOMetadataHandler;
 use Ibexa\Core\IO\UrlDecorator;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 
 /**
  * Manages IO metadata in a mysql table, ezdfsfile.
@@ -234,11 +235,10 @@ class LegacyDFSCluster implements IOMetadataHandler
         $query = $this->db->createQueryBuilder();
         $query
             ->delete('ezdfsfile')
-            ->where('name LIKE :spiPath ESCAPE :esc')
-            ->setParameter(':esc', '\\')
+            ->where('name LIKE :spiPath ESCAPE ' . LikePattern::ESCAPE)
             ->setParameter(
                 ':spiPath',
-                addcslashes($this->addPrefix(rtrim($spiPath, '/')), '%_') . '/%'
+                LikePattern::escape($this->addPrefix(rtrim($spiPath, '/'))) . '/%'
             );
         $query->execute();
     }

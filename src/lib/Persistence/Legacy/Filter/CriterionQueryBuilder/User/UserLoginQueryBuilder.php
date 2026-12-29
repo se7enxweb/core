@@ -14,6 +14,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\UserId;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\UserLogin;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 
 /**
  * @internal for internal use by Repository Filtering
@@ -37,8 +38,9 @@ final class UserLoginQueryBuilder extends BaseUserCriterionQueryBuilder
             return $expr->like(
                 'user_storage.login',
                 $queryBuilder->createNamedParameter(
-                    $this->transformCriterionValueForLikeExpression($criterion->value)
-                )
+                    $this->createLikePattern($criterion->value)
+                ),
+                LikePattern::ESCAPE
             );
         }
 

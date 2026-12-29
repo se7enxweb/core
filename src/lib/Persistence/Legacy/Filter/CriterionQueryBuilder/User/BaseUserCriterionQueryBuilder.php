@@ -12,6 +12,7 @@ use Ibexa\Contracts\Core\Persistence\Filter\Doctrine\FilteringQueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Filter\CriterionQueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion;
 use Ibexa\Core\FieldType\User\UserStorage\Gateway\DoctrineStorage;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 use Ibexa\Core\Persistence\TransformationProcessor;
 
 /**
@@ -42,6 +43,23 @@ abstract class BaseUserCriterionQueryBuilder implements CriterionQueryBuilder
         return null;
     }
 
+    /**
+     * Returns a pattern for a LIKE expression that names {@see LikePattern::ESCAPE} as its escape character.
+     */
+    protected function createLikePattern(string $value): string
+    {
+        return LikePattern::fromWildcards(
+            $this->transformationProcessor->transformByGroup(
+                $value,
+                'lowercase'
+            )
+        );
+    }
+
+    /**
+     * @deprecated escapes with a backslash, which only MySQL and PostgreSQL understand. Use {@see createLikePattern()}
+     *             and name {@see LikePattern::ESCAPE} as the escape character instead.
+     */
     protected function transformCriterionValueForLikeExpression(string $value): string
     {
         return str_replace(
