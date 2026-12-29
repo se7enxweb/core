@@ -240,10 +240,13 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $field->id = $id;
             $field->versionNo = 3;
             $g->insertExistingField(self::getContent(), $field, self::getValue());
-            $value = self::getValue();
-            $value->dataText = 'Changed';
-            $value->dataFloat = null;
-            $value->sortKeyString = str_repeat('ä', 300);
+            $value = new StorageFieldValue([
+                'dataFloat' => null,
+                'dataInt' => 42,
+                'dataText' => 'Changed',
+                'sortKeyInt' => 23,
+                'sortKeyString' => str_repeat('ä', 300),
+            ]);
             $g->updateField($field, $value);
 
             return $id;
@@ -319,9 +322,7 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             ] as $type => $text) {
                 $field = self::getField();
                 $field->type = $type;
-                $value = self::getValue();
-                $value->dataText = $text;
-                $g->insertNewField(self::getContent(), $field, $value);
+                $g->insertNewField(self::getContent(), $field, new StorageFieldValue(['dataText' => $text]));
             }
             self::createRelations($g);
             $g->removeReverseFieldRelations(4);

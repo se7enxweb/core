@@ -44,6 +44,9 @@ final class MongoDb extends Gateway
         private readonly MaskGenerator $languageMaskGenerator
     ) {}
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getBasicNodeData(
         int $nodeId,
         ?array $translations = null,
@@ -53,6 +56,9 @@ final class MongoDb extends Gateway
             ?? throw new NotFound('location', $nodeId);
     }
 
+    /**
+     * @return iterable<array<string, mixed>>
+     */
     public function getNodeDataList(
         array $locationIds,
         ?array $translations = null,
@@ -61,6 +67,9 @@ final class MongoDb extends Gateway
         return $this->findNodes(['node_id' => ['in' => $locationIds]], $translations, $useAlwaysAvailable);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getBasicNodeDataByRemoteId(
         string $remoteId,
         ?array $translations = null,
@@ -70,6 +79,9 @@ final class MongoDb extends Gateway
             ?? throw new NotFound('location', $remoteId);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadLocationDataByContent(
         int $contentId,
         ?int $rootLocationId = null
@@ -81,6 +93,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadLocationDataByTrashContent(
         int $contentId,
         ?int $rootLocationId = null
@@ -92,6 +107,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadParentLocationsDataForDraftContent(int $contentId): array
     {
         $drafts = $this->storage->count(
@@ -154,6 +172,9 @@ final class MongoDb extends Gateway
         return $limit === null || $limit <= 0 ? $size : min($size, $limit);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function getChildren(int $locationId): array
     {
         return $this->storage->find(
@@ -163,6 +184,10 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @param array<string, mixed> $sourceNodeData
+     * @param array<string, mixed> $destinationNodeData
+     */
     public function moveSubtreeNodes(
         array $sourceNodeData,
         array $destinationNodeData
@@ -467,6 +492,9 @@ final class MongoDb extends Gateway
         $this->storage->delete(self::CONTENT_TREE_TABLE, ['node_id' => (int)$locationId]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getFallbackMainNodeData(
         mixed $contentId,
         mixed $locationId
@@ -520,12 +548,18 @@ final class MongoDb extends Gateway
         return $location;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function loadTrashByLocation(int $locationId): array
     {
         return $this->storage->findOne(self::TRASH_TABLE, ['node_id' => $locationId])
             ?? throw new NotFound('trash', $locationId);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function listTrashed(
         int $offset,
         ?int $limit,
@@ -619,6 +653,9 @@ final class MongoDb extends Gateway
         );
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function loadAllLocationsData(
         int $offset,
         int $limit
