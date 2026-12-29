@@ -76,6 +76,22 @@ jobs:
                     composer update --no-interaction --no-progress -q
                     MONGODB_URL=mongodb://127.0.0.1:27017/ MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27018 vendor/bin/phpunit -c phpunit.xml tests/lib/MongoDb
 
+            -   name: Test that FerretDB is refused with a clear message
+                if: always() && matrix.mongodb == '8.0'
+                run: |
+                    docker network create ferret
+                    docker run -d --name ferret-postgres --network ferret -e POSTGRES_USER=ferret -e POSTGRES_PASSWORD=ferret \
+                        -e POSTGRES_DB=postgres ghcr.io/ferretdb/postgres-documentdb:17
+                    docker run -d --name ferretdb --network ferret -p 27019:27017 -e FERRETDB_AUTH=false \
+                        -e FERRETDB_POSTGRESQL_URL=postgres://ferret:ferret@ferret-postgres:5432/postgres ghcr.io/ferretdb/ferretdb:2
+                    for try in $(seq 1 60); do
+                        docker exec replica mongosh --quiet --host 172.17.0.1 --port 27019 --eval 'db.hello().ok' && break
+                        sleep 2
+                    done
+                    cd /tmp/doctrine-schema
+                    MONGODB_URL=mongodb://127.0.0.1:27017/ MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27019 \
+                        vendor/bin/phpunit -c phpunit.xml --filter testSingleServerReadsButRefusesTransactions tests/lib/MongoDb
+
             -   name: Compare upper and lower case with MySQL and PostgreSQL
                 if: always() && matrix.mongodb == '8.0'
                 run: |
