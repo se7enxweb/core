@@ -14,6 +14,38 @@ services:
             # Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaOnlyDependencyFactory::SERVICE_ID
             $dependencyFactory: '@ibexa.doctrine_migrations.dependency_factory.ibexa_migrations_only'
 
+    Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector:
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+
+    Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector:
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $converterRegistry: '@Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry'
+            $fieldTypeRegistry: '@Ibexa\Core\FieldType\FieldTypeRegistry'
+            $aliasResolver: '@Ibexa\Core\FieldType\FieldTypeAliasResolverInterface'
+
+    Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter:
+        autowire: true
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $names: '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
+
+    Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder:
+        public: false
+        arguments:
+            # Mandatory, as for TaggedMigrationsRunner: RemoveTaggedMigrationsRunnerPass removes this definition
+            # when the service does not exist.
+            $dependencyFactory: '@ibexa.doctrine_migrations.dependency_factory.ibexa_migrations_only'
+
+    Ibexa\Bundle\RepositoryInstaller\Adoption\SharedDatabaseSchemaDiffProvider:
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+
     Ibexa\Bundle\RepositoryInstaller\Migration\SchemaBuilderEventSchemaProvider:
         autowire: true
         public: false
@@ -62,6 +94,18 @@ services:
             $cachePool: '@ibexa.cache_pool'
             $environment: "%kernel.environment%"
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
+            $databaseContentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
+        tags:
+            - { name: console.command }
+
+    Ibexa\Bundle\RepositoryInstaller\Command\AdoptDatabaseCommand:
+        arguments:
+            $databaseContentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
+            $schemaAdopter: '@Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter'
+            $fieldTypeInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector'
+            $cachePool: '@ibexa.cache_pool'
+            $migrationRecorder: '@?Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder'
+            $exponentialNames: '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
         tags:
             - { name: console.command }
 

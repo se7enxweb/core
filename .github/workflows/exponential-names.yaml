@@ -2,6 +2,7 @@ name: Exponential names
 
 # Runs the integration suites on tables with the names of Exponential ("ezcontentobject"), as on a database an
 # Exponential installation and the platform share. The other suites run on the names of the platform.
+# Then exponential:database:adopt takes over a database made from the SQL files of Exponential itself.
 
 on:
     pull_request:
@@ -67,7 +68,25 @@ jobs:
                     docker logs db; exit 1
             -   name: Unit tests of the names
                 run: vendor/bin/phpunit -c phpunit.xml --filter 'SharedDatabase|Exponential(Names|Database)'
+                env:
+                    IBEXA_TEST_EXPONENTIAL_NAMES: '1'
+            -   name: Get the SQL files of Exponential 6
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: main
+                    path: var/exponential
+                    sparse-checkout: kernel/sql
+            -   name: The platform on a database of Exponential
+                run: |
+                    if [ -n "$TEST_URL" ]; then export DATABASE_URL="$TEST_URL"; fi
+                    composer run-script test-integration-shared-database -- --fail-on-skipped
+                env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+                    # The suite asks the server, and fails when it is another one
+                    EXPECTED_DATABASE: ${{ matrix.name }}
             -   name: Integration test suites
+                if: ${{ !cancelled() }}
                 run: |
                     if [ -n "$TEST_URL" ]; then export DATABASE_URL="$TEST_URL" DATABASE="${TEST_URL%%\?*}"; fi
                     composer run-script integration

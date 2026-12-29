@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Limitation\Target;
 use Ibexa\Contracts\Core\Limitation\TargetAwareType;
 use Ibexa\Contracts\Core\Limitation\Type as LimitationType;
 use Ibexa\Contracts\Core\Persistence\User\Handler as UserHandler;
+use Ibexa\Contracts\Core\Persistence\User\Policy as SPIPolicy;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\PermissionResolver as PermissionResolverInterface;
@@ -64,21 +65,27 @@ class PermissionResolver implements PermissionResolverInterface, ResetInterface
     /** @var ConfigResolverInterface */
     private $configResolver;
 
+    private bool $nodeOrSubtreePolicies;
+
     /**
      * @param array $policyMap Map of system configured policies, for validation usage.
+     * @param bool $nodeOrSubtreePolicies Whether a policy with a Node and a Subtree limitation gives access to content
+     *        that matches either of them, as in the Exponential kernel sharing the database
      */
     public function __construct(
         RoleDomainMapper $roleDomainMapper,
         LimitationService $limitationService,
         UserHandler $userHandler,
         ConfigResolverInterface $configResolver,
-        array $policyMap
+        array $policyMap,
+        bool $nodeOrSubtreePolicies = false
     ) {
         $this->roleDomainMapper = $roleDomainMapper;
         $this->limitationService = $limitationService;
         $this->userHandler = $userHandler;
         $this->configResolver = $configResolver;
         $this->policyMap = $policyMap;
+        $this->nodeOrSubtreePolicies = $nodeOrSubtreePolicies;
     }
 
     public function getCurrentUserReference(): APIUserReference
@@ -158,7 +165,9 @@ class PermissionResolver implements PermissionResolverInterface, ResetInterface
                     return true;
                 }
 
-                $permissionSet['policies'][] = $this->roleDomainMapper->buildDomainPolicyObject($spiPolicy);
+                foreach ($this->splitNodeAndSubtreeLimitations($spiPolicy) as $spiPolicyPart) {
+                    $permissionSet['policies'][] = $this->roleDomainMapper->buildDomainPolicyObject($spiPolicyPart);
+                }
             }
 
             if (!empty($permissionSet['policies'])) {
@@ -177,6 +186,30 @@ class PermissionResolver implements PermissionResolverInterface, ResetInterface
         }
 
         return false; // No policies matching $module and $function, or they contained limitations
+    }
+
+    /**
+     * All limitations of a policy have to match, any policy gives access: one policy for each of the two limitations
+     * gives access to content that matches either of them.
+     *
+     * @return list<SPIPolicy>
+     */
+    private function splitNodeAndSubtreeLimitations(SPIPolicy $spiPolicy): array
+    {
+        if (
+            !$this->nodeOrSubtreePolicies
+            || !is_array($spiPolicy->limitations)
+            || !isset($spiPolicy->limitations[Limitation::LOCATION], $spiPolicy->limitations[Limitation::SUBTREE])
+        ) {
+            return [$spiPolicy];
+        }
+
+        $nodePolicy = clone $spiPolicy;
+        unset($nodePolicy->limitations[Limitation::SUBTREE]);
+        $subtreePolicy = clone $spiPolicy;
+        unset($subtreePolicy->limitations[Limitation::LOCATION]);
+
+        return [$nodePolicy, $subtreePolicy];
     }
 
     public function canUser(
