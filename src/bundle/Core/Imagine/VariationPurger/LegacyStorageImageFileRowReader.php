@@ -59,7 +59,11 @@ class LegacyStorageImageFileRowReader implements ImageFileRowReader
             throw new LogicException('Uninitialized reader. You must call init() before getRow()');
         }
 
+        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
+        $countQuery = $this->connection->createQueryBuilder();
+        $countQuery->select('COUNT(*)')->from(DoctrineStorage::IMAGE_FILE_TABLE);
+
         /** @phpstan-var int<0, max> */
-        return $this->result->rowCount();
+        return (int)$countQuery->executeQuery()->fetchOne();
     }
 }

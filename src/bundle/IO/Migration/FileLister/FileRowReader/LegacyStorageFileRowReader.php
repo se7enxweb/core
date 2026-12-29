@@ -60,8 +60,12 @@ abstract class LegacyStorageFileRowReader implements FileRowReaderInterface
             throw new LogicException('Uninitialized reader. You must call init() before getCount()');
         }
 
+        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
+        $countQuery = $this->connection->createQueryBuilder();
+        $countQuery->select('COUNT(*)')->from($this->getStorageTable());
+
         /** @var int<0, max> */
-        return $this->result->rowCount();
+        return (int)$countQuery->executeQuery()->fetchOne();
     }
 
     /**

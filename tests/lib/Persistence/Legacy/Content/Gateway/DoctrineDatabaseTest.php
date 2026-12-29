@@ -7,6 +7,7 @@
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\Content\Gateway;
 
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
 use Ibexa\Contracts\Core\Persistence\Content;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
@@ -18,12 +19,14 @@ use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
+use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
 use Ibexa\Core\FieldType\FieldTypeAliasResolver;
 use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
 use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 
 /**
@@ -393,6 +396,99 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
                     )
                 )
         );
+    }
+
+    public function testGetContentIdsByContentTypeId(): void
+    {
+        $gateway = $this->getDatabaseGateway();
+
+        $contentIds = [];
+        foreach ([23, 23, 24, 23] as $i => $typeId) {
+            $struct = $this->getCreateStructFixture();
+            $struct->typeId = $typeId;
+            $struct->remoteId = 'remote_id_' . $i;
+            $contentIds[$typeId][] = $gateway->insertContentObject($struct);
+        }
+
+        self::assertCount(3, array_unique($contentIds[23]));
+        self::assertEqualsCanonicalizing($contentIds[23], $gateway->getContentIdsByContentTypeId(23));
+        self::assertSame($contentIds[24], $gateway->getContentIdsByContentTypeId(24));
+        self::assertSame([], $gateway->getContentIdsByContentTypeId(25));
+    }
+
+    public function testDeleteTranslationFromContentRefusesTheLastOneOfTheContentItem(): void
+    {
+        $gateway = $this->getDatabaseGateway();
+        $connection = $this->getDatabaseConnection();
+
+        $contentId = $gateway->insertContentObject($this->getCreateStructFixture());
+        $version = $this->getVersionFixture();
+        $version->contentInfo->id = $contentId;
+        $gateway->insertVersion($version, []);
+
+        // The content item has eng-US only, its version has eng-US and eng-GB, both are always available
+        $connection->update(Gateway::CONTENT_ITEM_TABLE, ['language_mask' => 3], ['id' => $contentId]);
+        $connection->update(Gateway::CONTENT_VERSION_TABLE, ['language_mask' => 7], ['contentobject_id' => $contentId]);
+
+        try {
+            $gateway->deleteTranslationFromContent($contentId, 'eng-US');
+            self::fail('The last translation of the content item was not refused');
+        } catch (BadStateException $e) {
+            self::assertStringContainsString('only translation', $e->getMessage());
+        }
+
+        $masks = [];
+        foreach ([Gateway::CONTENT_ITEM_TABLE => 'id', Gateway::CONTENT_VERSION_TABLE => 'contentobject_id'] as $table => $column) {
+            $masks[] = (int)$connection->fetchOne("SELECT language_mask FROM $table WHERE $column = $contentId");
+        }
+        self::assertSame([3, 7], $masks);
+    }
+
+    public function testInsertNewFieldTakesAnotherIdWhenTheFirstIsTakenMeanwhile(): void
+    {
+        $content = $this->getContentFixture();
+        $content->versionInfo->contentInfo->id = 2342;
+        $field = $this->getFieldFixture();
+        $value = $this->getStorageValueFixture();
+
+        // Another process stored a field with the id 1 after this one had asked for a free id
+        $field->id = 1;
+        $this->getDatabaseGateway()->insertExistingField($content, $field, $value);
+
+        $sharedGateway = $this->createMock(SharedGateway::class);
+        $sharedGateway
+            ->expects(self::exactly(2))
+            ->method('getColumnNextIntegerValue')
+            ->willReturnOnConsecutiveCalls(1, 2);
+        $sharedGateway->method('getLastInsertedId')->willReturn(2);
+
+        self::assertSame(
+            2,
+            $this->createDatabaseGateway($sharedGateway)->insertNewField($content, $field, $value)
+        );
+        self::assertSame(
+            ['1', '2'],
+            array_map('strval', $this->getDatabaseConnection()->fetchFirstColumn(
+                'SELECT id FROM ' . Gateway::CONTENT_FIELD_TABLE . ' ORDER BY id'
+            ))
+        );
+    }
+
+    public function testInsertNewFieldGivesUpWhenEveryIdIsTaken(): void
+    {
+        $content = $this->getContentFixture();
+        $content->versionInfo->contentInfo->id = 2342;
+        $field = $this->getFieldFixture();
+        $value = $this->getStorageValueFixture();
+
+        $field->id = 1;
+        $this->getDatabaseGateway()->insertExistingField($content, $field, $value);
+
+        $sharedGateway = $this->createMock(SharedGateway::class);
+        $sharedGateway->expects(self::exactly(5))->method('getColumnNextIntegerValue')->willReturn(1);
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->createDatabaseGateway($sharedGateway)->insertNewField($content, $field, $value);
     }
 
     public function testInsertNewField()
@@ -1906,18 +2002,24 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     protected function getDatabaseGateway(): DoctrineDatabase
     {
         if (!isset($this->databaseGateway)) {
-            $connection = $this->getDatabaseConnection();
-            $this->databaseGateway = new DoctrineDatabase(
-                $connection,
-                $this->getSharedGateway(),
-                new DoctrineDatabase\QueryBuilder($connection),
-                $this->getLanguageHandler(),
-                $this->getLanguageMaskGenerator(),
-                $this->getFieldTypeAliasResolver()
-            );
+            $this->databaseGateway = $this->createDatabaseGateway($this->getSharedGateway());
         }
 
         return $this->databaseGateway;
+    }
+
+    private function createDatabaseGateway(SharedGateway $sharedGateway): DoctrineDatabase
+    {
+        $connection = $this->getDatabaseConnection();
+
+        return new DoctrineDatabase(
+            $connection,
+            $sharedGateway,
+            new DoctrineDatabase\QueryBuilder($connection),
+            $this->getLanguageHandler(),
+            $this->getLanguageMaskGenerator(),
+            $this->getFieldTypeAliasResolver()
+        );
     }
 
     /**
