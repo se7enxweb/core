@@ -186,9 +186,28 @@ final class CopiedSubtreeTest extends BaseTestCase
         $contentService->addRelation($draft->versionInfo, $upperMain->contentInfo);
         $contentService->publishVersion($draft->versionInfo);
 
-        $this->setInitialLanguageWithoutField($this->createFolder(['ger-DE' => 'Only German'], $rootId));
+        $this->setInitialLanguageWithoutField($this->createContentWithOnlyText($rootId));
 
         return $rootId;
+    }
+
+    /**
+     * A folder has keywords, and the first load of an item stores a missing field with external data. This item stays
+     * without a field in its initial language.
+     */
+    private function createContentWithOnlyText(int $parentLocationId): APIContent
+    {
+        $contentService = $this->getRepository()->getContentService();
+        $struct = $contentService->newContentCreateStruct(
+            $this->createSimpleContentType('only_text', 'ger-DE', ['title' => 'ibexa_string']),
+            'ger-DE'
+        );
+        $struct->setField('title', 'Only German');
+
+        return $contentService->publishVersion($contentService->createContent(
+            $struct,
+            [$this->getRepository()->getLocationService()->newLocationCreateStruct($parentLocationId)]
+        )->versionInfo);
     }
 
     /**
