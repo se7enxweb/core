@@ -46,16 +46,29 @@ trait LegacySchemaImportTrait
      *
      * Every CREATE TABLE becomes CREATE TABLE IF NOT EXISTS, so the step can run again. Skipped
      * when the project has no ezpublish_legacy directory.
+     *
+     * @throws RuntimeException when the project has that directory, and there is no schema for the database
      */
     private function importLegacySchema(): void
     {
+        $legacyDirectory = $this->projectDir . '/ezpublish_legacy';
+        if (!is_dir($legacyDirectory)) {
+            return;
+        }
+
         $platform = $this->db->getDatabasePlatform();
-        $schemaFile = $this->projectDir . '/ezpublish_legacy/kernel/sql/'
-            . match (DatabaseCapabilitiesResolver::resolve($platform)->getName()) {
-                DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
-                DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
-                DatabasePlatformName::SQLite => 'sqlite/schema.sql',
-            };
+        $platformName = DatabaseCapabilitiesResolver::resolve($platform)->getName();
+        $schemaDirectory = $legacyDirectory . '/kernel/sql/';
+        $schemaFile = $schemaDirectory . match ($platformName) {
+            DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
+            DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
+            DatabasePlatformName::SQLite => 'sqlite/schema.sql',
+            default => throw new RuntimeException(sprintf(
+                'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
+                $platformName->value,
+                $schemaDirectory . $platformName->value . '/kernel_schema.sql'
+            )),
+        };
 
         if (!is_readable($schemaFile)) {
             return;
