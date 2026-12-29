@@ -39,6 +39,8 @@ final class SharedDatabaseCommandListenerTest extends TestCase
 
     private BufferedOutput $output;
 
+    private Connection $default;
+
     protected function setUp(): void
     {
         $this->output = new BufferedOutput();
@@ -114,6 +116,16 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         ];
     }
 
+    public function testFilterOfTheProjectDoesNotHideExponential(): void
+    {
+        $filter = static function ($asset): bool {
+            return strpos((string)(is_object($asset) ? $asset->getName() : $asset), 'ez') !== 0;
+        };
+
+        self::assertFalse($this->runs('doctrine:migrations:diff', [], self::EXPONENTIAL, [], $filter));
+        self::assertSame($filter, $this->default->getConfiguration()->getSchemaAssetsFilter());
+    }
+
     public function testMessageNamesReasonAndWayOut(): void
     {
         $this->runs('doctrine:schema:update', ['--complete' => true], self::EXPONENTIAL);
@@ -157,14 +169,18 @@ final class SharedDatabaseCommandListenerTest extends TestCase
      * @param array<string, mixed> $input
      * @param list<string> $sql what the default connection has
      * @param array<string, string> $settings
+     * @param callable|null $filter the "schema_filter" of the default connection
      */
     private function runs(
         string $name,
         array $input,
         array $sql,
-        array $settings = []
+        array $settings = [],
+        ?callable $filter = null
     ): bool {
         $default = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $default->getConfiguration()->setSchemaAssetsFilter($filter);
+        $this->default = $default;
         foreach ($sql as $statement) {
             $default->executeStatement($statement);
         }

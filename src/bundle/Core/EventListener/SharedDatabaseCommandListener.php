@@ -104,17 +104,25 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
      */
     private function isShared(Connection $connection): bool
     {
-        if (ExponentialDatabase::isUsedBy($connection)) {
-            return true;
-        }
+        // The filter of the project may hide the tables of Exponential, but not those of its extensions
+        $configuration = $connection->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(null);
+        try {
+            if (ExponentialDatabase::isUsedBy($connection)) {
+                return true;
+            }
 
-        $schemaManager = $connection->getSchemaManager();
-        if (
-            $schemaManager->tablesExist([self::CONTENT_TABLE])
-            && !$schemaManager->tablesExist([self::SITE_DATA_TABLE])
-        ) {
-            // MySQL and MariaDB do not list tables the user has no right to
-            throw new RuntimeException(sprintf('the table "%s" cannot be read.', self::SITE_DATA_TABLE));
+            $schemaManager = $connection->getSchemaManager();
+            if (
+                $schemaManager->tablesExist([self::CONTENT_TABLE])
+                && !$schemaManager->tablesExist([self::SITE_DATA_TABLE])
+            ) {
+                // MySQL and MariaDB do not list tables the user has no right to
+                throw new RuntimeException(sprintf('the table "%s" cannot be read.', self::SITE_DATA_TABLE));
+            }
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
         }
 
         return false;
