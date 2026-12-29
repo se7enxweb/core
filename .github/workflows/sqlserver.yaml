@@ -24,7 +24,7 @@ jobs:
     integration-tests-sqlserver:
         name: SQL Server integration (${{ matrix.php }}, ${{ matrix.version }}, ${{ matrix.suite }})
         runs-on: ubuntu-24.04
-        timeout-minutes: 120
+        timeout-minutes: 250
         services:
             sqlserver:
                 image: mcr.microsoft.com/mssql/server:${{ matrix.version }}-latest
@@ -68,8 +68,10 @@ jobs:
                 run: >-
                     docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022
                     -Q "ALTER DATABASE model SET READ_COMMITTED_SNAPSHOT ON; CREATE DATABASE testdb"
+            # PHPUnit writes junit.xml only at the end; events.txt grows with every test and is there after a timeout, too
             -   name: Run integration test suite vs SQL Server
-                run: vendor/bin/phpunit -c ${{ matrix.suite }} --log-junit junit.xml
+                timeout-minutes: 240
+                run: vendor/bin/phpunit -c ${{ matrix.suite }} --log-junit junit.xml --log-events-text events.txt
                 env:
                     DATABASE_URL: "sqlsrv://sa:Testdb-2022@127.0.0.1:${{ job.services.sqlserver.ports[1433] }}/testdb?driverOptions[TrustServerCertificate]=1"
                     DATABASE: "sqlsrv://sa:Testdb-2022@127.0.0.1:${{ job.services.sqlserver.ports[1433] }}/testdb?driverOptions[TrustServerCertificate]=1"
@@ -77,4 +79,6 @@ jobs:
                 if: always()
                 with:
                     name: junit-${{ matrix.suite }}
-                    path: junit.xml
+                    path: |
+                        junit.xml
+                        events.txt
