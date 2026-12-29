@@ -105,6 +105,9 @@ parameters:
     ibexa.site_access.config.default.io.root_dir: "%webroot_dir%/$var_dir$/$storage_dir$"
     ibexa.site_access.config.default.io.permissions.files: 0o644
     ibexa.site_access.config.default.io.permissions.directories: 0o755
+    # Images in storage/original/image are served without a permission check, as Exponential does. Set for the
+    # siteaccesses that use the storage of an Exponential installation (see doc/exponential-settings.md)
+    ibexa.site_access.config.default.io.serve_original_images: false
     # Blacklist against storing certain file types, validation will be refused for these
     ibexa.site_access.config.default.io.file_storage.file_type_blacklist:
         - php

@@ -89,6 +89,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         // Exponential does not know the names of the platform
         self::assertStringNotContainsString('ibexa_user.', $tester->getDisplay());
         self::assertDoesNotMatchRegularExpression('/ALTER TABLE \W?ibexa_user\W/', $tester->getDisplay());
+        self::assertStringContainsString('"ibexa.shared_database.exponential_root"', $tester->getDisplay());
         self::assertSame($rows, $this->database->countRows());
         self::assertFalse($this->hasColumn('ibexa_user', 'password_updated_at'));
     }

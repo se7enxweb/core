@@ -18,6 +18,7 @@ services:
         public: false
         arguments:
             $connection: '@ibexa.persistence.connection'
+            $anonymousUserId: '%ibexa.site_access.config.default.anonymous_user_id%'
 
     Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector:
         public: false
@@ -119,6 +120,7 @@ services:
             $cachePool: '@ibexa.cache_pool'
             $migrationRecorder: '@?Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder'
             $exponentialNames: '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
+            $exponentialSettings: '%ibexa.shared_database.exponential_settings%'
         tags:
             - { name: console.command }
 

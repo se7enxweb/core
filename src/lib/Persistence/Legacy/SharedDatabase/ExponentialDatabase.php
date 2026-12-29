@@ -28,7 +28,7 @@ final class ExponentialDatabase
     public static function isUsedBy(Connection $connection): bool
     {
         // A failed query would end the transaction on PostgreSQL
-        if (!self::hasSiteDataTable($connection)) {
+        if (!self::hasTables($connection, [self::SITE_DATA_TABLE])) {
             return false;
         }
 
@@ -51,16 +51,21 @@ final class ExponentialDatabase
 
     /**
      * Without the filter of the project, which may hide the tables of Exponential from Doctrine.
+     *
+     * @param string[] $tables names in Exponential
      */
-    private static function hasSiteDataTable(Connection $connection): bool
-    {
+    public static function hasTables(
+        Connection $connection,
+        array $tables
+    ): bool {
+        if (NamesMiddleware::isUsedBy($connection)) {
+            $tables = array_map((new ExponentialNames())->getPlatformTable(...), $tables);
+        }
         $configuration = $connection->getConfiguration();
         $filter = $configuration->getSchemaAssetsFilter();
         $configuration->setSchemaAssetsFilter(static fn (): bool => true);
         try {
-            return $connection->createSchemaManager()->tableExists(
-                NamesMiddleware::isUsedBy($connection) ? 'ibexa_site_data' : self::SITE_DATA_TABLE
-            );
+            return $connection->createSchemaManager()->tablesExist($tables);
         } finally {
             $configuration->setSchemaAssetsFilter($filter);
         }

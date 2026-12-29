@@ -49,6 +49,15 @@ services:
         tags:
             - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\TransactionHandler' }
 
+    # Its partner exists only with "ibexa.shared_database.exponential_root"
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\MongoDbChangeReader:
+        arguments:
+            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\MongoDb'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeReader' }
+
     Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\MongoDb:
         arguments:
             - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'

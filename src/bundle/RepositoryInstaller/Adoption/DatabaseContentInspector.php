@@ -16,6 +16,7 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitati
 use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\TagAccessAdvice;
 
 /**
  * Tells what a database holds before a command changes its tables: nothing, a repository with the table names of
@@ -31,6 +32,7 @@ final class DatabaseContentInspector
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly int $anonymousUserId = 10,
         private readonly ConnectionProvider $mongoDbConnections = new ConnectionProvider()
     ) {}
 
@@ -149,6 +151,16 @@ final class DatabaseContentInspector
             . ' WHERE r.version = 0'
             . ' ORDER BY r.name'
         )));
+    }
+
+    /**
+     * What to tell when the platform shows no tags to visitors, because their roles lack "tags/read".
+     *
+     * @return string[] paragraphs, empty when nothing is missing
+     */
+    public function getTagAccessAdvice(): array
+    {
+        return TagAccessAdvice::get($this->connection, $this->anonymousUserId);
     }
 
     /**

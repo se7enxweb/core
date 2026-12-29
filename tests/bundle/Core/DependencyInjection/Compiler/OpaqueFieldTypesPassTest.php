@@ -10,9 +10,11 @@ namespace Ibexa\Tests\Bundle\Core\DependencyInjection\Compiler;
 
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
+use Ibexa\Core\FieldType\Null\Type as NullType;
 use Ibexa\Core\FieldType\Opaque\MongoDbVersionTableStorage;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
+use Ibexa\Core\MVC\Symfony\FieldType\Opaque\PriceParameterProvider;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -66,6 +68,28 @@ final class OpaqueFieldTypesPassTest extends TestCase
         );
     }
 
+    /**
+     * The stored data can be confidential, so a field type is shown only when it is known to be public.
+     */
+    public function testOnlyKnownFieldTypesAreShown(): void
+    {
+        $container = $this->createContainer(['ezprice', 'ezmultioption', 'sevenxauthentication2fa']);
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertFalse($container->hasDefinition('ibexa.opaque_field_type.sevenxauthentication2fa.parameter_provider'));
+        $provider = $container->getDefinition('ibexa.opaque_field_type.ezprice.parameter_provider');
+        self::assertSame(PriceParameterProvider::class, $provider->getClass());
+        self::assertSame(
+            [['alias' => 'ezprice']],
+            $provider->getTag('ibexa.field_type.view.parameter.provider')
+        );
+        self::assertSame(
+            'ezmultioption',
+            $container->getDefinition('ibexa.opaque_field_type.ezmultioption.parameter_provider')->getArgument(0)
+        );
+    }
+
     public function testReplacesTheImplementationOfNamedFieldTypesOnly(): void
     {
         $container = $this->createContainer(['ezmatrix', 'ezprice']);
@@ -111,6 +135,52 @@ final class OpaqueFieldTypesPassTest extends TestCase
         self::assertSame(
             [['alias' => 'ibexa_matrix']],
             $container->getDefinition($id . '.converter')->getTag(self::CONVERTER_TAG)
+        );
+    }
+
+    public function testDataTypesOfExponentialWithAnImplementationAreNotReplaced(): void
+    {
+        $container = $this->createContainer([]);
+        $container->setParameter(OpaqueFieldTypesPass::DATA_TYPES_PARAMETER, ['ezstring', 'mydatatype']);
+        $container->setDefinition('type', (new Definition())
+            ->addTag(self::FIELD_TYPE_TAG, ['alias' => 'ibexa_string', 'legacy_alias' => 'ezstring']));
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertSame(['mydatatype'], $container->getParameter(OpaqueFieldTypesPass::PARAMETER));
+        self::assertTrue($container->getDefinition('type')->hasTag(self::FIELD_TYPE_TAG));
+        self::assertTrue($container->hasDefinition('ibexa.opaque_field_type.mydatatype'));
+    }
+
+    public function testDataTypesOfExponentialWithoutAnImplementationForTheirDataAreAdded(): void
+    {
+        $container = $this->createContainer([]);
+        $container->setParameter(
+            OpaqueFieldTypesPass::DATA_TYPES_PARAMETER,
+            ['ezoption', 'ezmatrix', 'eztext', 'ezsrrating']
+        );
+        $types = ['ezoption' => NullType::class, 'ezmatrix' => \stdClass::class, 'eztext' => \stdClass::class];
+        foreach ($types as $alias => $class) {
+            $attributes = match ($alias) {
+                'ezmatrix' => ['alias' => 'ibexa_matrix', 'legacy_alias' => 'ezmatrix'],
+                'eztext' => ['alias' => 'ibexa_text', 'legacy_alias' => 'eztext'],
+                default => ['alias' => $alias],
+            };
+            $container->setDefinition('type.' . $alias, (new Definition($class))->addTag(self::FIELD_TYPE_TAG, $attributes));
+        }
+
+        (new OpaqueFieldTypesPass())->process($container);
+
+        self::assertSame(
+            ['ezoption', 'ezmatrix', 'ezsrrating'],
+            $container->getParameter(OpaqueFieldTypesPass::PARAMETER)
+        );
+        self::assertSame([], $container->getDefinition('type.ezoption')->getTag(self::FIELD_TYPE_TAG));
+        self::assertNotSame([], $container->getDefinition('type.eztext')->getTag(self::FIELD_TYPE_TAG));
+        self::assertSame(
+            [['alias' => 'ibexa_matrix']],
+            $container->getDefinition('ibexa.opaque_field_type.ibexa_matrix.parameter_provider')
+                ->getTag('ibexa.field_type.view.parameter.provider')
         );
     }
 
