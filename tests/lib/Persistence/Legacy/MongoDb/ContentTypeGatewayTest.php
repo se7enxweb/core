@@ -9,11 +9,13 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Ibexa\Contracts\Core\Persistence\Content\Type;
+use Ibexa\Contracts\Core\Persistence\Content\Type\CriterionHandlerInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Group\UpdateStruct as GroupUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\Criterion;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\CriterionInterface;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\SortClause;
 use Ibexa\Core\Persistence\Legacy\Content\MultilingualStorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
@@ -44,21 +46,23 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
     public function testSameAsSql(callable $call): void
     {
         $connection = $this->getDatabaseConnection();
+        /** @var iterable<CriterionHandlerInterface<CriterionInterface>> $criterionHandlers */
+        $criterionHandlers = [
+            new CriterionHandler\ContainsFieldDefinitionId($connection),
+            new CriterionHandler\ContentTypeGroupId($connection),
+            new CriterionHandler\ContentTypeGroupName($connection),
+            new CriterionHandler\ContentTypeId(),
+            new CriterionHandler\ContentTypeIdentifier(),
+            new CriterionHandler\IsSystem($connection),
+            new CriterionHandler\LogicalAnd(),
+            new CriterionHandler\LogicalNot(),
+            new CriterionHandler\LogicalOr(),
+        ];
         $sql = new DoctrineDatabase(
             $connection,
             $this->getSharedGateway(),
             $this->getLanguageMaskGenerator(),
-            new CriterionVisitor([
-                new CriterionHandler\ContainsFieldDefinitionId($connection),
-                new CriterionHandler\ContentTypeGroupId($connection),
-                new CriterionHandler\ContentTypeGroupName($connection),
-                new CriterionHandler\ContentTypeId(),
-                new CriterionHandler\ContentTypeIdentifier(),
-                new CriterionHandler\IsSystem($connection),
-                new CriterionHandler\LogicalAnd(),
-                new CriterionHandler\LogicalNot(),
-                new CriterionHandler\LogicalOr(),
-            ])
+            new CriterionVisitor($criterionHandlers)
         );
         $mongoDb = new MongoDb($this->storage, $this->getLanguageMaskGenerator());
 
@@ -197,6 +201,7 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
             new Criterion\ContentTypeId([1, 3, 4]),
             [new SortClause\Name(), new SortClause\Id()]
         );
+        yield 'criterion of a project' => new ContentTypeQuery(new class() implements CriterionInterface {});
         yield 'by identifier' => new ContentTypeQuery(new Criterion\ContentTypeIdentifier(['user', 'folder']), $byId);
         yield 'by group' => new ContentTypeQuery(new Criterion\ContentTypeGroupId(2), $byId);
         yield 'by name of the group' => new ContentTypeQuery(new Criterion\ContentTypeGroupName('USERS'), $byId);
