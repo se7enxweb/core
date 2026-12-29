@@ -8,6 +8,10 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
+use DateTimeImmutable;
+use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
+use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Types;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
@@ -62,6 +66,10 @@ class ExponentialMediaInstaller extends CoreInstaller
         'se7enxweb/layouts-core',
         'netgen/layouts-core',
     ];
+
+    private const string LAYOUTS_MIGRATIONS_TABLE = 'nglayouts_migration_versions';
+
+    private const string LAYOUTS_MIGRATIONS_NAMESPACE = 'Netgen\\Layouts\\Migrations\\Doctrine\\';
 
     private string $storagePath = 'public/var/site/storage';
 
@@ -262,14 +270,13 @@ class ExponentialMediaInstaller extends CoreInstaller
             )),
         };
 
-        $candidateFiles = array_map(
-            fn (string $package): string => $this->projectDir . '/vendor/' . $package . '/' . $relativeSchemaFile,
-            self::LAYOUTS_CORE_PACKAGES
-        );
-
-        foreach ($candidateFiles as $candidateFile) {
+        $candidateFiles = [];
+        foreach (self::LAYOUTS_CORE_PACKAGES as $package) {
+            $packageDir = $this->projectDir . '/vendor/' . $package;
+            $candidateFiles[] = $candidateFile = $packageDir . '/' . $relativeSchemaFile;
             if (is_readable($candidateFile)) {
                 $this->runQueriesFromFile(realpath($candidateFile) ?: $candidateFile);
+                $this->recordLayoutsMigrations($packageDir . '/migrations/Doctrine');
 
                 return;
             }
@@ -279,5 +286,38 @@ class ExponentialMediaInstaller extends CoreInstaller
             'The media site demo needs the Exponential Layouts tables, but no layouts-core package was found (looked for %s).',
             implode(' and ', $candidateFiles)
         ));
+    }
+
+    /**
+     * Records the migrations of Exponential Layouts as executed, because the schema file creates the tables in their
+     * final form. The MySQL schema file brings this table with its rows, the other ones do not have it.
+     */
+    private function recordLayoutsMigrations(string $migrationsDir): void
+    {
+        $migrationFiles = glob($migrationsDir . '/Version*.php') ?: [];
+        if ($migrationFiles === [] || $this->tableExists(self::LAYOUTS_MIGRATIONS_TABLE)) {
+            return;
+        }
+
+        $table = new Table(self::LAYOUTS_MIGRATIONS_TABLE);
+        $table->addColumn('version', Types::STRING, ['length' => 191]);
+        $table->addColumn('executed_at', Types::DATETIME_MUTABLE, ['notnull' => false]);
+        $table->addColumn('execution_time', Types::INTEGER, ['notnull' => false]);
+        $table->addPrimaryKeyConstraint(
+            PrimaryKeyConstraint::editor()->setUnquotedColumnNames('version')->create()
+        );
+        $this->db->createSchemaManager()->createTable($table);
+
+        $now = new DateTimeImmutable();
+        foreach ($migrationFiles as $migrationFile) {
+            $this->db->insert(
+                self::LAYOUTS_MIGRATIONS_TABLE,
+                [
+                    'version' => self::LAYOUTS_MIGRATIONS_NAMESPACE . basename($migrationFile, '.php'),
+                    'executed_at' => $now,
+                ],
+                ['executed_at' => Types::DATETIME_IMMUTABLE]
+            );
+        }
     }
 }
