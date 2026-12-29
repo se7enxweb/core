@@ -17,9 +17,9 @@ jobs:
             matrix:
                 include:
                     -   name: adopt
-                        ref: bcbed74e4095713f33a6c8001c77392516a21182
+                        ref: 7128bf3518e0a42020472ad30e8ec5f229478b3c
                     -   name: settings
-                        ref: 75b0808f37e550ac3a849cc00dc131416f0b4176
+                        ref: 7128bf3518e0a42020472ad30e8ec5f229478b3c
         steps:
             -   uses: actions/checkout@v4
                 with:

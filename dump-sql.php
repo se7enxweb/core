@@ -24,3 +24,9 @@ foreach ([['doctrine:schema:drop', []], ['doctrine:schema:update', []]] as [$nam
         echo implode("\n", array_slice($lines, 0, 60)), "\n";
     }
 }
+
+// The command stops early without an entity of the project; with one it runs these statements next to those of the entity
+$entityManager = $kernel->getContainer()->get('doctrine')->getManager('ibexa_default');
+$statements = (new Doctrine\ORM\Tools\SchemaTool($entityManager))->getDropSchemaSQL([]);
+printf("== The tables of the Platform in doctrine:schema:drop: %d statements\n", count($statements));
+echo implode("\n", array_slice($statements, 0, 60)), "\n";
