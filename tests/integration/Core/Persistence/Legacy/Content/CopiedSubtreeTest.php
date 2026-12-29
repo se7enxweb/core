@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Integration\Core\Persistence\Legacy\Content;
 
 use Ibexa\Contracts\Core\Persistence\Content;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
+use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content as APIContent;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
@@ -27,8 +28,8 @@ use ReflectionProperty;
  */
 final class CopiedSubtreeTest extends BaseTestCase
 {
-    private const int CONTENT_ITEMS = 8;
-    private const int LOCATIONS = 10;
+    private const int CONTENT_ITEMS = 9;
+    private const int LOCATIONS = 11;
 
     private const array CONTENT_ID_COLUMNS = ['contentobject_id', 'from_contentobject_id', 'to_contentobject_id'];
     private const array NODE_ID_COLUMNS = ['node_id', 'main_node_id', 'parent_node_id', 'parent_node', 'from_node_id'];
@@ -94,19 +95,24 @@ final class CopiedSubtreeTest extends BaseTestCase
         }
         self::assertCount(self::CONTENT_ITEMS, $versions);
 
+        $gateway = $this->getContentGateway();
+        $withoutFieldInInitialLanguage = 0;
         foreach ($versions as $version) {
-            $copied = $contentHandler->copy(
-                (int)$version['contentobject_id'],
-                (int)$version['contentobject_version'],
-                $this->newOwnerId
-            )->versionInfo;
+            $contentId = (int)$version['contentobject_id'];
+            $versionNo = (int)$version['contentobject_version'];
+            $copied = $contentHandler->copy($contentId, $versionNo, $this->newOwnerId)->versionInfo;
             $stored = $contentHandler->loadVersionInfo(
                 $copied->contentInfo->id,
                 $copied->contentInfo->currentVersionNo
             );
-
             self::assertSame($this->getValuesForPublishing($stored), $this->getValuesForPublishing($copied));
+
+            $languageCodes = array_column($gateway->load($contentId, $versionNo), 'content_field_language_code');
+            if (!in_array($stored->initialLanguageCode, $languageCodes, true)) {
+                ++$withoutFieldInInitialLanguage;
+            }
         }
+        self::assertSame(1, $withoutFieldInInitialLanguage);
     }
 
     public function testHandlerOfTheContainerPublishesWithoutReadingAgain(): void
@@ -126,7 +132,7 @@ final class CopiedSubtreeTest extends BaseTestCase
     {
         $names = $versionInfo->names;
         ksort($names);
-        $languageCodes = array_unique([$versionInfo->initialLanguageCode, ...$versionInfo->languageCodes]);
+        $languageCodes = $versionInfo->languageCodes;
         sort($languageCodes);
 
         return [
@@ -134,6 +140,7 @@ final class CopiedSubtreeTest extends BaseTestCase
             'version' => $versionInfo->versionNo,
             'current version' => $versionInfo->contentInfo->currentVersionNo,
             'names' => $names,
+            'initial language' => $versionInfo->initialLanguageCode,
             'main language' => $versionInfo->contentInfo->mainLanguageCode,
             'languages' => $languageCodes,
             'always available' => $versionInfo->contentInfo->alwaysAvailable,
@@ -142,7 +149,7 @@ final class CopiedSubtreeTest extends BaseTestCase
 
     /**
      * Folders in several languages, with two locations (the main one is the upper or the lower), hidden in both ways,
-     * with relations, and with version 2 published while version 3 is a draft.
+     * with relations, with version 2 published while version 3 is a draft, and with no field in the initial language.
      */
     private function createSubtree(): int
     {
@@ -188,7 +195,24 @@ final class CopiedSubtreeTest extends BaseTestCase
         $contentService->addRelation($draft->versionInfo, $upperMain->contentInfo);
         $contentService->publishVersion($draft->versionInfo);
 
+        $this->setInitialLanguageWithoutField($this->createFolder(['ger-DE' => 'Only German'], $rootId));
+
         return $rootId;
+    }
+
+    /**
+     * Only the version is changed: the content handler would write empty fields with it.
+     */
+    private function setInitialLanguageWithoutField(APIContent $content): void
+    {
+        $this->getContentGateway()->updateVersion($content->id, $content->versionInfo->versionNo, new UpdateStruct([
+            'creatorId' => $content->contentInfo->ownerId,
+            'modificationDate' => time(),
+            'initialLanguageId' => $this->getRepository()
+                ->getContentLanguageService()
+                ->loadLanguage('eng-US')
+                ->id,
+        ]));
     }
 
     private function getMainLocationId(APIContent $content): int
@@ -335,6 +359,14 @@ final class CopiedSubtreeTest extends BaseTestCase
         }
 
         return $places;
+    }
+
+    private function getContentGateway(): ContentGateway
+    {
+        $gateway = $this->getConstructorArguments($this->getContentHandler())['contentGateway'];
+        self::assertInstanceOf(ContentGateway::class, $gateway);
+
+        return $gateway;
     }
 
     private function getContentHandler(): ContentHandler
