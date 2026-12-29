@@ -12,6 +12,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\NullConverter;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway;
+use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
 use Ibexa\Tests\Core\Search\Legacy\Content\AbstractTestCase;
 
 /**
@@ -22,6 +23,7 @@ final class FieldDefinitionsOfTypeTest extends AbstractTestCase
     public function testDefinitionIsTheSameWhetherReadAloneOrWithItsType(): void
     {
         $handler = $this->getContentTypeHandler();
+        self::assertInstanceOf(UncachedFieldDefinitionLoader::class, $handler);
         $typeIds = $this->getDatabaseConnection()->fetchFirstColumn(sprintf(
             'SELECT id FROM %s WHERE status = %d',
             Gateway::CONTENT_TYPE_TABLE,
@@ -30,9 +32,11 @@ final class FieldDefinitionsOfTypeTest extends AbstractTestCase
         self::assertNotEmpty($typeIds);
 
         foreach ($typeIds as $typeId) {
-            foreach ($handler->load((int)$typeId)->fieldDefinitions as $fieldDefinition) {
+            $fieldDefinitions = $handler->loadFieldDefinitionsUncached((int)$typeId, Type::STATUS_DEFINED);
+            self::assertNotNull($fieldDefinitions);
+            foreach ($fieldDefinitions as $id => $fieldDefinition) {
                 self::assertEquals(
-                    $handler->getFieldDefinition($fieldDefinition->id, Type::STATUS_DEFINED),
+                    $handler->getFieldDefinition($id, Type::STATUS_DEFINED),
                     $fieldDefinition
                 );
             }

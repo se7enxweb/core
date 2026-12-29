@@ -23,8 +23,9 @@ use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Update\Handler as UpdateHandler;
 use Ibexa\Core\Persistence\Legacy\Exception;
+use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
 
-class Handler implements BaseContentTypeHandler
+class Handler implements BaseContentTypeHandler, UncachedFieldDefinitionLoader
 {
     /** @var Gateway */
     protected $contentTypeGateway;
@@ -574,6 +575,28 @@ class Handler implements BaseContentTypeHandler
         $multilingualData = $this->mapper->extractMultilingualData($rows);
 
         return $this->mapper->extractFieldFromRow(reset($rows), $multilingualData, $status);
+    }
+
+    public function loadFieldDefinitionsUncached(
+        int $contentTypeId,
+        int $status
+    ): ?array {
+        if (static::class !== self::class) {
+            return null;
+        }
+
+        try {
+            $contentType = $this->load($contentTypeId, $status);
+        } catch (Exception\TypeNotFound) {
+            return [];
+        }
+
+        $fieldDefinitions = [];
+        foreach ($contentType->fieldDefinitions as $fieldDefinition) {
+            $fieldDefinitions[$fieldDefinition->id] = $fieldDefinition;
+        }
+
+        return $fieldDefinitions;
     }
 
     /**

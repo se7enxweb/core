@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Search\Field;
 use Ibexa\Contracts\Core\Search\FieldType;
+use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
 use Ibexa\Core\Search\Common\FieldRegistry;
 use Ibexa\Core\Search\Legacy\Content\FullTextData;
 use Ibexa\Core\Search\Legacy\Content\FullTextValue;
@@ -37,22 +38,16 @@ class FullTextMapper
      */
     protected $contentTypeHandler;
 
-    private ?ContentTypeHandler $uncachedContentTypeHandler;
-
     /**
      * @param FieldRegistry $fieldRegistry
      * @param ContentTypeHandler $contentTypeHandler
-     * @param ContentTypeHandler|null $uncachedContentTypeHandler reads a type with all its field definitions at once.
-     *        It must not cache: with an old definition the index would stay wrong until the content is indexed again.
      */
     public function __construct(
         FieldRegistry $fieldRegistry,
-        ContentTypeHandler $contentTypeHandler,
-        ?ContentTypeHandler $uncachedContentTypeHandler = null
+        ContentTypeHandler $contentTypeHandler
     ) {
         $this->fieldRegistry = $fieldRegistry;
         $this->contentTypeHandler = $contentTypeHandler;
-        $this->uncachedContentTypeHandler = $uncachedContentTypeHandler;
     }
 
     /**
@@ -125,31 +120,21 @@ class FullTextMapper
     }
 
     /**
-     * Reads the field definitions of one content item together, and anew for each item.
+     * Reads the field definitions of one content item together, and anew for each item: with an old definition from a
+     * cache the index would stay wrong until the content is indexed again.
      *
      * @return array<int, Type\FieldDefinition> by id; what is missing here is read one by one
      */
     private function loadFieldDefinitions(Content $content): array
     {
-        if ($this->uncachedContentTypeHandler === null || count($content->fields) < 2) {
+        if (!$this->contentTypeHandler instanceof UncachedFieldDefinitionLoader || count($content->fields) < 2) {
             return [];
         }
 
-        try {
-            $type = $this->uncachedContentTypeHandler->load(
-                $content->versionInfo->contentInfo->contentTypeId,
-                Type::STATUS_DEFINED
-            );
-        } catch (NotFoundException) {
-            return [];
-        }
-
-        $fieldDefinitions = [];
-        foreach ($type->fieldDefinitions as $fieldDefinition) {
-            $fieldDefinitions[$fieldDefinition->id] = $fieldDefinition;
-        }
-
-        return $fieldDefinitions;
+        return $this->contentTypeHandler->loadFieldDefinitionsUncached(
+            $content->versionInfo->contentInfo->contentTypeId,
+            Type::STATUS_DEFINED
+        ) ?? [];
     }
 
     private function extractFullTextField(
