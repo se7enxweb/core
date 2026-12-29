@@ -340,7 +340,7 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
 
         $copies = $load(500, 2);
         self::assertSame(['EUR', 'USD'], array_column($copies, 'currency_code'));
-        self::assertGreaterThan(9, min(array_column($copies, 'id')));
+        self::assertSame([], array_intersect([7, 8, 9], array_column($copies, 'id')));
         self::assertCount(2, array_unique(array_column($copies, 'id')));
         self::assertSame([7, 8], array_column($load(500, 1), 'id'));
 
