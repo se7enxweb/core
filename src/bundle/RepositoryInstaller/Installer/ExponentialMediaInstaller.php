@@ -250,10 +250,16 @@ class ExponentialMediaInstaller extends CoreInstaller
             return;
         }
 
-        $relativeSchemaFile = match (DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName()) {
+        $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
+        $relativeSchemaFile = match ($platformName) {
             DatabasePlatformName::MySQL => 'resources/data/schema.mysql.sql',
             DatabasePlatformName::PostgreSQL => 'resources/data/schema.pgsql.sql',
             DatabasePlatformName::SQLite => 'tests/_fixtures/schema/schema.sqlite.sql',
+            default => throw new RuntimeException(sprintf(
+                'This installer has no schema of Exponential Layouts for the database "%1$s" (expected as resources/data/schema.%1$s.sql in %2$s).',
+                $platformName->value,
+                implode(' or ', self::LAYOUTS_CORE_PACKAGES)
+            )),
         };
 
         $candidateFiles = array_map(
