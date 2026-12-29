@@ -66,30 +66,14 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
     }
 
     /**
-     * SQL reads the ids of the items from the wrong place and answers with 1 for each of them.
-     */
-    public function testContentOfAContentType(): void
-    {
-        $gateway = new MongoDb(
-            $this->storage,
-            $this->getLanguageHandler(),
-            $this->getLanguageMaskGenerator(),
-            MongoDbDatabase::createFieldTypeAliasResolver()
-        );
-        $expected = $this->getDatabaseConnection()->fetchFirstColumn(
-            'SELECT id FROM ' . Gateway::CONTENT_ITEM_TABLE . ' WHERE content_type_id = 3 ORDER BY id'
-        );
-
-        self::assertGreaterThan(1, count($expected));
-        self::assertEqualsCanonicalizing($expected, $gateway->getContentIdsByContentTypeId(3));
-    }
-
-    /**
      * @return iterable<string, array{callable(Gateway): mixed}>
      */
     public static function provideCalls(): iterable
     {
         yield 'load' => [static fn (Gateway $g): array => $g->load(10)];
+        yield 'items of a content type' => [
+            static fn (Gateway $g): array => [$g->getContentIdsByContentTypeId(3), $g->getContentIdsByContentTypeId(4711)],
+        ];
         yield 'load a version' => [static fn (Gateway $g): array => $g->load(4, 1)];
         yield 'load, not there' => [static fn (Gateway $g): array => [$g->load(4711), $g->load(4, 99)]];
         yield 'load in languages' => [
