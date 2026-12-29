@@ -5,6 +5,15 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: `%` and `_` typed into the search of the URL list and of the URL
+  wildcards, and into the full text search, stand for themselves. They used to
+  act as wildcards, which was never documented: whoever typed `%` on purpose
+  finds less now. `*` works as before.
+- Fixed: Removing an image keeps the reference to another image with a similar
+  name in the same version. `_` in the name used to stand for any character.
+- Fixed: Searches for content names, field values, user logins and email
+  addresses find a text with `%`, `_` or a backslash on every database. SQLite
+  found nothing for `web_*` before.
 - Fixed: Only files of the requested directory are streamed. When the web
   server does not serve a file of the storage itself, the platform streams it,
   images only. A request path with `..`, `.` or a backslash instead of a slash

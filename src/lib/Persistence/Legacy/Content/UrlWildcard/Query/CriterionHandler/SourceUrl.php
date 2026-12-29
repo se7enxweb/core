@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Query\CriterionHandl
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\Query\Criterion;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 use Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Query\CriteriaConverter;
 use Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Query\CriterionHandler;
 
@@ -30,10 +31,11 @@ final class SourceUrl implements CriterionHandler
         return $queryBuilder->expr()->like(
             'source_url',
             $queryBuilder->createNamedParameter(
-                '%' . $criterion->sourceUrl . '%',
+                '%' . LikePattern::escape($criterion->sourceUrl) . '%',
                 ParameterType::STRING,
                 ':source_url'
-            )
+            ),
+            LikePattern::ESCAPE
         );
     }
 }
