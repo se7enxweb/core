@@ -141,18 +141,27 @@ final class Storage
     /**
      * The numbers in a column. The table may be one that no installed package declares, or not exist.
      *
+     * @param array<string, string[]> $only column => texts: counts only the rows with one of them, spelled as they are
+     *        stored
+     *
      * @return array<int, array{0: int, 1: int}> each number and how many rows have it
      */
     public function countValues(
         string $table,
-        string $column
+        string $column,
+        array $only = []
     ): array {
         $collection = $this->getCollection($table);
         $field = $this->names->getStoredColumn($table, $column);
         $default = $this->definitions->has($collection)
             ? $this->definitions->getDefaults($collection)[$field]
             : null;
+        $match = [];
+        foreach ($only as $name => $texts) {
+            $match[$this->names->getStoredColumn($table, $name)] = ['$in' => $texts];
+        }
         $groups = $this->connection->aggregate($collection, [
+            ['$match' => (object)$match],
             ['$group' => ['_id' => ['$ifNull' => ['$' . $field, $default]], 'rows' => ['$sum' => 1]]],
         ]);
 

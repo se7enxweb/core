@@ -144,6 +144,45 @@ final class LanguageGatewayTest extends BaseGatewayComparisonTestCase
         }
     }
 
+    /**
+     * An approval or multiplexer event of Exponential can be limited to a removed language. Other events have other
+     * numbers in the same column.
+     */
+    public function testWorkflowEventsOfExponentialCount(): void
+    {
+        $sql = $this->getDatabaseConnection();
+        $mongoDb = $this->storage->getConnection();
+        $sql->executeStatement(
+            'CREATE TABLE ezworkflow_event (id INTEGER, workflow_type_string VARCHAR(50), data_int2 INTEGER)'
+        );
+
+        try {
+            $events = ['event_ezapprove' => 18, 'event_ezmultiplexer' => 32, 'event_ezwaituntildate' => 64];
+            foreach ($events as $type => $number) {
+                $row = ['id' => $number, 'workflow_type_string' => $type, 'data_int2' => $number];
+                $sql->insert('ezworkflow_event', $row);
+                $mongoDb->insert('ezworkflow_event', $row);
+            }
+
+            self::assertSame(64, $this->insertOnBoth());
+        } finally {
+            $sql->executeStatement('DROP TABLE ezworkflow_event');
+            $mongoDb->runOutsideTransaction(['drop' => 'ezworkflow_event']);
+        }
+    }
+
+    public function testEveryConditionOfSqlHasOneOnMongoDb(): void
+    {
+        self::assertSame(array_keys(Gateway::LANGUAGE_USAGE_CONDITIONS), array_keys(MongoDb::CONDITIONS));
+        foreach (Gateway::LANGUAGE_USAGE_CONDITIONS as $table => $sql) {
+            $parts = [];
+            foreach (MongoDb::CONDITIONS[$table] as $column => $texts) {
+                $parts[] = sprintf("%s IN ('%s')", $column, implode("', '", $texts));
+            }
+            self::assertSame($sql, implode(' AND ', $parts));
+        }
+    }
+
     public function testTheMessageNamesTheTablesWithLeftovers(): void
     {
         [$sql, $mongoDb] = $this->getMessagesWithoutAFreePlace();
