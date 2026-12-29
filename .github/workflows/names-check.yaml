@@ -17,6 +17,15 @@ jobs:
             -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
+            -   name: PHPStan
+                if: ${{ !cancelled() }}
+                run: composer run-script phpstan
+            -   name: Deptrac
+                if: ${{ !cancelled() }}
+                run: composer run-script deptrac
+            -   name: Unit tests of the shared database
+                if: ${{ !cancelled() }}
+                run: vendor/bin/phpunit --filter SharedDatabase
             -   name: Start PostgreSQL
                 run: |
                     docker run -d --name db -p 35432:5432 -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb postgres:18 -c lock_timeout=60000
