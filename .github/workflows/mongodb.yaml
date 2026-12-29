@@ -26,7 +26,7 @@ jobs:
             # The checkout is a feature branch; the packages of the line require ibexa/core 6.0.x-dev
             COMPOSER_ROOT_VERSION: 6.0.x-dev
             MONGODB_URL: mongodb://127.0.0.1:27017/testdb
-            DOCTRINE_SCHEMA_VERSION: dev-mongodb-connection as 6.0.x-dev
+            DOCTRINE_SCHEMA_VERSION: 6.x-dev
             DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
         steps:
             -   uses: actions/checkout@v4
@@ -69,7 +69,7 @@ jobs:
                 if: always()
                 run: |
                     docker run -d --name single -p 27018:27017 mongo:${{ matrix.mongodb }}
-                    git clone -q --depth 1 -b mongodb-connection https://github.com/se7enxweb/doctrine-schema.git /tmp/doctrine-schema
+                    git clone -q --depth 1 -b 6.x https://github.com/se7enxweb/doctrine-schema.git /tmp/doctrine-schema
                     cd /tmp/doctrine-schema
                     composer update --no-interaction --no-progress -q
                     MONGODB_URL=mongodb://127.0.0.1:27017/ MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27018 vendor/bin/phpunit -c phpunit.xml tests/lib/MongoDb
@@ -139,7 +139,7 @@ jobs:
                 database: ['sqlite', 'mongodb']
         env:
             COMPOSER_ROOT_VERSION: 6.0.x-dev
-            DOCTRINE_SCHEMA_VERSION: dev-mongodb-connection as 6.0.x-dev
+            DOCTRINE_SCHEMA_VERSION: 6.x-dev
             DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
         steps:
             -   uses: actions/checkout@v4
