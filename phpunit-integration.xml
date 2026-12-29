@@ -42,6 +42,7 @@
       <file>tests/integration/Core/Repository/SearchedTextWithWildcardsTest.php</file>
       <file>tests/integration/Core/Repository/Filtering/LegacyContentFilteringTest.php</file>
       <file>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</file>
+      <file>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</file>
       <file>tests/integration/Core/Doctrine/SchemaBuilderTablesSchemaListenerTest.php</file>
       <directory>tests/integration/Core/Repository/UserService</directory>
       <file>tests/integration/Core/SchemaAlignmentTest.php</file>
@@ -50,6 +51,8 @@
       <file>tests/integration/Core/MVC/Symfony/SiteAccess/SiteAccessServiceResetTest.php</file>
       <file>tests/integration/Core/MVC/Symfony/SiteAccess/ConfigResolverResetTest.php</file>
       <file>tests/integration/Core/MVC/Symfony/Controller/Content/PreviewControllerScopeRestoreTest.php</file>
+      <file>tests/integration/Core/Command/DeleteContentTranslationCommandTest.php</file>
+      <file>tests/integration/Core/Command/ExpireUserPasswordsCommandTest.php</file>
       <file>tests/integration/Core/TranslationTest.php</file>
     </testsuite>
   </testsuites>

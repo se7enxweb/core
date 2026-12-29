@@ -20,11 +20,13 @@ services:
             $sharedGateway: '@Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway'
             $languageMaskGenerator: '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
             $criterionVisitor: '@Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\CriterionVisitor\CriterionVisitor'
+            $exponentialNames: '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
 
     Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\ExceptionConversion:
         class: Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\ExceptionConversion
         arguments:
             - '@Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\DoctrineDatabase.inner'
+            - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard'
 
     # To disable exception conversion layer override this alias so that it points to inner gateway
     ibexa.persistence.legacy.content_type.gateway:

@@ -4,11 +4,13 @@ services:
         arguments:
             - '@ibexa.api.storage_engine.legacy.connection'
             - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+            - '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
 
     Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\ExceptionConversion:
         class: Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\ExceptionConversion
         arguments:
             - '@Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\DoctrineDatabase.inner'
+            - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard'
 
     # To disable exception conversion layer override this alias so that it points to inner gateway
     ibexa.persistence.legacy.object_state.gateway:
