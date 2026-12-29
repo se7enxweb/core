@@ -20,7 +20,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Reads the file cluster from a table as Exponential creates it: "expired" is a number there, not a boolean.
+ * Reads the file cluster from a table as Exponential creates it: "expired" is a number there, not a boolean, and not
+ * every database has the column "status".
  */
 #[CoversClass(LegacyDFSCluster::class)]
 final class ClusterTableTest extends IbexaKernelTestCase
@@ -49,7 +50,7 @@ final class ClusterTableTest extends IbexaKernelTestCase
                 . ' (name_hash VARCHAR(34) NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL,'
                 . ' name_trunk VARCHAR(255) NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL,'
                 . ' size BIGINT DEFAULT 0 NOT NULL, mtime BIGINT DEFAULT 0 NOT NULL,'
-                . ' expired SMALLINT DEFAULT 0 NOT NULL, status SMALLINT DEFAULT 0 NOT NULL)'
+                . ' expired SMALLINT DEFAULT 0 NOT NULL)'
             );
         }
 
@@ -142,7 +143,6 @@ final class ClusterTableTest extends IbexaKernelTestCase
             'size' => 123,
             'mtime' => $time,
             'expired' => $expired,
-            'status' => 0,
         ]);
     }
 }
