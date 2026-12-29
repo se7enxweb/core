@@ -19,6 +19,13 @@ class DoctrineStorage extends Gateway
 {
     public const KEYWORD_TABLE = 'ibexa_keyword';
     public const KEYWORD_ATTRIBUTE_LINK_TABLE = 'ibexa_keyword_field_link';
+    private const string CONTENT_FIELD_TABLE = 'ibexa_content_field';
+
+    /**
+     * Version number of the links written by the Exponential kernel sharing the database: it keeps one list of
+     * keywords for all versions of a field and does not store the version.
+     */
+    private const int ALL_VERSIONS = 0;
 
     /** @var Connection */
     protected $connection;
@@ -39,6 +46,7 @@ class DoctrineStorage extends Gateway
         $contentTypeId
     ) {
         if (empty($field->value->externalData) && !empty($field->id)) {
+            $this->assignSharedKeywordsToOtherVersions($field->id, (int)$field->versionNo);
             $this->deleteFieldData($field->id, $field->versionNo);
 
             return;
@@ -99,47 +107,104 @@ class DoctrineStorage extends Gateway
         $versionNo
     ) {
         $this->deleteOldKeywordAssignments($fieldId, $versionNo);
+        if ($this->getOtherVersions($fieldId, $versionNo) === []) {
+            $this->deleteOldKeywordAssignments($fieldId, self::ALL_VERSIONS);
+        }
         $this->deleteOrphanedKeywords();
     }
 
     /**
      * Returns a list of keywords assigned to $fieldId.
+     *
+     * A version without links of its own has all keywords linked to the field if Exponential linked any of them.
      */
     protected function getAssignedKeywords(
         int $fieldId,
         int $versionNo
     ): array {
+        $links = $this->getKeywordLinks($fieldId);
+        $ownLinks = array_filter($links, static function (array $link) use ($versionNo): bool {
+            return $link['version'] === $versionNo;
+        });
+        if ($ownLinks === [] && $this->hasSharedLinks($links)) {
+            $ownLinks = $links;
+        }
+
+        return array_values(array_column($ownLinks, 'keyword', 'id'));
+    }
+
+    /**
+     * @return list<array{id: int, keyword: string, version: int}>
+     */
+    private function getKeywordLinks(int $fieldId): array
+    {
         $query = $this->connection->createQueryBuilder();
-        $expr = $query->expr();
         $query
-            ->select($this->connection->quoteSingleIdentifier('keyword'))
-            ->from($this->connection->quoteSingleIdentifier(self::KEYWORD_TABLE), 'kwd')
+            ->select('kwd.id', 'kwd.keyword', 'attr.version')
+            ->from(self::KEYWORD_TABLE, 'kwd')
             ->innerJoin(
                 'kwd',
-                $this->connection->quoteSingleIdentifier(self::KEYWORD_ATTRIBUTE_LINK_TABLE),
+                self::KEYWORD_ATTRIBUTE_LINK_TABLE,
                 'attr',
-                $expr->eq(
-                    'kwd.' . $this->connection->quoteSingleIdentifier('id'),
-                    'attr.' . $this->connection->quoteSingleIdentifier('keyword_id')
-                )
+                $query->expr()->eq('kwd.id', 'attr.keyword_id')
             )
-            ->where(
-                $expr->eq(
-                    'attr.' . $this->connection->quoteSingleIdentifier('objectattribute_id'),
-                    ':field_id'
-                )
-            )
-            ->andWhere(
-                $expr->eq(
-                    'attr.' . $this->connection->quoteSingleIdentifier('version'),
-                    ':version_no'
-                )
-            )
+            ->where($query->expr()->eq('attr.objectattribute_id', ':field_id'))
             ->orderBy('kwd.id')
+            ->setParameter('field_id', $fieldId, ParameterType::INTEGER);
+
+        $links = [];
+        foreach ($query->executeQuery()->fetchAllAssociative() as $row) {
+            $links[] = ['id' => (int)$row['id'], 'keyword' => (string)$row['keyword'], 'version' => (int)$row['version']];
+        }
+
+        return $links;
+    }
+
+    /**
+     * @param list<array{id: int, keyword: string, version: int}> $links
+     */
+    private function hasSharedLinks(array $links): bool
+    {
+        return in_array(self::ALL_VERSIONS, array_column($links, 'version'), true);
+    }
+
+    /**
+     * Replaces the links Exponential wrote by links of each version but the given one, so that this one can be empty.
+     */
+    private function assignSharedKeywordsToOtherVersions(
+        int $fieldId,
+        int $versionNo
+    ): void {
+        $links = $this->getKeywordLinks($fieldId);
+        if (!$this->hasSharedLinks($links)) {
+            return;
+        }
+
+        $linkedVersions = array_column($links, 'version');
+        $keywordMap = array_column($links, 'id', 'keyword');
+        foreach (array_diff($this->getOtherVersions($fieldId, $versionNo), $linkedVersions) as $otherVersionNo) {
+            $this->assignKeywords($fieldId, $keywordMap, $otherVersionNo);
+        }
+        $this->deleteOldKeywordAssignments($fieldId, self::ALL_VERSIONS);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function getOtherVersions(
+        int $fieldId,
+        int $versionNo
+    ): array {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('DISTINCT version')
+            ->from(self::CONTENT_FIELD_TABLE)
+            ->where($query->expr()->eq('id', ':field_id'))
+            ->andWhere($query->expr()->neq('version', ':version_no'))
             ->setParameter('field_id', $fieldId, ParameterType::INTEGER)
             ->setParameter('version_no', $versionNo, ParameterType::INTEGER);
 
-        return $query->executeQuery()->fetchFirstColumn();
+        return array_values(array_map('intval', $query->executeQuery()->fetchFirstColumn()));
     }
 
     /**

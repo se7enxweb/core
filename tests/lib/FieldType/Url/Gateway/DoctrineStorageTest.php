@@ -10,9 +10,11 @@ namespace Ibexa\Tests\Core\FieldType\Url\Gateway;
 use Doctrine\DBAL\ParameterType;
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway;
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway\DoctrineStorage;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(DoctrineStorage::class)]
 class DoctrineStorageTest extends TestCase
@@ -134,6 +136,26 @@ class DoctrineStorageTest extends TestCase
         self::assertEquals($expected, $result);
     }
 
+    public function testLinkUrlAddsEachLinkOnce(): void
+    {
+        $gateway = $this->getStorageGateway();
+
+        $gateway->linkUrl(12, 10, 1);
+        $gateway->linkUrl(12, 10, 1);
+        // another URL, another version and another field are links of their own
+        $gateway->linkUrl(13, 10, 1);
+        $gateway->linkUrl(12, 10, 2);
+        $gateway->linkUrl(12, 11, 1);
+
+        $rows = $this->connection->fetchAllNumeric(
+            'SELECT url_id, contentobject_attribute_id, contentobject_attribute_version FROM ibexa_url_content_link'
+            . ' WHERE contentobject_attribute_id IN (10, 11)'
+            . ' ORDER BY contentobject_attribute_id, contentobject_attribute_version, url_id'
+        );
+
+        self::assertEquals([[12, 10, 1], [13, 10, 1], [12, 10, 2], [12, 11, 1]], $rows);
+    }
+
     public function testUnlinkUrl(): void
     {
         $this->insertDatabaseFixture(__DIR__ . '/_fixtures/urls.php');
@@ -181,6 +203,44 @@ class DoctrineStorageTest extends TestCase
         ];
 
         self::assertEquals($expected, $result);
+    }
+
+    /**
+     * A field of Exponential can have the ID of a URL in its own data and no row in ibexa_url_content_link.
+     *
+     * @param string[] $siteDataNames
+     * @param int[] $expectedUrlIds
+     */
+    #[DataProvider('providerForSharedDatabase')]
+    public function testUnlinkUrlKeepsUrlsInSharedDatabase(
+        array $siteDataNames,
+        array $expectedUrlIds
+    ): void {
+        $this->insertDatabaseFixture(__DIR__ . '/_fixtures/urls.php');
+        $connection = $this->getDatabaseConnection();
+        if (!NamesMiddleware::isUsedBy($connection) && $expectedUrlIds === [23, 24]) {
+            self::markTestSkipped('A database with the table names of the platform is not one of Exponential.');
+        }
+        foreach ($siteDataNames as $name) {
+            $connection->insert('ibexa_site_data', ['name' => $name, 'value' => '1']);
+        }
+
+        $this->getStorageGateway()->unlinkUrl(42, 5);
+
+        self::assertEquals([24], $connection->fetchFirstColumn('SELECT url_id FROM ibexa_url_content_link'));
+        self::assertEquals($expectedUrlIds, $connection->fetchFirstColumn('SELECT id FROM ibexa_url ORDER BY id'));
+    }
+
+    /**
+     * @return iterable<string, array{string[], int[]}>
+     */
+    public static function providerForSharedDatabase(): iterable
+    {
+        yield 'Exponential' => [['ezpublish-version', 'ezpublish-release'], [23, 24]];
+        yield 'platform' => [['ibexa-release'], [24]];
+        yield 'platform, upgraded from Exponential' => [['ezpublish-version', 'ibexa-release'], [24]];
+        yield 'earlier platform, upgraded from Exponential' => [['ezpublish-version', 'ezplatform-release'], [24]];
+        yield 'unknown' => [[], [24]];
     }
 
     protected function getStorageGateway(): Gateway
