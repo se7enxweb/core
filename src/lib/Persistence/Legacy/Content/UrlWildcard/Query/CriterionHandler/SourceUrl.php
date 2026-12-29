@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Query\CriterionHandler;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\Query\Criterion;
@@ -17,6 +18,10 @@ use Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Query\CriterionHandler;
 
 final class SourceUrl implements CriterionHandler
 {
+    public function __construct(
+        private readonly Connection $connection
+    ) {}
+
     public function accept(Criterion $criterion): bool
     {
         return $criterion instanceof Criterion\SourceUrl;
@@ -31,7 +36,7 @@ final class SourceUrl implements CriterionHandler
         return $queryBuilder->expr()->like(
             'source_url',
             $queryBuilder->createNamedParameter(
-                '%' . LikePattern::escape($criterion->sourceUrl) . '%',
+                '%' . LikePattern::escape($criterion->sourceUrl, $this->connection->getDatabasePlatform()) . '%',
                 ParameterType::STRING,
                 ':source_url'
             ),

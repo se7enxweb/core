@@ -21,7 +21,13 @@ class SqlServerRandom extends AbstractRandom
 
     public function getRandomFunctionName(?int $seed): string
     {
-        // RAND() gives every row of a query the same number
-        return 'CHECKSUM(NEWID())';
+        if ($seed === null) {
+            // RAND() gives every row of a query the same number
+            return 'CHECKSUM(NEWID())';
+        }
+
+        // RAND() takes a seed, but no other one for each row; the hash is another order for each seed, and the same one
+        // every time
+        return sprintf("HASHBYTES('SHA2_256', CONCAT('%d-', c.id))", $seed);
     }
 }

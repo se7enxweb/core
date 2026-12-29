@@ -14,8 +14,8 @@ concurrency:
 
 env:
     COMPOSER_ROOT_VERSION: 6.0.x-dev
-    DOCTRINE_SCHEMA_VERSION: dev-sqlserver as 6.0.x-dev
-    DOCTRINE_MIGRATIONS_VERSION: dev-oracle-sqlserver as 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: 6.x-dev as 6.0.x-dev
+    DOCTRINE_MIGRATIONS_VERSION: 6.x-dev as 6.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1
     COMPOSER_NO_AUDIT: 1
@@ -43,7 +43,7 @@ jobs:
             matrix:
                 php: ['8.5']
                 version: ['2022']
-                suite: [phpunit-integration-legacy.xml]
+                suite: [phpunit-integration-legacy.xml, phpunit-integration.xml]
         steps:
             -   uses: actions/checkout@v4
             -   name: Use the doctrine packages of the Exponential Platform
@@ -51,16 +51,23 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-            -   uses: ibexa/gh-workflows/actions/composer-install@main
+            -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
                     php-extensions: sqlsrv
+            -   name: Install the ODBC driver of Microsoft
+                run: |
+                    curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+                    sudo dpkg -i --force-confnew "$RUNNER_TEMP/packages-microsoft-prod.deb"
+                    sudo apt-get update
+                    sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
             -   name: The SQL Server extension is there
                 run: php --ri sqlsrv
+            # The tests drop the database and create it again: a new one has the settings of "model"
             -   name: Create the database
                 run: >-
                     docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022
-                    -Q "CREATE DATABASE testdb; ALTER DATABASE testdb SET READ_COMMITTED_SNAPSHOT ON"
+                    -Q "ALTER DATABASE model SET READ_COMMITTED_SNAPSHOT ON; CREATE DATABASE testdb"
             -   name: Run integration test suite vs SQL Server
                 run: vendor/bin/phpunit -c ${{ matrix.suite }} --log-junit junit.xml
                 env:

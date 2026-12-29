@@ -36,7 +36,7 @@ final class UserEmailQueryBuilder extends BaseUserCriterionQueryBuilder
             $expression = $queryBuilder->expr()->like(
                 'user_storage.email',
                 $queryBuilder->createNamedParameter(
-                    $this->createLikePattern($criterion->value)
+                    $this->createLikePattern($queryBuilder, $criterion->value)
                 ),
                 LikePattern::ESCAPE
             );

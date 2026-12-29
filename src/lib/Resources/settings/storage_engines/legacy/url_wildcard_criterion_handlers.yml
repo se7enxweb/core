@@ -1,4 +1,7 @@
 services:
+    _defaults:
+        autowire: true
+
     Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Query\CriterionHandler\:
         resource: '../../../../../../src/lib/Persistence/Legacy/Content/UrlWildcard/Query/CriterionHandler/*'
         tags:

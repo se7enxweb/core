@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Integration\Core\IO;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
@@ -38,8 +39,9 @@ final class ClusterTableTest extends IbexaKernelTestCase
 
         $this->connection = self::getServiceByClassName(Connection::class);
         $platform = $this->connection->getDatabasePlatform();
-        // On Oracle the table of the platform has a number already, and a temporary table cannot have the same name
-        $this->hasTemporaryTable = !$platform instanceof OraclePlatform;
+        // On Oracle and SQL Server the table of the platform has a number already, and a temporary table cannot have the
+        // same name
+        $this->hasTemporaryTable = !$platform instanceof OraclePlatform && !$platform instanceof SQLServerPlatform;
         if ($this->hasTemporaryTable) {
             // A temporary table hides the one of the platform and needs no change of the schema
             $this->connection->executeStatement(

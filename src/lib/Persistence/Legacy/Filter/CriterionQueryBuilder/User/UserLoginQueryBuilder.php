@@ -38,7 +38,7 @@ final class UserLoginQueryBuilder extends BaseUserCriterionQueryBuilder
             return $expr->like(
                 'user_storage.login',
                 $queryBuilder->createNamedParameter(
-                    $this->createLikePattern($criterion->value)
+                    $this->createLikePattern($queryBuilder, $criterion->value)
                 ),
                 LikePattern::ESCAPE
             );
