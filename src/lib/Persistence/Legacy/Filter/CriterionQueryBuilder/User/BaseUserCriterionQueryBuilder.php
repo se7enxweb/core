@@ -47,8 +47,8 @@ abstract class BaseUserCriterionQueryBuilder implements CriterionQueryBuilder
      * Returns a pattern for a LIKE expression that names {@see LikePattern::ESCAPE} as its escape character.
      */
     protected function createLikePattern(
-        FilteringQueryBuilder $queryBuilder,
-        string $value
+        string $value,
+        FilteringQueryBuilder $queryBuilder
     ): string {
         return LikePattern::fromWildcards(
             $this->transformationProcessor->transformByGroup(
