@@ -17,6 +17,7 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
@@ -120,11 +121,14 @@ final class DoctrineDatabaseTest extends IbexaKernelTestCase
             return;
         }
 
-        $isMySQL = $platform instanceof AbstractMySQLPlatform;
         $this->concurrentConnection->executeStatement(
-            $isMySQL ? 'SET SESSION innodb_lock_wait_timeout = 1' : "SET lock_timeout = '1s'"
+            match (true) {
+                $platform instanceof AbstractMySQLPlatform => 'SET SESSION innodb_lock_wait_timeout = 1',
+                $platform instanceof SQLServerPlatform => 'SET LOCK_TIMEOUT 1000',
+                default => "SET lock_timeout = '1s'",
+            }
         );
-        if ($isMySQL) {
+        if ($platform instanceof AbstractMySQLPlatform || $platform instanceof SQLServerPlatform) {
             $this->expectException(LockWaitTimeoutException::class);
         } else {
             $this->expectException(DriverException::class);
@@ -136,7 +140,8 @@ final class DoctrineDatabaseTest extends IbexaKernelTestCase
             ->where('id = :content_id')
             ->setParameter('content_id', self::ADMINISTRATOR_CONTENT_ID)
             ->forUpdate()
-            ->executeQuery();
+            ->executeQuery()
+            ->fetchOne();
     }
 
     private function getVersionInfoFixture(): VersionInfo
