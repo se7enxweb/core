@@ -62,11 +62,41 @@ final class MongoDb extends Gateway
         'relation_type', 'to_contentobject_id',
     ];
 
+    /** The order of the index "from", in which SQL copies them */
+    private const array ORDER_OF_COPIED_RELATIONS = [
+        'from_contentobject_version' => 1,
+        'content_type_field_definition_id' => 1,
+        'id' => 1,
+    ];
+
+    /** The most items and bytes of fields that are kept in memory while a subtree is copied */
+    public const int ITEMS_READ_AHEAD = 100;
+    public const int BYTES_READ_AHEAD = 4194304;
+
+    /** @var array<int, int> announced version numbers by content id, without those that were read */
+    private array $announced = [];
+
+    private ?int $announcedInTransaction = null;
+
+    /** @var array<int, array<int, array<string, mixed>>> what load() returns, by content id */
+    private array $rowsReadAhead = [];
+
+    /** @var array<int, array<int, array<string, mixed>>> what loadVersionedNameData() returns, by content id */
+    private array $namesReadAhead = [];
+
+    /** @var array<int, array<int, array<string, mixed>>> rows for copyRelations(), by content id */
+    private array $relationsReadAhead = [];
+
+    /** @var array<int, int> version number by content id, of everything read ahead */
+    private array $versionNumbersReadAhead = [];
+
     public function __construct(
         private readonly Storage $storage,
         private readonly LanguageHandler $languageHandler,
         private readonly LanguageMaskGenerator $languageMaskGenerator,
-        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver
+        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver,
+        private readonly int $itemsReadAhead = self::ITEMS_READ_AHEAD,
+        private readonly int $bytesReadAhead = self::BYTES_READ_AHEAD
     ) {}
 
     public function insertContentObject(
@@ -306,7 +336,12 @@ final class MongoDb extends Gateway
         ?int $version = null,
         ?array $translations = null
     ): array {
-        return $this->loadWithFields([$contentId], $version, $translations);
+        if ($version !== null && $translations === null && ($this->announced[$contentId] ?? null) === $version) {
+            $this->readNextBlock($contentId);
+        }
+
+        return ($translations === null ? $this->takeReadAhead($this->rowsReadAhead, $contentId, $version) : null)
+            ?? $this->loadWithFields([$contentId], $version, $translations);
     }
 
     /**
@@ -760,11 +795,29 @@ final class MongoDb extends Gateway
      */
     public function loadVersionedNameData(array $rows): array
     {
+        $row = count($rows) === 1 ? reset($rows) : null;
+        $names = $row !== null
+            ? $this->takeReadAhead($this->namesReadAhead, (int)$row['id'], (int)$row['version'])
+            : null;
+        if ($names !== null) {
+            return $names;
+        }
+
         $wanted = [];
         foreach ($rows as $row) {
             $wanted[(int)$row['id']][(int)$row['version']] = true;
         }
 
+        return $this->loadNames($wanted);
+    }
+
+    /**
+     * @param array<int, array<int, true>> $wanted by content id and version number
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function loadNames(array $wanted): array
+    {
         $names = [];
         foreach ($this->storage->find(
             self::CONTENT_NAME_TABLE,
@@ -790,9 +843,9 @@ final class MongoDb extends Gateway
     ): void {
         $filter = ['from_contentobject_id' => $originalContentId]
             + ($versionNo ? ['from_contentobject_version' => $versionNo] : []);
-        // In the order of the index "from", in which SQL copies them
-        $order = ['from_contentobject_version' => 1, 'content_type_field_definition_id' => 1, 'id' => 1];
-        foreach ($this->storage->find(self::CONTENT_RELATION_TABLE, $filter, $order) as $relation) {
+        $relations = $this->takeReadAhead($this->relationsReadAhead, $originalContentId, $versionNo)
+            ?? $this->storage->find(self::CONTENT_RELATION_TABLE, $filter, self::ORDER_OF_COPIED_RELATIONS);
+        foreach ($relations as $relation) {
             $this->storage->insert(
                 self::CONTENT_RELATION_TABLE,
                 ['id' => null, 'from_contentobject_id' => $copiedContentId] + $relation
@@ -1009,16 +1062,123 @@ final class MongoDb extends Gateway
     }
 
     /**
+     * Outside of a transaction nothing is read ahead: others could change it before it is used.
+     */
+    public function readAhead(array $versionNumbers): void
+    {
+        $this->announcedInTransaction = $this->storage->getConnection()->getTransactionNumber();
+        $this->announced = $this->announcedInTransaction === null ? [] : $versionNumbers;
+        $this->rowsReadAhead = $this->namesReadAhead = $this->relationsReadAhead = [];
+        $this->versionNumbersReadAhead = [];
+    }
+
+    /**
+     * Reads this item and those announced after it. What is left of the block before is dropped.
+     */
+    private function readNextBlock(int $firstContentId): void
+    {
+        $transaction = $this->announcedInTransaction;
+        $position = array_search($firstContentId, array_keys($this->announced), true);
+        $announced = array_slice($this->announced, (int)$position, null, true);
+        $this->readAhead([]);
+        if ($transaction === null || $transaction !== $this->storage->getConnection()->getTransactionNumber()) {
+            return;
+        }
+
+        $block = $this->limitBlock(array_slice($announced, 0, max(1, $this->itemsReadAhead), true));
+        $this->announcedInTransaction = $transaction;
+        $this->announced = array_slice($announced, count($block), null, true);
+        $this->versionNumbersReadAhead = $block;
+        $this->rowsReadAhead = $this->namesReadAhead = $this->relationsReadAhead = array_fill_keys(
+            array_keys($block),
+            []
+        );
+
+        foreach ($this->loadWithFields(array_keys($block), $block, null) as $row) {
+            $this->rowsReadAhead[$row['content_id']][] = $row;
+        }
+        $wanted = array_map(static fn (int $versionNo): array => [$versionNo => true], $block);
+        foreach ($this->loadNames($wanted) as $name) {
+            $this->namesReadAhead[$name['content_name_contentobject_id']][] = $name;
+        }
+        foreach ($this->storage->find(self::CONTENT_RELATION_TABLE, [
+            'from_contentobject_id' => ['in' => array_keys($block)],
+            'from_contentobject_version' => ['in' => array_values(array_unique($block))],
+        ], self::ORDER_OF_COPIED_RELATIONS) as $relation) {
+            $contentId = $relation['from_contentobject_id'];
+            if ($relation['from_contentobject_version'] === $block[$contentId]) {
+                $this->relationsReadAhead[$contentId][] = $relation;
+            }
+        }
+    }
+
+    /**
+     * As many of the first items as fit into the limit, one at least. The sizes are known before the texts are read.
+     *
+     * @param array<int, int> $versionNumbers
+     *
+     * @return array<int, int>
+     */
+    private function limitBlock(array $versionNumbers): array
+    {
+        if (count($versionNumbers) < 2) {
+            return $versionNumbers;
+        }
+
+        $sizes = $this->storage->findSizes(self::CONTENT_FIELD_TABLE, 'contentobject_id', [
+            'contentobject_id' => ['in' => array_keys($versionNumbers)],
+            'version' => ['in' => array_values(array_unique($versionNumbers))],
+        ]);
+        $number = $bytes = 0;
+        foreach (array_keys($versionNumbers) as $contentId) {
+            $bytes += $sizes[$contentId] ?? 0;
+            if ($number > 0 && $bytes > $this->bytesReadAhead) {
+                break;
+            }
+            ++$number;
+        }
+
+        return array_slice($versionNumbers, 0, $number, true);
+    }
+
+    /**
+     * Each part is handed out once, and only in the transaction that has read it.
+     *
+     * @param array<int, array<int, array<string, mixed>>> $parts
+     *
+     * @return array<int, array<string, mixed>>|null null when it was not read ahead
+     */
+    private function takeReadAhead(
+        array &$parts,
+        int $contentId,
+        ?int $versionNo
+    ): ?array {
+        if (
+            $versionNo === null
+            || !isset($parts[$contentId])
+            || $this->versionNumbersReadAhead[$contentId] !== $versionNo
+            || $this->announcedInTransaction !== $this->storage->getConnection()->getTransactionNumber()
+        ) {
+            return null;
+        }
+        $part = $parts[$contentId];
+        unset($parts[$contentId]);
+
+        return $part;
+    }
+
+    /**
      * One row per field, only of content that has fields in this version.
      *
      * @param int[] $contentIds
+     * @param int|array<int, int>|null $versionNo one for all, one for each content id, or null for the current ones
      * @param string[]|null $translations
      *
      * @return array<int, array<string, mixed>>
      */
     private function loadWithFields(
         array $contentIds,
-        ?int $versionNo,
+        int|array|null $versionNo,
         ?array $translations
     ): array {
         $contents = [];
@@ -1029,11 +1189,13 @@ final class MongoDb extends Gateway
             return [];
         }
 
-        $isWanted = static fn (array $row): bool => $row['version']
-            === ($versionNo ?? $contents[$row['contentobject_id']]['current_version']);
-        $versionNumbers = $versionNo !== null
-            ? [$versionNo]
-            : array_values(array_unique(array_column($contents, 'current_version')));
+        $wanted = match (true) {
+            is_array($versionNo) => $versionNo,
+            $versionNo !== null => array_fill_keys(array_keys($contents), $versionNo),
+            default => array_column($contents, 'current_version', 'id'),
+        };
+        $isWanted = static fn (array $row): bool => $row['version'] === $wanted[$row['contentobject_id']];
+        $versionNumbers = array_values(array_unique($wanted));
         $filter = ['contentobject_id' => ['in' => array_keys($contents)], 'version' => ['in' => $versionNumbers]];
 
         $fields = [];

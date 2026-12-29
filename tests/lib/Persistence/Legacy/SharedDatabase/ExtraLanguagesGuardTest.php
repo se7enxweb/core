@@ -201,7 +201,7 @@ final class ExtraLanguagesGuardTest extends TestCase
     {
         yield new Content\Gateway\ExceptionConversion($this->createMock(Content\Gateway::class), $guard) => [
             'insertRelation', 'deleteRelation', 'deleteRelations', 'copyRelations', 'removeReverseFieldRelations',
-            'removeRelationsByFieldDefinitionId',
+            'removeRelationsByFieldDefinitionId', 'readAhead',
         ];
         yield new Content\Type\Gateway\ExceptionConversion($this->createMock(Content\Type\Gateway::class), $guard) => [
             'insertGroup', 'updateGroup', 'deleteGroup', 'insertGroupAssignment', 'deleteGroupAssignment',

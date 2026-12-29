@@ -75,8 +75,24 @@ jobs:
                     MONGODB_URL=mongodb://127.0.0.1:27017/ MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27018 vendor/bin/phpunit -c phpunit.xml tests/lib/MongoDb
                     vendor/bin/phpunit -c phpunit.xml tests/lib/Doctrine/ConnectionFactoriesTest.php
 
+            -   name: Test that FerretDB is refused with a clear message
+                if: always() && matrix.mongodb == '8.0'
+                run: |
+                    docker network create ferret
+                    docker run -d --name ferret-postgres --network ferret -e POSTGRES_USER=ferret -e POSTGRES_PASSWORD=ferret \
+                        -e POSTGRES_DB=postgres ghcr.io/ferretdb/postgres-documentdb:17
+                    docker run -d --name ferretdb --network ferret -p 27019:27017 -e FERRETDB_AUTH=false \
+                        -e FERRETDB_POSTGRESQL_URL=postgres://ferret:ferret@ferret-postgres:5432/postgres ghcr.io/ferretdb/ferretdb:2
+                    for try in $(seq 1 60); do
+                        docker exec replica mongosh --quiet --host 172.17.0.1 --port 27019 --eval 'db.hello().ok' && break
+                        sleep 2
+                    done
+                    cd /tmp/doctrine-schema
+                    MONGODB_URL=mongodb://127.0.0.1:27017/ MONGODB_STANDALONE_URL=mongodb://127.0.0.1:27019 \
+                        vendor/bin/phpunit -c phpunit.xml --filter testSingleServerReadsButRefusesTransactions tests/lib/MongoDb
+
             -   name: Compare upper and lower case with MySQL and PostgreSQL
-                if: always()
+                if: always() && matrix.mongodb == '8.0'
                 run: |
                     docker run -d --name mysql -p 3306:3306 -e MYSQL_RANDOM_ROOT_PASSWORD=true -e MYSQL_USER=mysql \
                         -e MYSQL_PASSWORD=mysql -e MYSQL_DATABASE=testdb mysql:8.4
@@ -102,8 +118,17 @@ jobs:
                     done
                     exit "${failed:-0}"
 
-            -   name: Test the filter for content that is always available, without and with its correction
+            -   name: Compare a copied subtree with one that was copied item by item
                 if: always()
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/integration
+                    setupFactory: \Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory
+                run: >-
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml
+                    tests/integration/Core/Persistence/Legacy/Content/CopiedSubtreeTest.php
+
+            -   name: Test the filter for content that is always available, without and with its correction
+                if: always() && matrix.mongodb == '8.0'
                 run: |
                     file=src/lib/Persistence/Legacy/Filter/CriterionQueryBuilder/Content/LanguageCodeQueryBuilder.php
                     run() {
@@ -122,7 +147,7 @@ jobs:
                 run: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/integration/Core/Persistence/MongoDb
 
             -   name: Run the tests of the classes that were changed for it
-                if: always()
+                if: always() && matrix.mongodb == '8.0'
                 run: |
                     for tests in tests/bundle/Core tests/bundle/IO tests/bundle/RepositoryInstaller tests/lib/IO tests/lib/FieldType tests/lib/Search tests/lib/Persistence/Legacy/Content tests/lib/Persistence/Legacy/URL tests/lib/Persistence/Legacy/User; do
                         vendor/bin/phpunit -c phpunit.xml "$tests" || failed=1
@@ -223,6 +248,32 @@ jobs:
             -   name: Measure reading field definitions one by one and together
                 if: always()
                 run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never tests/performance/FieldDefinitionsTest.php
+
+            -   name: Copy 1,000 locations over a slower network, before and after both changes
+                if: always() && matrix.database == 'mongodb'
+                env:
+                    NETWORK_DEVICE: docker0
+                    BEFORE: 01b53308a57bd645cee7c4deb7d656d8153cf93c
+                    WITHOUT_READING_AGAIN: 1d625e5eb51014d93586225e6504d64f06f49be0
+                run: |
+                    sudo modprobe sch_netem || sudo apt-get install -y -q "linux-modules-extra-$(uname -r)"
+                    limit() {
+                        docker exec replica mongosh --quiet --eval \
+                            "db.adminCommand({ setParameter: 1, transactionLifetimeLimitSeconds: $1 }).ok"
+                    }
+                    limit 600
+                    head=$(git rev-parse HEAD)
+                    git fetch -q --depth 1 origin "$BEFORE" "$WITHOUT_READING_AGAIN"
+                    failed=0
+                    for step in "before:$BEFORE" "without reading again:$WITHOUT_READING_AGAIN" "in blocks:$head"; do
+                        echo "== ${step%:*}"
+                        git checkout -q "${step##*:}" -- src/lib/Persistence
+                        vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never \
+                            tests/performance/SlowNetworkTest.php || failed=1
+                    done
+                    git checkout -q "$head" -- src/lib/Persistence
+                    limit 60
+                    exit "$failed"
 
             -   name: Measure saves by 8 programs
                 if: always() && matrix.database == 'mongodb'
