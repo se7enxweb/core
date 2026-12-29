@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Persistence\Filter\Doctrine\FilteringQueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\UserEmail;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion;
+use Ibexa\Core\Persistence\Doctrine\LikePattern;
 
 /**
  * @internal for internal use by Repository Filtering
@@ -35,8 +36,9 @@ final class UserEmailQueryBuilder extends BaseUserCriterionQueryBuilder
             $expression = $queryBuilder->expr()->like(
                 'user_storage.email',
                 $queryBuilder->createNamedParameter(
-                    $this->transformCriterionValueForLikeExpression($criterion->value)
-                )
+                    $this->createLikePattern($criterion->value)
+                ),
+                LikePattern::ESCAPE
             );
         } else {
             $value = (array)$criterion->value;
