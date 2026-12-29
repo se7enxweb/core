@@ -73,19 +73,20 @@ final class ShowExponentialSettingsCommand extends Command
         OutputInterface $output
     ): int {
         $io = new SymfonyStyle($input, $output);
-        if ($this->report === null) {
+        $report = $this->report;
+        if ($report === null) {
             $io->note(sprintf('No settings are read from an Exponential installation, "%s" is not set.', SettingsReader::SETTING));
             $this->showTagAccess($io);
 
             return self::SUCCESS;
         }
 
-        $io->title('Settings of ' . $this->report['root']);
-        if ($this->report['environment'] !== null) {
-            $io->text('Environment: ' . $this->report['environment']);
+        $io->title('Settings of ' . $report['root']);
+        if ($report['environment'] !== null) {
+            $io->text('Environment: ' . $report['environment']);
         }
         $rows = [];
-        foreach ($this->report['settings'] as [$siteAccess, $name, $value, $isMapped]) {
+        foreach ($report['settings'] as [$siteAccess, $name, $value, $isMapped]) {
             $rows[] = [$siteAccess, $name, $isMapped ? $value : '(set by the project)'];
         }
         $rows[] = ['', 'opaque_field_types', implode(', ', $this->opaqueFieldTypes)];
@@ -93,18 +94,18 @@ final class ShowExponentialSettingsCommand extends Command
 
         $this->showStorage($io);
 
-        if ($this->report['left_out'] !== []) {
+        if ($report['left_out'] !== []) {
             $io->section('Siteaccesses that are left out');
             $leftOut = [];
-            foreach ($this->report['left_out'] as $siteAccess => $reason) {
+            foreach ($report['left_out'] as $siteAccess => $reason) {
                 $leftOut[] = [$siteAccess, $reason];
             }
             $io->table(['Siteaccess', 'Reason'], $leftOut);
             $io->text('To use one that is protected or an administration, name it in "ibexa.siteaccess.list".');
         }
-        if ($this->report['notes'] !== []) {
+        if ($report['notes'] !== []) {
             $io->section('Differences from Exponential');
-            $io->listing($this->report['notes']);
+            $io->listing($report['notes']);
         }
         $this->showTagAccess($io);
 

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase;
 
+use Closure;
 use Ibexa\Core\Persistence\Cache\Identifier\CacheIdentifierGeneratorInterface;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeReader;
@@ -54,20 +55,17 @@ final class ChangeCheckTest extends TestCase
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->cache = new TagAwareAdapter(new ArrayAdapter());
         $this->purged = [];
-        $this->purgeClient = new class($this->purged) {
-            /** @var array<int, string[]> */
-            private $purged;
-
-            /** @param array<int, string[]> $purged */
-            public function __construct(array &$purged)
-            {
-                $this->purged = &$purged;
-            }
+        $this->purgeClient = new class(function (array $tags): void {
+            $this->purged[] = $tags;
+        }) {
+            public function __construct(
+                private readonly Closure $listener
+            ) {}
 
             /** @param string[] $tags */
             public function purge(array $tags): void
             {
-                $this->purged[] = $tags;
+                ($this->listener)($tags);
             }
         };
     }

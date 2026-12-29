@@ -526,7 +526,7 @@ final class SettingsMapper
                 }
                 $filters[$name] = [
                     'name' => $name,
-                    'params' => array_map(static function (string $param) {
+                    'params' => array_map(static function (string $param): int | string {
                         return ctype_digit($param) ? (int)$param : $param;
                     }, $params === '' ? [] : array_map('trim', explode(';', $params))),
                 ];
