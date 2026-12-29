@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\DependencyInjection\Compiler;
 
 use Doctrine\Migrations\DependencyFactory;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder;
 use Ibexa\Bundle\RepositoryInstaller\Bootstrapper\DoctrineMigrationsSchemaHook;
 use Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaOnlyDependencyFactory;
@@ -17,7 +18,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
  * Removes the {@see TaggedMigrationsRunner} service definition - and
- * {@see DoctrineMigrationsSchemaHook}, which cannot be built without it - when
+ * {@see DoctrineMigrationsSchemaHook} and {@see MigrationRecorder}, which cannot be built without it - when
  * {@see IbexaOnlyDependencyFactory::SERVICE_ID} isn't available - i.e. "ibexa/doctrine-migrations"
  * isn't installed/enabled - since {@see TaggedMigrationsRunner} requires a real
  * {@see DependencyFactory} and can no longer be built with none available.
@@ -34,6 +35,7 @@ final class RemoveTaggedMigrationsRunnerPass implements CompilerPassInterface
      */
     private const array DEFINITIONS = [
         DoctrineMigrationsSchemaHook::class,
+        MigrationRecorder::class,
         TaggedMigrationsRunner::class,
     ];
 
