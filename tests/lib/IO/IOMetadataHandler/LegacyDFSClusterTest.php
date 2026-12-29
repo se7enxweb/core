@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Core\IO\IOMetadataHandler;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Statement;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use Ibexa\Contracts\Core\IO\BinaryFile as SPIBinaryFile;
@@ -90,6 +91,50 @@ class LegacyDFSClusterTest extends TestCase
 
         self::assertInstanceOf(SPIBinaryFile::class, $spiBinary);
         self::assertEquals($mtimeExpected, $spiBinary->mtime);
+    }
+
+    /**
+     * PostgreSQL ends the transaction of the caller when an INSERT meets a row.
+     */
+    public function testCreateWritesAnExistingRowWithoutAnInsert(): void
+    {
+        $this->dbalMock
+            ->expects(self::once())
+            ->method('update')
+            ->with('ezdfsfile', self::callback(static function (array $values): bool {
+                return $values['expired'] === 0;
+            }))
+            ->willReturn(1);
+        $this->dbalMock
+            ->expects(self::never())
+            ->method('insert');
+
+        $this->handler->create($this->getCreateStruct());
+    }
+
+    public function testCreateWritesTheRowOfAFasterProcess(): void
+    {
+        $this->dbalMock
+            ->expects(self::exactly(2))
+            ->method('update')
+            ->willReturnOnConsecutiveCalls(0, 1);
+        $this->dbalMock
+            ->expects(self::once())
+            ->method('insert')
+            ->willThrowException($this->createMock(UniqueConstraintViolationException::class));
+
+        $this->handler->create($this->getCreateStruct());
+    }
+
+    private function getCreateStruct(): SPIBinaryFileCreateStruct
+    {
+        $spiCreateStruct = new SPIBinaryFileCreateStruct();
+        $spiCreateStruct->id = 'prefix/my/file.png';
+        $spiCreateStruct->mimeType = 'image/png';
+        $spiCreateStruct->size = 123;
+        $spiCreateStruct->mtime = new DateTime('@1307155200');
+
+        return $spiCreateStruct;
     }
 
     public function testCreateInvalidArgument(): void
