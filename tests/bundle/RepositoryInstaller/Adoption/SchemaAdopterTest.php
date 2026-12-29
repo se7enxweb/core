@@ -56,6 +56,29 @@ final class SchemaAdopterTest extends TestCase
         $this->adopter = new SchemaAdopter($this->connection, $builder);
     }
 
+    public function testColumnsWithoutTypeAreFoundInTablesOfThePlatform(): void
+    {
+        self::assertSame([], $this->adopter->findUntypedColumns());
+
+        $this->connection->executeStatement('CREATE TABLE setting (id INTEGER PRIMARY KEY, name, value)');
+
+        self::assertSame(['setting.name', 'setting.value'], $this->adopter->findUntypedColumns());
+    }
+
+    public function testColumnsWithoutTypeHaveTheNamesOfExponential(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ezcontentobject (id INTEGER PRIMARY KEY, name)');
+        $schema = new Schema();
+        $schema->createTable('ibexa_content')->addColumn('id', 'integer');
+        $builder = $this->createMock(SchemaBuilderInterface::class);
+        $builder->method('buildSchema')->willReturn($schema);
+
+        self::assertSame(
+            ['ezcontentobject.name'],
+            (new SchemaAdopter($this->connection, $builder, new ExponentialNames()))->findUntypedColumns()
+        );
+    }
+
     public function testPlanListsWhatIsMissing(): void
     {
         $plan = $this->adopter->plan();

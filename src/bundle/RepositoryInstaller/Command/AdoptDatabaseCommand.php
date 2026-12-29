@@ -190,6 +190,14 @@ EOT
 
     private function getRefusal(): ?string
     {
+        $untypedColumns = $this->schemaAdopter->findUntypedColumns();
+        if ($untypedColumns !== []) {
+            return sprintf(
+                'Nothing was changed. These columns have no type, and the platform cannot read their tables: %s. '
+                . 'Create each of these tables again with a type for every column, copy its rows, then run this command again.',
+                implode(', ', $untypedColumns)
+            );
+        }
         if ($this->databaseContentInspector->isEmpty()) {
             return 'The database is empty. Use exponential:install to create a new installation.';
         }

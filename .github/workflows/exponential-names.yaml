@@ -82,6 +82,8 @@ jobs:
                     composer run-script test-integration-shared-database -- --fail-on-skipped
                 env:
                     EXPONENTIAL_DIR: ${{ github.workspace }}/var/exponential
+                    # The suite asks the server, and fails when it is another one
+                    EXPECTED_DATABASE: ${{ matrix.name }}
             -   name: Integration test suites
                 if: ${{ !cancelled() }}
                 run: |

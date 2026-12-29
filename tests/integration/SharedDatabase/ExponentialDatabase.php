@@ -55,6 +55,7 @@ final class ExponentialDatabase
 
     public function create(): void
     {
+        $this->checkServer();
         $this->dropEverything();
         foreach (self::FILES[$this->getEngine()] as $file) {
             $sql = file_get_contents($this->sqlDirectory . $file);
@@ -91,6 +92,46 @@ final class ExponentialDatabase
         ksort($rows);
 
         return $rows;
+    }
+
+    /**
+     * A job that tests another database than its name says would be green and prove nothing.
+     */
+    private function checkServer(): void
+    {
+        $expected = (string)getenv('EXPECTED_DATABASE');
+        if ($expected === '') {
+            if ((string)getenv('CI') === '') {
+                return;
+            }
+            throw new RuntimeException('Set EXPECTED_DATABASE to the database of the job, for example "MariaDB 11.4".');
+        }
+
+        $server = $this->getServer();
+        if (!str_starts_with($server . '.', $expected . '.') && !str_starts_with($server, $expected . ' ')) {
+            throw new RuntimeException("The job is for $expected, and the connection leads to $server.");
+        }
+        fwrite(STDERR, "The connection leads to $server.\n");
+    }
+
+    /**
+     * What the server itself answers, not what the address of the connection says.
+     */
+    private function getServer(): string
+    {
+        $version = (string)$this->connection->fetchOne(match ($this->getEngine()) {
+            'sqlite' => 'SELECT sqlite_version()',
+            'postgresql' => 'SHOW server_version',
+            default => 'SELECT VERSION()',
+        });
+        $name = match ($this->getEngine()) {
+            'sqlite' => 'SQLite',
+            'postgresql' => 'PostgreSQL',
+            'mysql' => str_contains($version, 'MariaDB') ? 'MariaDB' : 'MySQL',
+            default => $this->getEngine(),
+        };
+
+        return $name . ' ' . (preg_match('/^\d+(\.\d+)*/', $version, $matches) === 1 ? $matches[0] : $version);
     }
 
     private function getEngine(): string

@@ -40,7 +40,7 @@ final readonly class TypedTablesSchemaDiffProvider implements SchemaDiffProvider
         $tables = [];
         foreach ($schemaManager->introspectTableNames() as $name) {
             $table = $name->getUnqualifiedName()->getValue();
-            if (!in_array($table, $untypedTables, true)) {
+            if (!isset($untypedTables[$table])) {
                 $tables[] = $schemaManager->introspectTableByQuotedName($table);
             }
         }

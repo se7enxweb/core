@@ -47,6 +47,20 @@ final class SharedDatabaseSchemaDiffProviderTest extends TestCase
         self::assertStringStartsWith('CREATE TABLE setting', $statements[0]);
     }
 
+    public function testTablesWithoutTypesAreNeverDropped(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE search_index (word, item_id INTEGER)');
+        $provider = new SharedDatabaseSchemaDiffProvider($this->connection);
+        $fromSchema = $provider->createFromSchema();
+
+        self::assertSame([], $provider->getSqlDiffToMigrate($fromSchema, $provider->createToSchema($fromSchema)));
+
+        $toSchema = $provider->createToSchema($fromSchema);
+        $toSchema->dropTable('item');
+
+        self::assertSame(['DROP TABLE item'], $provider->getSqlDiffToMigrate($fromSchema, $toSchema));
+    }
+
     public function testEveryTableIsReadWhenAllHaveTypes(): void
     {
         $this->connection->executeStatement('CREATE TABLE search_index (word VARCHAR(10), item_id INTEGER)');

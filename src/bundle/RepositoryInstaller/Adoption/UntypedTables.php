@@ -24,7 +24,7 @@ final class UntypedTables
     private function __construct() {}
 
     /**
-     * @return list<string> the names in the database
+     * @return array<string, non-empty-list<string>> the columns without a type by table, as they are named in the database
      *
      * @throws Exception
      */
@@ -35,12 +35,15 @@ final class UntypedTables
             return [];
         }
 
-        return array_map(
-            'strval',
-            $connection->fetchFirstColumn(
-                'SELECT DISTINCT t.name FROM sqlite_master t JOIN pragma_table_info(t.name) c'
-                . " WHERE t.type = 'table' AND c.type = '' ORDER BY t.name"
-            )
+        $columns = [];
+        $rows = $connection->fetchAllNumeric(
+            'SELECT t.name, c.name FROM sqlite_master t JOIN pragma_table_info(t.name) c'
+            . " WHERE t.type = 'table' AND c.type = '' ORDER BY t.name, c.cid"
         );
+        foreach ($rows as [$table, $column]) {
+            $columns[(string)$table][] = (string)$column;
+        }
+
+        return $columns;
     }
 }
