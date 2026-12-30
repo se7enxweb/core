@@ -847,6 +847,33 @@ class IbexaCoreExtensionTest extends AbstractExtensionTestCase
         ]);
     }
 
+    public function testNoExponentialUsesTheDatabaseByDefault(): void
+    {
+        $this->load();
+
+        $this->assertContainerBuilderHasParameter('ibexa.shared_database.used_by_exponential', false);
+    }
+
+    public function testExponentialThatUsesTheDatabaseChangesNothingElse(): void
+    {
+        $this->load();
+        $expected = $this->container->getParameterBag()->all();
+        $services = $this->container->getServiceIds();
+        $expected['ibexa.shared_database.used_by_exponential'] = true;
+
+        $this->load(['shared_database' => ['used_by_exponential' => true]]);
+
+        self::assertEquals($expected, $this->container->getParameterBag()->all());
+        self::assertEqualsCanonicalizing($services, $this->container->getServiceIds());
+    }
+
+    public function testDirectoryOfExponentialImpliesThatItUsesTheDatabase(): void
+    {
+        $this->load(['shared_database' => ['exponential_root' => '/var/www/exponential']]);
+
+        $this->assertContainerBuilderHasParameter('ibexa.shared_database.used_by_exponential', true);
+    }
+
     public function testDoesNotLoadTestServicesByDefault(): void
     {
         $this->load();

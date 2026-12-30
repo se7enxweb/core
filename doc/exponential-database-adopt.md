@@ -22,6 +22,16 @@ columns and field types in every statement. Statements of your own code can use 
 The migrations that rename these tables refuse to run on the database of an Exponential installation, whether the
 setting is there or not, because Exponential would stop working.
 
+To give the database up for a separate Exponential and rename its tables for good, for example when a Platform Legacy
+project moves to a new version, back it up, run `exponential:database:convert`, which explains the consequences, then the
+same with `--apply`, and run the migrations. Remove `exponential_root`, `used_by_exponential` and `names` from
+the settings first. The command refuses a database with bookmarks of system pages of Exponential, which the platform
+cannot keep yet.
+
+The installer of version 4.6 does not record the migrations of that version. Before you upgrade such a site, run
+`ibexa:doctrine:migrations:migrate` once with version 4.6. Otherwise the migrations of this version stop with a message
+that says so, and nothing is changed.
+
 ## Usage
 
 Configure the database of Exponential as the database of the platform (`DATABASE_URL`) and set the names as above. Then
@@ -118,11 +128,14 @@ Missing columns
 
 These commands of Doctrine compare the whole database with what the platform and the entities of the project describe, and
 remove the rest or write a migration that does. On a database Exponential uses they stop with a message. That includes a
-project that contains Exponential, with the legacy bridge or with `exponential_root`. Set `exponential_root` as well when
-Exponential runs outside the project on a database that has a release entry of the platform:
+project that contains Exponential, with the legacy bridge or with `exponential_root`. When Exponential runs outside the
+project on a database that has a release entry of the platform, and the platform has tables of its own there, set
+`ibexa.shared_database.used_by_exponential: true`. The migrations that would change the tables of Exponential then stop as
+well. The setting changes nothing else, and `exponential_root` implies it:
 
 - `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
 - `doctrine:schema:update` and `doctrine:schema:drop`
+- `doctrine:database:drop`, which removes the whole database
 
 Write the migrations of the project by hand: `doctrine:migrations:generate` creates an empty one. A project that has a
 database of its own can use the commands there: `--em` selects its entity manager. `doctrine:migrations:diff` uses `--conn`
