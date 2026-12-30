@@ -15,6 +15,7 @@ use Doctrine\DBAL\FetchMode;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Ibexa\Contracts\Core\Persistence\Content\UrlAlias\Handler;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
@@ -659,9 +660,9 @@ final class DoctrineDatabase extends Gateway
             ->insert(self::INCR_TABLE)
             ->values(
                 [
-                    'id' => $this->getDatabasePlatform()->supportsSequences()
-                        ? sprintf('NEXTVAL(\'%s\')', self::INCR_TABLE_SEQ)
-                        : $query->createPositionalParameter(null, ParameterType::NULL),
+                    'id' => DatabaseCapabilitiesResolver::resolve($this->getDatabasePlatform())
+                        ->getSequenceNextValueExpression(self::INCR_TABLE_SEQ)
+                        ?? $query->createPositionalParameter(null, ParameterType::NULL),
                 ]
             );
 
@@ -1419,7 +1420,7 @@ final class DoctrineDatabase extends Gateway
      */
     private function getIntegerType(): string
     {
-        return $this->getDatabasePlatform()->getName() === 'mysql' ? 'signed' : 'integer';
+        return DatabaseCapabilitiesResolver::resolve($this->getDatabasePlatform())->getIntegerCastType();
     }
 
     /**
