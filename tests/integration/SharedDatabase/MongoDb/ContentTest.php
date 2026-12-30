@@ -46,7 +46,8 @@ final class ContentTest extends BaseSharedDatabaseTestCase
             2 => [VersionInfo::STATUS_ARCHIVED, 'ger-DE', ['eng-US', 'ger-DE'], ['eng-US' => 'First', 'ger-DE' => 'Übersetzt']],
             3 => [VersionInfo::STATUS_PUBLISHED, 'eng-US', ['eng-US', 'ger-DE'], ['eng-US' => 'Third', 'ger-DE' => 'Übersetzt']],
         ], array_slice($versions, 0, 3, true));
-        self::assertSame([VersionInfo::STATUS_DRAFT, 'ger-DE', ['eng-US', 'ger-DE']], array_slice($versions[4], 0, 3));
+        // A draft of Exponential has the language it is made for. The others are added when it is published.
+        self::assertSame([VersionInfo::STATUS_DRAFT, 'ger-DE', ['ger-DE']], array_slice($versions[4], 0, 3));
 
         $published = $this->loadContent($id);
         self::assertSame('Third', (string)$published->getFieldValue('title', 'eng-US'));
@@ -237,6 +238,7 @@ final class ContentTest extends BaseSharedDatabaseTestCase
         foreach (['headline' => 'ibexa_string', 'amount' => 'ibexa_integer', 'also' => 'ibexa_object_relation_list'] as $name => $type) {
             $field = $service->newFieldDefinitionCreateStruct($name, $type);
             $field->names = ['eng-US' => ucfirst($name)];
+            $field->position = count($struct->fieldDefinitions) + 1;
             $struct->addFieldDefinition($field);
         }
         $service->publishContentTypeDraft($service->createContentType($struct, [$service->loadContentTypeGroupByIdentifier('Content')]));

@@ -36,6 +36,8 @@ $script = eZScript::instance([
 ]);
 $script->startup();
 $script->initialize();
+// The sites of the installation are each below a part of the tree. The addresses here are those of the whole tree.
+eZINI::instance()->setVariable('SiteAccessSettings', 'PathPrefix', '');
 
 $useUser = static function (string $login): eZUser {
     $user = eZUser::fetchByName($login);

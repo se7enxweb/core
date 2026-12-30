@@ -1,0 +1,6 @@
+ibexa.test:
+    path: /
+
+# The address of a file is generated when it is loaded
+ibexa.core.internal:
+    resource: '@IbexaCoreBundle/Resources/config/routing/internal.yml'

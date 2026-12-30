@@ -30,6 +30,9 @@ final class TestKernel extends IbexaTestKernel
         $loader->load(static function (ContainerBuilder $container): void {
             $container->setParameter('webroot_dir', self::$exponentialDirectory);
             $container->setParameter('ibexa.site_access.config.default.var_dir', self::$varDirectory);
+            // Exponential writes in between, and the values in memory would hide it for a few seconds
+            $container->setParameter('ibexa.spi.persistence.cache.inmemory.enable', false);
+            $container->setParameter('ibexa.spi.persistence.cache.inmemory.content.enable', false);
         });
     }
 
@@ -45,10 +48,11 @@ final class TestKernel extends IbexaTestKernel
         parent::loadConfiguration($loader);
 
         $loader->load(static function (ContainerBuilder $container): void {
+            $container->loadFromExtension('framework', ['router' => ['resource' => __DIR__ . '/_fixtures/routes.yaml']]);
             $container->loadFromExtension('ibexa', [
                 'shared_database' => [
                     'names' => 'exponential',
-                    'opaque_field_types' => ['ezinisetting', 'ezpackage', 'ezxmltext'],
+                    'opaque_field_types' => ['ezinisetting', 'ezpackage', 'ezxmltext', 'sevenxauthentication2fa'],
                     'node_or_subtree_policies' => true,
                 ],
                 'system' => [
