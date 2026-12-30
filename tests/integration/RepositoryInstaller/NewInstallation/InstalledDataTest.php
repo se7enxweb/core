@@ -87,8 +87,9 @@ final class InstalledDataTest extends RepositoryTestCase
     /**
      * @param list<array<string, mixed>> $rows
      *
-     * @return list<string> the rows in an order that does not depend on the database. Oracle stores '' as NULL, and
-     *                      drivers return numbers as texts.
+     * @return list<string> the rows in an order that does not depend on the database. Oracle stores '' as NULL,
+     *                      SQL Server fills a column of a fixed length with blanks, and drivers return numbers as
+     *                      texts.
      */
     private static function normalize(array $rows): array
     {
@@ -99,7 +100,7 @@ final class InstalledDataTest extends RepositoryTestCase
             return json_encode(
                 array_map(static function (mixed $value): ?string {
                     $value = is_resource($value) ? stream_get_contents($value) : $value;
-                    if ($value === null || $value === '') {
+                    if ($value === null || (is_string($value) && trim($value, ' ') === '')) {
                         return null;
                     }
 
