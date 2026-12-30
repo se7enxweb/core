@@ -28,9 +28,11 @@ Das alles braucht eine Version von Linie 6, die **neuer als 6.0.0.6** ist. Für 
 [Linien 5 und 4.6](#linien-5-und-46).
 
 Soll kein eigenständiges Exponential die Datenbank mehr verwenden, können Sie ihre Tabellen endgültig umbenennen, zum
-Beispiel wenn ein Projekt mit Platform Legacy auf eine neue Version wechselt. Sichern Sie die Datenbank. Führen Sie
-`exponential:database:convert` aus, das die Folgen erklärt, dann dasselbe mit `--apply` und danach die Migrationen. Sie vorher `exponential_root`, `used_by_exponential` und `names` aus den Einstellungen. Der Befehl lehnt eine Datenbank mit
-Lesezeichen auf Systemseiten von Exponential ab, die die Plattform noch nicht behalten kann. Es gibt ihn ab Version 6.0.0.6.
+Beispiel wenn ein Projekt mit Platform Legacy auf eine neue Version wechselt. Entfernen Sie zuerst `exponential_root`,
+`used_by_exponential` und `names` aus den Einstellungen und sichern Sie die Datenbank. Führen Sie dann
+`exponential:database:convert` aus, das die Folgen erklärt, dasselbe noch einmal mit `--apply` und danach die Migrationen.
+Der Befehl lehnt eine Datenbank mit Lesezeichen auf Systemseiten von Exponential ab, die die Plattform noch nicht behalten
+kann. Es gibt ihn ab Version 6.0.0.6.
 
 Das Installationsprogramm von Version 4.6 trägt die Migrationen dieser Version nicht als ausgeführt ein. Führen Sie vor dem
 Upgrade einer solchen Website einmal `ibexa:doctrine:migrations:migrate` mit Version 4.6 aus. Sonst halten die Migrationen
