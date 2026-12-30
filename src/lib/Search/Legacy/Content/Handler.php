@@ -145,7 +145,7 @@ class Handler implements SearchHandlerInterface
         /** @phpstan-var SearchResult<ContentInfo> $result */
         $result = new SearchResult();
         $result->time = (int) (microtime(true) - $start) * 1000; // time expressed in ms
-        $result->totalCount = $data['count'] !== null ? (int)$data['count'] : null;
+        $result->totalCount = $data['count'] !== null ? max(0, (int)$data['count']) : null;
         $contentInfoList = $this->contentMapper->extractContentInfoFromRows(
             $data['rows'],
             '',
@@ -238,7 +238,7 @@ class Handler implements SearchHandlerInterface
         /** @phpstan-var SearchResult<Location> $result */
         $result = new SearchResult();
         $result->time = (int) (microtime(true) - $start) * 1000; // time expressed in ms
-        $result->totalCount = $data['count'] !== null ? (int)$data['count'] : null;
+        $result->totalCount = $data['count'] !== null ? max(0, (int)$data['count']) : null;
         $locationList = $this->locationMapper->createLocationsFromRows($data['rows']);
 
         foreach ($locationList as $index => $location) {

@@ -5,6 +5,36 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: Copying a subtree publishes each copy without reading it again before
+  and after. A class that extends the content handler is still called through
+  its `publish()`.
+- Added: The update adds five empty tables for further content languages, beyond
+  the 62 that a language mask can hold. Nothing uses them yet. On a database
+  shared with Exponential it adds the ones that are not there; the update of
+  Exponential has the same tables and skips what exists.
+- Updated: The search index in the database reads the field definitions of an
+  item together instead of one by one. Items with three or more fields are
+  indexed faster. A project that extends or replaces one of the
+  content type handlers is asked for each definition as before.
+- Fixed: Publishing a translation keeps the names the other languages got since
+  the draft was made. With drafts in two languages, published one after another,
+  the second one used to bring back the old name of the first language.
+- Fixed: A password written URL-encoded in `SESSION_SAVE_PATH` or
+  `SESSION_HANDLER_ID`, for example `auth=Ab%2Bc`, is used as given. It used to
+  be read as the container parameter `2Bc`, which stopped the application.
+  References to parameters and environment variables work as before, with one
+  exception: a parameter that is set only by another bundle and whose name
+  starts with two hexadecimal digits, for example `%database_dir%`, is not
+  resolved in these two variables. Set it in the configuration of the
+  application, or name it differently.
+- Fixed: A draft in a new language can be created when an image field that is
+  not translatable is empty.
+- Fixed: An error of the database is reported as a `DatabaseException` in five
+  more places: loading the content types that have a field of a certain type,
+  and reading, counting, listing and saving user preferences. The first one let
+  the exception of Doctrine DBAL pass, the others threw a `RuntimeException`.
+  `DatabaseException` is a `RuntimeException`, so code that catches that one
+  works as before.
 - Fixed: The file cluster writes a file over the row of a deleted one inside a
   transaction on PostgreSQL. Other errors of the database, for example a missing
   table, are now reported; they used to be answered with a second statement that

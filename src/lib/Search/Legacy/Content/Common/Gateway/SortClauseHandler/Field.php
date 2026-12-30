@@ -80,14 +80,14 @@ class Field extends SortClauseHandler
         $query
             ->addSelect(
                 sprintf(
-                    '%s AS %s',
+                    'CASE WHEN %s THEN 1 ELSE 0 END AS %s',
                     $query->expr()->isNotNull(
                         $this->getSortTableName($number) . '.sort_key_int'
                     ),
                     $column1 = $this->getSortColumnName($number . '_null')
                 ),
                 sprintf(
-                    '%s AS %s',
+                    'CASE WHEN %s THEN 1 ELSE 0 END AS %s',
                     $query->expr()->isNotNull(
                         $this->getSortTableName($number) . '.sort_key_string'
                     ),

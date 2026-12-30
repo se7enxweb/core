@@ -16,6 +16,8 @@ use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\MongoDb;
 use Ibexa\Core\Persistence\Legacy\Filter\Query\LimitedCountQueryBuilder;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -43,7 +45,11 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
             new SortClauseConverter([]),
             new LimitedCountQueryBuilder($this->getDatabaseConnection())
         );
-        $mongoDb = new MongoDb($this->storage, $this->getLanguageMaskGenerator());
+        $mongoDb = new MongoDb(
+            $this->storage,
+            $this->getLanguageMaskGenerator(),
+            new Finder($this->storage, new Search\CriteriaConverter([]), new Search\SortClauseConverter([]))
+        );
 
         $this->assertSameBehavior(
             static fn (): mixed => $call($sql),
@@ -90,6 +96,9 @@ final class LocationGatewayTest extends BaseGatewayComparisonTestCase
         yield 'size of a subtree' => [
             static fn (Gateway $g): string => $g->getSubtreeSize('/1/2/') . ' ' . $g->getSubtreeSize('/1/2/77/')
                 . ' ' . $g->getSubtreeSize('/1/2/', 10) . ' ' . $g->getSubtreeSize('/1/2/1337/'),
+        ];
+        yield 'size of a subtree with a limit of nothing' => [
+            static fn (Gateway $g): int => $g->getSubtreeSize('/1/2/', 0),
         ];
         yield 'children' => [static fn (Gateway $g): array => $g->getChildren(213)];
         yield 'count' => [

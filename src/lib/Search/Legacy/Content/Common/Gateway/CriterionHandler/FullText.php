@@ -130,7 +130,7 @@ class FullText extends CriterionHandler
         if ($this->configuration['enableWildcards'] && $token[0] === '*') {
             return $query->expr()->like(
                 'word',
-                $query->createNamedParameter('%' . LikePattern::escape(substr($token, 1))),
+                $query->createNamedParameter('%' . LikePattern::escape(substr($token, 1), $this->getDatabasePlatform())),
                 LikePattern::ESCAPE
             );
         }
@@ -138,7 +138,7 @@ class FullText extends CriterionHandler
         if ($this->configuration['enableWildcards'] && $token[strlen($token) - 1] === '*') {
             return $query->expr()->like(
                 'word',
-                $query->createNamedParameter(LikePattern::escape(substr($token, 0, -1)) . '%'),
+                $query->createNamedParameter(LikePattern::escape(substr($token, 0, -1), $this->getDatabasePlatform()) . '%'),
                 LikePattern::ESCAPE
             );
         }

@@ -244,6 +244,31 @@ class Handler implements BaseLocationHandler
         $newOwnerId = null
     ) {
         $children = $this->locationGateway->getSubtreeContent($sourceId);
+        $versionNumbers = [];
+        foreach ($children as $child) {
+            $versionNumbers[(int)$child['contentobject_id']] ??= (int)$child['contentobject_version'];
+        }
+
+        $this->contentHandler->readAhead($versionNumbers);
+        try {
+            return $this->copyLocations($children, $destinationParentId, $newOwnerId);
+        } finally {
+            $this->contentHandler->readAhead([]);
+        }
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $children the location to copy and those below it, parents first
+     * @param int $destinationParentId
+     * @param int|null $newOwnerId
+     *
+     * @return Location the copy of the first one
+     */
+    private function copyLocations(
+        array $children,
+        $destinationParentId,
+        $newOwnerId
+    ) {
         $destinationParentData = $this->locationGateway->getBasicNodeData($destinationParentId);
         $defaultObjectStates = $this->getDefaultContentStates();
         $contentMap = [];
@@ -275,9 +300,8 @@ class Handler implements BaseLocationHandler
 
                 $this->setContentStates($content, $defaultObjectStates);
 
-                $content = $this->contentHandler->publish(
-                    $content->versionInfo->contentInfo->id,
-                    $content->versionInfo->contentInfo->currentVersionNo,
+                $this->contentHandler->publishCopy(
+                    $content,
                     new MetadataUpdateStruct(
                         [
                             'publicationDate' => $time,

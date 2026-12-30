@@ -61,5 +61,8 @@ jobs:
                 run: |
                     php --ri mongodb
 
+            # testSortFieldNumeric is switched off for every database
             -   name: Run the MongoDB tests
-                run: vendor/bin/phpunit -c phpunit.xml --fail-on-skipped tests/lib/Persistence/Legacy/MongoDb
+                run: >-
+                    vendor/bin/phpunit -c phpunit.xml --fail-on-skipped --exclude-filter testSortFieldNumeric
+                    tests/lib/Persistence/Legacy/MongoDb

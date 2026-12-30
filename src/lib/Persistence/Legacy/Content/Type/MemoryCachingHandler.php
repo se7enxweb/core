@@ -18,8 +18,9 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\UpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\Query\ContentTypeQuery;
 use Ibexa\Core\Persistence\Cache\Identifier\CacheIdentifierGeneratorInterface;
 use Ibexa\Core\Persistence\Cache\InMemory\InMemoryCache;
+use Ibexa\Core\Persistence\UncachedFieldDefinitionLoader;
 
-class MemoryCachingHandler implements BaseContentTypeHandler
+class MemoryCachingHandler implements BaseContentTypeHandler, UncachedFieldDefinitionLoader
 {
     private const CONTENT_TYPE_GROUP_LIST = 'content_type_group_list';
     private const CONTENT_TYPE_GROUP = 'content_type_group';
@@ -373,6 +374,17 @@ class MemoryCachingHandler implements BaseContentTypeHandler
         $status
     ): FieldDefinition {
         return $this->innerHandler->getFieldDefinition($id, $status);
+    }
+
+    public function loadFieldDefinitionsUncached(
+        int $contentTypeId,
+        int $status
+    ): ?array {
+        $innerHandler = $this->innerHandler;
+
+        return static::class === self::class && $innerHandler instanceof UncachedFieldDefinitionLoader
+            ? $innerHandler->loadFieldDefinitionsUncached($contentTypeId, $status)
+            : null;
     }
 
     public function getContentCount($contentTypeId): int

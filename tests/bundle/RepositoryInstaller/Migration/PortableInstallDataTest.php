@@ -30,6 +30,7 @@ final class PortableInstallDataTest extends TestCase
         'rename-schema-to-5-0-sqlite.sql',
         'fix-legacy-identifiers-sqlite.sql',
         'add-content-version-unique-index-sqlite.sql',
+        'add-extra-language-tables-sqlite.sql',
     ];
 
     public function testEverySqliteMigrationIsPartOfTheComparison(): void

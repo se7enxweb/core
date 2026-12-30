@@ -14,12 +14,17 @@ use Ibexa\Contracts\Core\Persistence\Content\Location\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Location\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Location\UpdateStruct;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
-use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
+use Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase as BookmarkGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Target;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use RuntimeException;
 
@@ -41,7 +46,8 @@ final class MongoDb extends Gateway
 
     public function __construct(
         private readonly Storage $storage,
-        private readonly MaskGenerator $languageMaskGenerator
+        private readonly MaskGenerator $languageMaskGenerator,
+        private readonly Finder $finder
     ) {}
 
     /**
@@ -167,9 +173,12 @@ final class MongoDb extends Gateway
         string $path,
         ?int $limit = null
     ): int {
+        if ($limit !== null && $limit <= 0) {
+            throw new InvalidArgumentException('$limit', 'Limit must be greater than 0');
+        }
         $size = $this->storage->count(self::CONTENT_TREE_TABLE, ['path_string' => ['prefix' => $path]]);
 
-        return $limit === null || $limit <= 0 ? $size : min($size, $limit);
+        return $limit === null ? $size : min($size, $limit);
     }
 
     /**
@@ -490,6 +499,8 @@ final class MongoDb extends Gateway
     public function removeLocation(mixed $locationId): void
     {
         $this->storage->delete(self::CONTENT_TREE_TABLE, ['node_id' => (int)$locationId]);
+        // In SQL, a foreign key does this
+        $this->storage->delete(BookmarkGateway::TABLE_BOOKMARKS, ['node_id' => (int)$locationId]);
     }
 
     /**
@@ -566,32 +577,27 @@ final class MongoDb extends Gateway
         ?array $sort = null,
         ?CriterionInterface $criterion = null
     ): array {
-        if (!empty($sort)) {
-            throw new NotImplementedException('Sorting the trash on MongoDB');
-        }
-        $this->refuseCriterion($criterion);
-
         // As in SQL, the offset counts only together with a limit
-        return $this->storage->find(
-            self::TRASH_TABLE,
-            [],
-            ['node_id' => 1],
+        return $this->finder->find(
+            Target::trash(),
+            $criterion ?? new Criterion\MatchAll(),
+            new Condition(),
+            $sort ?? [],
             $limit === null ? 0 : $offset,
-            $limit ?? 0
-        );
+            $limit ?? 0,
+            [],
+            false
+        )['rows'];
     }
 
     public function countTrashed(?CriterionInterface $criterion = null): int
     {
-        $this->refuseCriterion($criterion);
-        $contentIds = $this->storage->findColumn(self::TRASH_TABLE, 'contentobject_id');
-        $existing = array_flip($this->storage->findColumn(
-            ContentGateway::CONTENT_ITEM_TABLE,
-            'id',
-            ['id' => ['in' => array_values(array_unique($contentIds))]]
-        ));
-
-        return count(array_filter($contentIds, static fn (int $id): bool => isset($existing[$id])));
+        // Every content has an id, so this asks only that it is still there
+        return $this->finder->count(
+            Target::trash(),
+            $criterion ?? new Criterion\MatchAll(),
+            new Condition(['id' => ['gt' => 0]])
+        );
     }
 
     public function cleanupTrash(): void
@@ -775,15 +781,5 @@ final class MongoDb extends Gateway
         int $status
     ): void {
         $this->storage->update(ContentGateway::CONTENT_ITEM_TABLE, ['id' => $contentId], ['status' => $status]);
-    }
-
-    /**
-     * Filters of the trash come with the search on MongoDB.
-     */
-    private function refuseCriterion(?CriterionInterface $criterion): void
-    {
-        if ($criterion !== null) {
-            throw new NotImplementedException('Filtering the trash on MongoDB');
-        }
     }
 }

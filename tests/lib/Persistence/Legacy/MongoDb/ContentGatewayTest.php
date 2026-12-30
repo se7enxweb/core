@@ -22,8 +22,15 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use MongoDB\Driver\Monitoring\CommandFailedEvent;
+use MongoDB\Driver\Monitoring\CommandStartedEvent;
+use MongoDB\Driver\Monitoring\CommandSubscriber;
+use MongoDB\Driver\Monitoring\CommandSucceededEvent;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+
+use function MongoDB\Driver\Monitoring\addSubscriber;
+use function MongoDB\Driver\Monitoring\removeSubscriber;
 
 #[CoversClass(MongoDb::class)]
 final class ContentGatewayTest extends BaseGatewayComparisonTestCase
@@ -66,22 +73,231 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
     }
 
     /**
-     * SQL reads the ids of the items from the wrong place and answers with 1 for each of them.
+     * @return iterable<string, array{int, int, bool}>
      */
-    public function testContentOfAContentType(): void
+    public static function provideBlocks(): iterable
     {
-        $gateway = new MongoDb(
+        yield 'all in one block' => [MongoDb::ITEMS_READ_AHEAD, MongoDb::BYTES_READ_AHEAD, true];
+        yield 'three items' => [3, MongoDb::BYTES_READ_AHEAD, false];
+        yield 'few bytes' => [MongoDb::ITEMS_READ_AHEAD, 2000, false];
+        yield 'each item larger than the limit' => [MongoDb::ITEMS_READ_AHEAD, 1, false];
+    }
+
+    #[DataProvider('provideBlocks')]
+    public function testReadAheadGivesTheSame(
+        int $items,
+        int $bytes,
+        bool $isOneBlock
+    ): void {
+        $plain = $this->createGateway();
+        self::createVersions($plain);
+        foreach ([[4, 1], [10, 2], [10, 21]] as [$contentId, $versionNo]) {
+            $plain->insertRelation(new RelationCreateStruct([
+                'sourceContentId' => $contentId,
+                'sourceContentVersionNo' => $versionNo,
+                'sourceFieldDefinitionId' => 0,
+                'type' => RelationType::COMMON->value,
+                'destinationContentId' => 14,
+            ]));
+        }
+        $versionNumbers = array_column(
+            $this->storage->find(Gateway::CONTENT_ITEM_TABLE, [], ['remote_id' => 1]),
+            'current_version',
+            'id'
+        );
+        self::assertGreaterThan(5, count($versionNumbers));
+        $versionNumbers = [4711 => 1] + $versionNumbers;
+        $copyId = 5000;
+
+        $this->storage->getConnection()->beginTransaction();
+        try {
+            $expected = $actual = [];
+            foreach ($versionNumbers as $contentId => $versionNo) {
+                $expected[$contentId] = $this->readForCopy($plain, $contentId, $versionNo, ++$copyId);
+            }
+
+            $gateway = $this->createGateway($items, $bytes);
+            $commands = $this->countReads(function () use (
+                $gateway,
+                $versionNumbers,
+                &$actual,
+                &$copyId
+            ): void {
+                $gateway->readAhead($versionNumbers);
+                foreach ($versionNumbers as $contentId => $versionNo) {
+                    $actual[$contentId] = $this->readForCopy($gateway, $contentId, $versionNo, ++$copyId);
+                }
+            });
+        } finally {
+            $this->storage->getConnection()->rollBack();
+        }
+
+        self::assertSame($expected, $actual);
+        self::assertNotSame([], $expected[4]['relations']);
+        if ($isOneBlock) {
+            // sizes, items, fields, main locations, versions, names and relations, and the relations the test reads
+            self::assertSame(7 + count($versionNumbers), $commands);
+        }
+    }
+
+    public function testReadAheadOfAnItemLargerThanABlock(): void
+    {
+        $fields = $this->storage->find(
+            Gateway::CONTENT_FIELD_TABLE,
+            ['contentobject_id' => 10, 'version' => 2],
+            ['id' => 1]
+        );
+        $large = str_repeat('0123456789abcdef', intdiv(MongoDb::BYTES_READ_AHEAD, 16) + 1);
+        $this->storage->update(
+            Gateway::CONTENT_FIELD_TABLE,
+            ['id' => $fields[0]['id'], 'version' => 2],
+            ['data_text' => $large]
+        );
+        $versionNumbers = [4 => 1, 10 => 2, 12 => 1];
+        $plain = $this->createGateway();
+        $gateway = $this->createGateway();
+
+        $this->storage->getConnection()->beginTransaction();
+        try {
+            $gateway->readAhead($versionNumbers);
+            $copyId = 5000;
+            foreach ($versionNumbers as $contentId => $versionNo) {
+                $actual = null;
+                $reads = $this->countReads(function () use (
+                    $gateway,
+                    $contentId,
+                    $versionNo,
+                    &$copyId,
+                    &$actual
+                ): void {
+                    $actual = $this->readForCopy($gateway, $contentId, $versionNo, ++$copyId);
+                });
+                $expected = $this->readForCopy($plain, $contentId, $versionNo, ++$copyId);
+
+                // No text of 4 MB in the output of a failed test
+                self::assertTrue($expected === $actual, "Item $contentId differs");
+                // Six for the block and one of the test; the sizes are asked while more than one item is left
+                self::assertSame($contentId === 12 ? 7 : 8, $reads, "Item $contentId had no block of its own");
+            }
+            self::assertSame($large, $plain->load(10, 2)[0]['content_field_data_text']);
+        } finally {
+            $this->storage->getConnection()->rollBack();
+        }
+    }
+
+    public function testNothingIsKeptAfterTheTransaction(): void
+    {
+        $gateway = $this->createGateway();
+        $connection = $this->storage->getConnection();
+        $connection->beginTransaction();
+        $gateway->readAhead([4 => 1, 10 => 2]);
+        $gateway->load(4, 1);
+        $connection->rollBack();
+
+        $this->storage->update(Gateway::CONTENT_ITEM_TABLE, ['id' => 10], ['name' => 'Changed']);
+        self::assertSame('Changed', $gateway->load(10, 2)[0]['content_name']);
+
+        $connection->beginTransaction();
+        try {
+            self::assertSame('Changed', $gateway->load(10, 2)[0]['content_name']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testNothingIsReadAheadWithoutATransaction(): void
+    {
+        $gateway = $this->createGateway();
+        $gateway->readAhead([4 => 1, 10 => 2]);
+        $gateway->load(4, 1);
+
+        $this->storage->update(Gateway::CONTENT_ITEM_TABLE, ['id' => 10], ['name' => 'Changed']);
+
+        self::assertSame('Changed', $gateway->load(10, 2)[0]['content_name']);
+    }
+
+    /**
+     * @return array{rows: array<mixed>, names: array<mixed>, relations: string[]}
+     */
+    private function readForCopy(
+        Gateway $gateway,
+        int $contentId,
+        int $versionNo,
+        int $copyId
+    ): array {
+        $rows = $gateway->load($contentId, $versionNo);
+        $names = $gateway->loadVersionedNameData([['id' => $contentId, 'version' => $versionNo]]);
+        $gateway->copyRelations($contentId, $copyId, $versionNo);
+        $relations = $this->toRelations($this->storage->find(
+            Gateway::CONTENT_RELATION_TABLE,
+            ['from_contentobject_id' => $copyId],
+            ['id' => 1]
+        ));
+
+        return ['rows' => $rows, 'names' => $names, 'relations' => $relations];
+    }
+
+    /**
+     * What relations say, without the ids they have, in the order in which they were copied.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @return string[]
+     */
+    private function toRelations(array $rows): array
+    {
+        self::assertCount(count($rows), array_unique(array_column($rows, 'id')), 'Two relations have the same id');
+
+        return array_values(array_map(static fn (array $row): string => sprintf(
+            'version %d to %d, type %d, field %d',
+            $row['from_contentobject_version'],
+            $row['to_contentobject_id'],
+            $row['relation_type'],
+            $row['content_type_field_definition_id']
+        ), $rows));
+    }
+
+    /**
+     * @param callable(): void $call
+     */
+    private function countReads(callable $call): int
+    {
+        $subscriber = new class() implements CommandSubscriber {
+            public int $reads = 0;
+
+            public function commandStarted(CommandStartedEvent $event): void
+            {
+                if (in_array($event->getCommandName(), ['find', 'aggregate'], true)) {
+                    ++$this->reads;
+                }
+            }
+
+            public function commandSucceeded(CommandSucceededEvent $event): void {}
+
+            public function commandFailed(CommandFailedEvent $event): void {}
+        };
+        addSubscriber($subscriber);
+        try {
+            $call();
+        } finally {
+            removeSubscriber($subscriber);
+        }
+
+        return $subscriber->reads;
+    }
+
+    private function createGateway(
+        int $items = MongoDb::ITEMS_READ_AHEAD,
+        int $bytes = MongoDb::BYTES_READ_AHEAD
+    ): MongoDb {
+        return new MongoDb(
             $this->storage,
             $this->getLanguageHandler(),
             $this->getLanguageMaskGenerator(),
-            $this->createFieldTypeAliasResolver()
+            $this->createFieldTypeAliasResolver(),
+            $items,
+            $bytes
         );
-        $expected = $this->getDatabaseConnection()->fetchFirstColumn(
-            'SELECT id FROM ' . Gateway::CONTENT_ITEM_TABLE . ' WHERE content_type_id = 3 ORDER BY id'
-        );
-
-        self::assertGreaterThan(1, count($expected));
-        self::assertEqualsCanonicalizing($expected, $gateway->getContentIdsByContentTypeId(3));
     }
 
     /**
@@ -90,6 +306,9 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
     public static function provideCalls(): iterable
     {
         yield 'load' => [static fn (Gateway $g): array => $g->load(10)];
+        yield 'items of a content type' => [
+            static fn (Gateway $g): array => [$g->getContentIdsByContentTypeId(3), $g->getContentIdsByContentTypeId(4711)],
+        ];
         yield 'load a version' => [static fn (Gateway $g): array => $g->load(4, 1)];
         yield 'load, not there' => [static fn (Gateway $g): array => [$g->load(4711), $g->load(4, 99)]];
         yield 'load in languages' => [
