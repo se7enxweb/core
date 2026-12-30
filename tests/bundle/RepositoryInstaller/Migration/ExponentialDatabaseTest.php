@@ -14,6 +14,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\Migrations\Exception\AbortMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddContentVersionUniqueIndexMigration;
+use Ibexa\Bundle\RepositoryInstaller\Migration\AddExtraLanguageTablesMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddUrlAliasMlLinkIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ExponentialDatabaseTrait;
 use Ibexa\Bundle\RepositoryInstaller\Migration\FixLegacyIdentifiersMigration;
@@ -104,6 +105,7 @@ final class ExponentialDatabaseTest extends TestCase
         yield 'install' => [InstallSchemaMigration::class];
         yield 'limitations' => [RemoveStateAssignLocationLimitationsMigration::class];
         yield 'index' => [AddUrlAliasMlLinkIndexMigration::class];
+        yield 'tables of further languages' => [AddExtraLanguageTablesMigration::class];
         yield 'names of tables and columns' => [RenameSchemaTo5_0Migration::class];
         yield 'names of field types and states' => [FixLegacyIdentifiersMigration::class];
     }
