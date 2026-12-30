@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\SharedDatabase;
 
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
 
@@ -51,6 +52,12 @@ class ExtraLanguagesGuard
     /** @var CacheItemPoolInterface|null */
     private $cache;
 
+    /** @var LoggerInterface|null */
+    private $logger;
+
+    /** @var bool */
+    private $isFailureLogged = false;
+
     /** @var bool */
     private $isEnabled = false;
 
@@ -59,10 +66,12 @@ class ExtraLanguagesGuard
 
     public function __construct(
         SiteData $siteData,
-        ?CacheItemPoolInterface $cache = null
+        ?CacheItemPoolInterface $cache = null,
+        ?LoggerInterface $logger = null
     ) {
         $this->siteData = $siteData;
         $this->cache = $cache;
+        $this->logger = $logger;
     }
 
     /**
@@ -70,18 +79,26 @@ class ExtraLanguagesGuard
      */
     public function refuseSaving(): void
     {
-        if ($this->validUntil <= time()) {
-            $this->isEnabled = $this->find();
-            $this->validUntil = time() + self::MEMORY_LIFETIME;
-        }
-
-        if ($this->isEnabled) {
+        if ($this->hasExtraLanguages()) {
             throw new RuntimeException(self::MESSAGE);
         }
     }
 
     /**
-     * When the state cannot be read, saving goes on as before.
+     * Whether the database has, or is just getting, more than 62 languages. Reading and saving go by the same answer.
+     */
+    public function hasExtraLanguages(): bool
+    {
+        if ($this->validUntil <= time()) {
+            $this->isEnabled = $this->find();
+            $this->validUntil = time() + self::MEMORY_LIFETIME;
+        }
+
+        return $this->isEnabled;
+    }
+
+    /**
+     * When the state cannot be read, reading and saving go on as without such languages.
      */
     private function find(): bool
     {
@@ -104,6 +121,15 @@ class ExtraLanguagesGuard
                 true
             );
         } catch (Throwable $e) {
+            if ($this->logger !== null && !$this->isFailureLogged) {
+                $this->isFailureLogged = true;
+                $this->logger->warning(
+                    'It could not be read whether this website uses more than 62 languages: {message}. The languages ' .
+                    'from the 63rd on are not shown until it can be read.',
+                    ['message' => $e->getMessage(), 'exception' => $e]
+                );
+            }
+
             return false;
         }
 

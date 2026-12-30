@@ -18,8 +18,10 @@ use Psr\Cache\CacheItemPoolInterface;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
+use ReflectionProperty;
 use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\ErrorHandler\BufferingLogger;
 
 /**
  * @covers \Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard
@@ -49,6 +51,33 @@ final class ExtraLanguagesGuardTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('createSchemaManager')->willThrowException(new RuntimeException('No connection'));
         $this->assertSaves(new ExtraLanguagesGuard(new DoctrineDatabase($connection)));
+    }
+
+    public function testAFailureIsLoggedOnce(): void
+    {
+        $logger = new BufferingLogger();
+        $siteData = new DoctrineDatabase(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]));
+        $guard = new ExtraLanguagesGuard($siteData, null, $logger);
+        self::assertFalse($guard->hasExtraLanguages());
+        (new ReflectionProperty($guard, 'validUntil'))->setValue($guard, 0);
+        self::assertFalse($guard->hasExtraLanguages());
+        self::assertCount(1, $logger->cleanLogs());
+
+        // A website without the entry is the usual case
+        $guard = new ExtraLanguagesGuard(new DoctrineDatabase($this->createDatabase(null)), null, $logger);
+        self::assertFalse($guard->hasExtraLanguages());
+        self::assertSame([], $logger->cleanLogs());
+    }
+
+    public function testReadingAndSavingGoByTheSameAnswer(): void
+    {
+        foreach (['enabled', 'pending'] as $state) {
+            $connection = $this->createDatabase($state);
+            $guard = new ExtraLanguagesGuard(new DoctrineDatabase($connection));
+            self::assertTrue($guard->hasExtraLanguages());
+            $connection->executeStatement('DROP TABLE ' . self::TABLE);
+            $this->assertRefuses($guard);
+        }
     }
 
     public function testStateIsReadOnce(): void

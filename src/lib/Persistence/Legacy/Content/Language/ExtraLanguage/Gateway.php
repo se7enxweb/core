@@ -40,12 +40,13 @@ abstract class Gateway
     abstract public function loadLanguages(): array;
 
     /**
-     * The extra languages of all versions of content items; "is_edited" is 1 for the language a draft was made for.
+     * The extra languages of all versions of content items, and the name of the version in each of them. "is_edited" is 1
+     * for the language a draft was made for.
      *
      * @param int[] $contentIds
      *
-     * @return list<array{contentobject_id: int, version: int, language_id: int, is_edited: int}> sorted by the columns
-     *         in this order
+     * @return list<array{contentobject_id: int, version: int, language_id: int, is_edited: int, locale: string, name: string|null}>
+     *         sorted by the first three columns
      */
     abstract public function loadContentTranslations(array $contentIds): array;
 
@@ -54,8 +55,8 @@ abstract class Gateway
      *
      * @param int[] $contentTypeIds
      *
-     * @return list<array{contentclass_id: int, contentclass_version: int, language_id: int, name: string}> sorted by
-     *         the columns in this order
+     * @return list<array{contentclass_id: int, contentclass_version: int, language_id: int, locale: string, name: string}>
+     *         sorted by the first three columns
      */
     abstract public function loadContentTypeTranslations(array $contentTypeIds): array;
 
@@ -63,8 +64,8 @@ abstract class Gateway
      * @param int $ownerType OBJECT_STATE or OBJECT_STATE_GROUP
      * @param int[] $ownerIds
      *
-     * @return list<array{owner_id: int, language_id: int, name: string, description: string}> sorted by the columns in
-     *         this order; a missing description is an empty one, Oracle knows no difference
+     * @return list<array{owner_id: int, language_id: int, locale: string, name: string, description: string}> sorted by
+     *         the first two columns; a missing description is an empty one, Oracle knows no difference
      */
     abstract public function loadObjectStateTranslations(
         int $ownerType,

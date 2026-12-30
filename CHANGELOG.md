@@ -5,6 +5,11 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: On a database shared with Exponential, content, names, content types and
+  object states are read in all content languages, also beyond the 62 that a
+  language mask can hold. Saving on such a website is still refused. Websites
+  with up to 62 languages send the same queries as before, and in addition ask
+  the database at most every five minutes whether there are more.
 - Updated: Copying a subtree publishes each copy without reading it again before
   and after. A class that extends the content handler is still called through
   its `publish()`.

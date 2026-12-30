@@ -13,6 +13,8 @@ use Ibexa\Contracts\Core\Persistence\Content;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\Language;
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
@@ -25,9 +27,11 @@ use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
 use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use RuntimeException;
 
 #[CoversClass(DoctrineDatabase::class)]
 class DoctrineDatabaseTest extends LanguageAwareTestCase
@@ -919,6 +923,41 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             ],
             $gateway->getFieldIdsByType(225, 2)
         );
+    }
+
+    /**
+     * Its id is not a bit: the statements would change the bits of other languages.
+     */
+    public function testNothingIsSavedForALanguageWithoutABit(): void
+    {
+        $language = new Language();
+        $language->id = 1000000001;
+        $language->languageCode = 'gsw-CH';
+        $languageHandler = self::createStub(LanguageHandler::class);
+        $languageHandler->method('loadByLanguageCode')->willReturn($language);
+        $this->languageHandler = $languageHandler;
+        $gateway = $this->getDatabaseGateway();
+
+        foreach (
+            [
+                static function () use ($gateway): void {
+                    $gateway->setName(149, 1, 'Name', 'gsw-CH');
+                },
+                static function () use ($gateway): void {
+                    $gateway->deleteTranslationFromContent(149, 'gsw-CH');
+                },
+                static function () use ($gateway): void {
+                    $gateway->deleteTranslationFromVersion(149, 1, 'gsw-CH');
+                },
+            ] as $save
+        ) {
+            try {
+                $save();
+                self::fail('Saved for a language without a bit');
+            } catch (RuntimeException $e) {
+                self::assertSame(ExtraLanguagesGuard::MESSAGE, $e->getMessage());
+            }
+        }
     }
 
     public function testDeleteRelationsTo(): void

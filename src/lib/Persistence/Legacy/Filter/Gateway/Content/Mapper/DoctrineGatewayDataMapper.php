@@ -114,6 +114,12 @@ final class DoctrineGatewayDataMapper implements GatewayDataMapper
         $versionInfo->initialLanguageCode = $this->languageHandler->load(
             (int)$row['content_version_initial_language_id']
         )->languageCode;
+        // The ones without a bit in the mask
+        if (isset($row['content_version_extra_languages'])) {
+            $extraLanguages = $row['content_version_extra_languages'];
+            array_push($versionInfo->languageCodes, ...$extraLanguages['languageCodes']);
+            $versionInfo->initialLanguageCode = $extraLanguages['initialLanguageCode'] ?? $versionInfo->initialLanguageCode;
+        }
 
         return $versionInfo;
     }
