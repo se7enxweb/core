@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+/*
+ * The console of a project, with the kernel of the tests: the command for reindexing starts it for each portion.
+ */
+
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Input\ArgvInput;
+
+require_once dirname(__DIR__, 6) . '/vendor/autoload.php';
+
+$input = new ArgvInput();
+$class = (string)getenv('KERNEL_CLASS');
+$kernel = new $class($input->getParameterOption('--env', 'test'), !$input->hasParameterOption('--no-debug'));
+(new Application($kernel))->run($input);

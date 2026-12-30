@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\SolrSearch;
 
 use DateTime;
+use Ibexa\Bundle\Core\Command\ReindexCommand;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentMetadataUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
@@ -17,7 +18,9 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchHit;
 use Ibexa\Contracts\Core\Repository\Values\ValueObject;
 use Ibexa\Contracts\Core\Search\Handler as SearchHandler;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
+use ReflectionProperty;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Command\LazyCommand;
 use Symfony\Component\Console\Tester\ApplicationTester;
 
 /**
@@ -51,8 +54,16 @@ final class ReindexCommandTest extends IbexaKernelTestCase
     }
 
     /**
-     * The command starts itself with this option for every portion when it uses several processes.
+     * The command starts itself for every portion.
      */
+    public function testSeveralProcesses(): void
+    {
+        $output = $this->reindex(['--processes' => '2', '--iteration-count' => '5']);
+
+        self::assertStringContainsString('using 2 parallel child processes', $output);
+        self::assertSame($this->getPublishedIds(), $this->findIndexedIds());
+    }
+
     public function testListedContent(): void
     {
         $ids = array_slice($this->getPublishedIds(), 0, 2);
@@ -102,17 +113,25 @@ final class ReindexCommandTest extends IbexaKernelTestCase
     /**
      * @param array<string, string> $options
      */
-    private function reindex(array $options): void
+    private function reindex(array $options): string
     {
         $application = new Application(self::$kernel);
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
+        $command = $application->find('ibexa:reindex');
+        if ($command instanceof LazyCommand) {
+            $command = $command->getCommand();
+        }
+        // Another process needs a console, which only a project has
+        (new ReflectionProperty(ReindexCommand::class, 'projectDir'))->setValue($command, __DIR__ . '/_fixtures/project');
         $tester = new ApplicationTester($application);
         $status = $tester->run(
-            ['command' => 'ibexa:reindex', '--processes' => '1'] + $options,
+            ['command' => 'ibexa:reindex'] + $options + ['--processes' => '1'],
             ['interactive' => false]
         );
         self::assertSame(0, $status, $tester->getDisplay());
+
+        return $tester->getDisplay();
     }
 
     /**
