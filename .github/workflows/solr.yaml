@@ -37,8 +37,10 @@ jobs:
                 run: |
                     git fetch --depth 1 origin tag ${{ matrix.version }}
                     git checkout ${{ matrix.version }}
-                    git checkout "$GITHUB_SHA" -- tests/integration/SolrSearch .github/actions/start-solr phpunit-integration-legacy-solr.xml
+                    git checkout "$GITHUB_SHA" -- tests/integration/SolrSearch .github/actions phpunit-integration-legacy-solr.xml
                     git log --oneline -1
+                    composer config --json --merge autoload-dev.psr-4 '{"Ibexa\\Tests\\Integration\\SolrSearch\\": "tests/integration/SolrSearch"}'
+                    grep SolrSearch composer.json
 
             -   name: Use the packages of the Exponential Platform
                 run: |
