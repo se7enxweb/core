@@ -1436,6 +1436,7 @@ final class MongoDb extends Gateway
 
         return $values;
     }
+
     /**
      * The id of any other language would be taken for the bits of several ones.
      *
