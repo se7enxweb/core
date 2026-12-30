@@ -136,15 +136,16 @@ final class ChangeReaderTest extends BaseGatewayComparisonTestCase
         $rows = [];
         for ($id = 100001; $id <= 100000 + ChangeReader::MAX_LOCATIONS + 5; ++$id) {
             $rows[] = [
-                'node_id' => $id, 'contentobject_id' => $id, 'path_string' => "/1/2/$id/", 'modified_subnode' => $id,
+                'contentobject_id' => $id, 'path_string' => "/1/2/$id/", 'modified_subnode' => $id,
                 'path_identification_string' => "n$id", 'parent_node_id' => 2, 'main_node_id' => $id, 'remote_id' => "r$id",
             ];
         }
         $this->storage->insertAll('ibexa_content_tree', $rows);
+        $latest = $this->storage->find('ibexa_content_tree', [], ['modified_subnode' => -1], 0, 1)[0];
 
         $locations = $this->reader->readChanges(1000, [])['locations'];
         self::assertCount(ChangeReader::MAX_LOCATIONS + 1, $locations);
-        self::assertSame(100000 + ChangeReader::MAX_LOCATIONS + 5, array_key_first($locations));
+        self::assertSame((int)$latest['node_id'], array_key_first($locations));
     }
 
     /**
