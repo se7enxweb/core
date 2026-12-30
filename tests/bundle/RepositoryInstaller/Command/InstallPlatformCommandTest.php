@@ -12,6 +12,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
+use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller;
+use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller;
+use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -97,6 +100,65 @@ final class InstallPlatformCommandTest extends TestCase
         self::assertSame(Command::SUCCESS, $this->runInstaller($this->once())->getStatusCode());
     }
 
+    /**
+     * @param class-string<CoreInstaller> $installer
+     */
+    #[DataProvider('providerForWhatTheTypesDo')]
+    public function testTellsWhatTheTypeDoesWithTheContent(
+        string $type,
+        string $installer,
+        string $expected,
+        string $unexpected
+    ): void {
+        $this->createContent('ibexa_content');
+        $command = $this->createCommand([$type => fn (): Installer => new $installer($this->connection)]);
+
+        $tester = new CommandTester($command);
+        $tester->execute(['type' => $type], ['interactive' => false]);
+        $display = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+
+        self::assertSame(InstallPlatformCommand::EXIT_DATABASE_HAS_CONTENT, $tester->getStatusCode());
+        self::assertStringContainsString($expected, $display);
+        self::assertStringNotContainsString($unexpected, $display);
+    }
+
+    /**
+     * @return iterable<string, array{string, class-string<CoreInstaller>, string, string}>
+     */
+    public static function providerForWhatTheTypesDo(): iterable
+    {
+        $keeps = 'keeps them, runs the open migrations and adds missing tables';
+        $deletes = 'would delete';
+        $installerOfAProject = new class(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true])) extends CoreInstaller {};
+
+        yield 'ibexa-oss' => ['ibexa-oss', CoreInstaller::class, $keeps, $deletes];
+        yield 'exponential-oss' => ['exponential-oss', ExponentialOssInstaller::class, $keeps, $deletes];
+        yield 'exponential-media' => ['exponential-media', ExponentialMediaInstaller::class, $deletes, $keeps];
+        yield 'an installer of a project, which may delete content' => ['project', $installerOfAProject::class, $deletes, $keeps];
+    }
+
+    public function testTheOptionTellsWhatTheTypesDo(): void
+    {
+        $description = $this->createCommand([])->getDefinition()->getOption('delete-existing-content')->getDescription();
+
+        self::assertStringContainsString('"exponential-media" deletes them', $description);
+        self::assertStringContainsString('"ibexa-oss" and "exponential-oss" keep them', $description);
+    }
+
+    /**
+     * @param array<string, callable(): Installer> $installers
+     */
+    private function createCommand(array $installers): InstallPlatformCommand
+    {
+        return new InstallPlatformCommand(
+            $this->connection,
+            new ServiceLocator($installers),
+            $this->createMock(CacheItemPoolInterface::class),
+            'test',
+            $this->createMock(RepositoryConfigurationProviderInterface::class)
+        );
+    }
+
     private function createContent(string $table): void
     {
         $this->connection->executeStatement("CREATE TABLE $table (id INTEGER)");
@@ -112,15 +174,7 @@ final class InstallPlatformCommandTest extends TestCase
     ): CommandTester {
         $installer = $this->createMock(CoreInstaller::class);
         $installer->expects($installations)->method('importData');
-        $command = new InstallPlatformCommand(
-            $this->connection,
-            new ServiceLocator(['exponential-oss' => static function () use ($installer): CoreInstaller {
-                return $installer;
-            }]),
-            $this->createMock(CacheItemPoolInterface::class),
-            'test',
-            $this->createMock(RepositoryConfigurationProviderInterface::class)
-        );
+        $command = $this->createCommand(['exponential-oss' => static fn (): Installer => $installer]);
         // An option of the console application
         $command->addOption('siteaccess', null, InputOption::VALUE_OPTIONAL);
         $tester = new CommandTester($command);
