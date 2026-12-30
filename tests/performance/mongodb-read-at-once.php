@@ -30,6 +30,9 @@ use Symfony\Component\DependencyInjection\Definition;
 
 require_once __DIR__ . '/../../vendor/autoload.php';
 
+// The configuration of the test kernel reads $_ENV, which PHP leaves empty by default
+$_ENV += getenv();
+
 const ROUNDS = 6;
 const REQUESTS = 25;
 const FOLDERS = 200;
