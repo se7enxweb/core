@@ -74,7 +74,7 @@ final class LegacyTestContainerBuilder extends ContainerBuilder
         $importer->import($fixture);
     }
 
-    private static function createMongoDbImporter(ServiceContainer $container): MongoDbImporter
+    public static function createMongoDbImporter(ServiceContainer $container): MongoDbImporter
     {
         return new MongoDbImporter(
             self::getServiceOfClass($container, MongoDbConnection::class),

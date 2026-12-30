@@ -19,7 +19,6 @@ use Ibexa\Core\Persistence\Legacy\User\Gateway as UserGateway;
 use Ibexa\Core\Repository\Values\User\User;
 use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
 use Ibexa\Tests\Core\FieldType\DataProvider\UserValidatorConfigurationSchemaProvider;
-use Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory as MongoDbSetupFactory;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -261,7 +260,7 @@ class UserIntegrationTest extends BaseIntegrationTestCase
         return [
             [
                 null,
-                static::resolveSetupFactory() instanceof MongoDbSetupFactory
+                static::isMongoDbSetup()
                     ? MissingValueException::class
                     : NotNullConstraintViolationException::class,
             ],

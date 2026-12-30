@@ -591,6 +591,14 @@ abstract class BaseTestCase extends TestCase
         $searchHandler->commit();
     }
 
+    /**
+     * The address decides, because the setup of a search engine is used with every database.
+     */
+    protected static function isMongoDbSetup(): bool
+    {
+        return str_starts_with((string)getenv('DATABASE_URL'), 'mongodb');
+    }
+
     protected static function isLegacySearchEngineSetup(): bool
     {
         // The search in MongoDB offers what the one in SQL does
