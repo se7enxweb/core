@@ -530,6 +530,11 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
         ];
     }
 
+    /**
+     * The same call can end differently, depending on what is in the database.
+     *
+     * @phpstan-impure
+     */
     private static function catchException(Closure $call): ?Throwable
     {
         try {
