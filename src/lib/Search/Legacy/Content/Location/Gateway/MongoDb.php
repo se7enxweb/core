@@ -75,11 +75,18 @@ final class MongoDb extends Gateway
             ['id', 'language_mask', 'initial_language_id'],
             ['id' => ['ids' => array_values(array_unique(array_column($found['rows'], 'contentobject_id')))]]
         ), null, 'id');
-        foreach ($found['rows'] as &$row) {
-            $row['language_mask'] = $contents[$row['contentobject_id']]['language_mask'];
-            $row['initial_language_id'] = $contents[$row['contentobject_id']]['initial_language_id'];
+        $rows = [];
+        foreach ($found['rows'] as $row) {
+            $content = $contents[$row['contentobject_id']] ?? null;
+            if ($content === null) {
+                // Deleted after the location was read
+                continue;
+            }
+            $row['language_mask'] = $content['language_mask'];
+            $row['initial_language_id'] = $content['initial_language_id'];
+            $rows[] = $row;
         }
 
-        return $found;
+        return ['count' => $found['count'], 'rows' => $rows];
     }
 }

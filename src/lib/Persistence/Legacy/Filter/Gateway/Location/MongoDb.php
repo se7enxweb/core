@@ -84,6 +84,11 @@ final class MongoDb implements Gateway
         ), null, 'id');
 
         foreach ($locations as $location) {
+            $content = $contents[$location['contentobject_id']] ?? null;
+            if ($content === null) {
+                // Deleted after the location was read
+                continue;
+            }
             $row = [];
             foreach (self::LOCATION_COLUMNS as $column) {
                 $row['location_' . $column] = $location[$column];
@@ -91,7 +96,7 @@ final class MongoDb implements Gateway
             foreach (DoctrineGateway::COLUMN_MAP as $alias => $source) {
                 [$table, $column] = explode('.', $source);
                 if ($table === 'content') {
-                    $row[$alias] = $contents[$location['contentobject_id']][$column];
+                    $row[$alias] = $content[$column];
                 }
             }
             $row['content_main_location_id'] = $location['main_node_id'];
