@@ -145,6 +145,112 @@ final class MigrateExponentialDatabaseTest extends TestCase
     }
 
     /**
+     * A database adopted by version 4.6 has the tables and records of that version, but no release of the platform.
+     */
+    public function testConvertsTheDatabaseWhenTold(): void
+    {
+        $this->record(InstallSchemaMigration::class);
+        $this->record(ImportDataMigration::class);
+        $before = $this->getContents();
+
+        foreach ([[], ['--apply' => true]] as $input) {
+            $tester = $this->runCommand('platform', 'exponential:database:convert', $input);
+            self::assertStringContainsString('Nothing was changed.', $tester->getDisplay());
+            self::assertSame($before, $this->getContents());
+        }
+
+        $tester = $this->runCommand(
+            'platform',
+            'exponential:database:convert',
+            ['--apply' => true, '--backup-exists' => true]
+        );
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+
+        $tester = $this->runCommand('platform', 'ibexa:doctrine:migrations:migrate');
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        $tables = array_keys($this->getContents());
+        self::assertContains('ibexa_content', $tables);
+        self::assertNotContains('ezcontentobject', $tables);
+    }
+
+    /**
+     * The statement in the message is the way back as long as no table was renamed.
+     */
+    public function testRecordCanBeTakenBack(): void
+    {
+        $before = $this->getContents();
+
+        $tester = $this->runCommand('platform', 'exponential:database:convert');
+        $output = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+        self::assertStringContainsString('Every other Exponential installation on this database stops working', $output);
+        self::assertStringContainsString('There is no way back except a backup', $output);
+
+        $options = ['--apply' => true, '--backup-exists' => true];
+        $tester = $this->runCommand('platform', 'exponential:database:convert', $options);
+        $output = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+        $statement = "DELETE FROM ezsite_data WHERE name = 'ibexa-release'";
+        self::assertStringContainsString($statement, $output);
+        self::assertNotSame($before, $this->getContents());
+
+        $this->connection->executeStatement($statement);
+        self::assertSame($before, $this->getContents());
+        $this->assertRefused($this->runCommand('platform', 'ibexa:doctrine:migrations:migrate'));
+    }
+
+    /**
+     * Exponential does not have this index, and version 4.6 does not add it.
+     */
+    public function testAddsWhatAnAdoptedDatabaseLacks(): void
+    {
+        $this->record(InstallSchemaMigration::class);
+        $this->record(ImportDataMigration::class);
+        $this->connection->executeStatement('DROP INDEX ezcontentobject_attribute_co_id_ver');
+
+        $tester = $this->runCommand('platform', 'exponential:database:convert');
+        self::assertStringContainsString('ezcontentobject_attribute_co_id_ver', $tester->getDisplay());
+        self::assertSame(0, $this->countIndex('ezcontentobject_attribute_co_id_ver'));
+
+        $options = ['--apply' => true, '--backup-exists' => true];
+        $tester = $this->runCommand('platform', 'exponential:database:convert', $options);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+
+        $tester = $this->runCommand('platform', 'ibexa:doctrine:migrations:migrate');
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame(1, $this->countIndex('ibexa_content_field_co_id_ver'));
+    }
+
+    public function testDoesNotStartToRenameWhenAnIndexIsMissing(): void
+    {
+        $this->connection->executeStatement("UPDATE ezsite_data SET name = 'ibexa-release', value = '4.6'");
+        $this->connection->executeStatement('DROP INDEX ezcontentobject_tree_depth');
+        $this->record(InstallSchemaMigration::class);
+        $this->record(ImportDataMigration::class);
+        $before = $this->getContents();
+
+        $tester = $this->runCommand('platform', 'ibexa:doctrine:migrations:migrate');
+
+        self::assertNotSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertStringContainsString('lacks 1 parts of version 4.6: ezcontentobject_tree_depth', $tester->getDisplay());
+        self::assertSame(array_keys($before), array_keys($this->getContents()));
+    }
+
+    public function testDoesNotConvertAnIncompleteDatabase(): void
+    {
+        $this->connection->executeStatement('DROP TABLE eznotification');
+        $before = $this->getContents();
+
+        $tester = $this->runCommand(
+            'platform',
+            'exponential:database:convert',
+            ['--apply' => true, '--backup-exists' => true]
+        );
+
+        self::assertNotSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertStringContainsString('eznotification', $tester->getDisplay());
+        self::assertSame($before, $this->getContents());
+    }
+
+    /**
      * @return iterable<string, array{string, array<string, mixed>}>
      */
     public static function provideCommands(): iterable
@@ -210,6 +316,13 @@ final class MigrateExponentialDatabaseTest extends TestCase
         foreach (array_filter(array_map('trim', $statements)) as $statement) {
             $this->connection->executeStatement($statement);
         }
+    }
+
+    private function countIndex(string $name): int
+    {
+        $sql = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?";
+
+        return (int)$this->connection->fetchOne($sql, [$name]);
     }
 
     /**

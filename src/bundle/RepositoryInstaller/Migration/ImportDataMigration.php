@@ -55,6 +55,12 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
             return;
         }
 
+        // The platform has its contents in its own tables. Empty tables with the names of Exponential then belong to
+        // Exponential, and nothing is written to them.
+        if (!$this->hasExponentialNames() && $schema->hasTable('ibexa_content')) {
+            return;
+        }
+
         // With the names of Exponential, the platform sees this table by its own name
         $table = $this->hasExponentialNames() ? 'ibexa_content' : 'ezcontentobject';
         if (!$schema->hasTable($table) || $this->connection->fetchOne("SELECT 1 FROM $table LIMIT 1") !== false) {
