@@ -192,14 +192,14 @@ final class MongoDbServicesPass extends AbstractFieldTypeBasedPass
                 new ServiceClosureArgument(new Reference($movedId)),
                 new ServiceClosureArgument(new Reference($mongoDbId)),
             ]);
-        if ($container->hasAlias($sqlId)) {
-            $sql = $container->getAlias($sqlId);
+        $sql = $container->hasAlias($sqlId) ? $container->getAlias($sqlId) : $container->getDefinition($sqlId);
+        // Before the service for SQL becomes private
+        $choice->setPublic($sql->isPublic());
+        if ($sql instanceof Alias) {
             $container->setAlias($movedId, new Alias((string)$sql, false));
         } else {
-            $sql = $container->getDefinition($sqlId);
             $this->moveDefinition($container, $sqlId, $sql, $choice);
         }
-        $choice->setPublic($sql->isPublic());
         if ($sql->isDeprecated()) {
             // Asked with the placeholder, the message comes back as a template
             $choice->setDeprecated(...array_values($sql->getDeprecation('%service_id%')));
