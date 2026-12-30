@@ -5,6 +5,11 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: `exponential:reindex` says how many content items could not be indexed
+  and names them. It ends with the exit status 3 when only some are missing, and
+  with 1 when nothing could be indexed. Before, it reported success. A faulty
+  item no longer keeps the others of its portion out of the index.
+  `exponential:install` shows a missing item as a warning and completes.
 - Added: `ibexa.shared_database.used_by_exponential: true` says that an
   Exponential outside the project uses the database. The migrations that change
   its tables and Doctrine's commands that remove them then stop also when the

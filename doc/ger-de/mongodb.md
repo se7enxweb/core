@@ -2,18 +2,26 @@
 
 English: [Content on MongoDB](../mongodb.md)
 
-Die Plattform kann ihre Inhalte auf MongoDB speichern. Das ist eine Testversion: Ihre Teile kommen nacheinander dazu,
-und sie ist noch nicht für eine öffentliche Website gedacht.
+Die Plattform bekommt eine Speicherung für Inhalte auf MongoDB. **Eine Website kann sie noch nicht verwenden.** Ihre Teile
+kommen nacheinander dazu. Inhalte, Benutzer, URLs, Sprachen und die Suche sind da, aber noch nicht an eine Website
+angeschlossen, und `exponential:install` funktioniert auf MongoDB nicht. Eine Website, deren `DATABASE_URL` mit
+`mongodb://` beginnt, bricht mit dieser Meldung ab: „This site stores its content in MongoDB, there is no SQL database to
+ask.“
 
-## Die Version von doctrine-schema
+Diese Seite ist für Entwickler, die die Arbeit verfolgen, und für die Planung. Sie beschreibt, wie sich die Speicherung in
+ihren Tests verhält. Datenbanken, die eine Website verwenden kann, finden Sie unter [Datenbanken](databases.md).
 
-MongoDB braucht `se7enxweb/doctrine-schema` ab Version 6.0.0.3. Ältere Versionen haben keinen Treiber dafür, und die
-Website bricht mit der Meldung "The given driver "mongodb" is unknown" ab, sobald sie die Datenbank öffnet. So
-aktualisieren Sie das Paket:
+## Voraussetzungen
 
-```bash
-composer update se7enxweb/doctrine-schema
-```
+- MongoDB als Replica Set, siehe den nächsten Abschnitt. Die Tests laufen mit MongoDB 5.0 und 8.0.
+- Die PHP-Erweiterung `mongodb`.
+- `se7enxweb/doctrine-schema` ab Version 6.0.0.3. Ältere Versionen haben keinen Treiber für MongoDB, und die Website
+  bricht mit der Meldung „The given driver "mongodb" is unknown“ ab, sobald sie die Datenbank öffnet. So aktualisieren
+  Sie das Paket:
+
+  ```bash
+  composer update se7enxweb/doctrine-schema
+  ```
 
 ## MongoDB muss ein Replica Set sein
 

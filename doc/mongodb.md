@@ -2,17 +2,24 @@
 
 Deutsch: [Inhalte auf MongoDB](ger-de/mongodb.md)
 
-The platform can store its content on MongoDB. This is a test version: its parts are added one after the other, and it
-is not meant for a public site yet.
+The platform is getting a storage for content on MongoDB. **A site cannot use it yet.** Its parts are added one after the
+other. Content, users, URLs, languages and the search are there, but they are not connected to a site, and
+`exponential:install` does not work on MongoDB. A site whose `DATABASE_URL` starts with `mongodb://` stops with the
+message "This site stores its content in MongoDB, there is no SQL database to ask."
 
-## The version of doctrine-schema
+This page is for developers who follow the work, and for planning. It describes how the storage behaves in its tests. For
+databases that a site can use, see [Databases](databases.md).
 
-MongoDB needs `se7enxweb/doctrine-schema` 6.0.0.3 or later. Older versions have no driver for it, and the site stops with
-"The given driver "mongodb" is unknown" as soon as it opens the database. To update the package, run:
+## Requirements
 
-```bash
-composer update se7enxweb/doctrine-schema
-```
+- MongoDB as a replica set, see the next section. The tests run on MongoDB 5.0 and 8.0.
+- The PHP extension `mongodb`.
+- `se7enxweb/doctrine-schema` 6.0.0.3 or later. Older versions have no driver for MongoDB, and the site stops with
+  "The given driver "mongodb" is unknown" as soon as it opens the database. To update the package, run:
+
+  ```bash
+  composer update se7enxweb/doctrine-schema
+  ```
 
 ## MongoDB has to be a replica set
 
