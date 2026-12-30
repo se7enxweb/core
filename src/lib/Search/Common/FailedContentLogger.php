@@ -46,7 +46,7 @@ final class FailedContentLogger extends AbstractLogger
             $this->failedContentIds[(int)$context['contentId']] = true;
         }
 
-        $this->logger->log($level, $message, $context);
+        $this->logger->log($level, (string)$message, $context);
     }
 
     /**
