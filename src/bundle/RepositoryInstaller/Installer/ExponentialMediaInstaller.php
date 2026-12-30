@@ -128,31 +128,66 @@ class ExponentialMediaInstaller extends CoreInstaller
 
         $target = $this->projectDir . '/' . ltrim($this->storagePath, '/');
         $fs = new Filesystem();
+        $this->createDirectory($fs, $target);
 
-        if ($fs->exists($target)) {
-            $finder = (new Finder())
-                ->ignoreDotFiles(false)
-                ->ignoreVCS(false)
-                ->ignoreUnreadableDirs(false)
-                ->in($target);
+        if ($this->holdsFiles($target)) {
+            $this->output->writeln(
+                sprintf(
+                    '<comment>Storage directory <info>%s</info> already exists and is not empty, skipping creation...</comment>',
+                    $target
+                )
+            );
 
-            if ($finder->count() > 0) {
-                $this->output->writeln(
-                    sprintf(
-                        '<comment>Storage directory <info>%s</info> already exists and is not empty, skipping creation...</comment>',
-                        $target
-                    )
-                );
-
-                return;
-            }
-
-            $fs->remove($target);
+            return;
         }
 
         $this->output->writeln(sprintf('Copying storage directory to <info>%s</info>', $target));
 
         $fs->mirror($source, $target);
+    }
+
+    /**
+     * A project may ship the empty directory with a placeholder, as Git keeps no empty directories.
+     */
+    private function holdsFiles(string $directory): bool
+    {
+        $files = (new Finder())
+            ->files()
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false)
+            ->ignoreVCSIgnored(false)
+            ->notName(['.gitkeep', '.gitignore'])
+            ->in($directory);
+
+        return $files->hasResults();
+    }
+
+    /**
+     * Creates a directory, also where a link on the way leads to one that does not exist yet: a project with the
+     * Exponential legacy kernel keeps its files elsewhere and links the storage directory there.
+     */
+    private function createDirectory(
+        Filesystem $filesystem,
+        string $directory
+    ): void {
+        if (is_dir($directory)) {
+            return;
+        }
+
+        $parent = dirname($directory);
+        $this->createDirectory($filesystem, $parent);
+
+        if (!is_link($directory)) {
+            $filesystem->mkdir($directory);
+
+            return;
+        }
+
+        $target = (string)readlink($directory);
+        $this->createDirectory(
+            $filesystem,
+            $filesystem->isAbsolutePath($target) ? $target : realpath($parent) . '/' . $target
+        );
     }
 
     private function getMediaSQLFile(string $fileName): string
