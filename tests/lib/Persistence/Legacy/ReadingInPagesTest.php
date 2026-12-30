@@ -91,7 +91,7 @@ final class ReadingInPagesTest extends TestCase
         $gateway = new RoleGateway($this->getDatabaseConnection());
 
         self::assertSame(
-            [['28'], ['31']],
+            [['28'], ['31'], ['37']],
             $this->readPages(['id'], static function (int $offset) use ($gateway): array {
                 return $gateway->loadRoleAssignmentsByRoleIdWithOffsetAndLimit(1, $offset, 1);
             })
@@ -188,18 +188,26 @@ final class ReadingInPagesTest extends TestCase
         Closure $readPage
     ): array {
         $connection = $this->getDatabaseConnection();
-        if ($connection->getDatabasePlatform() instanceof SQLitePlatform) {
+        $isSqlite = $connection->getDatabasePlatform() instanceof SQLitePlatform;
+        if ($isSqlite) {
             // made for finding queries that need an order and have none: these get their rows backwards
             $connection->executeStatement('PRAGMA reverse_unordered_selects = ON');
         }
 
-        $entries = [];
-        for ($offset = 0; ($rows = $readPage($offset)) !== []; ++$offset) {
-            self::assertCount(1, $rows);
-            foreach ($rows as $row) {
-                $entries[] = array_map(static function (string $column) use ($row): string {
-                    return (string)$row[$column];
-                }, $columns);
+        try {
+            $entries = [];
+            for ($offset = 0; ($rows = $readPage($offset)) !== []; ++$offset) {
+                self::assertCount(1, $rows);
+                foreach ($rows as $row) {
+                    $entries[] = array_map(static function (string $column) use ($row): string {
+                        return (string)$row[$column];
+                    }, $columns);
+                }
+            }
+        } finally {
+            if ($isSqlite) {
+                // the tests after this one have the same connection
+                $connection->executeStatement('PRAGMA reverse_unordered_selects = OFF');
             }
         }
 

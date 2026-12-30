@@ -62,6 +62,7 @@ class UserTest extends BaseServiceMockTest
             }))
             ->willReturn(new SearchResult());
         $repository = $this->getRepositoryMock();
+        $repository->method('getPermissionResolver')->willReturn($this->getPermissionResolverMock());
         $repository->method('getLocationService')->willReturn($locationService);
         $repository->method('getSearchService')->willReturn($searchService);
         $configResolver = $this->createMock(ConfigResolverInterface::class);
