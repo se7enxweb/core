@@ -52,7 +52,8 @@ final class StorageTest extends BaseGatewayComparisonTestCase
         $rows = $this->storage->find('ibexa_content_type_field_definition', $filter, ['placement' => 1]);
 
         self::assertNotEmpty($rows);
-        self::assertSame('ibexa_string', $rows[0]['data_type_string']);
+        // Not translated back: whoever asks a gateway resolves it, on SQL too
+        self::assertSame('ezstring', $rows[0]['data_type_string']);
         self::assertSame(
             count($rows),
             $this->storage->getConnection()->count(

@@ -25,6 +25,22 @@ final class ExponentialDatabase
         'postgresql' => ['postgresql/kernel_schema.sql', 'sqlite/cleandata.sql', 'postgresql/setval.sql'],
     ];
 
+    /** Tables by the statement that changes them. */
+    private const array COLLATIONS = [
+        'mysql' => [
+            'ALTER TABLE %s CONVERT TO CHARACTER SET latin1 COLLATE latin1_swedish_ci' => ['ezsection', 'ezcobj_state'],
+            'ALTER TABLE %s CONVERT TO CHARACTER SET latin1 COLLATE latin1_german1_ci' => ['ezcobj_state_group'],
+            'ALTER TABLE %s CONVERT TO CHARACTER SET utf8 COLLATE utf8_general_ci' => ['ezrole', 'ezpolicy_limitation'],
+            'ALTER TABLE %s CONVERT TO CHARACTER SET utf8 COLLATE utf8_unicode_ci' => ['ezcobj_state_language'],
+            'ALTER TABLE %s CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci' => ['ezcontentobject_tree'],
+            'ALTER TABLE %s CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_bin' => ['ezcontent_language', 'ezpolicy'],
+        ],
+        'postgresql' => [
+            'ALTER TABLE %s ALTER COLUMN name TYPE VARCHAR(255) COLLATE "C"' => ['ezsection'],
+            'ALTER TABLE %s ALTER COLUMN name TYPE VARCHAR(255) COLLATE "POSIX"' => ['ezrole'],
+        ],
+    ];
+
     private Connection $connection;
 
     private string $sqlDirectory;
@@ -48,6 +64,18 @@ final class ExponentialDatabase
             }
             foreach ($this->split($sql) as $statement) {
                 $this->connection->executeStatement($statement);
+            }
+        }
+    }
+
+    /**
+     * Gives the tables different character sets and collations, as in databases that were upgraded over the years.
+     */
+    public function mixCollations(): void
+    {
+        foreach (self::COLLATIONS[$this->getEngine()] ?? [] as $statement => $tables) {
+            foreach ($tables as $table) {
+                $this->connection->executeStatement(sprintf($statement, $table));
             }
         }
     }

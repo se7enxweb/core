@@ -42,18 +42,16 @@ class MapLocationDistance extends Field
         $target = $sortClause->targetData;
         $externalTable = $this->getSortTableName($number, DoctrineStorage::MAP_LOCATION_TABLE);
 
-        // note: avoid using literal names for parameters to account for multiple visits of the same Criterion
+        // note: avoid using literal names for parameters to account for multiple visits of the same sort clause
         $latitudePlaceholder = $query->createNamedParameter($target->latitude);
         $longitudePlaceholder = $query->createNamedParameter($target->longitude);
-
-        // note: can have literal name for all visits of this Criterion because it's constant
-        $query->setParameter('longitude_correction', cos(deg2rad($target->latitude)) ** 2);
+        $correctionPlaceholder = $query->createNamedParameter(cos(deg2rad($target->latitude)) ** 2);
 
         // build: (latitude1 - latitude2)^2 + (longitude2 - longitude2)^2 * longitude_correction)
         $latitudeSubstrExpr = "({$externalTable}.latitude - {$latitudePlaceholder})";
         $longitudeSubstrExpr = "({$externalTable}.longitude - {$longitudePlaceholder})";
         $latitudeExpr = "{$latitudeSubstrExpr} * {$latitudeSubstrExpr}";
-        $longitudeExpr = "{$longitudeSubstrExpr} * {$longitudeSubstrExpr} * :longitude_correction";
+        $longitudeExpr = "{$longitudeSubstrExpr} * {$longitudeSubstrExpr} * {$correctionPlaceholder}";
         $distanceExpression = "{$latitudeExpr} + {$longitudeExpr}";
 
         $query->addSelect(

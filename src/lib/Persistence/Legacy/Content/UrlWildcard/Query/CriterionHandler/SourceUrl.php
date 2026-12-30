@@ -37,8 +37,7 @@ final class SourceUrl implements CriterionHandler
             'source_url',
             $queryBuilder->createNamedParameter(
                 '%' . LikePattern::escape($criterion->sourceUrl, $this->connection->getDatabasePlatform()) . '%',
-                ParameterType::STRING,
-                ':source_url'
+                ParameterType::STRING
             ),
             LikePattern::ESCAPE
         );

@@ -8,8 +8,10 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
+use DateTime;
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
+use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
@@ -20,6 +22,7 @@ use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\LocationLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
 use Ibexa\Core\FieldType\Keyword\Value as KeywordValue;
+use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
 use Ibexa\Core\MVC\Symfony\Templating\FieldBlockRendererInterface;
 use PHPUnit\Framework\Attributes\Depends;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -89,6 +92,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         // Exponential does not know the names of the platform
         self::assertStringNotContainsString('ibexa_user.', $tester->getDisplay());
         self::assertDoesNotMatchRegularExpression('/ALTER TABLE \W?ibexa_user\W/', $tester->getDisplay());
+        self::assertStringContainsString('"ibexa.shared_database.exponential_root"', $tester->getDisplay());
         self::assertSame($rows, $this->database->countRows());
         self::assertFalse($this->hasColumn('ibexa_user', 'password_updated_at'));
     }
@@ -128,6 +132,67 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
         self::assertStringContainsString('Nothing to do', $tester->getDisplay());
         self::assertSame($rows, $this->database->countRows());
+    }
+
+    /**
+     * PostgreSQL refuses to compare a boolean with a number, and to store the one in a column for the other.
+     */
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testBothUseTheClusterTable(): void
+    {
+        $file = 'images/a.png';
+        $hash = md5($file);
+        $handler = new LegacyDFSCluster($this->connection);
+
+        // Exponential writes a file, and does not name every column
+        $this->connection->executeStatement(
+            'INSERT INTO ezdfsfile (name_hash, name, name_trunk, datatype, scope, size, mtime)'
+            . " VALUES (?, ?, ?, 'image/png', 'image', 1, 1)",
+            [$hash, $file, $file]
+        );
+        self::assertEquals(
+            0,
+            $this->connection->fetchOne('SELECT expired + status FROM ezdfsfile WHERE name_hash = ?', [$hash]),
+            'The defaults should be numbers'
+        );
+        self::assertEquals(1, $handler->load($file)->size);
+
+        // Exponential deletes it, and keeps the row
+        $this->connection->executeStatement(
+            'UPDATE ezdfsfile SET expired = 1, mtime = -mtime WHERE name_hash = ? AND expired = 0',
+            [$hash]
+        );
+        self::assertFalse($handler->exists($file));
+
+        // The platform writes it again, over the row that is left
+        $handler->create($this->getClusterFile($file, 2));
+        self::assertEquals(2, $handler->load($file)->size);
+        self::assertEquals(2, $this->connection->fetchOne(
+            'SELECT size FROM ezdfsfile WHERE name_hash = ? AND expired = 0',
+            [$hash]
+        ));
+
+        // The platform deletes it, and writes it as a new one
+        $handler->delete($file);
+        self::assertFalse($handler->exists($file));
+        $handler->create($this->getClusterFile($file, 3));
+        self::assertEquals(3, $handler->load($file)->size);
+        self::assertEquals(3, $this->connection->fetchOne(
+            'SELECT size FROM ezdfsfile WHERE name_hash = ? AND expired = 0',
+            [$hash]
+        ));
+
+        $handler->delete($file);
+        self::assertEquals(0, $this->connection->fetchOne('SELECT COUNT(*) FROM ezdfsfile'));
+    }
+
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testTheClusterTableHasNumbersForDefaults(): void
+    {
+        $table = $this->connection->createSchemaManager()->introspectTableByUnquotedName('ibexa_dfs_file');
+
+        self::assertSame('0', $table->getColumn('expired')->getDefault());
+        self::assertSame('0', $table->getColumn('status')->getDefault());
     }
 
     #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
@@ -618,6 +683,19 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         $this->connection = self::getConnection();
 
         return (string)$this->getRepository()->getContentService()->loadContent($contentId)->getFieldValue('name');
+    }
+
+    private function getClusterFile(
+        string $id,
+        int $size
+    ): BinaryFileCreateStruct {
+        $file = new BinaryFileCreateStruct();
+        $file->id = $id;
+        $file->mimeType = 'image/png';
+        $file->size = $size;
+        $file->mtime = new DateTime('@1307155200');
+
+        return $file;
     }
 
     /**

@@ -29,7 +29,11 @@ final class StatusCriterionHandler implements CriterionHandlerInterface
         QueryBuilder $qb,
         CriterionInterface $criterion
     ): void {
-        $qb->andWhere($qb->expr()->in(DoctrineDatabase::COLUMN_IS_PENDING, ':status'));
-        $qb->setParameter('status', $criterion->getStatuses(), ArrayParameterType::INTEGER);
+        $qb->andWhere(
+            $qb->expr()->in(
+                DoctrineDatabase::COLUMN_IS_PENDING,
+                $qb->createNamedParameter($criterion->getStatuses(), ArrayParameterType::INTEGER)
+            )
+        );
     }
 }

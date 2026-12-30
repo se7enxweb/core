@@ -19,6 +19,8 @@ use Ibexa\Bundle\Core\DependencyInjection\Configuration\SiteAccessAware\Configur
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Suggestion\Collector\SuggestionCollector;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Suggestion\Collector\SuggestionCollectorAwareInterface;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Suggestion\Formatter\YamlSuggestionFormatter;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsMapper;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsReader;
 use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\PoliciesConfigBuilder;
 use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\PolicyProviderInterface;
 use Ibexa\Bundle\Core\SiteAccess\SiteAccessConfigurationFilter;
@@ -26,8 +28,10 @@ use Ibexa\Contracts\Core\MVC\EventSubscriber\ConfigScopeChangeSubscriber;
 use Ibexa\Contracts\Core\Repository\Values\Filter\CriterionQueryBuilder as FilteringCriterionQueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder as FilteringSortClauseQueryBuilder;
 use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
+use Ibexa\Core\IO\Flysystem\Adapter\SharedDirectoryFilesystemAdapter;
 use Ibexa\Core\MVC\Symfony\MVCEvents;
 use Ibexa\Core\MVC\Symfony\Routing\ChainRouter;
+use Ibexa\Core\Persistence\Cache\UserHandler;
 use Ibexa\Core\Persistence\Doctrine\Query\JsonTextFunction;
 use Ibexa\Core\QueryType\QueryType;
 use InvalidArgumentException;
@@ -35,6 +39,7 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Exception\ParameterNotFoundException;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader;
@@ -209,14 +214,79 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
 
     public function prepend(ContainerBuilder $container): void
     {
+        // Before the default settings are added to them
+        $projectParameters = $container->getParameterBag()->all();
+
         $this->prependTranslatorConfiguration($container);
         $this->prependDoctrineConfiguration($container);
         $this->prependJMSTranslation($container);
 
         // Default settings
         $this->handleDefaultSettingsLoading($container);
+        $this->prependExponentialSettings($container, $projectParameters);
 
         $this->configureGenericSetup($container);
+    }
+
+    /**
+     * Adds the settings of the Exponential installation the project points to. Without that setting nothing changes.
+     *
+     * @param array<string, mixed> $projectParameters
+     */
+    private function prependExponentialSettings(
+        ContainerBuilder $container,
+        array $projectParameters
+    ): void {
+        $root = null;
+        $configs = [];
+        foreach ($container->getExtensionConfig(self::EXTENSION_NAME) as $config) {
+            $configs[] = $config = $this->resolveParameters($container, $config);
+            $root = $config['shared_database']['exponential_root'] ?? $root;
+        }
+        if ($root === null) {
+            return;
+        }
+
+        $settings = new SettingsReader((string)$container->resolveEnvPlaceholders($root, true));
+        $mapper = new SettingsMapper($settings, $configs, $projectParameters, $container->getParameterBag()->all());
+        $container->prependExtensionConfig(self::EXTENSION_NAME, $mapper->getConfig());
+        foreach ($mapper->getParameters() as $name => $value) {
+            $container->setParameter($name, $value);
+        }
+        $container->setParameter(OpaqueFieldTypesPass::DATA_TYPES_PARAMETER, $mapper->getDataTypes());
+        $container->setParameter('ibexa.shared_database.exponential_settings', $mapper->getReport());
+        // Last, when every file is known that was read or looked for
+        foreach ($settings->getResources() as $resource) {
+            $container->addResource($resource);
+        }
+    }
+
+    /**
+     * Resolves the parameters that are known already, also in the keys.
+     *
+     * @param mixed $value
+     *
+     * @return mixed
+     */
+    private function resolveParameters(
+        ContainerBuilder $container,
+        $value
+    ) {
+        if (is_array($value)) {
+            $resolved = [];
+            foreach ($value as $key => $item) {
+                $key = is_string($key) ? $this->resolveParameters($container, $key) : $key;
+                $resolved[$key] = $this->resolveParameters($container, $item);
+            }
+
+            return $resolved;
+        }
+
+        try {
+            return is_string($value) ? $container->getParameterBag()->resolveValue($value) : $value;
+        } catch (ParameterNotFoundException $e) {
+            return $value;
+        }
     }
 
     /**
@@ -348,14 +418,52 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         array $config,
         ContainerBuilder $container
     ): void {
+        if (!$container->hasParameter('ibexa.shared_database.exponential_settings')) {
+            $container->setParameter('ibexa.shared_database.exponential_settings', null);
+        } elseif ($container->hasDefinition('ibexa.core.io.flysystem.adapter.site_access_aware')) {
+            // Exponential has to be able to change and remove what is stored in its directory
+            $container
+                ->getDefinition('ibexa.core.io.flysystem.adapter.site_access_aware')
+                ->setClass(SharedDirectoryFilesystemAdapter::class);
+        }
+        if ($container->getParameter('ibexa.shared_database.exponential_settings') !== null) {
+            $this->registerExponentialChangeCheck($config['shared_database'], $container);
+        }
+        $container->setParameter(
+            'ibexa.shared_database.path_prefix_accepted',
+            $container->getParameter('ibexa.shared_database.exponential_settings') !== null
+        );
         $container->setParameter(
             OpaqueFieldTypesPass::PARAMETER,
             $config['shared_database']['opaque_field_types']
         );
         $container->setParameter(
+            'ibexa.shared_database.currency',
+            $config['shared_database']['currency']
+        );
+        $container->setParameter(
             'ibexa.shared_database.node_or_subtree_policies',
             $config['shared_database']['node_or_subtree_policies']
         );
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function registerExponentialChangeCheck(
+        array $config,
+        ContainerBuilder $container
+    ): void {
+        $interval = $config['change_check_interval'];
+        $container->setParameter('ibexa.shared_database.change_check_interval', $interval);
+        $container->setParameter('ibexa.shared_database.content_check_interval', $config['content_check_interval']);
+        if ($interval > 0) {
+            // Exponential leaves no trace of a new password
+            $container->getDefinition(UserHandler::class)->addMethodCall('setUserLifetime', [$interval]);
+        }
+
+        $loader = new Loader\YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
+        $loader->load('exponential_changes.yml');
     }
 
     /**
@@ -893,12 +1001,45 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         }
 
         if ($value = $_SERVER['SESSION_HANDLER_ID'] ?? false) {
-            $container->setParameter('ibexa.session.handler_id', $value);
+            $container->setParameter('ibexa.session.handler_id', self::escapeUrlEncodedCharacters($container, $value));
         }
 
         if ($value = $_SERVER['SESSION_SAVE_PATH'] ?? false) {
-            $container->setParameter('ibexa.session.save_path', $value);
+            $container->setParameter('ibexa.session.save_path', self::escapeUrlEncodedCharacters($container, $value));
         }
+    }
+
+    /**
+     * Escapes URL-encoded characters of a value from the environment, e.g. of a password in a DSN, so that the
+     * container does not read "%2Bc%" as a reference to parameter "2Bc". Other references (e.g. the default
+     * "%kernel.project_dir%/var/sessions/%kernel.environment%" or "%env(NAME)%") are kept, also right after an encoded
+     * character.
+     *
+     * Known limitation: a reference to a parameter that is not defined yet (e.g. one set by another bundle's load())
+     * and whose name starts with two hex digits (e.g. "%database_dir%") is taken for an encoded character.
+     */
+    private static function escapeUrlEncodedCharacters(
+        ContainerBuilder $container,
+        string $value
+    ): string {
+        $escaped = '';
+        $offset = 0;
+        while (($position = strpos($value, '%', $offset)) !== false) {
+            $escaped .= substr($value, $offset, $position - $offset);
+            preg_match('/\G%(?:%|([^%\s]++)%)?/', $value, $matches, 0, $position);
+            $token = $matches[0] ?? '%';
+            $name = $matches[1] ?? null;
+            if ($name !== null && preg_match('/^[0-9A-Fa-f]{2}/', $name) === 1 && !$container->hasParameter($name)) {
+                // Only the "%" of the encoded character, its closing "%" may open the next reference
+                $escaped .= '%%';
+                $offset = $position + 1;
+            } else {
+                $escaped .= $token;
+                $offset = $position + strlen($token);
+            }
+        }
+
+        return $escaped . substr($value, $offset);
     }
 
     private function shouldLoadTestBehatServices(ContainerBuilder $container): bool

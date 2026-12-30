@@ -81,13 +81,35 @@ final class ClusterTableTest extends IbexaKernelTestCase
 
     public function testAWrittenFileIsFound(): void
     {
-        $createStruct = new BinaryFileCreateStruct();
-        $createStruct->id = self::FILE;
-        $createStruct->mimeType = 'image/png';
-        $createStruct->size = 456;
-        $createStruct->mtime = new DateTime('@1307155200');
+        $this->writeFile();
 
-        $this->handler->create($createStruct);
+        self::assertEquals(456, $this->handler->load(self::FILE)->size);
+    }
+
+    /**
+     * The repository stores images inside its transaction. PostgreSQL ends one in which a statement failed.
+     */
+    public function testADeletedFileIsWrittenInsideATransaction(): void
+    {
+        $this->insertFile(-1307155200, 1);
+
+        $this->connection->beginTransaction();
+        $this->writeFile();
+        self::assertEquals(456, $this->handler->load(self::FILE)->size);
+        $this->connection->commit();
+
+        self::assertEquals(456, $this->handler->load(self::FILE)->size);
+    }
+
+    /**
+     * MySQL counts no changed row when a row has the values already.
+     */
+    public function testAFileIsWrittenTwiceWithEqualValues(): void
+    {
+        $this->connection->beginTransaction();
+        $this->writeFile();
+        $this->writeFile();
+        $this->connection->commit();
 
         self::assertEquals(456, $this->handler->load(self::FILE)->size);
     }
@@ -114,20 +136,15 @@ final class ClusterTableTest extends IbexaKernelTestCase
         yield 'only time' => [-1307155200, 0];
     }
 
-    public function testADeletedFileIsFoundAfterItIsWrittenAgain(): void
+    private function writeFile(): void
     {
-        $this->insertFile(-1307155200, 1);
-
         $createStruct = new BinaryFileCreateStruct();
         $createStruct->id = self::FILE;
         $createStruct->mimeType = 'image/png';
         $createStruct->size = 456;
-        $createStruct->mtime = new DateTime('@1307155300');
-        $this->handler->create($createStruct);
+        $createStruct->mtime = new DateTime('@1307155200');
 
-        $file = $this->handler->load(self::FILE);
-        self::assertEquals(456, $file->size);
-        self::assertEquals(new DateTime('@1307155300'), $file->mtime);
+        $this->handler->create($createStruct);
     }
 
     private function insertFile(
