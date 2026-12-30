@@ -28,3 +28,8 @@ Issues and pull requests: https://github.com/se7enxweb/core. The upstream README
 ---
 <!-- /7x fork section -->
 
+## Copyright
+
+Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+
+The copyright notices of the original authors stay valid.
