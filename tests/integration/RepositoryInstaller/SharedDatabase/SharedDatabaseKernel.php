@@ -13,6 +13,7 @@ use Ibexa\Bundle\DoctrineMigrations\IbexaDoctrineMigrationsBundle;
 use Ibexa\Bundle\DoctrineSchema\DoctrineSchemaBundle;
 use Ibexa\Bundle\RepositoryInstaller\IbexaRepositoryInstallerBundle;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
+use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -55,7 +56,11 @@ final class SharedDatabaseKernel extends IbexaTestKernel
 
         $loader->load(function (ContainerBuilder $container): void {
             $container->loadFromExtension('doctrine', [
-                'dbal' => ['url' => 'sqlite:///%env(' . self::DATABASE . ')%'],
+                'dbal' => [
+                    'url' => 'sqlite:///%env(' . self::DATABASE . ')%',
+                    // The tests of the package set the platform of DATABASE_URL, which can be another database
+                    'platform_service' => SqliteDbPlatform::class,
+                ],
             ]);
             if ($this->isDirectoryConfigured) {
                 $container->loadFromExtension('doctrine_migrations', [
