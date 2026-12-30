@@ -29,6 +29,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 use function count;
 
@@ -43,6 +44,15 @@ class ReindexCommand extends Command
 {
     private const string IBEXA_CLOUD_CONFIG_FILE = '/run/config.json';
     private const string LINUX_CPUINFO_FILE = '/proc/cpuinfo';
+
+    /** The exit status when the index is complete except for some content items. */
+    public const int EXIT_CONTENT_NOT_INDEXED = 3;
+
+    /** A process that indexes a portion tells the one that started it with this line. */
+    private const string FAILED_CONTENT_LINE = 'Content items not indexed: ';
+
+    /** After so many errors without a single success, the search engine is at fault and not the content. */
+    private const int MAX_ERRORS_AT_START = 3;
 
     /** @var Indexer|IncrementalIndexer */
     private $searchIndexer;
@@ -256,9 +266,9 @@ class ReindexCommand extends Command
                 count($contentIds)
             ));
 
-            $this->searchIndexer->updateSearchIndex($contentIds, $commit);
+            $contentIds = array_map('intval', $contentIds);
 
-            return self::SUCCESS;
+            return $this->finish($output, $this->indexPortion($contentIds, $commit), count($contentIds));
         }
 
         if ($since = $input->getOption('since')) {
@@ -315,9 +325,9 @@ class ReindexCommand extends Command
         $progress->setFormat('very_verbose');
         $progress->start($iterations);
 
-        $failedProcesses = 0;
+        $failedContentIds = [];
         if ($processCount > 1) {
-            $failedProcesses = $this->runParallelProcess(
+            $failedContentIds = $this->runParallelProcess(
                 $progress,
                 $batchList,
                 (int)$processCount,
@@ -326,7 +336,7 @@ class ReindexCommand extends Command
         } else {
             // if we only have one process, or less iterations to warrant running several, we index it all inline
             foreach ($batchList as $contentIds) {
-                $this->searchIndexer->updateSearchIndex($contentIds, $commit);
+                array_push($failedContentIds, ...$this->indexPortion($contentIds, $commit));
                 $progress->advance(1);
             }
         }
@@ -338,17 +348,82 @@ class ReindexCommand extends Command
         // clear leftover progress bar parts
         $progress->clear();
 
-        if ($failedProcesses > 0) {
-            $output->writeln(sprintf(
-                '<error>%d of %d iteration(s) failed in a child indexer process; the index is incomplete. See the log for the errors.</error>',
-                $failedProcesses,
-                $iterations
-            ));
+        return $this->finish($output, $failedContentIds, $count);
+    }
 
-            return self::FAILURE;
+    /**
+     * One faulty item must not keep the others of its portion out of the index.
+     *
+     * @param int[] $contentIds
+     *
+     * @return int[] the items that could not be indexed
+     *
+     * @throws Throwable when the search engine takes nothing at all
+     */
+    private function indexPortion(
+        array $contentIds,
+        bool $commit
+    ): array {
+        $contentIds = array_values($contentIds);
+        try {
+            $this->searchIndexer->updateSearchIndex($contentIds, $commit);
+
+            return $this->searchIndexer->takeFailedContentIds();
+        } catch (Throwable $e) {
+            $this->logger->warning(sprintf(
+                'Indexing %d content items together failed, they are indexed one by one: %s',
+                count($contentIds),
+                $e->getMessage()
+            ));
+            $this->searchIndexer->takeFailedContentIds();
         }
 
-        return self::SUCCESS;
+        $failedContentIds = [];
+        $errors = 0;
+        foreach ($contentIds as $position => $contentId) {
+            try {
+                $this->searchIndexer->updateSearchIndex([$contentId], false);
+                array_push($failedContentIds, ...$this->searchIndexer->takeFailedContentIds());
+            } catch (Throwable $e) {
+                if (++$errors === self::MAX_ERRORS_AT_START && $position === $errors - 1) {
+                    throw $e;
+                }
+                $this->logger->error('Unable to index the content', [
+                    'contentId' => $contentId,
+                    'error' => $e->getMessage(),
+                    'exception' => $e,
+                ]);
+                $failedContentIds[] = $contentId;
+            }
+        }
+        if ($commit) {
+            $this->searchIndexer->updateSearchIndex([], true);
+        }
+
+        return $failedContentIds;
+    }
+
+    /**
+     * @param int[] $failedContentIds
+     */
+    private function finish(
+        OutputInterface $output,
+        array $failedContentIds,
+        int $count
+    ): int {
+        if ($failedContentIds === []) {
+            return self::SUCCESS;
+        }
+
+        sort($failedContentIds);
+        $output->writeln(sprintf(
+            '<error>%d of %d content items could not be indexed, searches do not find them. The log has the errors.</error>',
+            count($failedContentIds),
+            $count
+        ));
+        $output->writeln(self::FAILED_CONTENT_LINE . implode(',', $failedContentIds));
+
+        return count($failedContentIds) < $count ? self::EXIT_CONTENT_NOT_INDEXED : self::FAILURE;
     }
 
     private function writesIndexToSqlite(): bool
@@ -371,7 +446,7 @@ class ReindexCommand extends Command
     /**
      * @param iterable<int, array<int>> $batchList
      *
-     * @return int the number of child processes that did not exit successfully
+     * @return int[] the content items that could not be indexed
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
      */
@@ -380,8 +455,10 @@ class ReindexCommand extends Command
         iterable $batchList,
         int $processCount,
         bool $commit
-    ): int {
-        $failed = 0;
+    ): array {
+        $failedContentIds = [];
+        /** @var array<int, int[]> $portions */
+        $portions = [];
         $generator = $this->buildGenerator($batchList);
         /** @var Process[]|null[] $processes */
         $processes = array_fill(0, $processCount, null);
@@ -397,7 +474,7 @@ class ReindexCommand extends Command
                     $progress->advance(1);
 
                     if (!$process->isSuccessful()) {
-                        ++$failed;
+                        array_push($failedContentIds, ...$this->getFailedContentIds($process, $portions[$key]));
                         $this->logger->error(
                             sprintf(
                                 'Child indexer process returned: %s - %s',
@@ -413,7 +490,8 @@ class ReindexCommand extends Command
                     continue;
                 }
 
-                $processes[$key] = $this->getPhpProcess($generator->current(), $commit);
+                $portions[$key] = $generator->current();
+                $processes[$key] = $this->getPhpProcess($portions[$key], $commit);
                 $processes[$key]->start();
                 $generator->next();
             }
@@ -423,7 +501,24 @@ class ReindexCommand extends Command
             }
         } while (!empty($processes));
 
-        return $failed;
+        return $failedContentIds;
+    }
+
+    /**
+     * @param int[] $portion
+     *
+     * @return int[] the whole portion when the process ended before it could tell
+     */
+    private function getFailedContentIds(
+        Process $process,
+        array $portion
+    ): array {
+        $line = '/^' . preg_quote(self::FAILED_CONTENT_LINE, '/') . '([\d,]+)\s*$/m';
+        if (preg_match($line, $process->getOutput(), $match) !== 1) {
+            return $portion;
+        }
+
+        return array_map('intval', explode(',', $match[1]));
     }
 
     /**
