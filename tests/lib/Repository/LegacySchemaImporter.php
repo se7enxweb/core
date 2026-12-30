@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Repository;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema as DoctrineSchema;
@@ -17,6 +18,7 @@ use Ibexa\DoctrineSchema\Builder\SchemaBuilder;
 use Ibexa\DoctrineSchema\Database\DbPlatform\PostgreSqlDbPlatform;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Ibexa\DoctrineSchema\Database\DbPlatformFactory;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\DoctrineSchema\Importer\SchemaImporter;
 use RuntimeException;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -38,10 +40,12 @@ final class LegacySchemaImporter
 
     /**
      * @param array<string, mixed> $defaultTableOptions
+     * @param (Closure(): MongoDbImporter)|null $mongoDbImporter used when the connection is one to MongoDB
      */
     public function __construct(
         Connection $connection,
-        array $defaultTableOptions
+        array $defaultTableOptions,
+        private readonly ?Closure $mongoDbImporter = null
     ) {
         $this->connection = $connection;
         $this->defaultTableOptions = $defaultTableOptions;
@@ -56,6 +60,12 @@ final class LegacySchemaImporter
     {
         if (!file_exists($schemaFilePath)) {
             throw new RuntimeException("The schema file path {$schemaFilePath} does not exist");
+        }
+        if ($this->mongoDbImporter !== null && MongoDbDriver::getUrl($this->connection) !== null) {
+            // The collections of all packages are known to the services, the file is not needed
+            ($this->mongoDbImporter)()->importSchema();
+
+            return;
         }
 
         // Tests have to generate the same DDL an installation does, so the schema is built

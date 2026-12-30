@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository\Parallel;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
@@ -15,9 +16,11 @@ use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformResolver;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 use Jenner\SimpleFork\Process;
+use Throwable;
 
 abstract class BaseParallelTestCase extends BaseTestCase
 {
@@ -26,6 +29,9 @@ abstract class BaseParallelTestCase extends BaseTestCase
         parent::setUp();
 
         $connection = $this->getRawDatabaseConnection();
+        if (MongoDbDriver::getUrl($connection) !== null) {
+            return;
+        }
         $dbms = DatabasePlatformResolver::resolveName($connection->getDatabasePlatform());
 
         if ($dbms === DatabasePlatformName::SQLite) {
@@ -38,12 +44,17 @@ abstract class BaseParallelTestCase extends BaseTestCase
         callable $callback
     ): void {
         $connection = $this->getRawDatabaseConnection();
-
-        $process = new Process(static function () use ($callback, $connection): void {
-            $connection->executeQuery('SELECT 1');
+        // The extension of MongoDB opens connections of its own in a new process
+        $isSql = MongoDbDriver::getUrl($connection) === null;
+        $process = new Process(self::endWithProcess(static function () use ($callback, $connection, $isSql): void {
+            if ($isSql) {
+                $connection->executeQuery('SELECT 1');
+            }
             $callback();
-            $connection->close();
-        });
+            if ($isSql) {
+                $connection->close();
+            }
+        }));
 
         $list->addProcess($process);
     }
@@ -56,8 +67,11 @@ abstract class BaseParallelTestCase extends BaseTestCase
         ?callable $whileRunning = null
     ): void {
         $connection = $this->getRawDatabaseConnection();
-        // @see https://www.php.net/manual/en/function.pcntl-fork.php#70721
-        $connection->close();
+        $isSql = MongoDbDriver::getUrl($connection) === null;
+        if ($isSql) {
+            // @see https://www.php.net/manual/en/function.pcntl-fork.php#70721
+            $connection->close();
+        }
 
         foreach ($list as $process) {
             $process->start();
@@ -73,7 +87,39 @@ abstract class BaseParallelTestCase extends BaseTestCase
             }
         }
 
-        $connection->executeQuery('SELECT 1');
+        if ($isSql) {
+            $connection->executeQuery('SELECT 1');
+        }
+
+        foreach ($list as $process) {
+            self::assertSame(0, $process->errno(), 'A parallel process failed, its error was printed above');
+        }
+    }
+
+    /**
+     * @return array{resource, resource} what is written to the first one can be read from the second one
+     */
+    protected function createGate(): array
+    {
+        $gate = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        self::assertIsArray($gate);
+
+        return [$gate[0], $gate[1]];
+    }
+
+    /**
+     * An error must not leave the process: PHPUnit would catch it there and run all the other tests a second time.
+     */
+    private static function endWithProcess(callable $callback): Closure
+    {
+        return static function () use ($callback): void {
+            try {
+                $callback();
+            } catch (Throwable $e) {
+                fwrite(STDERR, $e . PHP_EOL);
+                exit(1);
+            }
+        };
     }
 
     /**

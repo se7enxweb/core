@@ -1,3 +1,6 @@
+imports:
+    - { resource: mongodb-services.yaml }
+
 services:
     Ibexa\Tests\Core\Repository\LegacySchemaImporter:
         alias: 'test.ibexa.schema_importer'
@@ -8,6 +11,7 @@ services:
         arguments:
             - '@doctrine.dbal.default_connection'
             - !php/const Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions::AS_ARRAY
+            - !service_closure '@test.ibexa.mongodb_importer'
 
     Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter:
         alias: 'test.ibexa.fixture_importer'
@@ -18,7 +22,16 @@ services:
         arguments:
             - '@doctrine.dbal.default_connection'
             - '@Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter'
+            - !service_closure '@test.ibexa.mongodb_importer'
 
     Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter:
         arguments:
             - '@doctrine.dbal.default_connection'
+
+    # The kernel does not load DoctrineSchemaBundle, whose service this repeats: it accepts the address of a MongoDB
+    Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory:
+        decorates: doctrine.dbal.connection_factory
+        # Outside SqliteConnectionFactory, in the kernels that do load the bundle
+        decoration_priority: -1
+        arguments:
+            $innerFactory: '@.inner'

@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\Core\DependencyInjection\Compiler;
 
+use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
 use Ibexa\Core\FieldType\Null\Type as NullType;
+use Ibexa\Core\FieldType\Opaque\MongoDbVersionTableStorage;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
 use Ibexa\Core\FieldType\Unindexed;
@@ -18,6 +20,8 @@ use Ibexa\Core\MVC\Symfony\FieldType\Opaque\OptionParameterProvider;
 use Ibexa\Core\MVC\Symfony\FieldType\Opaque\PriceParameterProvider;
 use Ibexa\Core\MVC\Symfony\FieldType\Opaque\RatingParameterProvider;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\OpaqueConverter;
+use Ibexa\DoctrineSchema\MongoDb\Connection;
+use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -141,6 +145,14 @@ final class OpaqueFieldTypesPass implements CompilerPassInterface
                         new Reference(self::CONNECTION),
                         ...self::VERSION_TABLES[$exponentialIdentifier],
                     ]))->addTag(self::EXTERNAL_STORAGE_TAG, $attributes)
+                );
+                $container->setDefinition(
+                    $id . '.storage.mongodb',
+                    (new Definition(MongoDbVersionTableStorage::class, [
+                        new Reference(Connection::class),
+                        new Reference(IdGenerator::class),
+                        ...self::VERSION_TABLES[$exponentialIdentifier],
+                    ]))->addTag(MongoDbServicesPass::TAG, ['service' => $id . '.storage'])
                 );
             }
         }
