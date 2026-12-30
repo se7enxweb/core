@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Section;
 use Ibexa\Contracts\Core\Repository\Values\Content\SectionCreateStruct;
 use Ibexa\Contracts\Core\Repository\Values\Content\SectionUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
+use Ibexa\Core\Persistence\Legacy\User\Role\Gateway as RoleGateway;
 
 /**
  * Test case for operations in the SectionService using in memory storage.
@@ -820,6 +821,53 @@ class SectionServiceTest extends BaseTestCase
         /* END: Use Case */
 
         self::assertFalse($isSectionUsed);
+    }
+
+    /**
+     * The sections of a limitation are stored as texts, next to the values of other limitations.
+     *
+     * @dataProvider provideLimitationValues
+     */
+    public function testIsSectionUsedComparesTheStoredText(
+        string $format,
+        bool $isUsed
+    ): void {
+        $sectionService = $this->getRepository()->getSectionService();
+        $sectionCreate = $sectionService->newSectionCreateStruct();
+        $sectionCreate->name = 'Test Section';
+        $sectionCreate->identifier = self::SECTION_UNIQUE_KEY;
+        $section = $sectionService->createSection($sectionCreate);
+        $value = sprintf($format, $section->id);
+
+        $connection = $this->getRawDatabaseConnection();
+        $connection->beginTransaction();
+        $connection->insert(RoleGateway::USER_ROLE_TABLE, [
+            'contentobject_id' => 14,
+            'role_id' => 2,
+            'limit_identifier' => 'Section',
+            'limit_value' => $value,
+        ]);
+        self::assertSame($isUsed, $sectionService->isSectionUsed($section));
+        $connection->rollBack();
+        self::assertFalse($sectionService->isSectionUsed($section));
+
+        $connection->insert(RoleGateway::POLICY_LIMITATION_TABLE, ['policy_id' => 1, 'identifier' => 'Section']);
+        $connection->insert(
+            RoleGateway::POLICY_LIMITATION_VALUE_TABLE,
+            ['limitation_id' => (int)$connection->lastInsertId(), 'value' => $value]
+        );
+        self::assertSame($isUsed, $sectionService->isSectionUsed($section));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideLimitationValues(): iterable
+    {
+        yield 'the section' => ['%d', true];
+        yield 'a number larger than an integer' => ['2339567439', false];
+        yield 'the number and a text' => ['%d-abc', false];
+        yield 'a path' => ['/1/2/%d/', false];
     }
 
     /**
