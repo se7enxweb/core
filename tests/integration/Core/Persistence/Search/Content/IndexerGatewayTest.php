@@ -10,15 +10,18 @@ namespace Ibexa\Tests\Integration\Core\Persistence\Search\Content;
 
 use DateTimeImmutable;
 use Doctrine\DBAL\Exception;
+use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Search\Legacy\Content\IndexerGateway;
 use Ibexa\Tests\Integration\Core\BaseGatewayTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * @internal
  */
 #[CoversClass(IndexerGateway::class)]
+#[Group('sql')]
 final class IndexerGatewayTest extends BaseGatewayTestCase
 {
     /** @var IndexerGateway */
@@ -119,6 +122,26 @@ final class IndexerGatewayTest extends BaseGatewayTestCase
             $expectedCount * $iterationCount,
             $this->gateway->countContentInSubtree($subtreePath)
         );
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testContentWithSeveralLocationsIsCountedOnce(): void
+    {
+        $connection = $this->getRawDatabaseConnection();
+        $location = $connection->fetchAssociative(
+            'SELECT * FROM ' . LocationGateway::CONTENT_TREE_TABLE . ' WHERE node_id = 5'
+        );
+        self::assertIsArray($location);
+        unset($location['node_id']);
+        $connection->insert(
+            LocationGateway::CONTENT_TREE_TABLE,
+            ['path_string' => '/1/5/99999/', 'remote_id' => 'second-location'] + $location
+        );
+
+        self::assertCount(8, iterator_to_array($this->gateway->getContentInSubtree('/1/5/', 1)));
+        self::assertSame(8, $this->gateway->countContentInSubtree('/1/5/'));
     }
 
     public function testCountAllContent(): void

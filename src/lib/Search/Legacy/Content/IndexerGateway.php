@@ -113,7 +113,8 @@ final readonly class IndexerGateway implements SPIIndexerGateway
     private function buildCountingQuery(QueryBuilder $query): QueryBuilder
     {
         $countQuery = clone $query;
-        $countQuery->select('COUNT(*)');
+        // Content with several locations in a subtree is indexed once
+        $countQuery->select('COUNT(DISTINCT c.id)');
 
         return $countQuery;
     }

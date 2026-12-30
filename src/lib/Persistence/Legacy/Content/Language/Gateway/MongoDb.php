@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
+use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\DoctrineSchema\MongoDb\Exception\DuplicateKeyException;
 use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
@@ -80,6 +81,8 @@ final class MongoDb extends Gateway
 
     public function deleteLanguage(int $id): void
     {
+        // In SQL, a foreign key does this
+        $this->storage->delete(ContentTypeGateway::MULTILINGUAL_FIELD_DEFINITION_TABLE, ['language_id' => $id]);
         $this->storage->delete(self::CONTENT_LANGUAGE_TABLE, ['id' => $id]);
     }
 
