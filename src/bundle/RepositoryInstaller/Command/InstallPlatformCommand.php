@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
+use Ibexa\Bundle\RepositoryInstaller\Installer\HasFollowUpCommands;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Bundle\RepositoryInstaller\Installer\KeepsExistingContent;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
@@ -193,7 +194,35 @@ final class InstallPlatformCommand extends Command
             $this->indexData($output, $siteaccess);
         }
 
-        return self::SUCCESS;
+        return $installer instanceof HasFollowUpCommands
+            ? $this->runFollowUpCommands($installer, $io, $siteaccess)
+            : self::SUCCESS;
+    }
+
+    private function runFollowUpCommands(
+        HasFollowUpCommands $installer,
+        SymfonyStyle $io,
+        ?string $siteaccess
+    ): int {
+        $failed = [];
+        foreach ($installer->getFollowUpCommands() as $command) {
+            if ($siteaccess) {
+                $command .= ' --siteaccess=' . escapeshellarg($siteaccess);
+            }
+            try {
+                // With debug, the process notices settings the installation wrote, and leaves the cache of this one alone
+                $this->executeCommand($io, $command, 600, ['APP_DEBUG' => '1']);
+            } catch (\RuntimeException) {
+                $failed[] = 'php bin/console ' . $command;
+            }
+        }
+        if ($failed === []) {
+            return self::SUCCESS;
+        }
+        $io->error('The content is installed, but a later step did not finish, see above. Clear the cache and run it again:');
+        $io->listing($failed);
+
+        return self::FAILURE;
     }
 
     private function keepsExistingContent(string $type): bool
@@ -328,11 +357,13 @@ final class InstallPlatformCommand extends Command
      * @param string $cmd Ibexa command to execute, like 'ezplatform:solr_create_index'
      *               Escape any user provided arguments, like: 'assets:install '.escapeshellarg($webDir)
      * @param int $timeout
+     * @param array<string, string> $environmentVariables added to those of this process
      */
     private function executeCommand(
         OutputInterface $output,
         $cmd,
-        $timeout = 300
+        $timeout = 300,
+        array $environmentVariables = []
     ): void {
         $phpFinder = new PhpExecutableFinder();
         if (!$phpPath = $phpFinder->find(false)) {
@@ -368,7 +399,7 @@ final class InstallPlatformCommand extends Command
         $process = Process::fromShellCommandline(
             implode(' ', [$php, $console, $cmd]),
             null,
-            null,
+            $environmentVariables,
             null,
             $timeout
         );

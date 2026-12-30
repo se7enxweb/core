@@ -32,14 +32,12 @@ use Throwable;
  */
 final class MongoDbInstaller implements Installer
 {
-    /** What is missing on MongoDB. Both sentences change once the packages for layouts and tags can use it. */
-    public const string MISSING_PARTS = 'Layouts and tags are not available on it yet.';
-    public const string NO_MEDIA_SITE = 'The type "exponential-media" needs Exponential Platform Layouts, which are not '
-        . 'available on MongoDB yet. Use the type "exponential-oss".';
-
-    public const string NOTICE = 'MongoDB storage is a test version. ' . self::MISSING_PARTS . ' '
+    public const string NOTICE = 'MongoDB storage is a test version. '
         . 'It is meant for sites with up to about 50,000 content items; for larger sites, use Solr for search. '
-        . 'Saving content needs a MongoDB replica set.';
+        . 'Saving content needs a MongoDB replica set. '
+        . 'Layouts and tags need versions of their packages that can use MongoDB.';
+
+    private const int ROWS_AT_ONCE = 500;
 
     private const string DATA_FILE = __DIR__ . '/../Migration/sql/import-data.yaml';
 
@@ -117,16 +115,35 @@ final class MongoDbInstaller implements Installer
             return;
         }
 
-        $data = Yaml::parseFile(self::DATA_FILE);
+        $this->insertRows(self::getCoreData());
+    }
+
+    /**
+     * @return array<string, array<int, array<string, mixed>>> the rows of every new site by table
+     */
+    public static function getCoreData(): array
+    {
+        return Yaml::parseFile(self::DATA_FILE);
+    }
+
+    /**
+     * Adds all rows or none.
+     *
+     * @param array<string, array<int, array<string, mixed>>> $data rows by table, as in an SQL database
+     */
+    public function insertRows(array $data): void
+    {
         $documents = $this->getStartData($data);
         // Before the data: an attempt that is interrupted later leaves gaps, but no counter that is too low
-        $this->raiseCounters($documents, array_column($data[UrlAliasGateway::INCR_TABLE], 'id'));
+        $this->raiseCounters($documents, array_column($data[UrlAliasGateway::INCR_TABLE] ?? [], 'id'));
 
         $connection = $this->storage->getConnection();
         $connection->beginTransaction();
         try {
             foreach ($documents as $collection => $rows) {
-                $connection->insertMany($collection, $rows);
+                foreach (array_chunk($rows, self::ROWS_AT_ONCE) as $part) {
+                    $connection->insertMany($collection, $part);
+                }
             }
             $connection->commit();
         } catch (Throwable $e) {
@@ -158,7 +175,7 @@ final class MongoDbInstaller implements Installer
                 throw new LogicException(sprintf('The start data has the table "%s", which MongoDB does not know', $table));
             }
             $documents[$collection] = array_map(
-                fn (array $row): array => $this->storage->toDocument($table, $row),
+                fn (array $row): array => $this->storage->toDocument($table, $row) + $this->definitions->getDefaults($collection),
                 $rows
             );
         }

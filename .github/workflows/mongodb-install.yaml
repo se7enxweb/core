@@ -14,7 +14,8 @@ on:
             - 'src/lib/Persistence/Legacy/MongoDb/**'
             - 'src/lib/Resources/settings/**'
             - 'tests/integration/RepositoryInstaller/**'
-            - 'tests/lib/Persistence/Legacy/MongoDb/Install*'
+            - 'tests/lib/Persistence/Legacy/MongoDb/*Install*'
+            - 'data/**'
     workflow_dispatch: ~
 
 concurrency:
@@ -72,7 +73,7 @@ jobs:
                     MONGODB_URL: mongodb://127.0.0.1:27017/testdb
                 run: >-
                     vendor/bin/phpunit -c phpunit.xml --testdox --fail-on-skipped --fail-on-empty-test-suite
-                    --filter 'MongoDb.(InstallerTest|InstallCommandTest)' tests/lib/Persistence/Legacy/MongoDb
+                    --filter 'MongoDb.(InstallerTest|MediaInstallerTest|InstallCommandTest)' tests/lib/Persistence/Legacy/MongoDb
 
             -   name: Install, sign in, publish and read; then install on the same database again
                 if: ${{ !cancelled() }}

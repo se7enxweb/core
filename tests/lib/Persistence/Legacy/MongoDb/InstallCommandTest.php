@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 use Doctrine\Bundle\DoctrineBundle\ConnectionFactory;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
+use Ibexa\Bundle\RepositoryInstaller\Installer\HasFollowUpCommands;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Filesystem\Filesystem;
@@ -81,6 +83,51 @@ final class InstallCommandTest extends TestCase
         self::assertStringContainsString('search index was not changed', $tester->getDisplay());
     }
 
+    public function testFollowUpCommandsRunLastWithTheirOwnSettings(): void
+    {
+        $tester = $this->runWithFollowUpCommands('<?php file_put_contents("log", getenv("APP_DEBUG") . " " . $argv[2] . PHP_EOL, FILE_APPEND);');
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertSame("1 demo:first\n1 demo:second\n", file_get_contents($this->projectDir . '/log'));
+    }
+
+    public function testAFailedFollowUpCommandIsNamed(): void
+    {
+        $tester = $this->runWithFollowUpCommands('<?php exit($argv[2] === "demo:first" ? 1 : 0);');
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('The content is installed', $tester->getDisplay());
+        self::assertStringContainsString('php bin/console demo:first', $tester->getDisplay());
+        self::assertStringNotContainsString('php bin/console demo:second', $tester->getDisplay());
+    }
+
+    private function runWithFollowUpCommands(string $console): CommandTester
+    {
+        $url = MongoDbDatabase::getUrl();
+        if ($url === null) {
+            self::markTestSkipped('The environment variable MONGODB_URL names no server');
+        }
+        $url .= '_command';
+        (new Connection(ConnectionSettings::fromUrl($url)))->runOutsideTransaction(['dropDatabase' => 1]);
+        (new Filesystem())->dumpFile($this->projectDir . '/bin/console', $console);
+        $installer = new class() implements Installer, HasFollowUpCommands {
+            public function setOutput(OutputInterface $output): void {}
+
+            public function importSchema(): void {}
+
+            public function importData(): void {}
+
+            public function importBinaries(): void {}
+
+            public function getFollowUpCommands(): array
+            {
+                return ['demo:first', 'demo:second'];
+            }
+        };
+
+        return $this->execute($url, $installer, [], false);
+    }
+
     /**
      * @param array<string, mixed> $input
      */
@@ -93,6 +140,19 @@ final class InstallCommandTest extends TestCase
         // The command also calls setOutput(), which the interface does not have
         $installer = $this->createMock(CoreInstaller::class);
         $installer->expects($installations)->method('importData');
+
+        return $this->execute($url, $installer, $input, $interactive);
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    private function execute(
+        string $url,
+        Installer $installer,
+        array $input,
+        bool $interactive
+    ): CommandTester {
         $command = new InstallPlatformCommand(
             (new MongoDbConnectionFactory(new ConnectionFactory()))->createConnection(['url' => $url]),
             new ServiceLocator(['exponential-oss' => static fn (): Installer => $installer]),
