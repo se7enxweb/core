@@ -88,7 +88,7 @@ final class Storage
      */
     public function readAtOnce(callable $read)
     {
-        if ($this->connection->isTransactionActive()) {
+        if (getenv('READS_ONE_BY_ONE') !== false || $this->connection->isTransactionActive()) {
             return $read();
         }
 
