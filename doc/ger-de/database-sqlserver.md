@@ -20,7 +20,8 @@ Noch nicht getestet:
 - SQL Server 2022.
 - Die PHP-Erweiterung `sqlsrv`. Die Erweiterung `pdo_sqlsrv` genügt nicht.
 - Der ODBC-Treiber von Microsoft. Die Tests verwenden Version 18 (`msodbcsql18`).
-- Eine Version von `se7enxweb/doctrine-schema`, die **neuer als 6.0.0.2** ist.
+- Eine Version der Plattform, die **neuer als 6.0.0.6** ist, und eine Version von `se7enxweb/doctrine-schema`, die
+  **neuer als 6.0.0.2** ist. Beide sind noch nicht veröffentlicht.
 
 Prüfen Sie die Erweiterung auf der Kommandozeile und für den Webserver:
 
