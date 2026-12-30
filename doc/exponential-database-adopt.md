@@ -1,5 +1,7 @@
 # Using the database of an Exponential installation
 
+Deutsch: [Die Datenbank einer Exponential-Installation verwenden](ger-de/exponential-database-adopt.md)
+
 `exponential:database:adopt` prepares the database of an existing Exponential 6 installation, so that the platform can
 use it together with Exponential. Both then show and edit the same content.
 
@@ -21,6 +23,9 @@ columns and field types in every statement. Statements of your own code can use 
 
 The migrations that rename these tables refuse to run on the database of an Exponential installation, whether the
 setting is there or not, because Exponential would stop working.
+
+All of this needs a version of line 6 **newer than 6.0.0.6**. For the other lines see
+[Lines 5 and 4.6](#lines-5-and-46).
 
 ## Usage
 
@@ -146,3 +151,20 @@ tables with `schema_filter`.
   [`ibexa.shared_database.exponential_root`](exponential-settings.md) to take them from Exponential.
 - **Going back.** Stop using the platform. What the command added does not disturb Exponential and can stay. To
   remove it as well, restore the backup, which also discards every edit made since.
+
+## Lines 5 and 4.6
+
+**Line 5** does not have the command. Do not use line 5 on a database of Exponential, see
+[Databases](databases.md#one-database-with-exponential-only-with-the-right-version).
+
+**Line 4.6** has the command from 4.6.33.5 on, with the same options. It differs from line 6:
+
+- `ibexa.shared_database.names` does not exist and is not needed: line 4.6 uses the table names of Exponential itself. The
+  messages about the names do not appear.
+- For the database of a newer platform the message is
+  `The database has the table names of version 5.0 ("ibexa_content"), which this version cannot use.`
+- The command does not look for columns without a type on SQLite.
+- The [commands of Doctrine](#commands-that-are-stopped) are stopped from 4.6.33.8 on. Older versions run them, and they can
+  remove the tables of Exponential.
+- `doctrine:schema:update` is only stopped with `--complete`, or when an entity of the project describes a table whose name
+  starts with `ez` or `exp`.

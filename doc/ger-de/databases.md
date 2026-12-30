@@ -34,6 +34,33 @@ Was fehlt:
 - **SQLite:** Dass zwei Prozesse denselben Inhalt gleichzeitig veröffentlichen, gehört nicht zu den Tests der Plattform.
   Der Treiber selbst ist mit acht Prozessen getestet, die gleichzeitig speichern.
 
+### Eine Datenbank mit Exponential: nur mit der richtigen Version
+
+| Linie | Versionen, die eine Datenbank mit Exponential teilen können |
+| --- | --- |
+| 6 | neuer als 6.0.0.6 |
+| 5 | keine |
+| 4.6 | 4.6.33.5 und neuer. Verwenden Sie 4.6.33.8 oder neuer, das auch Befehle anhält, die die Tabellen von Exponential entfernen würden |
+
+Das gilt für eine eigenständige Exponential-Installation. Das Exponential in Platform Legacy 5 und 6 arbeitet mit den
+Tabellennamen der Plattform.
+
+**Verwenden Sie keine andere Version auf einer Datenbank von Exponential, auch nicht zum Ausprobieren.** Die Migrationen von
+Linie 5 bis 5.1.5 und von Linie 6 bis 6.0.0.5 können die Tabellen von Exponential umbenennen, das dann nicht mehr
+funktioniert.
+
+Auch Version 6.0.0.6 kann eine Datenbank nicht teilen, aber sie schützt sie. Auf einer Datenbank von Exponential halten mit
+einer Meldung an: die Migrationen, die Befehle von Doctrine, die Tabellen entfernen würden, und `exponential:install` mit
+jedem Typ. Die Meldung der Installation endet mit `Nothing was changed.`, und ihr Rückgabewert ist 9. Hat die Datenbank auch
+einen Versionseintrag der Plattform, braucht das die Einstellung `ibexa.shared_database.used_by_exponential: true`. Ab der
+Version nach 5.1.5 halten auch die Migrationen von Linie 5 auf einer solchen Datenbank an.
+
+**Führen Sie dort nie `exponential:install` mit Linie 5 oder mit Linie 6 bis 6.0.0.5 aus.** Der Typ `exponential-media`
+entfernt zuerst Tabellen, die auch Exponential verwendet, etwa die der Schlagwörter und der gesammelten Informationen.
+
+Linie 4.6 lehnt die Installation ab 4.6.33.5 ab, weil die Datenbank Inhalte enthält. Die Option `--delete-existing-content`
+übergeht diese Prüfung und löscht die Inhalte von Exponential. Verwenden Sie sie dort nie.
+
 ## In Vorbereitung
 
 Diese Datenbanken kann eine Website noch nicht verwenden, mit keiner Version. Die Tabelle zeigt, was schon zu Linie 6
@@ -52,13 +79,13 @@ gehört.
 | Datenbank | Linie 5: Versionen in den Tests | Linie 4.6: Versionen in den Tests |
 | --- | --- | --- |
 | MySQL | 8.0, 8.4 | 8.0, 8.4 |
-| MariaDB | keine | keine |
+| MariaDB | keine | 11.4, nur für eine gemeinsame Datenbank mit Exponential |
 | PostgreSQL | 14, 18 | 14 |
 | SQLite | die mit PHP gelieferte | die mit PHP gelieferte |
-| Eine Datenbank mit Exponential | kein Befehl dafür | ja, mit `exponential:database:adopt` |
+| Eine Datenbank mit Exponential | nein | ja, getestet mit SQLite, MySQL 8.4, MariaDB 11.4 und PostgreSQL 14 |
 
-SQL Server, Oracle und MongoDB gibt es nur in Linie 6. Die Anleitungen beschreiben Linie 6. Einstellungen und Befehle der
-anderen Linien können abweichen.
+SQL Server, Oracle und MongoDB gibt es nur in Linie 6. Die Anleitungen beschreiben Linie 6. Wo die
+anderen Linien abweichen, hat die Anleitung einen Abschnitt „Linien 5 und 4.6“.
 
 ## Welche Sie wählen sollten
 
@@ -66,7 +93,7 @@ anderen Linien können abweichen.
 - **Eine kleine Website auf einem Server, eine Demo oder die Entwicklung:** SQLite. Sie braucht keinen Server.
 - **Eine Website neben einer vorhandenen Exponential-Installation:** die Datenbank, die Exponential schon verwendet, wenn
   sie in der ersten Tabelle steht. Siehe
-  [Using the database of an Exponential installation](../exponential-database-adopt.md) (englisch).
+  [Die Datenbank einer Exponential-Installation verwenden](exponential-database-adopt.md).
 
 Einen Befehl, der eine Website von einer Datenbank auf eine andere umzieht, gibt es nicht.
 

@@ -142,6 +142,9 @@ With the level `notice` the file also shows when a connection was opened again o
 The platform can use the database of an Exponential 6 installation. Set the address to that database and follow
 [Using the database of an Exponential installation](exponential-database-adopt.md).
 
+Line 6 has the command for it only in versions newer than 6.0.0.6, see
+[Databases](databases.md#one-database-with-exponential-only-with-the-right-version).
+
 - Tested are MariaDB 11.4 and PostgreSQL 18.
 - MySQL and MariaDB save each step of `exponential:database:adopt --apply` on its own. If a run stops half way, run it
   again. PostgreSQL takes the whole run back.
@@ -183,3 +186,24 @@ the cache pool: `php bin/console cache:pool:clear ibexa.cache_pool`.
 | `Unrecognized option "connection" under "ibexa_doctrine_schema"` | The installed `se7enxweb/doctrine-schema` is too old for the three helpers. Update it or remove the setting. |
 | `MySQL server has gone away`, `Lost connection to MySQL server`, `server closed the connection unexpectedly` | The connection was lost. In a long-running process switch `reconnect` on. |
 | `Deadlock found when trying to get lock; try restarting transaction`, `deadlock detected` | Save again. If it happens often, look for imports that run at the same time. |
+
+## Lines 5 and 4.6
+
+What differs from line 6:
+
+| | Line 5 | Line 4.6 |
+| --- | --- | --- |
+| Versions in the tests | MySQL 8.0 and 8.4, PostgreSQL 14 and 18 | MySQL 8.0 and 8.4, PostgreSQL 14. MariaDB 11.4 only for a database shared with Exponential |
+| The three helpers (`connection:`) | do not exist | do not exist |
+| Types for `exponential:install` | as in line 6 | `exponential-oss` (the default) and `exponential-platform-dxp`. Both install the same |
+| New password during the installation | is asked for | is not asked for. Change it before the site is public |
+| Installation on a database that holds content | is not refused | is refused from 4.6.33.5 on |
+| Sharing the database with Exponential | [no](databases.md#one-database-with-exponential-only-with-the-right-version) | yes, from 4.6.33.5 on. Tested on MySQL 8.4, MariaDB 11.4 and PostgreSQL 14 |
+
+Where the installation is not refused, it asks
+`Running this command will delete data in all Ibexa generated tables. Continue?`. With `--no-interaction` the answer is yes.
+Line 6 up to 6.0.0.5 asks the same and does not refuse either. Version 6.0.0.6 refuses only a database that Exponential uses.
+Check `DATABASE_URL` before you start.
+
+When the database cannot be reached, line 4.6 names the file `app/config/parameters.yml`. The address is in `.env.local`
+there as well.

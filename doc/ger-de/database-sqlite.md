@@ -92,7 +92,10 @@ SQLite würde die Zeilen löschen, die auf sie verweisen.
 ## Die Datenbank mit Exponential teilen
 
 Die Plattform kann die SQLite-Datei einer Installation von Exponential 6 verwenden. Setzen Sie die Adresse auf diese Datei
-und folgen Sie [Using the database of an Exponential installation](../exponential-database-adopt.md) (englisch).
+und folgen Sie [Die Datenbank einer Exponential-Installation verwenden](exponential-database-adopt.md).
+
+Linie 6 hat den Befehl dafür nur in Versionen, die neuer als 6.0.0.6 sind, siehe
+[Datenbanken](databases.md#eine-datenbank-mit-exponential-nur-mit-der-richtigen-version).
 
 - Beide müssen in die Datei und ihr Verzeichnis schreiben können. Lassen Sie sie unter demselben Benutzer laufen oder
   unter Benutzern einer gemeinsamen Gruppe.
@@ -147,3 +150,27 @@ So spielen Sie eine Kopie zurück:
 chown --reference=data.db data.db.writer-lock data.db.writer-queue
 chmod --reference=data.db data.db.writer-lock data.db.writer-queue
 ```
+
+## Linien 5 und 4.6
+
+Unterschiede zu Linie 6:
+
+| | Linie 5 | Linie 4.6 |
+| --- | --- | --- |
+| Erste Version von `se7enxweb/doctrine-schema` mit dem Treiber und seinen Einstellungen | 5.0.11.2 | 4.6.33.2 |
+| `foreign_keys` | wie in Linie 6 | gibt es nicht |
+| Typen für `exponential:install` | wie in Linie 6 | `exponential-oss` (die Voreinstellung) und `exponential-platform-dxp`. Beide installieren dasselbe |
+| Neues Passwort bei der Installation | wird abgefragt | wird nicht abgefragt. Ändern Sie es, bevor die Website öffentlich wird |
+| `exponential:reindex` | immer ein Prozess, wenn der Index in der Datenbank liegt | mehrere Prozesse. Ergänzen Sie `--processes=1` |
+| Die Datei mit Exponential teilen | [nein](databases.md#eine-datenbank-mit-exponential-nur-mit-der-richtigen-version) | ja, ab 4.6.33.5 |
+
+In Linie 4.6 können Tabellen einer älteren SQLite-Datenbank einen Fehler haben, der das Bearbeiten verhindert. Eine typische
+Meldung ist `UNIQUE constraint failed: ezcontentobject_attribute.id`. Ab 4.6.33.8 listet dieser Befehl solche Tabellen auf
+und ändert nichts:
+
+```bash
+php bin/console exponential:sqlite:repair-keys
+```
+
+Mit `--apply` schreibt er eine Kopie der Datenbank und repariert die Tabellen. Lesen Sie zuerst
+[SQLite: tables that prevent editing](https://github.com/se7enxweb/core/blob/4.6/doc/sqlite-keys.md) (englisch).

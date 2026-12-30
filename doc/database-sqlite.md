@@ -92,6 +92,9 @@ the rows that refer to it.
 The platform can use the SQLite file of an Exponential 6 installation. Set the address to that file and follow
 [Using the database of an Exponential installation](exponential-database-adopt.md).
 
+Line 6 has the command for it only in versions newer than 6.0.0.6, see
+[Databases](databases.md#one-database-with-exponential-only-with-the-right-version).
+
 - Both must be able to write to the file and its directory. Run them as the same user, or as users of one group.
 - If `SQLiteLockDirectory` is set in Exponential, set `lock_directory` to the same directory, as an absolute path. Both
   then stand in one queue.
@@ -141,3 +144,27 @@ To restore a copy:
 chown --reference=data.db data.db.writer-lock data.db.writer-queue
 chmod --reference=data.db data.db.writer-lock data.db.writer-queue
 ```
+
+## Lines 5 and 4.6
+
+What differs from line 6:
+
+| | Line 5 | Line 4.6 |
+| --- | --- | --- |
+| First version of `se7enxweb/doctrine-schema` with the driver and its settings | 5.0.11.2 | 4.6.33.2 |
+| `foreign_keys` | as in line 6 | does not exist |
+| Types for `exponential:install` | as in line 6 | `exponential-oss` (the default) and `exponential-platform-dxp`. Both install the same |
+| New password during the installation | is asked for | is not asked for. Change it before the site is public |
+| `exponential:reindex` | always one process, if the index is in the database | several processes. Add `--processes=1` |
+| Sharing the file with Exponential | [no](databases.md#one-database-with-exponential-only-with-the-right-version) | yes, from 4.6.33.5 on |
+
+In line 4.6, tables of an older SQLite database can have a fault that prevents editing. A typical message is
+`UNIQUE constraint failed: ezcontentobject_attribute.id`. From 4.6.33.8 on, this command lists such tables and changes
+nothing:
+
+```bash
+php bin/console exponential:sqlite:repair-keys
+```
+
+With `--apply` it writes a copy of the database and repairs the tables. Read
+[SQLite: tables that prevent editing](https://github.com/se7enxweb/core/blob/4.6/doc/sqlite-keys.md) first.

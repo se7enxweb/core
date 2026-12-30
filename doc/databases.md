@@ -33,6 +33,32 @@ What is missing:
 - **SQLite:** publishing the same content in two processes at once is not part of the tests of the platform. The driver
   itself is tested with eight processes that save at the same time.
 
+### One database with Exponential: only with the right version
+
+| Line | Versions that can share a database with Exponential |
+| --- | --- |
+| 6 | newer than 6.0.0.6 |
+| 5 | none |
+| 4.6 | 4.6.33.5 and newer. Use 4.6.33.8 or newer, which also stops commands that would remove the tables of Exponential |
+
+This is about an Exponential installation of its own. The Exponential inside Platform Legacy 5 and 6 works with the table
+names of the platform.
+
+**Do not use any other version on a database of Exponential, not even to try it.** The migrations of line 5 up to 5.1.5, and
+of line 6 up to 6.0.0.5, can rename the tables of Exponential, which then stops working.
+
+Version 6.0.0.6 cannot share a database either, but it protects one. On a database of Exponential these stop with a message:
+the migrations, the commands of Doctrine that would remove tables, and `exponential:install` with every type. The message of
+the installation ends with `Nothing was changed.`, and its exit status is 9. If the database also has a release entry of the
+platform, this needs the setting `ibexa.shared_database.used_by_exponential: true`. From the version after 5.1.5 on, the
+migrations of line 5 stop on such a database as well.
+
+**Never run `exponential:install` there with line 5, or with line 6 up to 6.0.0.5.** The type `exponential-media` first
+removes tables that Exponential uses too, such as those of the tags and of the collected information.
+
+Line 4.6 refuses the installation from 4.6.33.5 on, because the database holds content. The option
+`--delete-existing-content` skips this check and deletes the content of Exponential. Never use it there.
+
 ## In preparation
 
 A site cannot use these databases yet, with any release. The table shows what is already part of line 6.
@@ -50,13 +76,13 @@ A site cannot use these databases yet, with any release. The table shows what is
 | Database | Line 5: versions in the tests | Line 4.6: versions in the tests |
 | --- | --- | --- |
 | MySQL | 8.0, 8.4 | 8.0, 8.4 |
-| MariaDB | none | none |
+| MariaDB | none | 11.4, only for a database shared with Exponential |
 | PostgreSQL | 14, 18 | 14 |
 | SQLite | the one that comes with PHP | the one that comes with PHP |
-| One database with Exponential | no command for it | yes, with `exponential:database:adopt` |
+| One database with Exponential | no | yes, tested on SQLite, MySQL 8.4, MariaDB 11.4 and PostgreSQL 14 |
 
-SQL Server, Oracle and MongoDB exist in line 6 only. The guides describe line 6. Settings and commands of the other lines
-can differ.
+SQL Server, Oracle and MongoDB exist in line 6 only. The guides describe line 6. Where the other lines
+differ, the guide has a section "Lines 5 and 4.6".
 
 ## Which one to choose
 

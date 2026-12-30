@@ -1,0 +1,311 @@
+# Einstellungen einer Exponential-Installation übernehmen
+
+English: [Settings from an Exponential installation](../exponential-settings.md)
+
+Ein Projekt der Plattform, das die Datenbank einer Installation von Exponential 6 verwendet, kann die Einstellungen lesen,
+die diese Installation schon hat. Sie müssen sie dann nicht wiederholen:
+
+```yaml
+ibexa:
+    shared_database:
+        exponential_root: /var/www/exponential
+```
+
+Ohne `exponential_root` wird nichts gelesen, und nichts ändert sich. In die Installation wird nie geschrieben, außer den
+Dateien, die hochgeladen werden (siehe [Speicherort](#speicherort)). So sehen Sie, was gelesen wurde, was das Projekt
+überschreibt und was ausgelassen wurde:
+
+```bash
+php bin/console exponential:settings:show
+```
+
+Ein Pfad, der leer ist, nicht existiert, nicht gelesen werden kann oder keine Exponential-Installation ist, ergibt einen
+Fehler, der die Einstellung nennt. Der Benutzer, unter dem die Plattform läuft, braucht Leserechte auf `settings/`, die
+Verzeichnisse der Erweiterungen und `config.env.php`.
+
+Das alles braucht eine Version von Linie 6, die **neuer als 6.0.0.6** ist. Für die anderen Linien siehe
+[Linien 5 und 4.6](#linien-5-und-46).
+
+## Was gelesen wird
+
+| Exponential | Plattform |
+| --- | --- |
+| `site.ini`: `AvailableSiteAccessList`, `DefaultAccess` | Siteaccess `list`, `default_siteaccess`, Gruppe `exponential` |
+| `site.ini`: `MatchOrder` und die Einstellungen von `uri`, `host`, `host_uri`, `port` | Siteaccess `match` |
+| `site.ini`: `SiteLanguageList` oder `ContentObjectLocale` | `languages` |
+| `site.ini`: `IndexPage`, `PathPrefixExclude`; `content.ini`: `RootNode` | `content.tree_root` |
+| `site.ini`: `VarDir`, `StorageDir`, `StorageFilePermissions`, `StorageDirPermissions` | Speicherverzeichnis und Rechte |
+| `image.ini`: `AliasList`, `Reference`, `Filters` | `image_variations` |
+| `content.ini`: `AvailableDataTypes` | `shared_database.opaque_field_types`, für Typen, die die Plattform nicht hat oder anders speichert (`ezmatrix`) |
+
+`shared_database.node_or_subtree_policies` wird eingeschaltet, und `shared_database.names` wird auf `exponential` gesetzt:
+Die Plattform arbeitet auf den Tabellen von Exponential (`ezcontentobject`), ohne sie umzubenennen.
+
+Wie in Exponential hat ein Inhalt unterhalb der Wurzel des Baums seine Adresse mit und ohne den Pfad der Wurzel: Mit dem
+Präfix `site-a` zeigt `/site-a/news` dieselbe Seite wie `/news`, und `/site-a` die Startseite. Links werden ohne das Präfix
+geschrieben.
+
+Es sind die Werte, die Exponential selbst verwendet, in seiner eigenen Reihenfolge: die Voreinstellungen, Erweiterungen des
+Siteaccess, der Siteaccess, aktive Erweiterungen, `settings/override` und die zusätzlichen Dateien seiner Umgebung
+(`EXP_ENV`). Einstellungen, die Exponential als Umgebungsvariablen `EXP_INI__...` oder in PHP-Code bekommt, werden nicht
+gesehen. Behalten werden nur die Einstellungen dieser Tabelle und die, die man braucht, um sie zu finden. Zugangsdaten der
+Datenbank, Passwörter und Schlüssel werden nie behalten oder gezeigt.
+
+## Das Projekt hat Vorrang
+
+Einen Wert, den das Projekt selbst einstellt, ersetzt die Plattform nicht. Dabei ist es gleich, ob er für den Siteaccess,
+eine seiner Gruppen, `default` oder `global` gesetzt ist. Die Listen der Siteaccesses werden verbunden, und die Matcher des
+Projekts kommen zuerst.
+
+Auch ein Wert aus der Projektvorlage zählt. Die Vorlagen der Plattform setzen das Speicherverzeichnis:
+
+```yaml
+ibexa:
+    system:
+        default:
+            var_dir: var/site
+```
+
+Mit dieser Zeile werden Bilder und Dateien **nicht** geteilt: Entfernen Sie sie. `exponential:settings:show` und
+`exponential:database:adopt` nennen die Einstellung, solange sie da ist.
+
+Dasselbe gilt für `languages`. Nennt das Projekt Sprachen, die kein Siteaccess von Exponential verwendet, listet
+`exponential:settings:show` sie auf, mit der Einstellung, aus der sie kommen. Liegen die Inhalte nicht in diesen Sprachen
+vor, werden ihre Seiten nicht gefunden, und die Administration zeigt keine Inhalte. Ohne die Einstellung übernimmt die
+Plattform die Sprachen von Exponential.
+
+## Siteaccesses, die ausgelassen werden
+
+- **Mit einer Anmeldung geschützt** (`RequireUserLogin`, die Voreinstellung von Exponential). Die Plattform verlangt keine
+  Anmeldung, bevor sie einen Siteaccess zeigt, also wären diese offen.
+- **Administrationen und Oberflächen für Redakteure**, erkannt an `SiteAccessType` oder an einem Design mit dem Namen
+  `admin...` oder `...editor...`.
+- **Nicht erreichbar**: Sie stehen in `AvailableSiteAccessList`, aber keine Zuordnung, die die Plattform kennt, führt zu
+  ihnen.
+
+Um einen aus den ersten beiden Gruppen zu verwenden, nennen Sie ihn in `ibexa.siteaccess.list`. Er ist dann offen für alle,
+die seine Inhalte lesen dürfen; `exponential:settings:show` weist darauf hin. Hat ein Projekt einen Siteaccess mit demselben
+Namen wie einer von Exponential, etwa `admin`, gilt er damit als genannt.
+
+## Wann eine Änderung wirkt
+
+Die Einstellungen werden Teil des Containers.
+
+- **Entwicklung** (`debug` eingeschaltet): mit der nächsten Anfrage. Neue, geänderte und entfernte Einstellungsdateien
+  werden bemerkt.
+- **Produktion**: nach `php bin/console cache:clear`. Bis dahin warnt `exponential:settings:show`, dass sich die
+  Einstellungen geändert haben. Nehmen Sie den Befehl in das auf, was nach der Änderung einer INI-Datei von Exponential
+  ausgeführt wird.
+
+## Speicherort
+
+Bilder und Dateien werden wie die Datenbank geteilt: **Was in der Plattform hochgeladen wird, landet im Verzeichnis der
+Exponential-Installation**, `<exponential_root>/<VarDir>/<StorageDir>`. Neue Dateien und Verzeichnisse bekommen die Rechte,
+die Exponential für seine eigenen angibt. Beide Anwendungen müssen sie lesen, ersetzen und entfernen können. Lassen Sie sie
+deshalb unter demselben Benutzer laufen oder unter Benutzern einer Gruppe mit `StorageFilePermissions=0664` und
+`StorageDirPermissions=0775`. Damit neue Verzeichnisse die gemeinsame Gruppe bekommen, setzen Sie einmal das setgid-Bit auf
+dem Speicherverzeichnis.
+
+Bewahrt Exponential seine Dateien in einem Cluster auf (`file.ini`, `FileHandler`), werden nur die Namen der Verzeichnisse
+übernommen. Setzen Sie `io.metadata_handler` und `io.binarydata_handler` auf denselben Speicher.
+
+Beide können eine gemeinsame Cluster-Tabelle verwenden, `ezdfsfile`. Mit `ibexa.shared_database.names: exponential` hat die
+Verbindung des Clusters die Namen von Exponential, wie die der Repositorys. Fehlt die Tabelle, legt
+`exponential:database:adopt` sie so an, dass beide in sie schreiben können. Auf PostgreSQL hat eine Tabelle, die die
+Plattform früher angelegt hat, eine boolesche Spalte `expired`, in die Exponential nicht schreiben kann. Der Befehl listet
+sie auf und ändert sie nicht.
+
+Eine Verbindung, die das Projekt selbst definiert, wird nicht übersetzt, weil sie zu einer anderen Datenbank führen kann. Um
+die Namen für eine solche einzuschalten, definieren Sie einen Dienst für sie:
+
+```yaml
+services:
+    app.exponential_names.reports:
+        class: Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware
+        arguments: ['@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames']
+        tags:
+            - { name: doctrine.middleware, connection: reports, priority: -1000 }
+```
+
+### Die Bilder ausliefern
+
+Die Plattform liefert Bilder selbst aus dem Speicher aus, wenn der Webserver für die Anfrage keine Datei hat. Dafür müssen
+Sie nichts einrichten, aber jedes Bild startet PHP. Lassen Sie den Webserver bei einer viel besuchten Website **nur die
+Bildverzeichnisse** lesen.
+
+Apache:
+
+```apache
+Alias "/var/site/storage/images" "/var/www/exponential/var/site/storage/images"
+<Directory "/var/www/exponential/var/site/storage/images">
+    Options None
+    AllowOverride None
+    Require all granted
+    <FilesMatch "\.(php\d?|phtml|phar)$">
+        Require all denied
+    </FilesMatch>
+</Directory>
+```
+
+nginx:
+
+```nginx
+location ^~ /var/site/storage/images/ {
+    root /var/www/exponential;
+    try_files $uri /index.php$is_args$args;
+}
+```
+
+Exponential zeigt auch Bilder aus `storage/original/image`, zum Beispiel SVG-Bilder, und seine eigenen Serverregeln liefern
+sie an alle aus. Die Plattform tut dasselbe für die Siteaccesses, die den Speicher teilen: für Namen unterhalb von
+`storage/original/image/`, die auf `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` oder `.svg` enden, in Kleinbuchstaben.
+SVG-Bilder bekommen die Header, die Exponential sendet, damit sie nichts ausführen und nichts laden, wenn sie direkt
+geöffnet werden. Um das auszuschalten, setzen Sie den Parameter
+`ibexa.site_access.config.<Siteaccess oder Gruppe>.io.serve_original_images` auf `false`.
+
+Soll der Webserver das übernehmen, veröffentlichen Sie nur diese Namen. Apache, mit `mod_headers`:
+
+```apache
+AliasMatch "^/var/site/storage/original/image/(.+\.(png|jpe?g|gif|webp|svg))$" "/var/www/exponential/var/site/storage/original/image/$1"
+<Directory "/var/www/exponential/var/site/storage/original/image">
+    Options None
+    AllowOverride None
+    Require all denied
+    <FilesMatch "\.(png|jpe?g|gif|webp|svg)$">
+        Require all granted
+        SetHandler none
+    </FilesMatch>
+    <FilesMatch "\.svg$">
+        Header always set Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+        Header always set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</Directory>
+```
+
+nginx:
+
+```nginx
+location ~ ^/var/site/storage/original/image/.+\.svg$ {
+    root /var/www/exponential;
+    add_header Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    try_files $uri =404;
+}
+location ~ ^/var/site/storage/original/image/.+\.(png|jpe?g|gif|webp)$ {
+    root /var/www/exponential;
+    try_files $uri =404;
+}
+```
+
+Veröffentlichen Sie nie etwas anderes aus `storage/original`: Darin liegen die Dateien der Dateifelder, und die Plattform
+und Exponential prüfen vor einem Download, ob sie gelesen werden dürfen. Veröffentlichen Sie auch nie `var/cache` oder
+`var/log`. Legen Sie aus demselben Grund keinen symbolischen Link auf das ganze Verzeichnis `var`.
+
+## Schlagwörter für Besucher
+
+Exponential zeigt Schlagwörter (Tags) allen, die Plattform nur Benutzern mit der Richtlinie `tags/read` (`tags/view` reicht
+nicht). Ohne sie sind Listen nach Thema für Besucher leer. `exponential:settings:show` und `exponential:database:adopt`
+sagen das, wenn die Datenbank die Tabellen der Schlagwörter hat und keine Rolle des anonymen Benutzers die Richtlinie
+enthält. Ergänzen Sie sie in der Administration von Exponential unter *Rollen und Richtlinien*. Die Befehle ändern nie
+Rollen.
+
+## Änderungen in Exponential
+
+Was in Exponential geändert wird, erscheint in der Plattform, ohne dass Sie einen Cache leeren. Die Plattform sucht in der
+gemeinsamen Datenbank nach Änderungen, mit jedem Kernel von Exponential 6. Dort muss nichts installiert werden, und es
+braucht keinen Cronjob. Jeder Server der Plattform tut das für sich.
+
+```yaml
+ibexa:
+    shared_database:
+        exponential_root: /var/www/exponential
+        change_check_interval: 2     # Sekunden, 0 schaltet die Prüfung aus
+        content_check_interval: 30   # Sekunden, 0 schaltet die Prüfung aus
+```
+
+| In Exponential geändert | Erscheint mit der ersten Anfrage nach |
+| --- | --- |
+| Inhalte veröffentlicht, verschoben, verborgen, eingeblendet, sortiert, vertauscht, in den Papierkorb verschoben oder gelöscht; Orte ergänzt oder entfernt | 2 Sekunden |
+| Rollen, Richtlinien und ihre Zuweisungen | 2 Sekunden |
+| Sektionen, Objektstatus, Sprachen, Inhaltstypen und Schlagwörter selbst | 2 Sekunden |
+| Passwörter und Benutzer, die aktiviert oder deaktiviert wurden | 2 Sekunden |
+| Inhaltssprachen ab der 63., sobald Exponential sie eingeschaltet hat, und die Namen von Objektstatus in ihnen | 2 Sekunden |
+| **Andere Sektion, anderer Objektstatus oder anderer Hauptort für vorhandene Inhalte** | **30 Sekunden** |
+
+> **Sektionen und Objektstatus entscheiden, wer Inhalte sehen darf.** Exponential hinterlässt keine Spur, wenn es sie
+> zuweist. Deshalb muss die Plattform ganze Tabellen vergleichen, alle 30 Sekunden. Bis dahin zeigt sie den Inhalt weiter
+> auch Besuchern, die ihn nicht mehr sehen dürfen. Um Besuchern einen Inhalt sofort zu entziehen, verbergen Sie ihn.
+
+Dass Inhaltssprachen ab der 63. eingeschaltet wurden, wird innerhalb von sechs Minuten bemerkt; so lange wartet der Befehl
+von Exponential. Leeren Sie ohne diese Prüfung (`change_check_interval: 0` oder kein `exponential_root`) den Cache, nachdem
+Sie in Exponential eine Sprache oder einen Objektstatus ergänzt, umbenannt oder entfernt haben, gleich welche Nummer die
+Sprache hat: `php bin/console cache:pool:clear cache.global_clearer`.
+
+Auf einer großen Website läuft die zweite Prüfung seltener: Sie nimmt höchstens 1 % der Zeit in Anspruch. Dauert ein
+Vergleich eine Sekunde, läuft er also alle 100 Sekunden. Er läuft, nachdem die Antwort gesendet wurde. Für eine kürzere
+Verzögerung setzen Sie `content_check_interval` niedriger.
+
+Eine Änderung an einem Inhalt leert, was zu ihm gehört, seine Relationen und seine Orte. Die anderen Änderungen sind selten
+und leeren den ganzen Persistenz- und HTTP-Cache. Auch eine Löschung kann das einmal tun, mit der zweiten Prüfung.
+Änderungen aus der Plattform sehen für die Prüfung genauso aus und werden ein paar Sekunden später noch einmal geleert.
+
+### Mit einem Proxy davor
+
+Eine Seite, die Varnish oder der eingebaute HTTP-Cache gespeichert hat, erreicht die Prüfung nicht. Sobald irgendeine andere
+Anfrage sie erreicht, werden die betroffenen Seiten verworfen. Kommt auf einer Website fast alles aus dem Proxy, lassen Sie
+etwas diese Adresse abfragen. Sie wird nie gespeichert und antwortet mit dem Status 204:
+
+```
+/exponential/check-changes
+```
+
+Mit Varnish ist die Zustandsprüfung des Backends der einfachste Weg:
+
+```vcl
+backend platform {
+    .host = "127.0.0.1";
+    .port = "8080";
+    .probe = {
+        .url = "/exponential/check-changes";
+        .expected_response = 204;
+        .interval = 2s;
+    }
+}
+```
+
+Die Adresse sucht nicht öfter nach Änderungen, als das Intervall es vorgibt, auch wenn sie öfter aufgerufen wird. Ist der
+Siteaccess Teil der Adresse, stellen Sie ihn nur voran, wenn die Adresse ohne ihn nicht funktioniert. Mit dem eingebauten
+HTTP-Cache erfüllt jede Überwachung, die die Adresse aufruft, denselben Zweck.
+
+### Grenzen
+
+- Die Uhren der Server dürfen höchstens zwei Minuten voneinander abweichen.
+- Eine Änderung in Exponential, bei der zwischen dem ersten und dem letzten Schreiben mehr als zwei Minuten liegen (ein
+  großer Import in einer Transaktion), kann übersehen werden. Leeren Sie danach den Cache-Pool `ibexa.cache_pool`.
+- Ein URL-Alias, der nur entfernt wird, ohne eine Änderung am Inhalt, funktioniert, bis der Cache abläuft.
+- Solr: Eine Bearbeitung in Exponential aktualisiert den Suchindex der Plattform nicht. Die Suche in der Datenbank, die
+  Voreinstellung, braucht das nicht.
+- Scheitert die Prüfung, zum Beispiel weil `var/cache` nicht beschreibbar ist, wird einmal ein Fehler protokolliert, und die
+  Seiten werden wie ohne die Prüfung ausgeliefert.
+
+## Was keine Entsprechung hat
+
+`exponential:settings:show` listet es auf: Host-Zuordnung über einen Teil des Namens (`HostMatchMethod` anders als `strict`)
+oder mit einem Port, `host_uri` mit mehr als einem Pfadelement, ein `PathPrefix` ohne Wurzel des Baums und Bildvarianten mit
+Filtern, die die Plattform nicht hat, oder die eine andere Variante mit einem solchen Filter verwenden.
+
+## Linien 5 und 4.6
+
+**Linie 5** hat diese Funktion nicht. Verwenden Sie Linie 5 nicht auf einer Datenbank von Exponential, siehe
+[Datenbanken](databases.md#eine-datenbank-mit-exponential-nur-mit-der-richtigen-version).
+
+**Linie 4.6** hat sie ab 4.6.33.5. Unterschiede zu Linie 6:
+
+- `ibexa.shared_database.names` gibt es nicht, und es ist nicht nötig: Linie 4.6 verwendet selbst die Tabellennamen von
+  Exponential. Auch einen Dienst, der die Namen für eine Verbindung einschaltet, gibt es nicht.
+- Lassen Sie auf PostgreSQL die Cluster-Tabelle `ezdfsfile` von Exponential anlegen, und zwar vor
+  `exponential:database:adopt`, wenn sie in derselben Datenbank liegt. In der Tabelle, die die Plattform anlegt, ist
+  `expired` ein boolescher Wert, den Exponential nicht schreiben kann.
+- Inhaltssprachen ab der 63. werden nicht unterstützt. Ab 4.6.33.8 hält das Speichern von Inhalten auf einer solchen
+  Datenbank an, mit `Nothing was saved. This website uses more than 62 languages, ...`. Ältere Versionen haben diese Prüfung
+  nicht. Machen Sie die Änderungen in Exponential.

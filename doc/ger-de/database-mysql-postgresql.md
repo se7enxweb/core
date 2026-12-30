@@ -141,7 +141,10 @@ Mit der Stufe `notice` zeigt die Datei auch, wann eine Verbindung wieder geöffn
 ## Die Datenbank mit Exponential teilen
 
 Die Plattform kann die Datenbank einer Installation von Exponential 6 verwenden. Setzen Sie die Adresse auf diese Datenbank
-und folgen Sie [Using the database of an Exponential installation](../exponential-database-adopt.md) (englisch).
+und folgen Sie [Die Datenbank einer Exponential-Installation verwenden](exponential-database-adopt.md).
+
+Linie 6 hat den Befehl dafür nur in Versionen, die neuer als 6.0.0.6 sind, siehe
+[Datenbanken](databases.md#eine-datenbank-mit-exponential-nur-mit-der-richtigen-version).
 
 - Getestet sind MariaDB 11.4 und PostgreSQL 18.
 - MySQL und MariaDB speichern jeden Schritt von `exponential:database:adopt --apply` für sich. Bricht ein Lauf auf halbem
@@ -185,3 +188,24 @@ Cache-Pool, nachdem Sie eine Datenbank zurückgespielt haben: `php bin/console c
 | `Unrecognized option "connection" under "ibexa_doctrine_schema"` | Das installierte `se7enxweb/doctrine-schema` ist zu alt für die drei Helfer. Aktualisieren Sie es oder entfernen Sie die Einstellung. |
 | `MySQL server has gone away`, `Lost connection to MySQL server`, `server closed the connection unexpectedly` | Die Verbindung ging verloren. Schalten Sie in einem lange laufenden Prozess `reconnect` ein. |
 | `Deadlock found when trying to get lock; try restarting transaction`, `deadlock detected` | Speichern Sie noch einmal. Passiert es oft, suchen Sie nach Importen, die gleichzeitig laufen. |
+
+## Linien 5 und 4.6
+
+Unterschiede zu Linie 6:
+
+| | Linie 5 | Linie 4.6 |
+| --- | --- | --- |
+| Versionen in den Tests | MySQL 8.0 und 8.4, PostgreSQL 14 und 18 | MySQL 8.0 und 8.4, PostgreSQL 14. MariaDB 11.4 nur für eine gemeinsame Datenbank mit Exponential |
+| Die drei Helfer (`connection:`) | gibt es nicht | gibt es nicht |
+| Typen für `exponential:install` | wie in Linie 6 | `exponential-oss` (die Voreinstellung) und `exponential-platform-dxp`. Beide installieren dasselbe |
+| Neues Passwort bei der Installation | wird abgefragt | wird nicht abgefragt. Ändern Sie es, bevor die Website öffentlich wird |
+| Installation auf einer Datenbank mit Inhalten | wird nicht abgelehnt | wird ab 4.6.33.5 abgelehnt |
+| Die Datenbank mit Exponential teilen | [nein](databases.md#eine-datenbank-mit-exponential-nur-mit-der-richtigen-version) | ja, ab 4.6.33.5. Getestet mit MySQL 8.4, MariaDB 11.4 und PostgreSQL 14 |
+
+Wo die Installation nicht abgelehnt wird, fragt sie
+`Running this command will delete data in all Ibexa generated tables. Continue?`. Mit `--no-interaction` ist die Antwort Ja.
+Linie 6 bis 6.0.0.5 fragt dasselbe und lehnt ebenfalls nicht ab. Version 6.0.0.6 lehnt nur eine Datenbank ab, die
+Exponential verwendet. Prüfen Sie `DATABASE_URL`, bevor Sie beginnen.
+
+Ist die Datenbank nicht erreichbar, nennt Linie 4.6 die Datei `app/config/parameters.yml`. Die Adresse steht auch dort in
+`.env.local`.
