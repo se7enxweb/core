@@ -45,8 +45,8 @@ final class RepeatedCriteriaTest extends TestCase
         $query->where(
             (new CriteriaConverter([
                 new CriterionHandler\LogicalOr(),
-                new CriterionHandler\DestinationUrl(),
-                new CriterionHandler\SourceUrl(),
+                new CriterionHandler\DestinationUrl($connection),
+                new CriterionHandler\SourceUrl($connection),
                 new CriterionHandler\Type(),
             ]))->convertCriteria($query, new Criterion\LogicalOr($criteria))
         );
