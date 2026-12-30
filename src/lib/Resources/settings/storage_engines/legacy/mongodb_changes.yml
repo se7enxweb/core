@@ -1,2 +1,10 @@
 # How the platform notices on MongoDB what Exponential has changed in a shared database.
-services: {}
+services:
+    # The reader it stands for only exists with "ibexa.shared_database.exponential_root"
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\MongoDbChangeReader:
+        arguments:
+            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\MongoDb'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeReader' }

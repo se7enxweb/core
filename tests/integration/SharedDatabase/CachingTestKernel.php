@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
@@ -29,6 +30,14 @@ final class CachingTestKernel extends IbexaTestKernel
         yield from parent::getExposedServicesByClass();
 
         yield ChangeCheck::class;
+        yield Storage::class;
+    }
+
+    protected function loadServices(LoaderInterface $loader): void
+    {
+        parent::loadServices($loader);
+
+        $loader->load(dirname(__DIR__, 2) . '/bundle/Core/Resources/services/mongodb-services.yaml');
     }
 
     protected function loadConfiguration(LoaderInterface $loader): void

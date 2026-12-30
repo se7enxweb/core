@@ -8,9 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Repository;
@@ -19,9 +17,14 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\ObjectStateLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
+use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck;
 use Ibexa\Core\Repository\Values\User\UserReference;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MongoDbException;
 use Ibexa\Tests\Bundle\Core\DependencyInjection\Exponential\ExponentialInstallation;
+use Ibexa\Tests\Core\Repository\MongoDbImporter;
+use Ibexa\Tests\Integration\Core\StoredRows;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -33,13 +36,15 @@ use Symfony\Component\HttpKernel\KernelInterface;
 /**
  * What Exponential changes in the database shows in the platform without clearing a cache by hand.
  *
- * Exponential's writes are repeated as the statements its kernel sends. Each step is a request of its own, and the
+ * Exponential's writes are repeated by hand, with the values its kernel stores. On MongoDB the database is the one of the
+ * other integration tests instead of an adopted one. Each step is a request of its own, and the
  * kernel is started again for each of them, as with PHP-FPM. Every test sees the old state first, from the cache.
  */
 final class NoticeExponentialChangesTest extends KernelTestCase
 {
     private const int ADMIN_ID = 14;
     private const int ANONYMOUS_ID = 10;
+    private const int ANONYMOUS_GROUP_ID = 42;
     private const int ROOT_LOCATION_ID = 2;
     private const int STANDARD_SECTION_ID = 1;
     private const int OTHER_SECTION_ID = 2;
@@ -49,6 +54,22 @@ final class NoticeExponentialChangesTest extends KernelTestCase
 
     public static function setUpBeforeClass(): void
     {
+        if (self::isMongoDb()) {
+            self::$installation = new ExponentialInstallation();
+            CachingTestKernel::$exponentialRoot = self::$installation->getRoot();
+            self::$class = CachingTestKernel::class;
+            self::bootKernel();
+            $importer = self::getContainer()->get('test.ibexa.mongodb_importer');
+            self::assertInstanceOf(MongoDbImporter::class, $importer);
+            $importer->importSchema();
+            $importer->import(new YamlFixture(
+                dirname(__DIR__) . '/Core/Repository/_fixtures/Legacy/data/test_data.yaml'
+            ));
+            self::ensureKernelShutdown();
+
+            return;
+        }
+
         $directory = (string)getenv('EXPONENTIAL_DIR');
         if ($directory === '') {
             self::markTestSkipped('Set EXPONENTIAL_DIR to a checkout of se7enxweb/exponential.');
@@ -73,9 +94,11 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     public static function tearDownAfterClass(): void
     {
         if (self::$installation !== null) {
-            self::bootKernel();
-            (new ExponentialDatabase(self::getConnection(), (string)getenv('EXPONENTIAL_DIR')))->drop();
-            self::ensureKernelShutdown();
+            if (!self::isMongoDb()) {
+                self::bootKernel();
+                (new ExponentialDatabase(self::getConnection(), (string)getenv('EXPONENTIAL_DIR')))->drop();
+                self::ensureKernelShutdown();
+            }
             self::$installation->remove();
         }
         parent::tearDownAfterClass();
@@ -103,11 +126,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->settle();
         self::assertSame('Before', $this->loadName($content->id));
 
-        self::getConnection()->update(
-            'ezcontentobject_attribute',
-            ['data_text' => 'After'],
-            ['contentobject_id' => $content->id, 'data_type_string' => 'ezstring', 'data_text' => 'Before']
-        );
+        $this->changeText($content->id, 'Before', 'After');
         $this->touchPath($this->getMainLocationId($content));
         $this->nextRequest();
         self::assertSame('Before', $this->loadName($content->id));
@@ -124,11 +143,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->loadName($other->id);
 
         // Without a trace, so that only the cache knows the old name
-        self::getConnection()->update(
-            'ezcontentobject_attribute',
-            ['data_text' => 'Not from the cache'],
-            ['contentobject_id' => $other->id, 'data_type_string' => 'ezstring', 'data_text' => 'Other']
-        );
+        $this->changeText($other->id, 'Other', 'Not from the cache');
         $this->touchPath($this->getMainLocationId($changed));
         $this->check();
         self::assertSame('Other', $this->loadName($other->id));
@@ -143,10 +158,11 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->settle();
         self::assertFalse($this->loadLocation($childId)->invisible);
 
-        self::getConnection()->executeStatement(
-            'UPDATE ezcontentobject_tree SET is_invisible = 1, modified_subnode = ? WHERE path_string LIKE ?',
-            [time(), "%/$parent/%"]
-        );
+        foreach (array_keys($this->findPathsThrough($parent)) as $id) {
+            $this->getRows()->update('ibexa_content_tree', ['node_id' => $id], [
+                'is_invisible' => 1, 'modified_subnode' => time(),
+            ]);
+        }
         $this->touchPath($parent);
         $this->check();
         self::assertTrue($this->loadLocation($childId)->invisible);
@@ -154,11 +170,12 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         // The location that is moved gets the time, the ones below do not
         $this->settle();
         self::assertStringContainsString("/2/$parent/$childId/", $this->loadLocation($childId)->pathString);
-        self::getConnection()->executeStatement(
-            'UPDATE ezcontentobject_tree SET path_string = REPLACE(path_string, ?, ?) WHERE path_string LIKE ?',
-            ["/2/$parent/", "/2/$target/$parent/", "%/$parent/%"]
-        );
-        self::getConnection()->update('ezcontentobject_tree', ['parent_node_id' => $target], ['node_id' => $parent]);
+        foreach ($this->findPathsThrough($parent) as $id => $path) {
+            $this->getRows()->update('ibexa_content_tree', ['node_id' => $id], [
+                'path_string' => str_replace("/2/$parent/", "/2/$target/$parent/", $path),
+            ]);
+        }
+        $this->getRows()->update('ibexa_content_tree', ['node_id' => $parent], ['parent_node_id' => $target]);
         $this->touchPath($parent);
         $this->check();
         self::assertStringContainsString("/$target/$parent/$childId/", $this->loadLocation($childId)->pathString);
@@ -166,7 +183,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         // Of a removed one only the parent is left
         $this->settle();
         $this->loadLocation($childId);
-        self::getConnection()->delete('ezcontentobject_tree', ['node_id' => $childId]);
+        $this->getRows()->delete('ibexa_content_tree', ['node_id' => $childId]);
         $this->touchPath($parent);
         $this->check();
         $this->expectException(NotFoundException::class);
@@ -186,7 +203,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->checkContent();
         $this->loadLocation($removed);
 
-        self::getConnection()->delete('ezcontentobject_tree', ['node_id' => $removed]);
+        $this->getRows()->delete('ibexa_content_tree', ['node_id' => $removed]);
         $this->touchPath($published);
         $this->check();
         $this->checkContent();
@@ -201,10 +218,10 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->letAnonymousRead(new SectionLimitation(['limitationValues' => [self::STANDARD_SECTION_ID]]));
         $this->assertAnonymousMayRead($content->id);
 
-        self::getConnection()->update(
-            'ezcontentobject',
-            ['section_id' => self::OTHER_SECTION_ID],
-            ['id' => $content->id]
+        $this->getRows()->update(
+            'ibexa_content',
+            ['id' => $content->id],
+            ['section_id' => self::OTHER_SECTION_ID]
         );
         $this->check();
         $this->assertAnonymousMayRead($content->id);
@@ -216,16 +233,17 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     public function testVisitorLosesAccessWithTheState(): void
     {
         $content = $this->createFolder('Public', self::ROOT_LOCATION_ID);
-        [$from, $to] = array_map('intval', self::getConnection()->fetchFirstColumn(
-            'SELECT id FROM ezcobj_state ORDER BY group_id, priority'
-        ));
+        $states = $this->getRows()->find('ibexa_object_state');
+        usort($states, static fn (array $a, array $b): int => [(int)$a['group_id'], (int)$a['priority']]
+            <=> [(int)$b['group_id'], (int)$b['priority']]);
+        [$from, $to] = array_map('intval', array_column($states, 'id'));
         $this->letAnonymousRead(new ObjectStateLimitation(['limitationValues' => [$from]]));
         $this->assertAnonymousMayRead($content->id);
 
-        self::assertSame(1, self::getConnection()->update(
-            'ezcobj_state_link',
-            ['contentobject_state_id' => $to],
-            ['contentobject_id' => $content->id, 'contentobject_state_id' => $from]
+        self::assertSame(1, $this->getRows()->update(
+            'ibexa_object_state_link',
+            ['contentobject_id' => $content->id, 'contentobject_state_id' => $from],
+            ['contentobject_state_id' => $to]
         ));
         $this->checkContent();
         $this->assertAnonymousMayNotRead($content->id);
@@ -237,11 +255,13 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->letAnonymousRead(null);
         $this->assertAnonymousMayRead($content->id);
 
-        self::getConnection()->executeStatement(
-            "DELETE FROM ezpolicy WHERE module_name = 'content' AND function_name = 'read' AND role_id IN " .
-            '(SELECT role_id FROM ezuser_role WHERE contentobject_id IN (?, ?))',
-            [self::ANONYMOUS_ID, 42]
-        );
+        foreach ([self::ANONYMOUS_ID, self::ANONYMOUS_GROUP_ID] as $id) {
+            foreach ($this->getRows()->find('ibexa_user_role', ['contentobject_id' => $id]) as $assignment) {
+                $this->getRows()->delete('ibexa_policy', [
+                    'role_id' => (int)$assignment['role_id'], 'module_name' => 'content', 'function_name' => 'read',
+                ]);
+            }
+        }
         $this->check();
         $this->assertAnonymousMayNotRead($content->id);
     }
@@ -252,10 +272,9 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->letAnonymousRead(null);
         $this->assertAnonymousMayRead($content->id);
 
-        self::getConnection()->executeStatement(
-            'DELETE FROM ezuser_role WHERE contentobject_id IN (?, ?)',
-            [self::ANONYMOUS_ID, 42]
-        );
+        foreach ([self::ANONYMOUS_ID, self::ANONYMOUS_GROUP_ID] as $id) {
+            $this->getRows()->delete('ibexa_user_role', ['contentobject_id' => $id]);
+        }
         $this->check();
         $this->assertAnonymousMayNotRead($content->id);
     }
@@ -267,24 +286,24 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::assertSame('Standard', $this->loadSectionName());
         self::assertFalse($folder->isContainer() === false);
 
-        self::getConnection()->update('ezsection', ['name' => 'Öffentlich, geändert'], ['id' => 1]);
+        $this->getRows()->update('ibexa_section', ['id' => 1], ['name' => 'Öffentlich, geändert']);
         $this->check();
         self::assertSame('Öffentlich, geändert', $this->loadSectionName());
 
-        self::getConnection()->update(
-            'ezcontentclass',
-            ['is_container' => 0, 'modified' => time() + 5],
-            ['id' => $folder->id, 'version' => 0]
+        $this->getRows()->update(
+            'ibexa_content_type',
+            ['id' => $folder->id, 'status' => 0],
+            ['is_container' => 0, 'modified' => time() + 5]
         );
         $this->check();
         self::assertFalse(
             $this->getRepository()->getContentTypeService()->loadContentTypeByIdentifier('folder')->isContainer()
         );
         // The Platform creates nothing below a folder that is no container, and other tests do
-        self::getConnection()->update(
-            'ezcontentclass',
-            ['is_container' => 1, 'modified' => time() + 10],
-            ['id' => $folder->id, 'version' => 0]
+        $this->getRows()->update(
+            'ibexa_content_type',
+            ['id' => $folder->id, 'status' => 0],
+            ['is_container' => 1, 'modified' => time() + 10]
         );
         $this->check();
         self::assertTrue(
@@ -292,7 +311,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         );
 
         $count = count([...$this->getRepository()->getContentLanguageService()->loadLanguages()]);
-        self::getConnection()->insert('ezcontent_language', [
+        $this->getRows()->insert('ibexa_content_language', [
             'id' => 1024, 'locale' => 'nor-NO', 'name' => 'Norsk', 'disabled' => 0,
         ]);
         $this->check();
@@ -308,19 +327,19 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::assertNotSame('Offe', $this->loadStateName());
 
         // The first step of switching on, and what was cached before has expired when the second one is possible
-        self::getConnection()->insert('ezsite_data', ['name' => 'exp-extra-languages', 'value' => 'pending']);
+        $this->getRows()->insert('ibexa_site_data', ['name' => 'exp-extra-languages', 'value' => 'pending']);
         $this->clearPersistenceCache();
         $this->check();
         self::assertCount($count, $this->getRepository()->getContentLanguageService()->loadLanguages());
 
-        self::getConnection()->update('ezsite_data', ['value' => 'enabled'], ['name' => 'exp-extra-languages']);
-        self::getConnection()->insert('exp_language', ['id' => 1000000001, 'locale' => 'gsw-CH', 'name' => 'Swiss', 'disabled' => 0]);
+        $this->getRows()->update('ibexa_site_data', ['name' => 'exp-extra-languages'], ['value' => 'enabled']);
+        $this->getRows()->insert('exp_language', ['id' => 1000000001, 'locale' => 'gsw-CH', 'name' => 'Swiss', 'disabled' => 0]);
         self::assertCount($count, $this->getRepository()->getContentLanguageService()->loadLanguages());
         $this->check();
         self::assertSame('Swiss', $this->getRepository()->getContentLanguageService()->loadLanguage('gsw-CH')->name);
         self::assertCount($count + 1, $this->getRepository()->getContentLanguageService()->loadLanguages());
 
-        self::getConnection()->update('exp_language', ['name' => 'Schwiizerdütsch'], ['id' => 1000000001]);
+        $this->getRows()->update('exp_language', ['id' => 1000000001], ['name' => 'Schwiizerdütsch']);
         $this->check();
         self::assertSame(
             'Schwiizerdütsch',
@@ -328,7 +347,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         );
 
         $this->loadStateName();
-        self::getConnection()->insert('exp_state_translation', [
+        $this->getRows()->insert('exp_state_translation', [
             'owner_type' => 1, 'owner_id' => 1, 'language_id' => 1000000001, 'name' => 'Offe', 'description' => '',
         ]);
         $this->nextRequest();
@@ -337,9 +356,9 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::assertSame('Offe', $this->loadStateName());
 
         // The other tests save, which is refused with these languages
-        self::getConnection()->delete('exp_state_translation', ['language_id' => 1000000001]);
-        self::getConnection()->delete('exp_language', ['id' => 1000000001]);
-        self::getConnection()->delete('ezsite_data', ['name' => 'exp-extra-languages']);
+        $this->getRows()->delete('exp_state_translation', ['language_id' => 1000000001]);
+        $this->getRows()->delete('exp_language', ['id' => 1000000001]);
+        $this->getRows()->delete('ibexa_site_data', ['name' => 'exp-extra-languages']);
         $this->clearPersistenceCache();
         $this->check();
         self::assertCount($count, $this->getRepository()->getContentLanguageService()->loadLanguages());
@@ -349,10 +368,10 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     {
         $userService = $this->getRepository()->getUserService();
         $userService->loadUserByLogin('admin');
-        self::getConnection()->update(
-            'ezuser',
-            ['password_hash' => password_hash('new in Exponential', PASSWORD_BCRYPT), 'password_hash_type' => 7],
-            ['contentobject_id' => self::ADMIN_ID]
+        $this->getRows()->update(
+            'ibexa_user',
+            ['contentobject_id' => self::ADMIN_ID],
+            ['password_hash' => password_hash('new in Exponential', PASSWORD_BCRYPT), 'password_hash_type' => 7]
         );
         sleep(4);
         $this->nextRequest();
@@ -372,11 +391,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->checkContent();
         $this->loadName($content->id);
 
-        self::getConnection()->update(
-            'ezcontentobject_attribute',
-            ['data_text' => 'Not from the cache'],
-            ['contentobject_id' => $content->id, 'data_type_string' => 'ezstring', 'data_text' => 'Own']
-        );
+        $this->changeText($content->id, 'Own', 'Not from the cache');
         for ($i = 0; $i < 3; ++$i) {
             $this->check();
             $this->checkContent();
@@ -390,11 +405,7 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         $this->settle();
         $this->checkContent();
         $this->loadName($old->id);
-        self::getConnection()->update(
-            'ezcontentobject_attribute',
-            ['data_text' => 'Not from the cache'],
-            ['contentobject_id' => $old->id, 'data_type_string' => 'ezstring', 'data_text' => 'Old']
-        );
+        $this->changeText($old->id, 'Old', 'Not from the cache');
 
         $this->createFolder('New', self::ROOT_LOCATION_ID);
         $this->check();
@@ -405,15 +416,44 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     public function testPagesAreServedWhenTheCheckFails(): void
     {
         $content = $this->createFolder('Served', self::ROOT_LOCATION_ID);
-        $connection = self::getConnection();
-        $connection->executeStatement('ALTER TABLE ezurlwildcard RENAME TO ezurlwildcard_away');
+        $this->breakCheck();
         try {
             $this->check();
             $this->checkContent();
             self::assertSame('Served', $this->loadName($content->id));
         } finally {
-            self::getConnection()->executeStatement('ALTER TABLE ezurlwildcard_away RENAME TO ezurlwildcard');
+            $this->repairCheck();
         }
+        $this->check();
+    }
+
+    private function breakCheck(): void
+    {
+        if (self::isMongoDb()) {
+            // The names of the roles are no numbers, so everything that reads this view fails
+            $this->getStorage()->getConnection()->runOutsideTransaction([
+                'create' => 'eztags',
+                'viewOn' => 'ezrole',
+                'pipeline' => [['$project' => ['id' => ['$toInt' => '$name'], 'modified' => ['$toInt' => '$name']]]],
+            ]);
+            try {
+                $this->getStorage()->getConnection()->find('eztags');
+                self::fail('The view can be read');
+            } catch (MongoDbException $e) {
+                return;
+            }
+        }
+        self::getConnection()->executeStatement('ALTER TABLE ezurlwildcard RENAME TO ezurlwildcard_away');
+    }
+
+    private function repairCheck(): void
+    {
+        if (self::isMongoDb()) {
+            $this->getStorage()->getConnection()->runOutsideTransaction(['drop' => 'eztags']);
+
+            return;
+        }
+        self::getConnection()->executeStatement('ALTER TABLE ezurlwildcard_away RENAME TO ezurlwildcard');
     }
 
     /**
@@ -469,14 +509,34 @@ final class NoticeExponentialChangesTest extends KernelTestCase
      */
     private function touchPath(int $locationId): void
     {
-        $path = (string)self::getConnection()->fetchOne(
-            'SELECT path_string FROM ezcontentobject_tree WHERE node_id = ?',
-            [$locationId]
-        );
-        self::getConnection()->executeStatement(
-            'UPDATE ezcontentobject_tree SET modified_subnode = ? WHERE node_id IN (?)',
-            [time(), array_map('intval', explode('/', trim($path, '/')))],
-            [ParameterType::INTEGER, ArrayParameterType::INTEGER]
+        $rows = $this->getRows()->find('ibexa_content_tree', ['node_id' => $locationId]);
+        self::assertCount(1, $rows);
+        $time = time();
+        foreach (explode('/', trim((string)$rows[0]['path_string'], '/')) as $id) {
+            $this->getRows()->update('ibexa_content_tree', ['node_id' => (int)$id], ['modified_subnode' => $time]);
+        }
+    }
+
+    private function changeText(
+        int $contentId,
+        string $from,
+        string $to
+    ): void {
+        self::assertSame(1, $this->getRows()->update(
+            'ibexa_content_field',
+            ['contentobject_id' => $contentId, 'data_text' => $from],
+            ['data_text' => $to]
+        ));
+    }
+
+    /**
+     * @return array<int, string> the path of the location and of those below, by id
+     */
+    private function findPathsThrough(int $locationId): array
+    {
+        return array_filter(
+            array_column($this->getRows()->find('ibexa_content_tree'), 'path_string', 'node_id'),
+            static fn (string $path): bool => str_contains($path, "/$locationId/")
         );
     }
 
@@ -545,10 +605,10 @@ final class NoticeExponentialChangesTest extends KernelTestCase
 
     private function getMainLocationId(Content $content): int
     {
-        return (int)self::getConnection()->fetchOne(
-            'SELECT main_node_id FROM ezcontentobject_tree WHERE contentobject_id = ?',
-            [$content->id]
-        );
+        $rows = $this->getRows()->find('ibexa_content_tree', ['contentobject_id' => $content->id]);
+        self::assertCount(1, $rows);
+
+        return (int)$rows[0]['main_node_id'];
     }
 
     private function loadName(int $contentId): string
@@ -594,6 +654,24 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::assertNotNull(self::$kernel);
 
         return self::$kernel;
+    }
+
+    private static function isMongoDb(): bool
+    {
+        return str_starts_with((string)($_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL')), 'mongodb');
+    }
+
+    private function getRows(): StoredRows
+    {
+        return new StoredRows(self::getConnection(), self::isMongoDb() ? $this->getStorage() : null);
+    }
+
+    private function getStorage(): Storage
+    {
+        $storage = self::getContainer()->get('test.' . Storage::class);
+        self::assertInstanceOf(Storage::class, $storage);
+
+        return $storage;
     }
 
     private static function getConnection(): Connection
