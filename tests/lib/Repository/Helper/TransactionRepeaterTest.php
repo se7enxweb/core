@@ -66,6 +66,37 @@ final class TransactionRepeaterTest extends TestCase
         $this->assertFails($repository, new TransactionConflictException('Write conflict'));
     }
 
+    /**
+     * The repository wraps what a commit answers. The caller gets the same wrapped error as without repeating.
+     */
+    public function testTheErrorOfTheLastRefusedCommitReachesTheCaller(): void
+    {
+        $repository = $this->createMock(Repository::class);
+        $errors = [];
+        $repository->expects($this->exactly(TransactionRepeater::ATTEMPTS))->method('commit')->willReturnCallback(
+            static function () use (&$errors): void {
+                throw $errors[] = new RuntimeException('Conflict', 0, new TransactionConflictException('Conflict'));
+            }
+        );
+
+        try {
+            (new TransactionRepeater($repository))->run(static fn (): int => 1);
+            self::fail('The error is lost');
+        } catch (RuntimeException $e) {
+            self::assertSame($errors[TransactionRepeater::ATTEMPTS - 1], $e);
+        }
+    }
+
+    public function testWithoutAConflictItIsOneTransaction(): void
+    {
+        $repository = $this->createMock(Repository::class);
+        $repository->expects($this->once())->method('beginTransaction');
+        $repository->expects($this->once())->method('commit');
+        $repository->expects($this->never())->method('rollback');
+
+        self::assertSame(1, (new TransactionRepeater($repository))->run(static fn (): int => 1));
+    }
+
     public function testWithinAnotherTransactionItRunsOnce(): void
     {
         $repository = $this->createMock(Repository::class);
