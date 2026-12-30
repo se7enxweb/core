@@ -62,4 +62,4 @@ class EZP22612URLAliasTranslationsTest extends BaseTest
     }
 }
 
-class_alias(EZP22612URLAliasTranslations::class, 'eZ\Publish\API\Repository\Tests\Regression\EZP22612URLAliasTranslations');
+class_alias(EZP22612URLAliasTranslationsTest::class, 'eZ\Publish\API\Repository\Tests\Regression\EZP22612URLAliasTranslations');

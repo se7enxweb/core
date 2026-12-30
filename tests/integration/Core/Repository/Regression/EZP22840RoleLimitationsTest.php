@@ -89,4 +89,4 @@ class EZP22840RoleLimitationsTest extends BaseTest
     }
 }
 
-class_alias(EZP22840RoleLimitations::class, 'eZ\Publish\API\Repository\Tests\Regression\EZP22840RoleLimitations');
+class_alias(EZP22840RoleLimitationsTest::class, 'eZ\Publish\API\Repository\Tests\Regression\EZP22840RoleLimitations');
