@@ -53,12 +53,13 @@ jobs:
               if: matrix.db.image
               run: bash tool/check/db.sh start '${{ matrix.db.image }}'
             - name: Install both versions
+              id: install
               run: bash tool/check/install.sh
             - name: Migrations, diff and SQL files
-              if: '!cancelled()'
+              if: steps.install.outcome == 'success' && !cancelled()
               run: bash tool/check/migrations.sh
             - name: Test suites
-              if: '!cancelled()'
+              if: steps.install.outcome == 'success' && !cancelled()
               run: bash tool/check/suites.sh
             - uses: actions/upload-artifact@v4
               if: always()
