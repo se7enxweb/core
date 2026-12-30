@@ -70,10 +70,14 @@ final class Finder
         Condition $always,
         array $languageSettings = []
     ): int {
-        $filter = $this->getFilterForFew($target, $criterion, $always, $languageSettings)
-            ?? $this->getCompleteFilter($target, $criterion, $always, $languageSettings);
+        return $this->storage->readAtOnce(
+            function () use ($target, $criterion, $always, $languageSettings): int {
+                $filter = $this->getFilterForFew($target, $criterion, $always, $languageSettings)
+                    ?? $this->getCompleteFilter($target, $criterion, $always, $languageSettings);
 
-        return $this->storage->count($target->getTable(), $filter);
+                return $this->storage->count($target->getTable(), $filter);
+            }
+        );
     }
 
     /**
@@ -93,6 +97,48 @@ final class Finder
         int $limit,
         array $languageSettings = [],
         bool $doCount = true
+    ): array {
+        // The criteria are looked up one after the other, and they also say what a user may see
+        return $this->storage->readAtOnce(
+            function () use (
+                $target,
+                $criterion,
+                $always,
+                $sortClauses,
+                $offset,
+                $limit,
+                $languageSettings,
+                $doCount
+            ): array {
+                return $this->findAtOnce(
+                    $target,
+                    $criterion,
+                    $always,
+                    $sortClauses,
+                    $offset,
+                    $limit,
+                    $languageSettings,
+                    $doCount
+                );
+            }
+        );
+    }
+
+    /**
+     * @param SortClause[] $sortClauses
+     * @param array{languages?: string[], useAlwaysAvailable?: bool} $languageSettings
+     *
+     * @return array{count: int|null, rows: array<int, array<string, mixed>>}
+     */
+    private function findAtOnce(
+        Target $target,
+        CriterionInterface $criterion,
+        Condition $always,
+        array $sortClauses,
+        int $offset,
+        int $limit,
+        array $languageSettings,
+        bool $doCount
     ): array {
         $order = $this->sortClauseConverter->getOrder(
             $sortClauses,
