@@ -10,6 +10,7 @@ namespace Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 
 use Doctrine\DBAL\Connection;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
+use RuntimeException;
 
 /**
  * @internal
@@ -32,7 +33,7 @@ final class DoctrineDatabase implements SiteData
             }
         }
 
-        return null;
+        throw new RuntimeException('The database has none of the tables ' . implode(', ', self::TABLES));
     }
 
     public function getDatabaseId(): string
