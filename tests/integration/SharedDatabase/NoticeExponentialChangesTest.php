@@ -22,6 +22,7 @@ use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck;
 use Ibexa\Core\Repository\Values\User\UserReference;
 use Ibexa\Tests\Bundle\Core\DependencyInjection\Exponential\ExponentialInstallation;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -298,6 +299,52 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::assertCount($count + 1, $this->getRepository()->getContentLanguageService()->loadLanguages());
     }
 
+    /**
+     * With more than 62 languages. Their tables are not looked at before Exponential has switched them on.
+     */
+    public function testExtraLanguageAndItsNames(): void
+    {
+        $count = count([...$this->getRepository()->getContentLanguageService()->loadLanguages()]);
+        self::assertNotSame('Offe', $this->loadStateName());
+
+        // The first step of switching on, and what was cached before has expired when the second one is possible
+        self::getConnection()->insert('ezsite_data', ['name' => 'exp-extra-languages', 'value' => 'pending']);
+        $this->clearPersistenceCache();
+        $this->check();
+        self::assertCount($count, $this->getRepository()->getContentLanguageService()->loadLanguages());
+
+        self::getConnection()->update('ezsite_data', ['value' => 'enabled'], ['name' => 'exp-extra-languages']);
+        self::getConnection()->insert('exp_language', ['id' => 1000000001, 'locale' => 'gsw-CH', 'name' => 'Swiss', 'disabled' => 0]);
+        self::assertCount($count, $this->getRepository()->getContentLanguageService()->loadLanguages());
+        $this->check();
+        self::assertSame('Swiss', $this->getRepository()->getContentLanguageService()->loadLanguage('gsw-CH')->name);
+        self::assertCount($count + 1, $this->getRepository()->getContentLanguageService()->loadLanguages());
+
+        self::getConnection()->update('exp_language', ['name' => 'Schwiizerdütsch'], ['id' => 1000000001]);
+        $this->check();
+        self::assertSame(
+            'Schwiizerdütsch',
+            $this->getRepository()->getContentLanguageService()->loadLanguage('gsw-CH')->name
+        );
+
+        $this->loadStateName();
+        self::getConnection()->insert('exp_state_translation', [
+            'owner_type' => 1, 'owner_id' => 1, 'language_id' => 1000000001, 'name' => 'Offe', 'description' => '',
+        ]);
+        $this->nextRequest();
+        self::assertNotSame('Offe', $this->loadStateName());
+        $this->check();
+        self::assertSame('Offe', $this->loadStateName());
+
+        // The other tests save, which is refused with these languages
+        self::getConnection()->delete('exp_state_translation', ['language_id' => 1000000001]);
+        self::getConnection()->delete('exp_language', ['id' => 1000000001]);
+        self::getConnection()->delete('ezsite_data', ['name' => 'exp-extra-languages']);
+        $this->clearPersistenceCache();
+        $this->check();
+        self::assertCount($count, $this->getRepository()->getContentLanguageService()->loadLanguages());
+    }
+
     public function testNewPasswordCounts(): void
     {
         $userService = $this->getRepository()->getUserService();
@@ -512,6 +559,18 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     private function loadLocation(int $locationId): Location
     {
         return $this->getRepository()->getLocationService()->loadLocation($locationId);
+    }
+
+    private function clearPersistenceCache(): void
+    {
+        $cache = self::getContainer()->get('test.persistence_cache');
+        self::assertInstanceOf(CacheItemPoolInterface::class, $cache);
+        $cache->clear();
+    }
+
+    private function loadStateName(): ?string
+    {
+        return $this->getRepository()->getObjectStateService()->loadObjectState(1)->getName('gsw-CH');
     }
 
     private function loadSectionName(): string

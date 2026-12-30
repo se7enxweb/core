@@ -12,8 +12,11 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionTooLongException;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Rows of the platform's tables in the collections of Exponential.
@@ -23,12 +26,20 @@ use InvalidArgumentException;
  *
  * A filter is a list of conditions that must all be met: column => value, or column => [operator => value] with the
  * operators in, notIn, not, gt, gte, lt, lte, prefix, contains, bits (one of the bits is set), sameAs and differsFrom
- * (another column of the row), ids (integers just read from the database), sameText (upper and lower case count as the
- * same), like and likeText (the parts of a text, anything may stand between two of them). The keys "and", "or" and "nor"
- * take a list of filters of which all, one or none must be met.
+ * (another column of the row), ids (integers just read from the database), sameText and containsText (upper and lower
+ * case count as the same), like and likeText (the parts of a text, anything may stand between two of them). The keys
+ * "and", "or" and "nor" take a list of filters of which all, one or none must be met.
+ *
+ * A method that reads more than once does so in readAtOnce(), or says in a comment why it does not have to.
  */
 final class Storage
 {
+    /** MongoDB refuses a query of more than 16 MB. One with so many ids takes about 11 MB */
+    public const MOST_IDS = 1000000;
+
+    private const READ_ATTEMPTS = 10;
+    private const READ_WAIT_MICROSECONDS = 50000;
+
     private const COMPARISONS = ['gt' => '$gt', 'gte' => '$gte', 'lt' => '$lt', 'lte' => '$lte'];
 
     /** @var Connection */
@@ -58,6 +69,52 @@ final class Storage
     public function getConnection(): Connection
     {
         return $this->connection;
+    }
+
+    /**
+     * Several reads that belong together see the database as it was at one moment, as one query with joins does in SQL.
+     *
+     * Another program can store a change between two of them. A policy and its limitations, for example, have to come
+     * from the same moment.
+     *
+     * Reads in an open transaction have this already. Otherwise a transaction is opened for them. When the database
+     * ends it, everything is read again; a mixed answer is never given.
+     *
+     * @template T
+     *
+     * @param callable(): T $read must not write
+     *
+     * @return T
+     */
+    public function readAtOnce(callable $read)
+    {
+        if ($this->connection->isTransactionActive()) {
+            return $read();
+        }
+
+        for ($attempt = 1; ; ++$attempt) {
+            try {
+                $this->connection->beginTransaction();
+                $answer = $read();
+                // MongoDB promises one moment only for a transaction that is committed
+                $this->connection->commit();
+
+                return $answer;
+            } catch (Throwable $e) {
+                if ($this->connection->isTransactionActive()) {
+                    $this->connection->rollBack();
+                }
+                if (
+                    !$e instanceof TransactionConflictException
+                    || $e instanceof TransactionTooLongException
+                    || $attempt === self::READ_ATTEMPTS
+                ) {
+                    throw $e;
+                }
+            }
+
+            usleep(self::READ_WAIT_MICROSECONDS);
+        }
     }
 
     /**
@@ -152,8 +209,10 @@ final class Storage
             $options['limit'] = $limit;
         }
 
-        $rows = [];
-        foreach ($this->connection->find($collection, $this->getQuery($table, $filter), $options) as $document) {
+        // Each row takes the place of its document, as a long list would otherwise be in memory twice
+        $rows = $this->connection->find($collection, $this->getQuery($table, $filter), $options);
+        for ($i = 0, $number = count($rows); $i < $number; ++$i) {
+            $document = $rows[$i];
             $row = [];
             foreach ($fields as $column => $field) {
                 $row[$column] = array_key_exists($field, $document)
@@ -164,7 +223,7 @@ final class Storage
                     )
                     : $defaults[$field];
             }
-            $rows[] = $row;
+            $rows[$i] = $row;
         }
 
         return $rows;
@@ -274,6 +333,20 @@ final class Storage
         $this->connection->insert($collection, $document);
 
         return $id;
+    }
+
+    /**
+     * An id nobody else gets, for rows whose id has to be known before they are written.
+     */
+    public function getNextId(string $table): int
+    {
+        $collection = $this->getCollection($table);
+        $counter = $this->definitions->getCounterField($collection);
+        if ($counter === null) {
+            throw new InvalidArgumentException(sprintf('The rows of "%s" have no id', $table));
+        }
+
+        return $this->idGenerator->next($collection, $counter);
     }
 
     /**
@@ -484,6 +557,11 @@ final class Storage
         string $table,
         array $filter
     ): array {
+        $number = $this->countIds($filter);
+        if ($number > self::MOST_IDS) {
+            throw TooManyIdsException::create($number, self::MOST_IDS);
+        }
+
         $conditions = [];
         foreach ($filter as $column => $condition) {
             if (in_array($column, ['and', 'or', 'nor'], true)) {
@@ -510,6 +588,25 @@ final class Storage
         }
 
         return count($conditions) === 1 ? $conditions[0] : ['$and' => $conditions];
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     */
+    private function countIds(array $filter): int
+    {
+        $number = 0;
+        foreach ($filter as $column => $condition) {
+            if (in_array($column, ['and', 'or', 'nor'], true)) {
+                foreach ($condition as $part) {
+                    $number += $this->countIds($part);
+                }
+            } elseif (is_array($condition) && isset($condition['ids'])) {
+                $number += count($condition['ids']);
+            }
+        }
+
+        return $number;
     }
 
     /**
@@ -570,6 +667,8 @@ final class Storage
                 $pattern = '^' . implode('.*', array_map('preg_quote', $value)) . '\\z';
 
                 return [$field => ['$regex' => $pattern, '$options' => $operator === 'like' ? 's' : 'is']];
+            case 'containsText':
+                return [$field => ['$regex' => preg_quote((string)$value), '$options' => 'i']];
             default:
                 throw new InvalidArgumentException(sprintf('The operator "%s" is not known', $operator));
         }
