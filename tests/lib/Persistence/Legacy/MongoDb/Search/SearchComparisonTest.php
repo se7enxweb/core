@@ -90,9 +90,11 @@ final class SearchComparisonTest extends AbstractTestCase
     private const array KEYWORD_FIELDS = [900001, 900002];
     private const array PLACE_FIELDS = [900011, 900012, 900013];
 
+    private ?LanguageHandler $handlerWithExtraLanguage = null;
+
     protected function getLanguageHandler(): LanguageHandler
     {
-        return $this->languageHandler ??= new class(self::LANGUAGE_WITHOUT_BIT) extends LanguageHandlerMock {
+        return $this->handlerWithExtraLanguage ??= new class(self::LANGUAGE_WITHOUT_BIT) extends LanguageHandlerMock {
             public function __construct(int $id)
             {
                 parent::__construct();

@@ -6,10 +6,10 @@ Feature: Query controller
 
     @APIUser:admin
     Scenario: Set up Query Controller tests
-      Given I create "Folder" Content items in root in "eng-GB"
+      Given I create "folder" Content items in root in "eng-GB"
       | name                     | short_name               |
       | QueryControllerContainer | QueryControllerContainer |
-      And I create "Folder" Content items in "QueryControllerContainer" in "eng-GB"
+      And I create "folder" Content items in "QueryControllerContainer" in "eng-GB"
       | name                 | short_name           |
       | QueryControllerItem1 | QueryControllerItem1 |
       | QueryControllerItem2 | QueryControllerItem2 |
