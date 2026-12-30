@@ -15,7 +15,7 @@ use Ibexa\Tests\Integration\Core\Repository\BaseTest;
 /**
  * Issue EZP-22840.
  */
-class EZP22840RoleLimitations extends BaseTest
+class EZP22840RoleLimitationsTest extends BaseTest
 {
     /**
      * Test Subtree Role Assignment Limitation against state/assign.
@@ -89,4 +89,4 @@ class EZP22840RoleLimitations extends BaseTest
     }
 }
 
-class_alias(EZP22840RoleLimitations::class, 'eZ\Publish\API\Repository\Tests\Regression\EZP22840RoleLimitations');
+class_alias(EZP22840RoleLimitationsTest::class, 'eZ\Publish\API\Repository\Tests\Regression\EZP22840RoleLimitations');

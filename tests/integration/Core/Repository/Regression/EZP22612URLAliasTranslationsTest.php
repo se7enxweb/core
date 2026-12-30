@@ -10,7 +10,7 @@ namespace Ibexa\Tests\Integration\Core\Repository\Regression;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLAlias;
 use Ibexa\Tests\Integration\Core\Repository\BaseTest;
 
-class EZP22612URLAliasTranslations extends BaseTest
+class EZP22612URLAliasTranslationsTest extends BaseTest
 {
     protected function setUp(): void
     {
@@ -62,4 +62,4 @@ class EZP22612URLAliasTranslations extends BaseTest
     }
 }
 
-class_alias(EZP22612URLAliasTranslations::class, 'eZ\Publish\API\Repository\Tests\Regression\EZP22612URLAliasTranslations');
+class_alias(EZP22612URLAliasTranslationsTest::class, 'eZ\Publish\API\Repository\Tests\Regression\EZP22612URLAliasTranslations');
