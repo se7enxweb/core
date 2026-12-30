@@ -1,0 +1,110 @@
+# Datenbanken
+
+English: [Databases](../databases.md)
+
+Diese Seite sagt, auf welchen Datenbanken die Plattform läuft, wie gut das getestet ist und was fehlt. Sie beschreibt
+Linie 6. Für die [anderen Linien](#andere-linien) gibt es eine eigene Tabelle.
+
+## Drei Stufen
+
+| Stufe | Bedeutung |
+| --- | --- |
+| Unterstützt | Die Tests der Plattform laufen bei jeder Änderung auf dieser Datenbank. |
+| Testversion | Sie können sie ausprobieren. Es gibt Tests, aber etwas Wichtiges fehlt oder ist nicht getestet. Nicht für eine öffentliche Website. |
+| Ungetestet | Niemand hat sie für die Plattform getestet. Sie kann funktionieren. |
+
+Eine Datenbank, die eine Website noch nicht verwenden kann, hat keine Stufe. Sie steht unter
+[In Vorbereitung](#in-vorbereitung).
+
+## Linie 6
+
+| Datenbank | Versionen in den Tests | Stufe | Eine Datenbank mit Exponential | Anleitung |
+| --- | --- | --- | --- | --- |
+| MySQL | 8.0, 8.4 | Unterstützt | Funktioniert auf demselben Weg wie mit MariaDB, getestet ist aber nur MariaDB | [MySQL, MariaDB und PostgreSQL](database-mysql-postgresql.md) |
+| MariaDB | 11.4 | Unterstützt | Ja, getestet mit 11.4 | [MySQL, MariaDB und PostgreSQL](database-mysql-postgresql.md) |
+| PostgreSQL | 14, 18 | Unterstützt | Ja, getestet mit 18 | [MySQL, MariaDB und PostgreSQL](database-mysql-postgresql.md) |
+| SQLite | die mit PHP gelieferte | Unterstützt, für einen Server und einen Speichervorgang zur selben Zeit | Ja, getestet | [SQLite](database-sqlite.md) |
+
+Andere Versionen dieser Datenbanken sind ungetestet. Das gilt auch für Datenbanken, die die Sprache von MySQL oder
+PostgreSQL sprechen, etwa Percona Server, Amazon Aurora, TiDB, CockroachDB oder YugabyteDB.
+
+Was fehlt:
+
+- **MySQL, MariaDB, PostgreSQL:** Die Plattform richtet das Lesen von Replikaten nicht ein.
+- **SQLite:** Dass zwei Prozesse denselben Inhalt gleichzeitig veröffentlichen, gehört nicht zu den Tests der Plattform.
+  Der Treiber selbst ist mit acht Prozessen getestet, die gleichzeitig speichern.
+
+### Eine Datenbank mit Exponential: nur mit der richtigen Version
+
+| Linie | Versionen, die eine Datenbank mit Exponential teilen können |
+| --- | --- |
+| 6 | neuer als 6.0.0.6 |
+| 5 | keine |
+| 4.6 | 4.6.33.5 und neuer. Verwenden Sie 4.6.33.8 oder neuer, das auch Befehle anhält, die die Tabellen von Exponential entfernen würden |
+
+Das gilt für eine eigenständige Exponential-Installation. Das Exponential in Platform Legacy 5 und 6 arbeitet mit den
+Tabellennamen der Plattform.
+
+**Verwenden Sie keine andere Version auf einer Datenbank von Exponential, auch nicht zum Ausprobieren.** Die Migrationen von
+Linie 5 bis 5.1.5 und von Linie 6 bis 6.0.0.5 können die Tabellen von Exponential umbenennen, das dann nicht mehr
+funktioniert.
+
+Auch Version 6.0.0.6 kann eine Datenbank nicht teilen, aber sie schützt sie. Auf einer Datenbank von Exponential halten mit
+einer Meldung an: die Migrationen, die Befehle von Doctrine, die Tabellen entfernen würden, und `exponential:install` mit
+jedem Typ. Die Meldung der Installation endet mit `Nothing was changed.`, und ihr Rückgabewert ist 9. Hat die Datenbank auch
+einen Versionseintrag der Plattform, braucht das die Einstellung `ibexa.shared_database.used_by_exponential: true`. Ab der
+Version nach 5.1.5 halten auch die Migrationen von Linie 5 auf einer solchen Datenbank an.
+
+**Führen Sie dort nie `exponential:install` mit Linie 5 oder mit Linie 6 bis 6.0.0.5 aus.** Der Typ `exponential-media`
+entfernt zuerst Tabellen, die auch Exponential verwendet, etwa die der Schlagwörter und der gesammelten Informationen.
+
+Linie 4.6 lehnt die Installation ab 4.6.33.5 ab, weil die Datenbank Inhalte enthält. Die Option `--delete-existing-content`
+übergeht diese Prüfung und löscht die Inhalte von Exponential. Verwenden Sie sie dort nie.
+
+## In Vorbereitung
+
+Diese Datenbanken kann eine Website noch nicht verwenden, mit keiner Version. Die Tabelle zeigt, was schon zu Linie 6
+gehört.
+
+| Datenbank | Was da ist | Was fehlt |
+| --- | --- | --- |
+| SQL Server | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf SQL Server 2022 | Die Installation und die Änderungen am Kern stehen im offenen Pull Request [#162](https://github.com/se7enxweb/core/pull/162). Keine veröffentlichte Version der Plattform enthält sie |
+| Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns stehen im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163), der #162 braucht. Keine veröffentlichte Version der Plattform enthält sie |
+| [MongoDB](mongodb.md) | Die Speicherung von Inhalten, Benutzern, URLs und Sprachen und die Suche. Getestet mit MongoDB 5.0 und 8.0 | Es gibt keine Installation, und einige Teile einer Website brauchen noch eine SQL-Datenbank |
+
+`exponential:install` funktioniert auf keiner von ihnen.
+
+## Andere Linien
+
+| Datenbank | Linie 5: Versionen in den Tests | Linie 4.6: Versionen in den Tests |
+| --- | --- | --- |
+| MySQL | 8.0, 8.4 | 8.0, 8.4 |
+| MariaDB | keine | 11.4, nur für eine gemeinsame Datenbank mit Exponential |
+| PostgreSQL | 14, 18 | 14 |
+| SQLite | die mit PHP gelieferte | die mit PHP gelieferte |
+| Eine Datenbank mit Exponential | nein | ja, getestet mit SQLite, MySQL 8.4, MariaDB 11.4 und PostgreSQL 14 |
+
+SQL Server, Oracle und MongoDB gibt es nur in Linie 6. Die Anleitungen beschreiben Linie 6. Wo die
+anderen Linien abweichen, hat die Anleitung einen Abschnitt „Linien 5 und 4.6“.
+
+## Welche Sie wählen sollten
+
+- **Eine neue Website:** MySQL, MariaDB oder PostgreSQL.
+- **Eine kleine Website auf einem Server, eine Demo oder die Entwicklung:** SQLite. Sie braucht keinen Server.
+- **Eine Website neben einer vorhandenen Exponential-Installation:** die Datenbank, die Exponential schon verwendet, wenn
+  sie in der ersten Tabelle steht. Siehe
+  [Die Datenbank einer Exponential-Installation verwenden](exponential-database-adopt.md).
+
+Einen Befehl, der eine Website von einer Datenbank auf eine andere umzieht, gibt es nicht.
+
+## Die Adresse der Datenbank
+
+Alle Anleitungen setzen die Adresse in `DATABASE_URL`, in der Datei `.env.local` des Projekts:
+
+```dotenv
+DATABASE_URL="mysql://user:password@127.0.0.1:3306/database?serverVersion=8.4.0&charset=utf8mb4"
+```
+
+Kodieren Sie Sonderzeichen im Benutzernamen und im Passwort wie in jeder URL: `@` ist `%40`, `/` ist `%2F`, `#` ist
+`%23`. Die Projekte der Plattform lesen die Adresse mit `%env(resolve:DATABASE_URL)%`. Dort hat das Prozentzeichen eine
+eigene Bedeutung. Schreiben Sie es dort doppelt: `%%40` statt `%40`.

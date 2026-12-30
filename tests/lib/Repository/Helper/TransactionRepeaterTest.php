@@ -72,10 +72,18 @@ final class TransactionRepeaterTest extends TestCase
     public function testTheErrorOfTheLastRefusedCommitReachesTheCaller(): void
     {
         $repository = $this->createMock(Repository::class);
-        $errors = [];
+        $errors = array_map(
+            static fn (int $attempt): RuntimeException => new RuntimeException(
+                "Conflict $attempt",
+                0,
+                new TransactionConflictException('Conflict')
+            ),
+            range(1, TransactionRepeater::ATTEMPTS)
+        );
+        $commits = 0;
         $repository->expects($this->exactly(TransactionRepeater::ATTEMPTS))->method('commit')->willReturnCallback(
-            static function () use (&$errors): void {
-                throw $errors[] = new RuntimeException('Conflict', 0, new TransactionConflictException('Conflict'));
+            static function () use ($errors, &$commits): void {
+                throw $errors[$commits++];
             }
         );
 
@@ -123,12 +131,20 @@ final class TransactionRepeaterTest extends TestCase
         Throwable $error
     ): void {
         try {
-            (new TransactionRepeater($repository))->run(static fn (): never => throw $error);
+            (new TransactionRepeater($repository))->run($this->failWith($error));
         } catch (Throwable $e) {
             self::assertSame($error, $e);
 
             return;
         }
         self::fail('The error is lost');
+    }
+
+    /**
+     * @return callable(int): int
+     */
+    private function failWith(Throwable $error): callable
+    {
+        return static fn (): int => throw $error;
     }
 }

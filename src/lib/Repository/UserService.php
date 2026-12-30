@@ -38,6 +38,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalAnd as
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\MatchNone as CriterionMatchNone;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\ParentLocationId as CriterionParentLocationId;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\ContentId as SortClauseContentId;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Location\Id as SortClauseLocationId;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
@@ -62,6 +63,7 @@ use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
 use Ibexa\Core\Base\Exceptions\MissingUserFieldTypeException;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\FieldType\User\Value as UserValue;
+use Ibexa\Core\Repository\Helper\TransactionRepeater;
 use Ibexa\Core\Repository\User\Exception\UnsupportedPasswordHashType;
 use Ibexa\Core\Repository\User\PasswordValidatorInterface;
 use Ibexa\Core\Repository\Values\User\User;
@@ -1048,6 +1050,8 @@ class UserService implements UserServiceInterface
                 new CriterionLocationId($parentLocationIds),
             ]
         );
+
+        $searchQuery->sortClauses = [new SortClauseLocationId()];
 
         $searchResult = $this->repository->getSearchService()->findLocations($searchQuery);
 

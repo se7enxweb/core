@@ -24,6 +24,7 @@ use Ibexa\Tests\Integration\Core\Repository\Parallel\BaseParallelTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Throwable;
 
 /**
  * Another program changes for a second what a publication needs, too. MongoDB refuses to wait for it.
@@ -147,18 +148,14 @@ final class RepeatedChangesTest extends BaseParallelTestCase
                 try {
                     $rows->update('ibexa_content', ['id' => $firstFolder->id], ['name' => 'Of the caller']);
                     $start = microtime(true);
-                    try {
-                        $contentService->publishVersion($draft->versionInfo);
-                        self::fail('The publication met no conflict');
-                    } catch (TransactionConflictException) {
-                        self::assertLessThan(0.5, microtime(true) - $start, 'It ran more than once');
-                    }
-                    try {
-                        $transactions->commit();
-                        self::fail('The rest of the transaction was stored');
-                    } catch (RuntimeException) {
-                        // Everything or nothing
-                    }
+                    $error = self::getError(
+                        static fn (): Content => $contentService->publishVersion($draft->versionInfo)
+                    );
+                    $seconds = microtime(true) - $start;
+                    self::assertInstanceOf(TransactionConflictException::class, $error);
+                    self::assertLessThan(0.5, $seconds, 'It ran more than once');
+                    // Everything or nothing
+                    self::assertInstanceOf(RuntimeException::class, self::getError($transactions->commit(...)));
                 } finally {
                     $transactions->rollBack();
                 }
@@ -169,6 +166,20 @@ final class RepeatedChangesTest extends BaseParallelTestCase
         self::assertSame('First', $rows->find('ibexa_content', ['id' => $firstFolder->id])[0]['name']);
         $versions = $rows->find('ibexa_content_version', ['contentobject_id' => $draft->id]);
         self::assertSame([VersionInfo::STATUS_DRAFT], array_map('intval', array_column($versions, 'status')));
+    }
+
+    /**
+     * @param callable(): mixed $change
+     */
+    private static function getError(callable $change): ?Throwable
+    {
+        try {
+            $change();
+        } catch (Throwable $e) {
+            return $e;
+        }
+
+        return null;
     }
 
     private function getTransactions(string $startedOn): Repository|TransactionHandler|Connection
