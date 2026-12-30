@@ -28,7 +28,7 @@ env:
     COMPOSER_ROOT_VERSION: 6.0.x-dev
     DOCTRINE_SCHEMA_VERSION: 6.x-dev
     DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
-    SOLR_PACKAGE_VERSION: 'dev-index-list-on-every-database as 6.0.x-dev'
+    SOLR_PACKAGE_VERSION: 6.x-dev
     LONG_SUITE: phpunit-integration-legacy-solr
 
 jobs:
