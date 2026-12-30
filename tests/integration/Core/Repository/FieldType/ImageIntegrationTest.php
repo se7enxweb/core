@@ -8,7 +8,6 @@
 namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
 
 use Doctrine\DBAL\Exception;
-use Doctrine\DBAL\ParameterType;
 use DOMDocument;
 use DOMElement;
 use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
@@ -865,23 +864,17 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
         int $versionNo,
         int $fieldDefinitionId
     ): array {
-        $connection = $this->getRawDatabaseConnection();
+        $rows = $this->getStoredRows()->find(
+            Gateway::CONTENT_FIELD_TABLE,
+            [
+                'content_type_field_definition_id' => $fieldDefinitionId,
+                'version' => $versionNo,
+                'contentobject_id' => $contentId,
+            ]
+        );
+        self::assertNotEmpty($rows);
 
-        $query = $connection->createQueryBuilder();
-        $query
-            ->select('data_text')
-            ->from(Gateway::CONTENT_FIELD_TABLE)
-            ->andWhere('content_type_field_definition_id = :content_type_field_definition_id')
-            ->andWhere('version = :version')
-            ->andWhere('contentobject_id = :contentobject_id')
-            ->setParameter('content_type_field_definition_id', $fieldDefinitionId, ParameterType::INTEGER)
-            ->setParameter('version', $versionNo, ParameterType::INTEGER)
-            ->setParameter('contentobject_id', $contentId, ParameterType::INTEGER);
-
-        $result = $query->executeQuery()->fetchAssociative();
-        self::assertNotFalse($result);
-
-        return $result;
+        return $rows[0];
     }
 
     /**
@@ -912,21 +905,15 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
         int $fieldDefinitionId,
         DOMDocument $document
     ): void {
-        $connection = $this->getRawDatabaseConnection();
-
-        $query = $connection->createQueryBuilder();
-        $query
-            ->update(Gateway::CONTENT_FIELD_TABLE)
-            ->set('data_text', ':data_text')
-            ->setParameter('data_text', $document->saveXML(), ParameterType::STRING)
-            ->andWhere('content_type_field_definition_id = :content_type_field_definition_id')
-            ->andWhere('version = :version')
-            ->andWhere('contentobject_id = :contentobject_id')
-            ->setParameter('content_type_field_definition_id', $fieldDefinitionId, ParameterType::INTEGER)
-            ->setParameter('version', $versionNo, ParameterType::INTEGER)
-            ->setParameter('contentobject_id', $contentId, ParameterType::INTEGER);
-
-        $query->executeQuery();
+        $this->getStoredRows()->update(
+            Gateway::CONTENT_FIELD_TABLE,
+            [
+                'content_type_field_definition_id' => $fieldDefinitionId,
+                'version' => $versionNo,
+                'contentobject_id' => $contentId,
+            ],
+            ['data_text' => (string)$document->saveXML()]
+        );
     }
 
     private function getLegacyIOService(): IOServiceInterface

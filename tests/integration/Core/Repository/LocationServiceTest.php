@@ -7,8 +7,6 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Exception;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
@@ -2267,21 +2265,12 @@ class LocationServiceTest extends BaseTestCase
 
         // The assertion above only proves the bookmark is not *listed* but loadBookmarks()
         // Check the row itself to actually cover the cleanup.
-        $connection = $this->getRawDatabaseConnection();
-        $query = $connection->createQueryBuilder();
-        $query
-            ->select('COUNT(' . DoctrineDatabase::COLUMN_ID . ')')
-            ->from(DoctrineDatabase::TABLE_BOOKMARKS)
-            ->where(
-                $query->expr()->eq(
-                    DoctrineDatabase::COLUMN_LOCATION_ID,
-                    $query->createNamedParameter($childLocation->getId(), ParameterType::INTEGER)
-                )
-            );
-
         self::assertSame(
-            0,
-            (int)$query->executeQuery()->fetchOne(),
+            [],
+            $this->getStoredRows()->find(
+                DoctrineDatabase::TABLE_BOOKMARKS,
+                [DoctrineDatabase::COLUMN_LOCATION_ID => $childLocation->getId()]
+            ),
             'Bookmark row of a deleted Location should have been removed'
         );
     }
@@ -3232,19 +3221,11 @@ class LocationServiceTest extends BaseTestCase
         $locationService->moveSubtree($location, $newParentLocation);
 
         // path location string is not present on API level, so we need to query database
-        $serviceContainer = $this->getSetupFactory()->getServiceContainer();
-        /** @var Connection $connection */
-        $connection = $serviceContainer->get('ibexa.persistence.connection');
-        $query = $connection->createQueryBuilder();
-        $query
-            ->select('path_identification_string')
-            ->from(Gateway::CONTENT_TREE_TABLE)
-            ->where('node_id = :nodeId')
-            ->setParameter('nodeId', $location->id);
+        $rows = $this->getStoredRows()->find(Gateway::CONTENT_TREE_TABLE, ['node_id' => $location->id]);
 
         self::assertEquals(
             'top_node/parent/move_me',
-            $query->executeQuery()->fetchOne()
+            $rows[0]['path_identification_string'] ?? null
         );
     }
 

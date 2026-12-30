@@ -12,10 +12,9 @@ use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
-use Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter;
-use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
 use Ibexa\Core\FieldType\BinaryBase\BinaryBaseStorage\Gateway as BinaryBaseStorageGateway;
 use Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage\Gateway\DoctrineStorage;
+use Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage\Gateway\MongoDbStorage;
 use Ibexa\Tests\Integration\Core\BaseCoreFieldTypeIntegrationTestCase;
 
 /**
@@ -27,13 +26,16 @@ class BinaryBaseStorageGatewayTest extends BaseCoreFieldTypeIntegrationTestCase
     {
         parent::setUp();
 
-        $importer = new FixtureImporter($this->getDatabaseConnection());
-        $importer->import(new YamlFixture(__DIR__ . '/_fixtures/ibexa_binary_file.yaml'));
+        $this->importFixture(__DIR__ . '/_fixtures/ibexa_binary_file.yaml');
     }
 
     protected function getGateway(): BinaryBaseStorageGateway
     {
-        return new DoctrineStorage($this->getDatabaseConnection());
+        $storage = $this->getMongoDbStorage();
+
+        return $storage === null
+            ? new DoctrineStorage($this->getDatabaseConnection())
+            : new MongoDbStorage($storage);
     }
 
     public function testGetFileReferenceWithFixture(): void
