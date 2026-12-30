@@ -87,11 +87,11 @@ final class InstalledDataTest extends RepositoryTestCase
      */
     private static function getHighestId(array $rows): int
     {
-        return max(array_map('intval', array_column($rows, 'id')));
+        return max(0, ...array_map('intval', array_column($rows, 'id')));
     }
 
     /**
-     * @param list<array<string, mixed>> $rows
+     * @param array<int, array<string, mixed>> $rows
      *
      * @return list<string> the rows in an order that does not depend on the database. Oracle stores '' as NULL, and
      *                      drivers return numbers as texts.
