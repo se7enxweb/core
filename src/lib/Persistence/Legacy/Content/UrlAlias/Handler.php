@@ -1077,10 +1077,19 @@ class Handler implements UrlAliasHandlerInterface
         $text = $row['text'];
         $uniqueCounter = 1;
         $existingRow = $this->gateway->loadRow($parentId, $row['text_md5']);
-        while (!empty($existingRow) && (int)$existingRow['is_original'] === 1) {
+        while (
+            !empty($existingRow)
+            && (int)$existingRow['is_original'] === 1
+            && $existingRow['action'] !== $row['action']
+        ) {
             $row['text'] = $text . ++$uniqueCounter;
             $row['text_md5'] = $this->getHash($row['text']);
             $existingRow = $this->gateway->loadRow($parentId, $row['text_md5']);
+        }
+
+        if (!empty($existingRow) && $existingRow['action'] === $row['action']) {
+            // The name in this language is the one another language got with its number: one entry has both
+            $row['lang_mask'] = (int)$row['lang_mask'] | ((int)$existingRow['lang_mask'] & ~1);
         }
 
         $id ??= empty($existingRow) ? $this->gateway->getNextId() : (int)$existingRow['id'];

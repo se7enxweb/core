@@ -2452,6 +2452,42 @@ class LocationServiceTest extends BaseTestCase
     }
 
     /**
+     * "News" is taken, so its number makes it the same as the name in the other language.
+     */
+    #[Depends('testCopySubtreeKeepsCustomAliases')]
+    public function testCopySubtreeWithNumberedNameOfAnotherLanguage(): void
+    {
+        $repository = $this->getRepository();
+        $locationService = $repository->getLocationService();
+        $urlAliasService = $repository->getURLAliasService();
+
+        $source = $locationService->loadLocation(
+            $this->createFolder(['eng-GB' => 'Archive'], 43)->contentInfo->getMainLocationId()
+        );
+        $this->createFolder(['eng-GB' => 'News', 'ger-DE' => 'News2'], $source->id);
+        $urlAliasService->createUrlAlias(
+            $locationService->loadLocation($this->generateId('location', 56)),
+            '/Archive/News',
+            'eng-GB'
+        );
+
+        $copy = $locationService->copySubtree(
+            $source,
+            $locationService->loadLocation($this->generateId('location', 2))
+        );
+
+        $children = $locationService->loadLocationChildren($copy)->locations;
+        self::assertCount(1, $children);
+        $aliases = [];
+        foreach ($urlAliasService->listLocationAliases($children[0], false, null, true) as $alias) {
+            $languageCodes = $alias->languageCodes;
+            sort($languageCodes);
+            $aliases[$alias->path] = $languageCodes;
+        }
+        self::assertSame(['/Archive/News2' => ['eng-GB', 'ger-DE']], $aliases);
+    }
+
+    /**
      * @return string[]
      */
     private function getPathsOfChildren(Location $parent): array
