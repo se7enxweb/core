@@ -63,6 +63,11 @@ jobs:
                     sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
             -   name: The SQL Server extension is there
                 run: php --ri sqlsrv
+            -   name: Say what decides about connection pooling
+                run: |
+                    php -r 'echo "pdo_odbc is ", extension_loaded("pdo_odbc") ? "loaded" : "not loaded", ", pdo_odbc.connection_pooling = ", var_export(get_cfg_var("pdo_odbc.connection_pooling"), true), PHP_EOL;'
+                    php -i | grep -i "ODBC Connection Pooling" || true
+                    cat /etc/odbcinst.ini
             # The tests drop the database and create it again: a new one has the settings of "model"
             -   name: Create the database
                 run: >-
