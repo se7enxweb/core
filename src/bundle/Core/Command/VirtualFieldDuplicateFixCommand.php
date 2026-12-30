@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\Core\Command;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\ParameterType;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -123,7 +124,7 @@ final class VirtualFieldDuplicateFixCommand extends Command
                 $attributeIds = $this->getDuplicatedAttributeIds($attribute);
 
                 if (!empty($attributeIds)) {
-                    $iterationDeleted = $this->deleteAttributes($attributeIds);
+                    $iterationDeleted = $this->deleteAttributes($attributeIds, (int)$attribute['version']);
 
                     $deleted += $iterationDeleted;
                     $totalDeleted += $iterationDeleted;
@@ -166,7 +167,8 @@ final class VirtualFieldDuplicateFixCommand extends Command
         $stopwatch->start('total_count', 'sql');
         $duplicates = $this->connection->createQueryBuilder()
             ->select('COUNT(a.id) as instances')
-            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+            // Languages beyond the 62 with a bit all have 0 as language_id, only the code tells them apart
+            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id', 'language_code')
             ->from(Gateway::CONTENT_FIELD_TABLE, 'a')
             ->having('COUNT(a.id) > 1');
 
@@ -194,6 +196,7 @@ final class VirtualFieldDuplicateFixCommand extends Command
      *     content_type_field_definition_id: int,
      *     contentobject_id: int,
      *     language_id: int,
+     *     language_code: string,
      * }>
      */
     private function getDuplicatedAttributesBatch(int $batchSize): array
@@ -201,8 +204,9 @@ final class VirtualFieldDuplicateFixCommand extends Command
         $query = $this->connection->createQueryBuilder();
 
         $query
-            ->select('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
-            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id')
+            ->select('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id', 'language_code')
+            // Languages beyond the 62 with a bit all have 0 as language_id, only the code tells them apart
+            ->groupBy('version', 'content_type_field_definition_id', 'contentobject_id', 'language_id', 'language_code')
             ->from(Gateway::CONTENT_FIELD_TABLE)
             ->having('COUNT(id) > 1')
             ->setFirstResult(0)
@@ -216,7 +220,8 @@ final class VirtualFieldDuplicateFixCommand extends Command
      *     version: int,
      *     content_type_field_definition_id: int,
      *     contentobject_id: int,
-     *     language_id: int
+     *     language_id: int,
+     *     language_code: string
      * } $attribute
      *
      * @return int[]
@@ -232,6 +237,7 @@ final class VirtualFieldDuplicateFixCommand extends Command
             ->andWhere('content_type_field_definition_id = :content_type_field_definition_id')
             ->andWhere('contentobject_id = :contentobject_id')
             ->andWhere('language_id = :language_id')
+            ->andWhere('language_code = :language_code')
             ->orderBy('id', 'ASC')
             // Keep the original attribute row, the very first one
             ->setFirstResult(1);
@@ -255,17 +261,23 @@ final class VirtualFieldDuplicateFixCommand extends Command
     }
 
     /**
+     * In this version only: in another one, the same id can be the only row of its field.
+     *
      * @param int[] $ids
      *
      * @throws Exception
      */
-    private function deleteAttributes(array $ids): int
-    {
+    private function deleteAttributes(
+        array $ids,
+        int $versionNo
+    ): int {
         $query = $this->connection->createQueryBuilder();
 
         $query
             ->delete(Gateway::CONTENT_FIELD_TABLE)
-            ->andWhere($query->expr()->in('id', array_map('strval', $ids)));
+            ->andWhere($query->expr()->in('id', array_map('strval', $ids)))
+            ->andWhere('version = :version')
+            ->setParameter('version', $versionNo, ParameterType::INTEGER);
 
         return (int)$query->executeStatement();
     }
