@@ -70,7 +70,7 @@ abstract class TestCase extends KernelTestCase
     /**
      * @param array<string, mixed> $input
      */
-    protected function runCommand(
+    protected function executeCommand(
         string $command,
         array $input = []
     ): ApplicationTester {

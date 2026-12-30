@@ -118,7 +118,7 @@ final class CheckDatabaseTest extends TestCase
      */
     private function check(bool $isForInstallation): array
     {
-        $tester = $this->runCommand(
+        $tester = $this->executeCommand(
             'exponential:database:check',
             ['--format' => 'json'] + ($isForInstallation ? ['--for-installation' => true] : [])
         );
