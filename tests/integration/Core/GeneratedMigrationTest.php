@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Doctrine\DBAL\Schema\Comparator;
 use Doctrine\DBAL\Schema\Schema;
@@ -99,6 +101,39 @@ final class GeneratedMigrationTest extends RepositoryTestCase
         self::assertSame(['DROP SEQUENCE extra_seq CASCADE'], $this->generateMigration($database));
     }
 
+    /**
+     * The tables are where "search_path" of the user or the database says.
+     */
+    public function testNothingIsChangedIfTheTablesAreNotInTheSchemaPublic(): void
+    {
+        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+        if (!$connection->getDatabasePlatform() instanceof PostgreSqlPlatform) {
+            self::markTestSkipped('Only PostgreSQL has a search path.');
+        }
+
+        $connection->executeStatement('CREATE DATABASE generated_migration');
+        try {
+            $otherConnection = $this->connectTo('generated_migration', $connection);
+            $otherConnection->executeStatement('CREATE SCHEMA site');
+            $otherConnection->executeStatement('ALTER DATABASE generated_migration SET search_path TO site');
+            // the search path is that of new connections
+            $otherConnection->close();
+            $schemaBuilder = $this->getIbexaTestCore()->getServiceByClassName(SchemaBuilderInterface::class);
+            foreach ($schemaBuilder->buildSchema()->toSql($connection->getDatabasePlatform()) as $sql) {
+                $otherConnection->executeStatement($sql);
+            }
+
+            $database = $otherConnection->getSchemaManager()->createSchema();
+
+            self::assertSame([], $this->generateMigration($database, $otherConnection));
+        } finally {
+            if (isset($otherConnection)) {
+                $otherConnection->close();
+            }
+            $connection->executeStatement('DROP DATABASE generated_migration');
+        }
+    }
+
     public function testNewContentStillGetsItsNumbersAfterAGeneratedMigration(): void
     {
         foreach ($this->generateMigration($this->readDatabase()) as $sql) {
@@ -128,6 +163,17 @@ final class GeneratedMigrationTest extends RepositoryTestCase
         self::assertGreaterThan(0, $field->id);
     }
 
+    private function connectTo(
+        string $databaseName,
+        Connection $connection
+    ): Connection {
+        $params = $connection->getParams();
+        unset($params['url']);
+        $params['dbname'] = $databaseName;
+
+        return DriverManager::getConnection($params, $connection->getConfiguration(), $connection->getEventManager());
+    }
+
     private function readDatabase(): Schema
     {
         $database = $this->getIbexaTestCore()->getDoctrineConnection()->getSchemaManager()->createSchema();
@@ -143,9 +189,11 @@ final class GeneratedMigrationTest extends RepositoryTestCase
     /**
      * @return list<string>
      */
-    private function generateMigration(Schema $database): array
-    {
-        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+    private function generateMigration(
+        Schema $database,
+        ?Connection $connection = null
+    ): array {
+        $connection = $connection ?? $this->getIbexaTestCore()->getDoctrineConnection();
         $provider = new SchemaBuilderEventSchemaProvider(
             $this->getIbexaTestCore()->getServiceByClassName(SchemaBuilderInterface::class),
             $connection
