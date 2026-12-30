@@ -14,11 +14,11 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema as DoctrineSchema;
 use Ibexa\Bundle\RepositoryInstaller\Event\Subscriber\BuildSchemaSubscriber;
 use Ibexa\Contracts\DoctrineSchema\Exception\InvalidConfigurationException;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use Ibexa\DoctrineSchema\Builder\SchemaBuilder;
 use Ibexa\DoctrineSchema\Database\DbPlatform\PostgreSqlDbPlatform;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Ibexa\DoctrineSchema\Database\DbPlatformFactory;
-use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\DoctrineSchema\Importer\SchemaImporter;
 use RuntimeException;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -61,7 +61,7 @@ final class LegacySchemaImporter
         if (!file_exists($schemaFilePath)) {
             throw new RuntimeException("The schema file path {$schemaFilePath} does not exist");
         }
-        if ($this->mongoDbImporter !== null && MongoDbDriver::getUrl($this->connection) !== null) {
+        if ($this->mongoDbImporter !== null && ConnectionProvider::isMongoDb($this->connection)) {
             // The collections of all packages are known to the services, the file is not needed
             ($this->mongoDbImporter)()->importSchema();
 

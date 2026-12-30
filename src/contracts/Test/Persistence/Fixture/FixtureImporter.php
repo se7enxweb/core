@@ -49,7 +49,11 @@ final class FixtureImporter
      */
     public function import(Fixture $fixture): void
     {
-        if ($this->mongoDbImporter !== null && MongoDbDriver::getUrl($this->connection) !== null) {
+        if (
+            $this->mongoDbImporter !== null
+            && class_exists(MongoDbDriver::class)
+            && MongoDbDriver::getUrl($this->connection) !== null
+        ) {
             ($this->mongoDbImporter)()->import($fixture);
 
             return;
