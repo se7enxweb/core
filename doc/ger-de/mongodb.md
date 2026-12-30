@@ -8,7 +8,8 @@ und sie ist noch nicht für eine öffentliche Website gedacht.
 Zum Speichern braucht es Transaktionen, und die hat MongoDB nur in einem Replica Set. Auch ein einzelner Server kann
 ein Replica Set mit einem Mitglied sein.
 
-Diese Seite beschreibt zwei Grenzen: wie groß eine Kopie sein darf und was eigene Kriterien und Sortierungen brauchen.
+Diese Seite beschreibt drei Grenzen: wie groß eine Kopie sein darf, wie viele Inhalte eine Suche durchgehen kann und was
+eigene Kriterien und Sortierungen brauchen.
 
 ## Große Teilbäume kopieren
 
@@ -64,6 +65,23 @@ an denselben Inhalten blockieren, bis die Grenze erreicht ist.
 
 MongoDB beschreibt die Einstellung in
 [seiner Dokumentation](https://www.mongodb.com/docs/manual/reference/parameters/#mongodb-parameter-param.transactionLifetimeLimitSeconds).
+
+## Suche auf sehr großen Websites
+
+Die Suche auf MongoDB ist für bis zu etwa 50.000 Inhalte gedacht. Verwenden Sie für größere Websites Solr oder
+Elasticsearch.
+
+Manche Kriterien, zum Beispiel für Felder, Objektzustände oder Benutzergruppen, lesen zuerst die Ids aller passenden
+Inhalte. Diese Ids werden zu einer Liste in der nächsten Abfrage, und MongoDB lehnt eine Abfrage von mehr als 16 MB ab.
+Die Plattform erlaubt deshalb 1.000.000 Ids in einer Abfrage. Eine Suche, die mehr braucht, wird abgelehnt:
+
+> The query needs a list of 1200000 ids, MongoDB takes up to 1000000 in one query. Use narrower criteria, or a search
+> engine such as Solr or Elasticsearch.
+
+Die Meldung rät zu engeren Kriterien oder zu einer Suchmaschine wie Solr oder Elasticsearch.
+
+PHP kann seine eigene Grenze früher erreichen: Eine solche Liste braucht beim Lesen je 100.000 Inhalte einige Dutzend
+Megabyte. Bricht PHP bei einer Suche mit „Allowed memory size exhausted“ ab, sind die Auswege dieselben.
 
 ## Eigene Kriterien und Sortierungen
 
