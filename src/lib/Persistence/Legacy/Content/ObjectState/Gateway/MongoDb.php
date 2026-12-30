@@ -82,18 +82,12 @@ final class MongoDb extends Gateway
         int $offset,
         int $limit
     ): array {
-        $rows = $this->loadGroups([]);
-        if ($limit > 0) {
-            // as in SQL, offset and limit count translations
-            $rows = array_slice($rows, $offset, $limit);
-        }
-
         $groups = [];
-        foreach ($rows as $row) {
+        foreach ($this->loadGroups([]) as $row) {
             $groups[$row['ibexa_object_state_group_id']][] = $row;
         }
 
-        return array_values($groups);
+        return $limit > 0 ? array_slice($groups, $offset, $limit) : array_values($groups);
     }
 
     public function insertObjectState(
@@ -324,8 +318,11 @@ final class MongoDb extends Gateway
         string $idColumn,
         array $ids
     ): array {
+        // only the translations of groups have a language without the flag for "always available"
+        $languageColumn = $table === self::OBJECT_STATE_GROUP_LANGUAGE_TABLE ? 'real_language_id' : 'language_id';
+
         $translations = [];
-        foreach ($this->storage->find($table, [$idColumn => ['in' => $ids]], ['language_id' => 1]) as $row) {
+        foreach ($this->storage->find($table, [$idColumn => ['in' => $ids]], [$languageColumn => 1]) as $row) {
             $translations[$row[$idColumn]][] = $row;
         }
 
