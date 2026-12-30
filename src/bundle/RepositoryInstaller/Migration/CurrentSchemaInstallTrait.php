@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Migration;
 
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\DoctrineSchema\Importer\SchemaImporter;
 use Symfony\Component\Yaml\Yaml;
@@ -23,7 +25,7 @@ trait CurrentSchemaInstallTrait
 {
     private function startsWithCurrentSchema(): bool
     {
-        return $this->isOracle() || $this->isSqlServer();
+        return $this->platform instanceof OraclePlatform || $this->platform instanceof SQLServerPlatform;
     }
 
     private function addCurrentSchema(): void
