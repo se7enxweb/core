@@ -46,6 +46,13 @@ final class InstallSchemaMigration extends AbstractSqlMigration implements Ibexa
             return;
         }
 
+        // The installer of version 4.6 makes the tables without recording its migrations
+        $this->abortIf(
+            $schema->hasTable('ezcontentobject'),
+            'The database has the tables of version 4.6, but the migrations of that version are not recorded. Nothing was ' .
+            'changed. Run "ibexa:doctrine:migrations:migrate" with version 4.6 first, then again with this version.'
+        );
+
         if ($this->isMariaDB()) {
             // Same DDL as MySQL: Doctrine DBAL 4 creates JSON columns the same way on MariaDB
             $this->addSqlFile(__DIR__ . '/sql/install-schema-json-tables.mariadb.sql');
