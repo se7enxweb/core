@@ -348,4 +348,37 @@ EOT;
         self::assertSame([0 => 'First'], $fieldSettings['multilingualOptions']['eng-GB']);
         self::assertSame([0 => 'Premier'], $fieldSettings['multilingualOptions']['fre-FR']);
     }
+
+    /**
+     * The options are stored for the main language only when the setting for the other languages is left out.
+     * Newer versions of libxml report an empty text as an error.
+     */
+    #[Group('fieldType')]
+    #[Group('selection')]
+    public function testToFieldDefinitionWithoutStoredTexts(): void
+    {
+        $xml = '<?xml version="1.0" encoding="utf-8"?><ezselection><options><option id="0" name="First"/></options></ezselection>';
+        foreach ([[$xml, null, [0 => 'First']], [$xml, '', [0 => 'First']], [null, null, []], ['', '', []]] as [$text, $translatedText, $options]) {
+            $multilingualData = new MultilingualStorageFieldDefinition();
+            if ($translatedText !== null) {
+                $multilingualData->dataText = $translatedText;
+            }
+            $storageFieldDefinition = new StorageFieldDefinition();
+            if ($text !== null) {
+                $storageFieldDefinition->dataText5 = $text;
+            }
+            $storageFieldDefinition->multilingualData = ['eng-GB' => $multilingualData];
+            $fieldDefinition = new PersistenceFieldDefinition(['mainLanguageCode' => 'eng-GB']);
+
+            libxml_clear_errors();
+            $internalErrors = libxml_use_internal_errors(true);
+            $this->converter->toFieldDefinition($storageFieldDefinition, $fieldDefinition);
+            self::assertSame([], libxml_get_errors());
+            libxml_use_internal_errors($internalErrors);
+
+            $fieldSettings = $fieldDefinition->fieldTypeConstraints->fieldSettings;
+            self::assertSame($options, $fieldSettings['options']);
+            self::assertSame(['eng-GB' => $options], $fieldSettings['multilingualOptions']);
+        }
+    }
 }
