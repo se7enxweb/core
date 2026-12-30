@@ -93,7 +93,7 @@ final class GeneratedMigrationTest extends RepositoryTestCase
             static function (Schema $database): void {
                 $database->createTable('extra')->addColumn('id', 'integer');
             },
-            '/DROP TABLE \W?extra\b/i',
+            '/DROP TABLE (IF EXISTS )?\W?extra\b/i',
         ];
     }
 
