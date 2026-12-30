@@ -8,6 +8,8 @@ changes are listed in the `ibexa/core` release notes.
 - Updated: Copying a subtree publishes each copy without reading it again before
   and after. A class that extends the content handler is still called through
   its `publish()`.
+- Added: The update adds five empty tables for further content languages, beyond
+  the 62 that a language mask can hold. Nothing uses them yet.
 - Updated: The search index in the database reads the field definitions of an
   item together instead of one by one. Items with three or more fields are
   indexed faster. A project that extends or replaces one of the
