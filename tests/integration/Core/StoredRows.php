@@ -31,9 +31,11 @@ final readonly class StoredRows
      */
     public function getTables(): array
     {
-        return $this->storage !== null
+        $tables = $this->storage !== null
             ? array_map((new ExponentialNames())->getPlatformTable(...), (new CollectionDefinitions())->getNames())
             : $this->connection->createSchemaManager()->listTableNames();
+
+        return array_values($tables);
     }
 
     /**
