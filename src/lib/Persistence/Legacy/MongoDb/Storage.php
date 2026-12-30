@@ -29,6 +29,8 @@ use Throwable;
  * (another column of the row), ids (integers just read from the database), sameText and containsText (upper and lower
  * case count as the same), like and likeText (the parts of a text, anything may stand between two of them). The keys
  * "and", "or" and "nor" take a list of filters of which all, one or none must be met.
+ *
+ * A method that reads more than once does so in readAtOnce(), or says in a comment why it does not have to.
  */
 final class Storage
 {
