@@ -11,6 +11,12 @@ namespace Ibexa\Tests\Integration\Core\Command;
 use Closure;
 use Ibexa\Bundle\Core\Command\ExpireUserPasswordsCommand;
 use Ibexa\Contracts\Core\Persistence\Handler;
+use Ibexa\Contracts\Core\Repository\ContentService;
+use Ibexa\Contracts\Core\Repository\Decorator\ContentServiceDecorator;
+use Ibexa\Contracts\Core\Repository\Values\Content\ContentList;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Repository\Values\Filter\Filter;
+use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -44,6 +50,30 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
         self::assertGreaterThan(1, $processed);
         $query = 'SELECT contentobject_id FROM ezuser WHERE password_updated_at = 1';
         self::assertCount($processed, $this->fetchRows([$query])[$query]);
+    }
+
+    public function testEveryPageOfUsersIsSorted(): void
+    {
+        $contentService = new class(self::getContentService()) extends ContentServiceDecorator {
+            /** @var list<FilteringSortClause[]> */
+            public array $sortClauses = [];
+
+            public function find(
+                Filter $filter,
+                ?array $languages = null
+            ): ContentList {
+                $this->sortClauses[] = $filter->getSortClauses();
+
+                return parent::find($filter, $languages);
+            }
+        };
+
+        $this->executeCommand([], static function (): void {}, $contentService);
+
+        self::assertGreaterThan(2, count($contentService->sortClauses));
+        foreach ($contentService->sortClauses as $sortClauses) {
+            self::assertEquals([new SortClause\ContentId()], $sortClauses);
+        }
     }
 
     /**
@@ -97,7 +127,8 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
      */
     private function executeCommand(
         array $options,
-        Closure $whileWriting
+        Closure $whileWriting,
+        ?ContentService $contentService = null
     ): string {
         $output = new class($whileWriting) extends BufferedOutput {
             /** @var Closure(): void */
@@ -123,7 +154,7 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
 
         $command = new ExpireUserPasswordsCommand(
             self::getRepository(),
-            self::getContentService(),
+            $contentService ?? self::getContentService(),
             self::getContentTypeService(),
             self::getServiceByClassName(Handler::class)->userHandler()
         );
