@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
+use RuntimeException;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
 
@@ -50,6 +51,15 @@ class ExponentialMediaInstaller extends CoreInstaller
      */
     public function importSchema(): void
     {
+        // The demo data fills the Layouts tables: stop before a table is dropped, not in the middle of the data
+        if ($this->findLayoutsSchemaFile() === null) {
+            throw new RuntimeException(
+                'The "exponential-media" installation needs Exponential Platform Layouts, which is not installed. '
+                . 'Add it with "php bin/add-netgen-layouts" (PHP 8.4 or later) or install "exponential-oss". '
+                . 'The database was not changed.'
+            );
+        }
+
         $mediaSchemaFile = $this->getKernelSQLFileForDBMS('media_schema.sql');
         $this->dropMediaSchemaTables($mediaSchemaFile);
         parent::importSchema();

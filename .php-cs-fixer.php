@@ -18,6 +18,7 @@ return $factory->buildConfig()
             // header_comment rule of the shared code style would replace with the upstream one.
             ->notPath([
                 'bundle/RepositoryInstaller/Installer/ExponentialMediaInstaller.php',
+                'bundle/RepositoryInstaller/Installer/ExponentialMediaInstallerTest.php',
                 'bundle/RepositoryInstaller/Installer/ExponentialOssInstaller.php',
             ])
             ->files()->name('*.php')
