@@ -36,6 +36,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use ReflectionException;
@@ -308,6 +309,16 @@ class ContentHandlerTest extends TestCase
         $this->expectExceptionMessage('Someone just published another version of Content item 23');
 
         $handler->publish(23, 2, new MetadataUpdateStruct(['expectedCurrentVersionNo' => 1]));
+    }
+
+    public function testOnlyAPublicationCanExpectACurrentVersion(): void
+    {
+        $handler = $this->getContentHandler();
+        $this->getGatewayMock()->expects($this->never())->method(self::anything());
+
+        $this->expectException(LogicException::class);
+
+        $handler->updateMetadata(23, new MetadataUpdateStruct(['expectedCurrentVersionNo' => 1]));
     }
 
     public function testPublishCopyReadsNothingAgain(): void
