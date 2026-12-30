@@ -17,7 +17,9 @@ changes are listed in the `ibexa/core` release notes.
   and after. A class that extends the content handler is still called through
   its `publish()`.
 - Added: The update adds five empty tables for further content languages, beyond
-  the 62 that a language mask can hold. Nothing uses them yet.
+  the 62 that a language mask can hold. Nothing uses them yet. On a database
+  shared with Exponential it adds the ones that are not there; the update of
+  Exponential has the same tables and skips what exists.
 - Updated: The search index in the database reads the field definitions of an
   item together instead of one by one. Items with three or more fields are
   indexed faster. A project that extends or replaces one of the

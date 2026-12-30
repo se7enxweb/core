@@ -209,7 +209,7 @@ final class DoctrineDatabase extends Gateway
      * @param mixed $limit
      * @param array $languageFilter
      *
-     * @return int[]
+     * @return array<int, array<string, mixed>>
      *
      * @throws NotImplementedException
      */

@@ -27,7 +27,7 @@ abstract class Gateway
      * @param array $languageFilter
      * @param bool $doCount
      *
-     * @return mixed[][]
+     * @return array{count: int|null, rows: array<int, array<string, mixed>>}
      *
      * @throws InvalidArgumentException if Criterion is not applicable to its target
      * @throws NotImplementedException if a given Criterion Handler or Sort Clause is not implemented
