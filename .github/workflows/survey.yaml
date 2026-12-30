@@ -1,0 +1,96 @@
+name: Demo layouts in the tables of Exponential Layouts, survey
+
+# Not a test: every step runs to the end and shows what a complete project cannot do on MongoDB yet.
+
+on:
+    push:
+        branches: ['installer-on-mongodb-survey-layouts']
+
+concurrency:
+    group: survey-layouts-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    survey:
+        name: layouts
+        runs-on: ubuntu-24.04
+        timeout-minutes: 40
+        strategy:
+            fail-fast: false
+            matrix:
+                project: [exponential-platform-nexus]
+                database: [sqlite]
+        env:
+            COMPOSER_NO_INTERACTION: 1
+            COMPOSER_MEMORY_LIMIT: -1
+            APP_ENV: dev
+            SERVER_ENVIRONMENT: dev
+        steps:
+            -   uses: actions/checkout@v4
+                with: { path: core }
+            -   uses: actions/checkout@v4
+                with: { repository: 'se7enxweb/${{ matrix.project }}', ref: 6.x, path: project }
+            -   uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    coverage: none
+                    extensions: mongodb, gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
+                    ini-values: memory_limit=-1, date.timezone=UTC
+                    tools: composer:v2
+            -   name: Start a replica set with one member
+                run: |
+                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+                    for try in $(seq 1 60); do docker exec replica mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break; sleep 1; done
+                    docker exec replica mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+                    for try in $(seq 1 60); do [ "$(docker exec replica mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && exit 0; sleep 1; done
+                    exit 1
+            -   name: Packages, with this core
+                working-directory: project
+                run: |
+                    composer config -g github-oauth.github.com "${{ github.token }}"
+                    composer config repositories.core "$(jq -nc --arg u "$GITHUB_WORKSPACE/core" '{type:"path",url:$u,options:{symlink:false,versions:{"se7enxweb/exponential-platform-dxp-core":"6.0.99"}}}')"
+                    composer require --no-update 'se7enxweb/exponential-platform-dxp-core:6.0.99' \
+                        'se7enxweb/doctrine-schema:6.x-dev as 6.0.99' 'se7enxweb/doctrine-migrations:6.x-dev as 6.0.99'
+                    composer update --no-progress --no-scripts se7enxweb/exponential-platform-dxp-core se7enxweb/doctrine-schema se7enxweb/doctrine-migrations
+                    {
+                        if [ "${{ matrix.database }}" = mongodb ]; then echo 'DATABASE_URL="mongodb://127.0.0.1:27017/site"'; else echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"'; fi
+                        echo "APP_SECRET=$(openssl rand -hex 16)"
+                        echo 'MESSENGER_TRANSPORT_DSN=sync://'
+                        echo 'SEARCH_ENGINE=legacy'
+                    } >> .env.local
+                    php bin/install-legacy-links || true
+            -   name: Container
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    php bin/console cache:clear -v 2>&1 | tail -c 3000
+                    php bin/console about 2>&1 | tail -c 1500
+            -   uses: actions/checkout@v4
+                with: { repository: se7enxweb/explayouts, path: explayouts }
+            -   name: Demo site on SQLite, and its layouts as a file
+                working-directory: project
+                run: |
+                    php bin/console exponential:install exponential-media --no-interaction --skip-indexing 2>&1 | tail -n 3
+                    layouts=$(sqlite3 var/data_dev.db "select group_concat(uuid) from (select uuid from nglayouts_layout where status=1 order by shared desc, id)")
+                    rules=$(sqlite3 var/data_dev.db "select group_concat(uuid) from (select uuid from nglayouts_rule where status=1 order by id)")
+                    php bin/console nglayouts:export layout "$layouts" > ../layouts.json
+                    php bin/console nglayouts:export rule "$rules" > ../rules.json
+                    ls -la ../*.json; head -c 1500 ../rules.json
+            -   name: Import into the tables of Exponential Layouts
+                working-directory: project
+                run: |
+                    sqlite3 var/data_dev.db ".tables explayouts%" || true
+                    sed -E 's/CREATE TABLE /CREATE TABLE IF NOT EXISTS /I; s/IF NOT EXISTS IF NOT EXISTS/IF NOT EXISTS/I' ../explayouts/sql/sqlite/schema.sql | sqlite3 var/data_dev.db
+                    printf 'netgen_layouts:\n    storage: exponential\n' > config/packages/zz_storage.yaml
+                    # On MongoDB both share one collection; here Exponential Layouts reads its own table
+                    sqlite3 var/data_dev.db "CREATE TABLE IF NOT EXISTS ezcontent_language (disabled INTEGER NOT NULL DEFAULT 0, id INTEGER NOT NULL DEFAULT 0 PRIMARY KEY, locale TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '')"
+                    sqlite3 var/data_dev.db "INSERT OR IGNORE INTO ezcontent_language (disabled, id, locale, name) SELECT disabled, id, locale, name FROM ibexa_content_language"
+                    sqlite3 var/data_dev.db "SELECT * FROM ezcontent_language"
+                    php bin/console cache:clear 2>&1 | tail -n 2
+                    php bin/console cache:pool:clear --all > /dev/null 2>&1 || true
+                    php bin/console nglayouts:import ../layouts.json --mode=overwrite 2>&1 | grep -vE '^ *$|^  at |^ [A-Z][A-Za-z\\]+(->|::)' | grep -vE 'Exception trace|require_once|In ReadOnly|ReadOnlyStorageException' | cut -c1-260 | head -n 300
+                    php bin/console nglayouts:import ../rules.json --mode=copy 2>&1 | grep -vE '^ *$|^  at |^ [A-Z][A-Za-z\\]+(->|::)' | grep -vE 'Exception trace|require_once|In ReadOnly|ReadOnlyStorageException' | cut -c1-260 | head -n 200
+                    for t in $(sqlite3 var/data_dev.db "select name from sqlite_master where type='table' and name like 'explayouts%'"); do echo "$t $(sqlite3 var/data_dev.db "select count(*) from $t")"; done
+            -   uses: actions/upload-artifact@v4
+                if: always()
+                with: { name: demo-layouts, path: '*.json' }
