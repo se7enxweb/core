@@ -5,6 +5,14 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `exponential:database:check` tells whether the platform can work with
+  the configured database: PHP extension, connection, product and version,
+  character set, rights of the user, missing tables and columns, and whether an
+  Exponential shares it. It only reads, has an exit code for scripts and
+  `--format=json`, and names what to do about each fault.
+- Updated: `exponential:install` runs the same check first. It stops with the
+  exit code 9 before it writes anything when an installation cannot work, for
+  example without the right to create tables.
 - Added: On a database shared with Exponential, content, names, content types and
   object states are read in all content languages, also beyond the 62 that a
   language mask can hold. Saving on such a website is still refused. Websites

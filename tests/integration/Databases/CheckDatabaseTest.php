@@ -1,0 +1,162 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Integration\Databases;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * exponential:database:check on real servers.
+ */
+final class CheckDatabaseTest extends TestCase
+{
+    private const string USER = 'exponential_test';
+    private const string PASSWORD = 'secret+/word';
+
+    #[DataProvider('provideEngines')]
+    public function testFromAMissingDatabaseToACompleteOne(string $engine): void
+    {
+        $this->useDatabase(TestDatabase::get($engine, 'missing')->url);
+        $this->assertProblem('missing database', $this->check(false));
+        self::assertTrue($this->check(true)['ready']);
+
+        $database = $this->createDatabase($engine, 'check');
+        $this->useDatabase($database->url);
+        if (!$database->isSqlite()) {
+            $this->assertProblem('schema', $this->check(false));
+        }
+        self::assertTrue($this->check(true)['ready']);
+
+        $this->install();
+        $report = $this->check(false);
+        self::assertSame([], $this->getProblems($report), $this->describe($report));
+        self::assertStringStartsWith((string)$report['database']['product'], $engine);
+        self::assertSame('supported', $report['database']['level']);
+
+        $connection = $database->connect();
+        $connection->executeStatement('DROP TABLE ibexa_user_preference');
+        $connection->close();
+        $report = $this->check(false);
+        $this->assertProblem('schema', $report);
+        self::assertStringContainsString('ibexa_user_preference', $this->describe($report));
+    }
+
+    #[DataProvider('provideEngines')]
+    public function testMissingRights(string $engine): void
+    {
+        $database = $this->createDatabase($engine, 'check');
+        if ($database->isSqlite()) {
+            // The rights are those of files there, and the tests may run as root
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+
+        $this->useDatabase($database->url);
+        $this->install();
+        $administrator = $database->connectAsAdministrator();
+        $connection = $database->connect();
+        $user = $database->isPostgreSql() ? self::USER : self::USER . '@' . $administrator->quote('%');
+        try {
+            if ($database->isPostgreSql()) {
+                $administrator->executeStatement('CREATE USER ' . $user . ' PASSWORD ' . $administrator->quote(self::PASSWORD));
+                $connection->executeStatement('GRANT SELECT ON ALL TABLES IN SCHEMA public TO ' . $user);
+            } else {
+                $administrator->executeStatement("CREATE USER $user IDENTIFIED BY " . $administrator->quote(self::PASSWORD));
+                $administrator->executeStatement("GRANT SELECT ON `$database->name`.* TO $user");
+            }
+
+            $this->useDatabase($database->withUser(self::USER, self::PASSWORD));
+            $this->assertProblem($database->isPostgreSql() ? 'rights on tables' : 'rights', $this->check(false));
+            $this->assertProblem('rights', $this->check(true));
+
+            $this->useDatabase($database->withUser(self::USER, 'wrong' . self::PASSWORD));
+            $report = $this->check(false);
+            $this->assertProblem('connection', $report);
+            self::assertStringNotContainsString(self::PASSWORD, $this->describe($report));
+        } finally {
+            self::ensureKernelShutdown();
+            if ($database->isPostgreSql()) {
+                $connection->executeStatement('DROP OWNED BY ' . $user);
+            }
+            $connection->close();
+            $administrator->executeStatement('DROP USER ' . $user);
+            $administrator->close();
+        }
+    }
+
+    #[DataProvider('provideEngines')]
+    public function testOldCharacterSet(string $engine): void
+    {
+        $database = $this->createDatabase($engine, 'check');
+        if ($database->isSqlite() || $database->isPostgreSql()) {
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+
+        $this->useDatabase($database->url);
+        $this->install();
+        $connection = $database->connect();
+        $connection->executeStatement('ALTER TABLE ibexa_section CONVERT TO CHARACTER SET latin1');
+        $connection->executeStatement('CREATE TABLE of_the_project (id INTEGER) ENGINE = MyISAM');
+        $connection->close();
+
+        $report = $this->check(false);
+
+        self::assertTrue($report['ready']);
+        self::assertSame(['character set of the tables', 'transactions'], $this->getProblems($report));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function check(bool $isForInstallation): array
+    {
+        $tester = $this->runCommand(
+            'exponential:database:check',
+            ['--format' => 'json'] + ($isForInstallation ? ['--for-installation' => true] : [])
+        );
+        $report = json_decode($tester->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($report['ready'] ? 0 : 1, $tester->getStatusCode());
+
+        return $report;
+    }
+
+    /**
+     * @param array<string, mixed> $report
+     */
+    private function assertProblem(
+        string $name,
+        array $report
+    ): void {
+        self::assertFalse($report['ready']);
+        self::assertContains($name, $this->getProblems($report), $this->describe($report));
+    }
+
+    /**
+     * @param array<string, mixed> $report
+     *
+     * @return list<string>
+     */
+    private function getProblems(array $report): array
+    {
+        return array_values(array_unique(array_column(
+            array_filter($report['checks'], static fn (array $check): bool => $check['status'] !== 'ok'),
+            'name'
+        )));
+    }
+
+    /**
+     * @param array<string, mixed> $report
+     */
+    private function describe(array $report): string
+    {
+        return json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+}
