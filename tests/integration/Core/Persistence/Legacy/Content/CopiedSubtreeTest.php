@@ -85,10 +85,12 @@ final class CopiedSubtreeTest extends BaseTestCase
     public function testVersionInfoOfACopyIsTheStoredOne(): void
     {
         $contentHandler = $this->getContentHandler();
-        $versions = $this->getRawDatabaseConnection()->fetchAllAssociative(sprintf(
-            'SELECT DISTINCT contentobject_id, contentobject_version FROM %s WHERE path_string LIKE :path',
-            LocationGateway::CONTENT_TREE_TABLE
-        ), ['path' => "%/{$this->sourceLocationId}/%"]);
+        $versions = [];
+        foreach ($this->getStoredRows()->find(LocationGateway::CONTENT_TREE_TABLE) as $row) {
+            if (str_contains((string)$row['path_string'], "/{$this->sourceLocationId}/")) {
+                $versions[$row['contentobject_id'] . '/' . $row['contentobject_version']] = $row;
+            }
+        }
         self::assertCount(self::CONTENT_ITEMS, $versions);
 
         $gateway = $this->getContentGateway();
@@ -279,13 +281,11 @@ final class CopiedSubtreeTest extends BaseTestCase
      */
     private function readTables(): array
     {
-        $connection = $this->getRawDatabaseConnection();
+        $storedRows = $this->getStoredRows();
         $tables = [];
-        foreach ($connection->createSchemaManager()->listTableNames() as $table) {
+        foreach ($storedRows->getTables() as $table) {
             $tables[$table] = [];
-            foreach ($connection->fetchAllAssociative(
-                'SELECT * FROM ' . $connection->quoteSingleIdentifier($table)
-            ) as $row) {
+            foreach ($storedRows->find($table) as $row) {
                 foreach ($row as $column => $value) {
                     $row[$column] = match (true) {
                         $value === null => null,

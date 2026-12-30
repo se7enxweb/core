@@ -20,7 +20,7 @@ use RuntimeException;
 /**
  * Runs the integration tests of the repository on MongoDB. DATABASE_URL has to be a mongodb:// address.
  */
-final class SetupFactory extends Legacy
+class SetupFactory extends Legacy
 {
     protected function initializeSchema(): void
     {

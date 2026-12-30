@@ -104,8 +104,8 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
         self::assertSame($isReached ? 1 : 0, substr_count($display, ': restored'));
 
         self::getRepository()->getTrashService()->recover($trashItem);
-        $query = 'SELECT contentobject_id FROM ibexa_user WHERE password_updated_at = 1 AND contentobject_id = ' . $user->id;
-        self::assertCount($isReached ? 1 : 0, $this->fetchRows([$query])[$query]);
+        $rows = $this->fetchRows(['ibexa_user' => ['password_updated_at' => 1, 'contentobject_id' => $user->id]]);
+        self::assertCount($isReached ? 1 : 0, $rows['ibexa_user']);
     }
 
     /**
