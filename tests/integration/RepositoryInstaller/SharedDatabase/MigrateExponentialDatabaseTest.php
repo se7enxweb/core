@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Integration\RepositoryInstaller\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddUrlAliasMlLinkIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
@@ -28,6 +29,8 @@ use Symfony\Component\Console\Tester\ApplicationTester;
  */
 final class MigrateExponentialDatabaseTest extends TestCase
 {
+    private const string MEDIA_SCHEMA_FILE = __DIR__ . '/../../../../data/sqlite/media_schema.sql';
+
     private const string SQL_DIR = __DIR__ . '/../../../../src/bundle/RepositoryInstaller/Migration/sql/';
 
     private string $file;
@@ -100,6 +103,59 @@ final class MigrateExponentialDatabaseTest extends TestCase
 
         $this->assertRefused($tester);
         self::assertSame($before, $this->getContents());
+    }
+
+    /**
+     * The installer of the demo replaces tables of Exponential before the migrations run.
+     */
+    #[DataProvider('provideInstallations')]
+    public function testDoesNotInstallInTheDatabaseOfExponential(
+        string $type,
+        bool $isUsedByExponential
+    ): void {
+        $this->connection->executeStatement((string)file_get_contents(self::MEDIA_SCHEMA_FILE));
+        $this->connection->executeStatement('CREATE TABLE ezworkflow (id INTEGER PRIMARY KEY)');
+        $this->connection->insert('eztags', ['id' => 1, 'keyword' => 'News']);
+        $this->connection->insert('ezinfocollection', ['id' => 1, 'contentobject_id' => 1]);
+        if ($isUsedByExponential) {
+            $this->connection->insert('ezsite_data', ['name' => 'ibexa-release', 'value' => '4.6']);
+        }
+        $before = $this->getContents();
+
+        // The command wants a public directory it can write to
+        $workingDirectory = (string)getcwd();
+        $projectDirectory = $this->file . '-project';
+        mkdir($projectDirectory . '/public', 0777, true);
+        chdir($projectDirectory);
+        try {
+            $tester = $this->runCommand('exponential:install', ['type' => $type], false, $isUsedByExponential);
+        } finally {
+            chdir($workingDirectory);
+            rmdir($projectDirectory . '/public');
+            rmdir($projectDirectory);
+        }
+
+        self::assertSame(
+            InstallPlatformCommand::EXIT_DATABASE_USED_BY_EXPONENTIAL,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        self::assertStringContainsString(
+            'Nothing was changed.',
+            (string)preg_replace('/\s+/', ' ', $tester->getDisplay())
+        );
+        self::assertSame($before, $this->getContents());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideInstallations(): iterable
+    {
+        foreach (['ibexa-oss', 'exponential-oss', 'exponential-media'] as $type) {
+            yield $type => [$type, false];
+            yield $type . ', in the settings' => [$type, true];
+        }
     }
 
     /**
@@ -277,9 +333,10 @@ final class MigrateExponentialDatabaseTest extends TestCase
     private function runCommand(
         string $command,
         array $input = [],
-        bool $isDirectoryConfigured = false
+        bool $isDirectoryConfigured = false,
+        bool $isUsedByExponential = false
     ): ApplicationTester {
-        $kernel = new SharedDatabaseKernel($isDirectoryConfigured);
+        $kernel = new SharedDatabaseKernel($isDirectoryConfigured, $isUsedByExponential);
         $application = new Application($kernel);
         $application->setAutoExit(false);
         $application->setCatchErrors(true);

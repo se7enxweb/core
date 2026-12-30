@@ -24,9 +24,13 @@ final class SharedDatabaseKernel extends IbexaTestKernel
     public const string DATABASE = 'EXPONENTIAL_TEST_DATABASE';
 
     public function __construct(
-        private readonly bool $isDirectoryConfigured = false
+        private readonly bool $isDirectoryConfigured = false,
+        private readonly bool $isUsedByExponential = false
     ) {
-        parent::__construct('test_shared' . ($isDirectoryConfigured ? '_directory' : ''), true);
+        parent::__construct(
+            'test_shared' . ($isDirectoryConfigured ? '_directory' : '') . ($isUsedByExponential ? '_used' : ''),
+            true
+        );
     }
 
     public function registerBundles(): iterable
@@ -57,6 +61,9 @@ final class SharedDatabaseKernel extends IbexaTestKernel
             $container->loadFromExtension('doctrine', [
                 'dbal' => ['url' => 'sqlite:///%env(' . self::DATABASE . ')%'],
             ]);
+            if ($this->isUsedByExponential) {
+                $container->loadFromExtension('ibexa', ['shared_database' => ['used_by_exponential' => true]]);
+            }
             if ($this->isDirectoryConfigured) {
                 $container->loadFromExtension('doctrine_migrations', [
                     'migrations_paths' => [

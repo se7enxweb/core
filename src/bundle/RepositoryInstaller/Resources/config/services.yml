@@ -31,6 +31,8 @@ services:
             # (RemoveTaggedMigrationsRunnerPass removes it when "ibexa/doctrine-migrations" isn't
             # installed/enabled) - autowiring alone can't express "pass null if absent".
             $taggedMigrationsRunner: '@?Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner'
+        calls:
+            - [setUsedByExponential, ['%ibexa.shared_database.used_by_exponential%']]
         tags:
             - { name: ibexa.installer, type: ibexa-oss }
 
@@ -40,6 +42,7 @@ services:
         arguments:
             $taggedMigrationsRunner: '@?Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner'
         calls:
+            - [setUsedByExponential, ['%ibexa.shared_database.used_by_exponential%']]
             - [setProjectDir, ['%kernel.project_dir%']]
         tags:
             - { name: ibexa.installer, type: exponential-oss }
@@ -50,6 +53,7 @@ services:
         arguments:
             $taggedMigrationsRunner: '@?Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner'
         calls:
+            - [setUsedByExponential, ['%ibexa.shared_database.used_by_exponential%']]
             - [setProjectDir, ['%kernel.project_dir%']]
             - [setStoragePath, ['public/var/site/storage']]
         tags:
@@ -62,6 +66,7 @@ services:
             $cachePool: '@ibexa.cache_pool'
             $environment: "%kernel.environment%"
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
+            $isUsedByExponential: '%ibexa.shared_database.used_by_exponential%'
         tags:
             - { name: console.command }
 

@@ -73,10 +73,20 @@ class ExponentialMediaInstaller extends CoreInstaller
 
     public function importSchema(): void
     {
+        $this->stopIfUsedByExponential();
+
         $mediaSchemaFile = $this->getMediaSQLFile('media_schema.sql');
-        $this->dropTablesCreatedBy($mediaSchemaFile);
+        // The migrations rename the tables of a site of version 4.6, and can refuse to: nothing is dropped before that
+        $hasTablesOfOldVersion = $this->tableExists('ezcontentobject') && !$this->tableExists('ibexa_content');
+        if (!$hasTablesOfOldVersion) {
+            $this->dropTablesCreatedBy($mediaSchemaFile);
+        }
 
         parent::importSchema();
+
+        if ($hasTablesOfOldVersion) {
+            $this->dropTablesCreatedBy($mediaSchemaFile);
+        }
 
         $this->importLayoutsSchema();
         $this->importLegacySchema();
@@ -85,6 +95,8 @@ class ExponentialMediaInstaller extends CoreInstaller
 
     public function importData(): void
     {
+        $this->stopIfUsedByExponential();
+
         $mediaDataFile = $this->getMediaSQLFile('media_data.sql');
 
         $this->emptyTables(array_merge(

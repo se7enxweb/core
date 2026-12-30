@@ -9,6 +9,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
@@ -38,6 +39,7 @@ final class InstallPlatformCommand extends Command
     public const int EXIT_PARAMETERS_NOT_FOUND = 5;
     public const int EXIT_UNKNOWN_INSTALL_TYPE = 6;
     public const int EXIT_MISSING_PERMISSIONS = 7;
+    public const int EXIT_DATABASE_USED_BY_EXPONENTIAL = 9;
 
     private Connection $connection;
 
@@ -60,7 +62,8 @@ final class InstallPlatformCommand extends Command
         ServiceLocator $installers,
         CacheItemPoolInterface $cachePool,
         string $environment,
-        RepositoryConfigurationProviderInterface $repositoryConfigurationProvider
+        RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
+        private readonly bool $isUsedByExponential = false
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -95,6 +98,13 @@ final class InstallPlatformCommand extends Command
         $this->checkCreateDatabase($output);
 
         $io = new SymfonyStyle($input, $output);
+        $reason = ExponentialDatabaseCheck::getReasonToStop($this->connection, $this->isUsedByExponential);
+        if ($reason !== null) {
+            $io->error($reason);
+
+            return self::EXIT_DATABASE_USED_BY_EXPONENTIAL;
+        }
+
         if (!empty($this->connection->createSchemaManager()->listTables())) {
             if (!$io->confirm('Running this command will delete data in all Ibexa generated tables. Continue?')) {
                 return self::SUCCESS;

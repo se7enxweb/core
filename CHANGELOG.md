@@ -9,7 +9,9 @@ changes are listed in the `ibexa/core` release notes.
   too, on request also with `ibexa.shared_database.used_by_exponential`.
   `doctrine:schema:update --force` removed the tables of Exponential, and
   `ibexa:doctrine:migrations:migrate` renamed them, so that Exponential did not
-  work any more. A site of the platform is upgraded as before, and
+  work any more. `exponential:install` stops as well, before it changes
+  anything: `exponential-media` dropped the tables of tags and collected
+  information first. A site of the platform is upgraded as before, and
   `exponential:database:convert` converts the database of an Exponential that
   is given up. The migration that renames checks first that the database has
   everything it needs, as MySQL and MariaDB cannot undo half of it. See
