@@ -93,3 +93,57 @@ jobs:
             - uses: actions/upload-artifact@v4
               if: always()
               with: {name: 'site-${{ matrix.site.repo }}-${{ matrix.site.ref }}', path: out, retention-days: 5}
+    core5:
+        name: ${{ matrix.repo }} ${{ matrix.line.name }}, ${{ matrix.db.name }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 170
+        strategy:
+            fail-fast: false
+            max-parallel: 4
+            matrix:
+                repo: [core]
+                line:
+                    - {name: '5', ref: '5.0', php: '8.4', a: '5.0', b: replacement-5.0, schema: 5.0.x-dev, root: 5.0.x-dev, version: 5.0.x-dev}
+                db:
+                    - {name: sqlite}
+                    - {name: mysql, image: 'mysql:8.4', url: 'mysql://root:root@127.0.0.1:3306/%s?serverVersion=8.4.0&charset=utf8mb4'}
+                    - {name: mariadb, image: 'mariadb:11.4', url: 'mysql://root:root@127.0.0.1:3306/%s?serverVersion=11.4.0-MariaDB&charset=utf8mb4', url2: 'mysql://root:root@127.0.0.1:3306/%s?serverVersion=mariadb-11.4.0&charset=utf8mb4'}
+                    - {name: postgres, image: 'postgres:16', url: 'pgsql://postgres:postgres@127.0.0.1:5432/%s?serverVersion=16&charset=utf8'}
+        env:
+            LINE: ${{ matrix.line.name }}
+            REPO: ${{ matrix.repo }}
+            DB: ${{ matrix.db.name }}
+            URL: ${{ matrix.line.name == '4.6' && matrix.db.url2 || matrix.db.url }}
+            COMPOSER_ROOT_VERSION: ${{ matrix.line.root }}
+            SCHEMA: ${{ matrix.line.schema }}
+            VERSION: ${{ matrix.line.version }}
+        steps:
+            - uses: actions/checkout@v4
+              with: {path: tool}
+            - uses: actions/checkout@v4
+              with: {repository: 'se7enxweb/${{ matrix.repo }}', ref: '${{ matrix.line.ref }}', path: a}
+            - uses: actions/checkout@v4
+              with: {repository: se7enxweb/doctrine-migrations, ref: '${{ matrix.line.a }}', path: package-a}
+            - uses: actions/checkout@v4
+              with: {repository: se7enxweb/doctrine-migrations, ref: '${{ matrix.line.b }}', path: package-b}
+            - uses: actions/checkout@v4
+              if: matrix.line.name != '4.6'
+              with: {ref: '${{ matrix.line.ref }}', path: ignores, sparse-checkout: .github}
+            - uses: shivammathur/setup-php@v2
+              with: {php-version: '${{ matrix.line.php }}', coverage: none, extensions: 'pdo_sqlite, pdo_mysql, pdo_pgsql, gd, intl, xsl'}
+            - run: mv tool/check tool/check2 && mv tool/check1 tool/check
+            - name: Start the database
+              if: matrix.db.image
+              run: bash tool/check/db.sh start '${{ matrix.db.image }}'
+            - name: Install both versions
+              id: install
+              run: bash tool/check/install.sh
+            - name: Migrations, diff and SQL files
+              if: steps.install.outcome == 'success' && !cancelled()
+              run: bash tool/check/migrations.sh
+            - name: Test suites
+              if: steps.install.outcome == 'success' && !cancelled()
+              run: bash tool/check/suites.sh
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with: {name: 'out-${{ matrix.repo }}-${{ matrix.line.name }}-${{ matrix.db.name }}', path: out, retention-days: 5}
