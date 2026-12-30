@@ -22,7 +22,7 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
     public function testATrialRunWritesNothingAndNobodyWaitsForIt(): void
     {
         $before = $this->fetchUserRows();
-        $display = $this->runCommand([], function (): void {
+        $display = $this->executeCommand([], function (): void {
             $this->saveBesideTheCommand();
         });
 
@@ -34,7 +34,7 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
 
     public function testPasswordsExpire(): void
     {
-        $display = $this->runCommand(['--force' => true], static function (): void {});
+        $display = $this->executeCommand(['--force' => true], static function (): void {});
 
         self::assertStringNotContainsString('No changes made', $display);
         self::assertSame(1, substr_count($display, 'Content type "user" needs to be updated'));
@@ -47,10 +47,55 @@ final class ExpireUserPasswordsCommandTest extends AbstractCommandLockTestCase
     }
 
     /**
-     * @param array<string, bool> $options
+     * @dataProvider getOptionsForRestorableUsers
+     *
+     * @param array<string, string[]> $options
+     */
+    public function testPasswordOfARestorableUserExpires(
+        array $options,
+        bool $isReached
+    ): void {
+        $userService = self::getUserService();
+        $struct = $userService->newUserCreateStruct('restored', 'restored@example.com', 'VerySecret@Password.1234', 'eng-GB');
+        $struct->setField('first_name', 'Restored');
+        $struct->setField('last_name', 'User');
+        $user = $userService->createUser($struct, [$userService->loadUserGroup(13)]);
+        $location = $user->contentInfo->getMainLocation();
+        self::assertNotNull($location);
+        $trashItem = self::getRepository()->getTrashService()->trash($location);
+        self::assertNotNull($trashItem);
+
+        foreach ($options as $name => $values) {
+            $options[$name] = str_replace('<user>', (string)$user->id, $values);
+        }
+        $display = $this->executeCommand($options, static function (): void {});
+        self::assertSame($isReached ? 1 : 0, substr_count($display, ': restored'));
+
+        $display = $this->executeCommand($options + ['--force' => true], static function (): void {});
+        self::assertSame($isReached ? 1 : 0, substr_count($display, ': restored'));
+
+        self::getRepository()->getTrashService()->recover($trashItem);
+        $query = 'SELECT contentobject_id FROM ibexa_user WHERE password_updated_at = 1 AND contentobject_id = ' . $user->id;
+        self::assertCount($isReached ? 1 : 0, $this->fetchRows([$query])[$query]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string[]>, bool}>
+     */
+    public static function getOptionsForRestorableUsers(): iterable
+    {
+        yield 'all users' => [[], true];
+        yield 'user ID' => [['--user-id' => ['<user>']], true];
+        yield 'other user ID' => [['--user-id' => ['14']], false];
+        yield 'content type' => [['--user-content-type-identifier' => ['user']], true];
+        yield 'user group, which needs a Location' => [['--user-group-id' => ['12']], false];
+    }
+
+    /**
+     * @param array<string, bool|string[]> $options
      * @param Closure(): void $whileWriting
      */
-    private function runCommand(
+    private function executeCommand(
         array $options,
         Closure $whileWriting
     ): string {
