@@ -10286,12 +10286,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/SelectionConverter.php
 
 		-
-			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldDefinition\:\:\$dataText5 \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: src/lib/Persistence/Legacy/Content/FieldValue/Converter/SelectionConverter.php
-
-		-
 			message: '#^Property Ibexa\\Core\\Persistence\\Legacy\\Content\\StorageFieldValue\:\:\$dataText \(string\) does not accept bool\|float\|int\|string\|null\.$#'
 			identifier: assign.propertyType
 			count: 1

@@ -5,6 +5,9 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: Copying a subtree publishes each copy without reading it again before
+  and after. A class that extends the content handler is still called through
+  its `publish()`.
 - Updated: The search index in the database reads the field definitions of an
   item together instead of one by one. Items with three or more fields are
   indexed faster. A project that extends or replaces one of the
