@@ -46,7 +46,11 @@ final class MongoDbStorage extends Gateway
         $userId = null
     ): array {
         $userId = (int)($userId ?: $this->findContentId((int)$fieldId));
-        $user = $this->storage->findOne(self::USERS, ['contentobject_id' => $userId]);
+        // An old password must not come with the new word on whether the account is enabled
+        [$user, $settings] = $this->storage->readAtOnce(fn (): array => [
+            $this->storage->findOne(self::USERS, ['contentobject_id' => $userId]),
+            $this->storage->findOne(self::SETTINGS, ['user_id' => $userId]),
+        ]);
         if ($user === null) {
             return self::DEFAULTS;
         }
@@ -60,7 +64,6 @@ final class MongoDbStorage extends Gateway
             'passwordHashType' => (string)$user['password_hash_type'],
             'passwordUpdatedAt' => $user['password_updated_at'] ?: null,
         ];
-        $settings = $this->storage->findOne(self::SETTINGS, ['user_id' => $userId]);
         if ($settings !== null) {
             $data['enabled'] = $settings['is_enabled'] === 1;
             $data['maxLogin'] = (int)$settings['max_login'];

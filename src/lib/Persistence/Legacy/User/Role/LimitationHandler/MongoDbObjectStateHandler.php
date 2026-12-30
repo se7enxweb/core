@@ -32,12 +32,12 @@ final class MongoDbObjectStateHandler extends ObjectStateHandler
     protected function getGroupMap(?array $limitIds = null): array
     {
         $filter = $limitIds === null ? [] : ['id' => ['in' => array_map('intval', array_values($limitIds))]];
-        $states = $this->storage->findColumns(Gateway::OBJECT_STATE_TABLE, ['id', 'group_id'], $filter, ['id' => 1]);
-        $identifiers = array_column(
+        // A policy would be stored without the limitation by a state whose group is missing here
+        [$states, $groups] = $this->storage->readAtOnce(fn (): array => [
+            $this->storage->findColumns(Gateway::OBJECT_STATE_TABLE, ['id', 'group_id'], $filter, ['id' => 1]),
             $this->storage->findColumns(Gateway::OBJECT_STATE_GROUP_TABLE, ['id', 'identifier']),
-            'identifier',
-            'id'
-        );
+        ]);
+        $identifiers = array_column($groups, 'identifier', 'id');
 
         $map = [];
         foreach ($states as $state) {
