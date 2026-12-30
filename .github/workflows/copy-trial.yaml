@@ -1,0 +1,67 @@
+name: Copy of a subtree, trial
+on:
+    push:
+        branches: ['copy-subtree-used-path-trial']
+concurrency:
+    group: copy-subtree-trial
+    cancel-in-progress: true
+jobs:
+    copy:
+        name: Copy of a subtree, ${{ matrix.line }}, PHP ${{ matrix.php }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { line: '6.x', php: '8.5', root: '6.0.x-dev', head: '6d0ee70b8dcb860d0682a84d62127e9e8c4dc25b', base: 'c53055763d97b0513a80a440803feeb86bed2fb2' }
+                    - { line: 'main', php: '8.4', root: '5.0.x-dev', head: 'daa11b640795393f800b3a8b248aee039e0d205a', base: '150209fcf4656eddf01c6cf832e15c14ae5bf087' }
+                    - { line: '4.6', php: '8.1', root: '4.6.x-dev', head: '45c931bd6326735dae8181581dbdeaf0196ca215', base: '12410b359c109e3380888b88020941fb3028e878' }
+        env:
+            COMPOSER_ROOT_VERSION: ${{ matrix.root }}
+        steps:
+            -   uses: actions/checkout@v4
+                with: { fetch-depth: 0, ref: '${{ matrix.head }}' }
+            -   if: matrix.line == '6.x'
+                run: composer require --no-update --no-interaction se7enxweb/doctrine-schema:6.x-dev se7enxweb/doctrine-migrations:6.x-dev
+            -   if: matrix.line == '6.x'
+                uses: ./.github/actions/composer-install
+                with: { php-version: '${{ matrix.php }}', php-extensions: 'pdo_sqlite, gd' }
+            -   if: matrix.line != '6.x'
+                uses: shivammathur/setup-php@v2
+                with: { php-version: '${{ matrix.php }}', coverage: none, extensions: 'pdo_sqlite, gd', ini-values: memory_limit=-1, tools: 'composer:v2' }
+            -   if: matrix.line == '4.6'
+                run: composer require --no-update --no-interaction "se7enxweb/jwt:4.3.1"
+            -   if: matrix.line != '6.x'
+                run: |
+                    [ "${{ matrix.line }}" != main ] || export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+                    composer update --no-progress --no-interaction
+            -   name: Without the correction, each of the three new tests has to fail
+                run: |
+                    H=src/lib/Persistence/Legacy/Content/UrlAlias/Handler.php
+                    cp $H /tmp/corrected.php
+                    git show ${{ matrix.base }}:$H > $H
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never --testsuite integration_core --testdox --filter '(LocationServiceTest|\\RepositoryTest)::' > /tmp/before.txt 2>&1 || true
+                    cp /tmp/corrected.php $H
+                    git diff --exit-code -- src tests
+                    grep -iE 'copy subtree|^Tests:|^OK|constraint' /tmp/before.txt
+                    [ "$(grep -cE '✘ Copy subtree (to path with history|keeps custom aliases|with numbered name of another language)' /tmp/before.txt)" = 3 ]
+                    [ "$(grep -c '✘' /tmp/before.txt)" = 3 ]
+            -   name: With the correction
+                if: ${{ !cancelled() }}
+                run: |
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never --testsuite integration_core --testdox --filter '(LocationServiceTest|\\RepositoryTest)::' > /tmp/after.txt 2>&1 && code=0 || code=$?
+                    grep -iE 'copy subtree|^Tests:|^OK' /tmp/after.txt
+                    [ "$code" = 0 ] || { tail -n 120 /tmp/after.txt; exit 1; }
+                    [ "$(grep -cE '✔ Copy subtree (to path with history|keeps custom aliases|with numbered name of another language)' /tmp/after.txt)" = 3 ]
+            -   name: Unit tests of the URL aliases, all integration tests of the repository
+                if: ${{ !cancelled() }}
+                run: |
+                    vendor/bin/phpunit -c phpunit.xml tests/lib/Persistence/Legacy/Content/UrlAlias
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never --testsuite integration_core | tail -n 60; exit "${PIPESTATUS[0]}"
+            -   name: PHPStan
+                if: ${{ !cancelled() }}
+                run: composer run-script phpstan -- --no-progress --memory-limit=-1
+            -   name: Code style
+                if: ${{ !cancelled() }}
+                run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff --path-mode=intersection src/lib/Persistence/Legacy/Content/UrlAlias/Handler.php tests/integration/Core/Repository/LocationServiceTest.php
