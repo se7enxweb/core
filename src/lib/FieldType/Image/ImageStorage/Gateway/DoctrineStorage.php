@@ -328,6 +328,8 @@ class DoctrineStorage extends Gateway
             )
             ->distinct()
             ->from($this->connection->quoteSingleIdentifier(self::IMAGE_FILE_TABLE), 'img')
+            ->orderBy('img.contentobject_attribute_id')
+            ->addOrderBy('img.filepath')
             ->setFirstResult($offset)
             ->setMaxResults($limit);
 
