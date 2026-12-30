@@ -112,6 +112,13 @@ services:
         tags:
             - { name: console.command }
 
+    Ibexa\Bundle\RepositoryInstaller\Command\ConvertDatabaseCommand:
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $isUsedByExponential: '%ibexa.shared_database.used_by_exponential%'
+        tags:
+            - { name: console.command }
+
     Ibexa\Bundle\RepositoryInstaller\Command\ValidatePasswordHashesCommand:
         arguments:
             $userStorage: '@Ibexa\Core\FieldType\User\UserStorage'

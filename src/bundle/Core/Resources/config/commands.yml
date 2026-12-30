@@ -30,6 +30,7 @@ services:
         arguments:
             - '@ibexa.api.search_engine.legacy.connection'
             - '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
+            - '@Ibexa\Core\Persistence\Legacy\Maintenance\Gateway'
         tags:
             - { name: console.command }
 
@@ -74,6 +75,7 @@ services:
         autoconfigure: true
         arguments:
             $connection: '@ibexa.persistence.connection'
+            $gateway: '@Ibexa\Core\Persistence\Legacy\Maintenance\Gateway'
         tags:
             - { name: console.command }
 
