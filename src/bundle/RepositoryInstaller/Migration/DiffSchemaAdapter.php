@@ -109,23 +109,21 @@ final class DiffSchemaAdapter
     }
 
     /**
-     * Doctrine knows that a sequence belongs to a column only if that column is the whole key. The others would be extra
-     * sequences, and dropping them would leave the column without numbers.
+     * Doctrine knows that a sequence belongs to a column only if that column is the whole key and the sequence is in the
+     * schema "public". The others would be extra sequences, and dropping them would leave the column without numbers.
      */
     private function addSequencesOfNumberedColumns(Schema $schema): void
     {
         $schemaManager = $this->connection->createSchemaManager();
+        // Doctrine leaves out the name of the schema it takes for the current one when it compares
+        $currentSchema = $schemaManager->createSchemaConfig()->getName() . '.';
         $sequences = [];
         foreach ($schemaManager->listSequences() as $sequence) {
             $sequences[$sequence->getName()] = $sequence;
         }
 
         foreach ($schema->getTables() as $table) {
-            $primaryKey = $table->getPrimaryKey();
-            if (
-                ($primaryKey !== null && count($primaryKey->getColumns()) === 1)
-                || !$schemaManager->tablesExist([$table->getName()])
-            ) {
+            if (!$schemaManager->tablesExist([$table->getName()])) {
                 continue;
             }
 
@@ -135,12 +133,16 @@ final class DiffSchemaAdapter
                 }
 
                 $name = $this->findSequence($table->getName(), $column->getName());
-                if ($name !== null && isset($sequences[$name]) && !$schema->hasSequence($name)) {
-                    $schema->createSequence(
-                        $name,
-                        $sequences[$name]->getAllocationSize(),
-                        $sequences[$name]->getInitialValue()
-                    );
+                if ($name === null || !isset($sequences[$name]) || $sequences[$name]->isAutoIncrementsFor($table)) {
+                    continue;
+                }
+
+                $sequence = $sequences[$name];
+                if (str_starts_with($name, $currentSchema)) {
+                    $name = substr($name, strlen($currentSchema));
+                }
+                if (!$schema->hasSequence($name)) {
+                    $schema->createSequence($name, $sequence->getAllocationSize(), $sequence->getInitialValue());
                 }
             }
         }
