@@ -12,6 +12,9 @@ changes are listed in the `ibexa/core` release notes.
 - Added: `exponential:database:convert` prepares the database of an Exponential
   that is given up for the migrations. See `doc/exponential-database-adopt.md`.
 - Updated: `doctrine:database:drop` stops on a database Exponential uses too.
+- Fixed: `exponential:install --delete-existing-content` stops on the database of
+  a separate Exponential before it changes anything. `exponential-media` dropped
+  the tables of tags and collected information, and then the migrations stopped.
 - Updated: The migration that renames the tables of version 4.6 checks first
   that the database has everything it needs. When the migrations of version 4.6
   are not recorded, a message says to run them with that version first.

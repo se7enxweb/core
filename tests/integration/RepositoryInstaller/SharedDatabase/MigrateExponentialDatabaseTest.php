@@ -10,12 +10,14 @@ namespace Ibexa\Tests\Integration\RepositoryInstaller\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddUrlAliasMlLinkIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RenameSchemaTo5_0Migration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\AbstractSqlMigration;
+use Ibexa\Tests\Bundle\Core\DependencyInjection\Exponential\ExponentialInstallation;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -28,6 +30,8 @@ use Symfony\Component\Console\Tester\ApplicationTester;
  */
 final class MigrateExponentialDatabaseTest extends TestCase
 {
+    private const string MEDIA_SCHEMA_FILE = __DIR__ . '/../../../../data/sqlite/media_schema.sql';
+
     private const string SQL_DIR = __DIR__ . '/../../../../src/bundle/RepositoryInstaller/Migration/sql/';
 
     private string $file;
@@ -100,6 +104,74 @@ final class MigrateExponentialDatabaseTest extends TestCase
 
         $this->assertRefused($tester);
         self::assertSame($before, $this->getContents());
+    }
+
+    /**
+     * The installer of the demo replaces tables of Exponential before the migrations run. The option allows to lose
+     * content of the platform, not the database of Exponential.
+     */
+    #[DataProvider('provideInstallations')]
+    public function testDoesNotInstallInTheDatabaseOfExponential(
+        string $type,
+        ?string $setting
+    ): void {
+        $this->connection->executeStatement((string)file_get_contents(self::MEDIA_SCHEMA_FILE));
+        $this->connection->executeStatement('CREATE TABLE ezworkflow (id INTEGER PRIMARY KEY)');
+        $this->connection->insert('eztags', ['id' => 1, 'keyword' => 'News']);
+        $this->connection->insert('ezinfocollection', ['id' => 1, 'contentobject_id' => 1]);
+        if ($setting !== null) {
+            $this->connection->insert('ezsite_data', ['name' => 'ibexa-release', 'value' => '4.6']);
+        }
+        $before = $this->getContents();
+        $installation = new ExponentialInstallation();
+
+        // The command wants a public directory it can write to
+        $workingDirectory = (string)getcwd();
+        $projectDirectory = $this->file . '-project';
+        mkdir($projectDirectory . '/public', 0777, true);
+        chdir($projectDirectory);
+        try {
+            $tester = $this->runCommand(
+                // The directory of Exponential is all a project has to set
+                $setting === 'exponential_root' ? '' : 'platform',
+                'exponential:install',
+                ['type' => $type, '--delete-existing-content' => true],
+                false,
+                match ($setting) {
+                    'exponential_root' => [$setting => $installation->getRoot()],
+                    'used_by_exponential' => [$setting => true],
+                    default => [],
+                }
+            );
+        } finally {
+            chdir($workingDirectory);
+            rmdir($projectDirectory . '/public');
+            rmdir($projectDirectory);
+            $installation->remove();
+        }
+
+        self::assertSame(
+            InstallPlatformCommand::EXIT_DATABASE_USED_BY_EXPONENTIAL,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        self::assertStringContainsString(
+            'Nothing was changed.',
+            (string)preg_replace('/\s+/', ' ', $tester->getDisplay())
+        );
+        self::assertSame($before, $this->getContents());
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function provideInstallations(): iterable
+    {
+        foreach (['ibexa-oss', 'exponential-oss', 'exponential-media'] as $type) {
+            yield $type => [$type, null];
+            yield $type . ', used_by_exponential' => [$type, 'used_by_exponential'];
+            yield $type . ', exponential_root' => [$type, 'exponential_root'];
+        }
     }
 
     /**
@@ -288,14 +360,16 @@ final class MigrateExponentialDatabaseTest extends TestCase
 
     /**
      * @param array<string, mixed> $input
+     * @param array<string, bool|string> $settings
      */
     private function runCommand(
         string $names,
         string $command,
         array $input = [],
-        bool $isDirectoryConfigured = false
+        bool $isDirectoryConfigured = false,
+        array $settings = []
     ): ApplicationTester {
-        $kernel = new SharedDatabaseKernel($names, $isDirectoryConfigured);
+        $kernel = new SharedDatabaseKernel($names, $isDirectoryConfigured, $settings);
         $application = new Application($kernel);
         $application->setAutoExit(false);
         $application->setCatchErrors(true);
