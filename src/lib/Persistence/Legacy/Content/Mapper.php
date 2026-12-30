@@ -381,7 +381,9 @@ class Mapper
             $allLanguagesCodes = $this->extractLanguageCodesFromMask($languageMask, $allLanguages);
             if ($extraTranslations !== []) {
                 $versionNo = (int)$row['content_version_version'];
-                array_push($allLanguagesCodes, ...$extraTranslations[$contentId][$versionNo]['languageCodes'] ?? []);
+                $allLanguagesCodes = array_unique(
+                    array_merge($allLanguagesCodes, $extraTranslations[$contentId][$versionNo]['languageCodes'] ?? [])
+                );
             }
             $languageCodes = empty($translations) ? $allLanguagesCodes : array_intersect($translations, $allLanguagesCodes);
             $contentTypes[$contentTypeId] = $contentTypes[$contentTypeId] ?? $this->contentTypeHandler->load($contentTypeId);
@@ -539,7 +541,9 @@ class Mapper
                 $versionInfo->creationDate = (int)$row['content_version_created'];
                 $versionInfo->modificationDate = (int)$row['content_version_modified'];
                 $versionInfo->status = (int)$row['content_version_status'];
-                $versionInfo->names = $nameData[$versionId];
+                // Exponential stores the name of a draft when it is saved for the first time
+                $versionInfo->names = $nameData[$versionId]
+                    ?? [$versionInfo->contentInfo->mainLanguageCode => $versionInfo->contentInfo->name];
                 $versionInfoList[$versionId] = $versionInfo;
                 $versionInfo->languageCodes = $this->extractLanguageCodesFromMask(
                     (int)$row['content_version_language_mask'],
@@ -596,7 +600,9 @@ class Mapper
             return;
         }
 
-        array_push($versionInfo->languageCodes, ...$translations['languageCodes']);
+        $versionInfo->languageCodes = array_values(array_unique(
+            array_merge($versionInfo->languageCodes, $translations['languageCodes'])
+        ));
         $versionInfo->initialLanguageCode = $translations['initialLanguageCode'] ?? $versionInfo->initialLanguageCode;
     }
 

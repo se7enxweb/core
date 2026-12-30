@@ -181,6 +181,51 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
         }
     }
 
+    /**
+     * Exponential does not add a code twice. Should a database have it all the same, the language with a bit counts.
+     */
+    public function testACodeInBothTablesIsOneLanguage(): void
+    {
+        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+        $languageService = $this->getIbexaTestCore()->getLanguageService();
+        $contentService = $this->getIbexaTestCore()->getContentService();
+        $contentInfo = $contentService->loadContentInfo($this->contentId);
+        $code = $contentInfo->mainLanguageCode;
+        $id = $languageService->loadLanguage($code)->id;
+        $connection->insert(Gateway::LANGUAGE_TABLE, ['id' => 1000000005, 'locale' => $code, 'name' => 'Twice']);
+        $connection->insert(Gateway::CONTENT_TABLE, [
+            'contentobject_id' => $this->contentId,
+            'version' => $contentInfo->currentVersionNo,
+            'language_id' => 1000000005,
+        ]);
+        $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
+        self::ensureKernelShutdown();
+        $testCore = new IbexaTestCore(self::getContainer());
+        $testCore->setAdministratorUser();
+        $contentService = $testCore->getContentService();
+
+        $ids = [];
+        foreach ($testCore->getLanguageService()->loadLanguages() as $language) {
+            $ids[$language->languageCode][] = $language->id;
+        }
+        self::assertSame([$id], $ids[$code]);
+
+        $filter = (new Filter())->withCriterion(new Criterion\ContentId($this->contentId));
+        $versions = [
+            $contentService->loadVersionInfo($contentInfo),
+            $contentService->loadContent($this->contentId)->getVersionInfo(),
+        ];
+        foreach ($contentService->find($filter) as $content) {
+            $versions[] = $content->getVersionInfo();
+        }
+        self::assertCount(3, $versions);
+        foreach ($versions as $version) {
+            $codes = [...$version->languageCodes];
+            self::assertContains('gsw-CH', $codes);
+            self::assertSame(array_unique($codes), $codes);
+        }
+    }
+
     public function testContentTypeAndStates(): void
     {
         $this->setState(ExtraLanguagesGuard::STATE_ENABLED);

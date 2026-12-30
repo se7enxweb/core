@@ -9,7 +9,10 @@ changes are listed in the `ibexa/core` release notes.
   object states are read in all content languages, also beyond the 62 that a
   language mask can hold. Saving on such a website is still refused. Websites
   with up to 62 languages send the same queries as before, and in addition ask
-  the database at most every five minutes whether there are more.
+  the database at most every five minutes whether there are more. New languages
+  and names of object states beyond the 62nd are noticed like the others.
+- Fixed: The list of versions no longer gives a warning, or an error in debug
+  mode, for a draft that was opened in Exponential and not saved yet.
 - Updated: Copying a subtree publishes each copy without reading it again before
   and after. A class that extends the content handler is still called through
   its `publish()`.

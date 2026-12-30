@@ -212,11 +212,17 @@ ibexa:
 | Roles, policies and their assignments | 2 seconds |
 | Sections, object states, languages, content types and tags themselves | 2 seconds |
 | Passwords, and users enabled or disabled | 2 seconds |
+| Content languages beyond the 62nd, once Exponential has switched them on, and names of object states in them | 2 seconds |
 | **Another section, object state or main location for existing content** | **30 seconds** |
 
 > **Sections and object states decide who may see content.** Exponential leaves no trace when it assigns them, so the
 > platform has to compare whole tables, every 30 seconds. Until then it goes on showing the content to visitors who may
 > not see it any more. To take content away from visitors at once, hide it.
+
+Switching on the content languages beyond the 62nd is noticed within six minutes; Exponential's command waits that long.
+Without this check (`change_check_interval: 0`, or no `exponential_root`), clear the cache after adding, renaming or
+removing a language or an object state in Exponential, whichever number the language has:
+`php bin/console cache:pool:clear cache.global_clearer`.
 
 On a large site the second check runs less often: it takes at most 1% of the time, so a comparison of one second is
 made every 100 seconds. It runs after the response was sent. Set `content_check_interval` lower for a shorter delay.

@@ -18,6 +18,7 @@ services:
             $contentInterval: '%ibexa.shared_database.content_check_interval%'
             $purgeClient: '@?ibexa.http_cache.purge_client'
             $logger: '@?logger'
+            $extraLanguagesGuard: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard'
 
     Ibexa\Bundle\Core\EventListener\ExponentialChangeListener:
         arguments: ['@Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck']

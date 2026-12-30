@@ -146,9 +146,15 @@ class Handler implements BaseLanguageHandler
      */
     public function loadAll()
     {
-        return $this->languageMapper->extractLanguagesFromRows(
-            [...$this->languageGateway->loadAllLanguagesData(), ...$this->loadExtraRows()]
-        );
+        $rows = [...$this->languageGateway->loadAllLanguagesData()];
+        $extraRows = $this->loadExtraRows();
+        if ($extraRows !== []) {
+            // Of two languages with one code, the one with a bit counts
+            $codes = array_column($rows, 'locale');
+            array_push($rows, ...array_filter($extraRows, static fn (array $row): bool => !in_array($row['locale'], $codes, true)));
+        }
+
+        return $this->languageMapper->extractLanguagesFromRows($rows);
     }
 
     /**
