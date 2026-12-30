@@ -8,11 +8,13 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
+use Closure;
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Ibexa\Core\Base\Exceptions\ForbiddenException;
 use Ibexa\Core\FieldType\BinaryBase\BinaryBaseStorage;
 use Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage;
 use Ibexa\Core\FieldType\Image\ImageStorage;
@@ -24,10 +26,13 @@ use Ibexa\Core\FieldType\Url\UrlStorage;
 use Ibexa\Core\FieldType\User\UserStorage;
 use Ibexa\Core\IO\UrlRedecoratorInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use Throwable;
 
 /**
  * The tables that field types have for themselves.
@@ -423,6 +428,117 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
             $g->countUsersWithUnsupportedHashType([7]),
             $g->countUsersWithUnsupportedHashType([1, 2, 6]),
         ]];
+    }
+
+    /**
+     * The logins differ in upper and lower case, so the unique index does not refuse the second one.
+     *
+     * @param bool $isFirstStored whether the first transaction ends before the second one stores its user
+     */
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testTwoTransactionsCannotStoreTheSameLogin(bool $isFirstStored): void
+    {
+        $other = MongoDbDatabase::openAgain();
+        $store = static fn (Storage $storage, int $userId, string $login): bool => (
+            new UserStorage\Gateway\MongoDbStorage($storage)
+        )->storeFieldData(
+            self::createVersion($userId, 1),
+            self::createField(500, 1, self::getUserData($login, 'new@example.com'))
+        );
+
+        $first = $this->storage->getConnection();
+        $second = $other->getConnection();
+        $first->beginTransaction();
+        $second->beginTransaction();
+        // From here on, the second transaction sees the database as it is now
+        self::assertSame(0, $other->count('ibexa_user', ['login' => ['sameText' => 'editor']]));
+        $store($this->storage, 4, 'Editor');
+        if ($isFirstStored) {
+            $first->commit();
+        }
+        self::assertInstanceOf(
+            TransactionConflictException::class,
+            self::catchException(static fn (): bool => $store($other, 11, 'editor'))
+        );
+        $second->rollBack();
+        if (!$isFirstStored) {
+            $first->commit();
+        }
+
+        $second->beginTransaction();
+        self::assertInstanceOf(
+            ForbiddenException::class,
+            self::catchException(static fn (): bool => $store($other, 11, 'editor'))
+        );
+        $second->rollBack();
+        self::assertSame(
+            ['Editor'],
+            $this->storage->findColumn('ibexa_user', 'login', ['login' => ['sameText' => 'editor']])
+        );
+    }
+
+    /**
+     * An older database of Exponential can have them. Each can still be saved, but nobody gets such a login anew.
+     */
+    public function testUsersWhoseLoginsDifferOnlyInCaseCanBeSaved(): void
+    {
+        $this->getDatabaseConnection()->update('ibexa_user', ['login' => 'ADMIN'], ['contentobject_id' => 10]);
+        $this->storage->update('ibexa_user', ['contentobject_id' => 10], ['login' => 'ADMIN']);
+        $call = static function (UserStorage\Gateway $gateway): array {
+            $users = [];
+            foreach ([10 => 'ADMIN', 14 => 'admin'] as $userId => $login) {
+                $gateway->storeFieldData(
+                    self::createVersion($userId, 1),
+                    self::createField(500, 1, self::getUserData($login, "$userId@example.com"))
+                );
+                $users[] = $gateway->getFieldData(500, $userId);
+            }
+
+            return $users;
+        };
+        $sql = new UserStorage\Gateway\DoctrineStorage($this->getDatabaseConnection());
+        $mongoDb = new UserStorage\Gateway\MongoDbStorage($this->storage);
+        $this->assertSameBehavior(
+            static fn (): array => $call($sql),
+            static fn (): array => $call($mongoDb),
+            ['ibexa_user', 'ibexa_user_setting']
+        );
+
+        $this->expectException(ForbiddenException::class);
+        $mongoDb->storeFieldData(
+            self::createVersion(14, 1),
+            self::createField(500, 1, self::getUserData('Admin', '14@example.com'))
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function getUserData(
+        string $login,
+        string $email
+    ): array {
+        return [
+            'login' => $login,
+            'email' => $email,
+            'passwordHash' => 'hash',
+            'passwordHashType' => 7,
+            'passwordUpdatedAt' => null,
+            'enabled' => true,
+            'maxLogin' => 5,
+        ];
+    }
+
+    private static function catchException(Closure $call): ?Throwable
+    {
+        try {
+            $call();
+        } catch (Throwable $e) {
+            return $e;
+        }
+
+        return null;
     }
 
     public function testUserWithoutLoginIsRefused(): void
