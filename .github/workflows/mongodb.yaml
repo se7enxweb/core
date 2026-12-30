@@ -66,3 +66,12 @@ jobs:
                 run: >-
                     vendor/bin/phpunit -c phpunit.xml --fail-on-skipped --exclude-filter testSortFieldNumeric
                     tests/lib/Persistence/Legacy/MongoDb
+
+            # Cases that fail here need readAtOnce(); a case that passes proves nothing
+            -   name: Run the tests of reads that belong together without readAtOnce()
+                if: always()
+                env:
+                    READS_ONE_BY_ONE: '1'
+                run: >-
+                    vendor/bin/phpunit -c phpunit.xml --testdox
+                    tests/lib/Persistence/Legacy/MongoDb/ReadAtOnceTest.php
