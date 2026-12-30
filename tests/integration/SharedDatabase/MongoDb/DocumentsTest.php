@@ -18,7 +18,12 @@ final class DocumentsTest extends BaseSharedDatabaseTestCase
     /**
      * Fields only the platform has. Exponential reads the documents without them.
      */
-    private const array ONLY_PLATFORM = ['ezkeyword_attribute_link' => ['version']];
+    private const array ONLY_PLATFORM = ['ezcontentobject' => ['is_hidden'], 'ezkeyword_attribute_link' => ['version']];
+
+    /**
+     * Without a value the platform writes null to these, in every database. Exponential writes 0 and an empty text.
+     */
+    private const array NULL_ON_PLATFORM = ['data_float', 'data_text'];
 
     /**
      * MongoDB does not find 5 where "5" is stored: both have to write each field with the same type.
@@ -160,6 +165,10 @@ final class DocumentsTest extends BaseSharedDatabaseTestCase
         self::assertNotSame([], $platform, "The platform wrote nothing to $collection");
         foreach ($exponential + $platform as $field => $unused) {
             if (in_array($field, self::ONLY_PLATFORM[$collection] ?? [], true)) {
+                continue;
+            }
+            if (($platform[$field] ?? []) === ['null'] && str_starts_with($collection, 'ezcontentobject_attribute')
+                && in_array($field, self::NULL_ON_PLATFORM, true)) {
                 continue;
             }
             $types = [implode('|', $exponential[$field] ?? ['missing']), implode('|', $platform[$field] ?? ['missing'])];

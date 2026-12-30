@@ -61,8 +61,13 @@ final class ContentTest extends BaseSharedDatabaseTestCase
         $contentService->publishVersion($draft->versionInfo);
         $read = $this->readInExponential($id);
         self::assertSame(4, $read['current_version']);
-        self::assertSame(['eng-US' => 'Third', 'ger-DE' => 'Entwurf'], $this->sort($read['names']));
         self::assertSame([3, 3, 3, 1], array_column($read['versions'], 'status'));
+        self::assertSame('Entwurf', $read['names']['ger-DE']);
+        self::assertSame('Entwurf', $read['versions'][4]['fields']['ger-DE']['title']);
+        // The platform publishes the languages of the draft and, unlike Exponential, does not add the others, whatever
+        // the database. They stay in the version before.
+        self::assertSame(['ger-DE'], array_keys($read['names']));
+        self::assertSame('Third', $read['versions'][3]['fields']['eng-US']['title']);
     }
 
     public function testVersionsAndLanguagesOfThePlatform(): void
@@ -125,7 +130,9 @@ final class ContentTest extends BaseSharedDatabaseTestCase
         $content = $this->loadContent($id);
         self::assertSame($targets, array_map('intval', $this->getValue($content, 'related', FieldType\RelationList\Value::class)->destinationContentIds));
         $related = [];
-        foreach ($this->getService(ContentService::class)->loadRelations($content->versionInfo) as $relation) {
+        foreach ($this->getService(ContentService::class)->loadRelationList($content->versionInfo) as $item) {
+            $relation = $item->getRelation();
+            self::assertNotNull($relation);
             self::assertSame(Relation::FIELD, $relation->type);
             self::assertSame('related', $relation->sourceFieldDefinitionIdentifier);
             $related[] = $relation->getDestinationContentInfo()->id;
@@ -184,9 +191,13 @@ final class ContentTest extends BaseSharedDatabaseTestCase
 
         $size = getimagesize($picture);
         self::assertNotFalse($size);
+        $image = self::getExponential()->run('read_file', [$id, 'eng-US', 'picture']);
+        // The platform puts a prefix of its own before the name of a new image
+        self::assertStringEndsWith('-' . basename($picture), $image['name']);
+        unset($image['name']);
         self::assertSame(
-            ['name' => basename($picture), 'text' => 'A picture', 'width' => $size[0], 'height' => $size[1], 'sha1' => sha1_file($picture)],
-            self::getExponential()->run('read_file', [$id, 'eng-US', 'picture'])
+            ['text' => 'A picture', 'width' => $size[0], 'height' => $size[1], 'sha1' => sha1_file($picture)],
+            $image
         );
         self::assertSame(
             ['name' => 'report.png', 'type' => 'image/png', 'size' => filesize($document), 'sha1' => sha1_file($document)],
@@ -242,6 +253,8 @@ final class ContentTest extends BaseSharedDatabaseTestCase
             $struct->addFieldDefinition($field);
         }
         $service->publishContentTypeDraft($service->createContentType($struct, [$service->loadContentTypeGroupByIdentifier('Content')]));
+
+        self::getExponential()->run('clear_class_identifiers');
 
         $target = $this->publishInExponential(['title' => 'Target'])['object_id'];
         $id = $this->publishInExponential(['headline' => 'By Exponential', 'amount' => '7', 'also' => [$target]], null, $identifier)['object_id'];

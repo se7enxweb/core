@@ -60,6 +60,10 @@ abstract class BaseSharedDatabaseTestCase extends KernelTestCase
         self::assertSame('mongo', $configuration['engine']);
         TestKernel::$exponentialDirectory = $directory;
         TestKernel::$varDirectory = $configuration['var_dir'];
+        TestKernel::$dataTypes = array_values(array_unique(array_merge(
+            $configuration['data_types'],
+            (new StoredDocuments(self::getDatabaseUrl()))->getValues('ezcontentclass_attribute', 'data_type_string')
+        )));
 
         foreach (['eng-US', 'ger-DE'] as $locale) {
             $exponential->runStep('Language', ['mode' => 'ensure', 'locale' => $locale]);

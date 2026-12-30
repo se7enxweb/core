@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase\MongoDb;
 
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Contracts\Core\Repository\URLWildcardService;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
 use Symfony\Component\Config\Loader\LoaderInterface;
@@ -23,11 +24,15 @@ final class TestKernel extends IbexaTestKernel
     /** Relative to the directory of Exponential */
     public static string $varDirectory;
 
+    /** @var list<string> the ones the platform does not know keep their data, as with the setting "exponential_root" */
+    public static array $dataTypes;
+
     public function registerContainerConfiguration(LoaderInterface $loader): void
     {
         parent::registerContainerConfiguration($loader);
 
         $loader->load(static function (ContainerBuilder $container): void {
+            $container->setParameter(OpaqueFieldTypesPass::DATA_TYPES_PARAMETER, self::$dataTypes);
             $container->setParameter('webroot_dir', self::$exponentialDirectory);
             $container->setParameter('ibexa.site_access.config.default.var_dir', self::$varDirectory);
             // Exponential writes in between, and the values in memory would hide it for a few seconds
@@ -52,7 +57,6 @@ final class TestKernel extends IbexaTestKernel
             $container->loadFromExtension('ibexa', [
                 'shared_database' => [
                     'names' => 'exponential',
-                    'opaque_field_types' => ['ezinisetting', 'ezpackage', 'ezxmltext', 'sevenxauthentication2fa'],
                     'node_or_subtree_policies' => true,
                 ],
                 'system' => [

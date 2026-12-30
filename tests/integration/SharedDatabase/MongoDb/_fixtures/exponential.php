@@ -76,6 +76,7 @@ $operations = [
         'var_dir' => eZSys::varDirectory(),
         'storage_dir' => eZINI::instance()->variable('FileSettings', 'StorageDir'),
         'users_node' => (int)eZINI::instance('content.ini')->variable('NodeSettings', 'UserRootNode'),
+        'data_types' => array_values(eZDataType::allowedTypes()),
         'engine' => eZDB::instance()->databaseName(),
         'transactions' => eZDB::instance()->transactionSupport(),
     ],
@@ -95,8 +96,14 @@ $operations = [
         return $type->apply($step, null)['values'];
     },
 
+    // The platform makes a content type, and Exponential keeps the identifiers of the fields in a file
+    'clear_class_identifiers' => static function (): void {
+        eZCache::clearByID(['classid']);
+    },
+
     'draft' => static function (int $id, string $language, array $fields) use ($fetchObject): int {
-        $version = $fetchObject($id)->createNewVersion(false, true, $language);
+        $object = $fetchObject($id);
+        $version = $object->createNewVersion(false, true, $language);
         foreach ($version->contentObjectAttributes($language) as $attribute) {
             $identifier = $attribute->attribute('contentclass_attribute_identifier');
             if (isset($fields[$identifier])) {
@@ -105,7 +112,11 @@ $operations = [
             }
         }
 
-        return (int)$version->attribute('version');
+        // Like the page to edit content does when a draft is stored
+        $number = (int)$version->attribute('version');
+        $object->setName($object->contentClass()->contentObjectName($object, $number, $language), $number, $language);
+
+        return $number;
     },
 
     'assign_state' => static function (int $id, int $stateId): void {
