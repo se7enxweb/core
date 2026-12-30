@@ -9,6 +9,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
+use Ibexa\Bundle\Core\Command\ReindexCommand;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
@@ -219,7 +220,10 @@ final class InstallPlatformCommand extends Command
             $command .= sprintf(' --siteaccess=%s', $siteaccess);
         }
 
-        $this->executeCommand($output, $command);
+        $exitCode = $this->executeCommand($output, $command, 300, [ReindexCommand::EXIT_CONTENT_NOT_INDEXED]);
+        if ($exitCode === ReindexCommand::EXIT_CONTENT_NOT_INDEXED) {
+            $output->writeln('<comment>The installation is complete, but the search index lacks the content items named above.</comment>');
+        }
     }
 
     /**
@@ -251,12 +255,14 @@ final class InstallPlatformCommand extends Command
      * @param string $cmd Ibexa command to execute, like 'ezplatform:solr_create_index'
      *               Escape any user provided arguments, like: 'assets:install '.escapeshellarg($webDir)
      * @param int $timeout
+     * @param int[] $acceptedExitCodes apart from 0
      */
     private function executeCommand(
         OutputInterface $output,
         $cmd,
-        $timeout = 300
-    ): void {
+        $timeout = 300,
+        array $acceptedExitCodes = []
+    ): int {
         $phpFinder = new PhpExecutableFinder();
         if (!$phpPath = $phpFinder->find(false)) {
             throw new \RuntimeException('The php executable could not be found. Add it to your PATH environment variable and try again');
@@ -303,9 +309,11 @@ final class InstallPlatformCommand extends Command
             $output->write($buffer, false);
         });
         $exitCode = $process->getExitCode() ?? 0;
-        if ($exitCode !== self::SUCCESS) {
+        if ($exitCode !== self::SUCCESS && !in_array($exitCode, $acceptedExitCodes, true)) {
             throw new \RuntimeException(sprintf('An error occurred when executing the "%s" command.', escapeshellarg($cmd)));
         }
+
+        return $exitCode;
     }
 
     private function changeDefaultAdminPassword(InputInterface $input): int
