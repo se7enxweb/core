@@ -40,8 +40,8 @@ final class UrlWildcardGatewayTest extends BaseGatewayComparisonTestCase
             new CriterionHandler\LogicalAnd(),
             new CriterionHandler\LogicalOr(),
             new CriterionHandler\LogicalNot(),
-            new CriterionHandler\SourceUrl(),
-            new CriterionHandler\DestinationUrl(),
+            new CriterionHandler\SourceUrl($this->getDatabaseConnection()),
+            new CriterionHandler\DestinationUrl($this->getDatabaseConnection()),
             new CriterionHandler\Type(),
         ]));
         $mongoDb = new MongoDb($this->storage);
