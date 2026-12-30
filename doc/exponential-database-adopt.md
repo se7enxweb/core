@@ -24,7 +24,9 @@ setting is there or not, because Exponential would stop working.
 
 ## Usage
 
-Configure the database of Exponential as the database of the platform (`DATABASE_URL`) and set the names as above. Then
+Configure the database of Exponential as the database of the platform (`DATABASE_URL`) and set the names as above. The
+guides for [SQLite](database-sqlite.md) and for [MySQL, MariaDB and PostgreSQL](database-mysql-postgresql.md) say what to
+watch on each database, and [Databases](databases.md) what is tested. Then
 show the plan, which changes nothing:
 
 ```bash
