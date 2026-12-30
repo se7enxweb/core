@@ -14,7 +14,6 @@ declare(strict_types=1);
  * server is on the same machine, and the time of one round trip depends on the network.
  */
 
-use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\LocationQuery;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
@@ -22,6 +21,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
 use Ibexa\Core\Repository\Values\User\UserReference;
+use Ibexa\Tests\Core\Repository\MongoDbImporter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Config\Loader\LoaderInterface;
@@ -55,6 +55,40 @@ final class MeasuringKernel extends IbexaTestKernel
             ]);
         });
     }
+
+    public function getRepository(): Repository
+    {
+        return $this->getServiceOfClass(self::getAliasServiceId(Repository::class), Repository::class);
+    }
+
+    public function getPersistenceCache(): TagAwareAdapter
+    {
+        return $this->getServiceOfClass('test.persistence_cache', TagAwareAdapter::class);
+    }
+
+    public function getImporter(): MongoDbImporter
+    {
+        return $this->getServiceOfClass('test.ibexa.mongodb_importer', MongoDbImporter::class);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    private function getServiceOfClass(
+        string $id,
+        string $class
+    ): object {
+        $service = $this->getContainer()->get($id);
+        if (!$service instanceof $class) {
+            throw new LogicException(sprintf('The service "%s" must be an instance of %s', $id, $class));
+        }
+
+        return $service;
+    }
 }
 
 /**
@@ -79,10 +113,6 @@ $boot = static function (): MeasuringKernel {
     $kernel->boot();
 
     return $kernel;
-};
-
-$getService = static function (MeasuringKernel $kernel, string $class): object {
-    return $kernel->getContainer()->get(IbexaTestKernel::getAliasServiceId($class));
 };
 
 $signIn = static function (Repository $repository): void {
@@ -121,6 +151,7 @@ if (($argv[1] ?? '') === 'measure') {
         $readWithoutTransaction();
     }
 
+    /** @var array<string, non-empty-list<float>> $times */
     $times = [];
     foreach ($actions as $name => $action) {
         foreach (['cold', 'warm'] as $cache) {
@@ -128,9 +159,9 @@ if (($argv[1] ?? '') === 'measure') {
             for ($request = -2; $request < REQUESTS; ++$request) {
                 $kernel = $boot();
                 if ($cache === 'cold') {
-                    $kernel->getContainer()->get('test.persistence_cache')->clear();
+                    $kernel->getPersistenceCache()->clear();
                 }
-                $repository = $getService($kernel, Repository::class);
+                $repository = $kernel->getRepository();
                 $start = hrtime(true);
                 $action($repository);
                 if ($request >= 0) {
@@ -150,13 +181,13 @@ if (!str_starts_with((string)getenv('DATABASE_URL'), 'mongodb')) {
 }
 
 $kernel = $boot();
-$importer = $kernel->getContainer()->get('test.ibexa.mongodb_importer');
+$importer = $kernel->getImporter();
 $importer->importSchema();
 $importer->import(new YamlFixture(
     dirname(__DIR__) . '/integration/Core/Repository/_fixtures/Legacy/data/test_data.yaml'
 ));
-$repository = $getService($kernel, Repository::class);
-$getService($kernel, PermissionResolver::class)->setCurrentUserReference(new UserReference(ADMIN_ID));
+$repository = $kernel->getRepository();
+$repository->getPermissionResolver()->setCurrentUserReference(new UserReference(ADMIN_ID));
 $folder = $repository->getContentTypeService()->loadContentTypeByIdentifier('folder');
 for ($number = 1; $number <= FOLDERS; ++$number) {
     $struct = $repository->getContentService()->newContentCreateStruct($folder, 'eng-US');
@@ -168,6 +199,7 @@ for ($number = 1; $number <= FOLDERS; ++$number) {
 }
 $kernel->shutdown();
 
+/** @var array<string, array<string, non-empty-list<float>>> $times */
 $times = ['with' => [], 'without' => []];
 for ($round = 0; $round < ROUNDS; ++$round) {
     // Neither way always runs first
@@ -183,6 +215,9 @@ for ($round = 0; $round < ROUNDS; ++$round) {
     }
 }
 
+/**
+ * @param non-empty-list<float> $values
+ */
 $getMedian = static function (array $values): float {
     sort($values);
 
