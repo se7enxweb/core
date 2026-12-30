@@ -97,7 +97,13 @@ final class SqlDatabaseCheck implements DatabaseCheck
             yield from $this->guard('rights', fn (): iterable => $engine->checkRights($this->connection, $purpose));
         }
 
-        yield from $this->guard(self::UNFINISHED_COPY, $this->checkIsFinished(...));
+        $unfinishedCopy = [...$this->guard(self::UNFINISHED_COPY, $this->checkIsFinished(...))];
+        if ($unfinishedCopy !== []) {
+            // The indexes that are missing come with the rest of the copy
+            yield from $unfinishedCopy;
+
+            return;
+        }
         if ($purpose === CheckPurpose::Use) {
             yield from $this->guard('schema', $this->checkContent(...));
         }

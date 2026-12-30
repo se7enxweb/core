@@ -11,7 +11,9 @@ namespace Ibexa\Tests\Bundle\RepositoryInstaller\Database\Copy;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MySQL84Platform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
@@ -64,7 +66,7 @@ final class CopiedTableFactoryTest extends TestCase
             $this->createColumn('expired', Types::BOOLEAN),
         ]);
         $names = new ExponentialNames();
-        $clusterTable = $this->createTable($names->getStoredTable('ibexa_dfs_file'), [
+        $clusterTable = $this->createTable('ezdfsfile', [
             $this->createColumn('id', Types::INTEGER),
             $this->createColumn('expired', Types::BOOLEAN),
         ]);
@@ -165,6 +167,36 @@ final class CopiedTableFactoryTest extends TestCase
         self::assertCount(1, $table->indexes);
         self::assertSame(191, $table->indexes[0]->getIndexedColumns()[0]->getLength());
         self::assertNull($table->indexes[0]->getIndexedColumns()[1]->getLength());
+    }
+
+    public function testSqliteGetsForeignKeysAndTheirIndexesWithTheTable(): void
+    {
+        $index = Index::editor()->setUnquotedName('parent')->setUnquotedColumnNames('parent_id')->create();
+        $source = $this->createTable(
+            'child',
+            [$this->createColumn('id', Types::INTEGER), $this->createColumn('parent_id', Types::INTEGER)],
+            [$index]
+        )->edit()->setForeignKeyConstraints(
+            ForeignKeyConstraint::editor()
+                ->setUnquotedName('child_parent')
+                ->setUnquotedReferencingColumnNames('parent_id')
+                ->setUnquotedReferencedTableName('project')
+                ->setUnquotedReferencedColumnNames('id')
+                ->create()
+        )->create();
+
+        $table = $this->create($source, new MySQL84Platform(), new SQLitePlatform());
+
+        self::assertCount(1, $table->table->getForeignKeys());
+        // The key and the one index, and none that Doctrine added
+        self::assertCount(2, $table->table->getIndexes());
+        self::assertSame([], $table->indexes);
+        self::assertSame([], $table->foreignKeys);
+
+        $table = $this->create($source, new MySQL84Platform(), new PostgreSQLPlatform());
+
+        self::assertCount(1, $table->foreignKeys);
+        self::assertCount(1, $table->indexes);
     }
 
     private function create(

@@ -57,14 +57,9 @@ final readonly class CopyMarker
      */
     public function create(string $source): void
     {
-        $column = static fn (string $name): Column => Column::editor()
-            ->setQuotedName($name)
-            ->setTypeName(Types::STRING)
-            ->setLength(190)
-            ->create();
         $table = Table::editor()
             ->setQuotedName(self::TABLE)
-            ->setColumns($column('table_name'), $column('checksum'))
+            ->setColumns($this->createColumn('table_name'), $this->createColumn('checksum'))
             ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setQuotedColumnNames('table_name')->create())
             ->create();
         foreach ($this->connection->getDatabasePlatform()->getCreateTableSQL($table) as $statement) {
@@ -115,6 +110,14 @@ final readonly class CopyMarker
     public function drop(): void
     {
         $this->connection->executeStatement('DROP TABLE ' . self::TABLE);
+    }
+
+    /**
+     * @param non-empty-string $name
+     */
+    private function createColumn(string $name): Column
+    {
+        return Column::editor()->setQuotedName($name)->setTypeName(Types::STRING)->setLength(190)->create();
     }
 
     private function write(

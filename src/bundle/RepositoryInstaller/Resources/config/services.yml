@@ -152,6 +152,7 @@ services:
             $connection: '@ibexa.persistence.connection'
             $contentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
             $schemaBuilder: '@Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface'
+            $isUsedByExponential: '%ibexa.shared_database.used_by_exponential%'
 
     Ibexa\Bundle\RepositoryInstaller\Command\SwitchDatabaseCommand:
         arguments:

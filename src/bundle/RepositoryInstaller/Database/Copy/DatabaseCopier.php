@@ -58,10 +58,14 @@ final class DatabaseCopier
     /** Values that do not fit, named by a dry run for each table */
     private const int NAMED_PROBLEMS = 10;
 
+    /**
+     * @param bool $isUsedByExponential what the project says about its database, which may not show it
+     */
     public function __construct(
         private readonly Connection $connection,
         private readonly DatabaseContentInspector $contentInspector,
-        private readonly SchemaBuilderInterface $schemaBuilder
+        private readonly SchemaBuilderInterface $schemaBuilder,
+        private readonly bool $isUsedByExponential = false
     ) {}
 
     /**
@@ -191,7 +195,9 @@ final class DatabaseCopier
             );
         }
 
-        $isShared = $this->contentInspector->hasExponentialContentTable() || ExponentialDatabase::isUsedBy($this->connection);
+        $isShared = $this->isUsedByExponential
+            || $this->contentInspector->hasExponentialContentTable()
+            || ExponentialDatabase::isUsedBy($this->connection);
         if ($isShared && !$options->isExponentialIncluded) {
             throw new CopyRefusedException(
                 'An Exponential installation uses this database too, and would stay on the old one. '
@@ -277,7 +283,6 @@ final class DatabaseCopier
         $configuration = new Configuration();
         $configuration->setSchemaManagerFactory(new SqliteSchemaManagerFactory(new DefaultSchemaManagerFactory()));
 
-        // @phpstan-ignore argument.type (made of the parameters of an existing connection, or by the parser of Doctrine)
         return DriverManager::getConnection($params, $configuration);
     }
 
@@ -336,7 +341,7 @@ final class DatabaseCopier
     private function getEngine(Connection $connection): CopyEngine
     {
         $name = DatabaseCapabilitiesResolver::find($connection->getDatabasePlatform())?->getName();
-        $class = self::ENGINES[$name?->value] ?? throw new CopyRefusedException(
+        $class = ($name === null ? null : self::ENGINES[$name->value] ?? null) ?? throw new CopyRefusedException(
             'This command copies between MySQL, MariaDB, PostgreSQL and SQLite. It does not know one of the two databases yet.'
         );
 

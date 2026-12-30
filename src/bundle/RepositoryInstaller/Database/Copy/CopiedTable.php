@@ -21,8 +21,9 @@ use Doctrine\DBAL\Schema\Table;
 final readonly class CopiedTable
 {
     /**
+     * @param non-empty-string $name
      * @param Table $table with its primary key and unique indexes; on SQLite with the foreign keys too
-     * @param list<Index> $indexes
+     * @param list<Index> $indexes empty on SQLite for a table with foreign keys
      * @param list<ForeignKeyConstraint> $foreignKeys empty on SQLite
      */
     public function __construct(

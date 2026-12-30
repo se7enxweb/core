@@ -125,9 +125,13 @@ final class CopiedTableFactory
         foreach ($source->getForeignKeys() as $foreignKey) {
             $foreignKeys[] = $this->createForeignKey($foreignKey);
         }
-        if ($this->target instanceof SQLitePlatform) {
-            // They can only be made together with the table there
+        if ($foreignKeys !== [] && $this->target instanceof SQLitePlatform) {
+            // They can only be made together with the table there. Doctrine adds an index for each that has none.
+            foreach ($indexes as $index) {
+                $editor->addIndex($index);
+            }
             $editor->setForeignKeyConstraints(...$foreignKeys);
+            $indexes = [];
             $foreignKeys = [];
         }
 
@@ -135,7 +139,7 @@ final class CopiedTableFactory
     }
 
     /**
-     * @param list<string> $primaryKeyColumns
+     * @param list<non-empty-string> $primaryKeyColumns
      */
     private function createColumn(
         string $table,
@@ -175,8 +179,10 @@ final class CopiedTableFactory
         if (!$isNumbered) {
             $editor->setDefaultValue($this->getDefault($table, $name, $type, $model));
         }
+        if ($knownColumn !== null || $this->target instanceof AbstractMySQLPlatform) {
+            $editor->setUnsigned($model->getUnsigned());
+        }
         if ($this->target instanceof AbstractMySQLPlatform) {
-            $editor->setUnsigned($model->getUnsigned() && $this->source instanceof AbstractMySQLPlatform);
             // A text that tells "a" from "A" on purpose. MariaDB stores JSON in such a column, MySQL has a type for it
             if (
                 in_array($type, [Types::STRING, Types::TEXT, Types::ENUM], true)
@@ -291,7 +297,7 @@ final class CopiedTableFactory
 
     /**
      * @param array<string, Column> $columns
-     * @param list<string> $primaryKeyColumns
+     * @param list<non-empty-string> $primaryKeyColumns
      */
     private function createIndex(
         string $table,
@@ -334,6 +340,8 @@ final class CopiedTableFactory
 
     /**
      * Names belong to the table on MySQL, and to the whole database elsewhere.
+     *
+     * @return non-empty-string
      */
     private function getFreeIndexName(
         string $table,
@@ -350,14 +358,14 @@ final class CopiedTableFactory
         }
         $this->usedIndexNames[strtolower($name)] = true;
 
-        return $name;
+        return $name === '' ? 'unnamed' : $name;
     }
 
     /**
      * @param list<string> $names
      * @param array<string, Column> $columns
      *
-     * @return array<int, int|null>
+     * @return array<int, int<1, max>|null>
      */
     private function getIndexLengths(
         Index $source,
@@ -373,7 +381,7 @@ final class CopiedTableFactory
             return $lengths;
         }
 
-        foreach ($known?->getIndexes() ?? [] as $index) {
+        foreach ($known === null ? [] : $known->getIndexes() as $index) {
             $indexedColumns = $index->getIndexedColumns();
             $knownNames = array_map(
                 fn (IndexedColumn $column): string => $this->getStoredColumn(
@@ -426,7 +434,11 @@ final class CopiedTableFactory
         ?Table $known,
         string $storedName
     ): ?Column {
-        foreach ($known?->getColumns() ?? [] as $column) {
+        if ($known === null) {
+            return null;
+        }
+
+        foreach ($known->getColumns() as $column) {
             if ($this->getStoredColumn($known, $column->getObjectName()->getIdentifier()->getValue()) === strtolower($storedName)) {
                 return $column;
             }
@@ -446,13 +458,13 @@ final class CopiedTableFactory
     }
 
     /**
-     * @param list<UnqualifiedName> $names
+     * @param non-empty-list<UnqualifiedName> $names
      *
-     * @return list<string>
+     * @return non-empty-list<non-empty-string>
      */
     private function getNames(array $names): array
     {
-        return array_map(static fn (UnqualifiedName $name): string => $name->getIdentifier()->getValue(), array_values($names));
+        return array_map(static fn (UnqualifiedName $name): string => $name->getIdentifier()->getValue(), $names);
     }
 
     /**

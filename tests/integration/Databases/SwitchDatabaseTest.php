@@ -13,10 +13,18 @@ use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
+use Ibexa\Contracts\Core\Repository\ContentService;
+use Ibexa\Contracts\Core\Repository\ContentTypeService;
+use Ibexa\Contracts\Core\Repository\LanguageService;
+use Ibexa\Contracts\Core\Repository\LocationService;
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
+use Ibexa\Contracts\Core\Repository\SearchService;
+use Ibexa\Contracts\Core\Repository\URLAliasService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
-use Ibexa\Contracts\Core\Test\IbexaKernelTestTrait;
+use Ibexa\Contracts\Core\Test\IbexaTestKernel;
+use Ibexa\Core\Repository\Values\User\UserReference;
 use Ibexa\Tests\Integration\SharedDatabase\ExponentialDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -25,8 +33,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class SwitchDatabaseTest extends TestCase
 {
-    use IbexaKernelTestTrait;
-
     private const string TARGET = 'TARGET_DATABASE_URL';
 
     /** The last table of the alphabet, so that the others are copied when it fails */
@@ -74,6 +80,13 @@ final class SwitchDatabaseTest extends TestCase
         $target = $this->createDatabase($targetEngine, 'target');
         $this->useDatabase($source->url);
         $this->install();
+        foreach (['ibexa_content_type_field_definition', 'ibexa_content_field'] as $table) {
+            // The first content has a field type of another package
+            $this->execute(
+                $source,
+                "UPDATE $table SET data_type_string = 'ibexa_text' WHERE data_type_string IN ('ezrichtext', 'ibexa_richtext')"
+            );
+        }
         $contentId = $this->createContent();
         $this->createProjectTable($source);
         $content = $this->describeContent($contentId);
@@ -97,7 +110,7 @@ final class SwitchDatabaseTest extends TestCase
         $nextId = $this->createFolder('Next');
 
         $this->useDatabase($target->url);
-        $this->assertIsReady();
+        $this->assertIsReady(true);
         self::assertSame($content, $this->describeContent($contentId));
         self::assertSame([$contentId], $this->search('Zwergelstern'));
         // The id of the content that was deleted is not used again
@@ -131,7 +144,7 @@ final class SwitchDatabaseTest extends TestCase
         self::assertStringContainsString('--resume', $display);
 
         $this->useDatabase($target->url);
-        self::assertStringContainsString('unfinished copy', $this->executeCommand('exponential:database:check')->getDisplay());
+        self::assertStringContainsString('did not finish', $this->executeCommand('exponential:database:check')->getDisplay());
         self::assertStringContainsString(
             'was not run',
             $this->executeCommand('doctrine:schema:update', ['--force' => true])->getDisplay()
@@ -146,7 +159,7 @@ final class SwitchDatabaseTest extends TestCase
 
         $this->useDatabase($target->url);
         $this->assertIsReady();
-        self::assertSame('Changed meanwhile', self::getDoctrineConnection()->fetchOne('SELECT name FROM ibexa_section WHERE id = 1'));
+        self::assertSame('Changed meanwhile', $this->fetchOne($target, 'SELECT name FROM ibexa_section WHERE id = 1'));
     }
 
     #[DataProvider('provideEngines')]
@@ -212,7 +225,7 @@ final class SwitchDatabaseTest extends TestCase
 
         $this->useDatabase($target->url);
         $this->assertIsReady();
-        self::assertSame('Shared', self::getContentService()->loadContent($folderId)->getName());
+        self::assertSame('Shared', $this->getService(ContentService::class)->loadContent($folderId)->getName());
         self::assertSame($nextId, $this->createFolder('Next'));
     }
 
@@ -240,13 +253,17 @@ final class SwitchDatabaseTest extends TestCase
         self::assertStringContainsString($message, $output[1]);
     }
 
-    private function assertIsReady(): void
+    private function assertIsReady(bool $isLikeNew = false): void
     {
         $tester = $this->executeCommand('exponential:database:check', ['--format' => 'json']);
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         $report = json_decode($tester->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
         $names = array_column(array_filter($report['checks'], static fn (array $check): bool => $check['status'] !== 'ok'), 'name');
         self::assertNotContains('indexes', $names, $tester->getDisplay());
+        if ($isLikeNew) {
+            // No column or index is defined in another way than after an installation
+            self::assertSame([], $names, $tester->getDisplay());
+        }
     }
 
     /**
@@ -254,14 +271,14 @@ final class SwitchDatabaseTest extends TestCase
      */
     private function createContent(): int
     {
-        self::setAdministratorUser();
-        $languageService = self::getLanguageService();
+        $this->setAdministratorUser();
+        $languageService = $this->getService(LanguageService::class);
         $language = $languageService->newLanguageCreateStruct();
         $language->languageCode = 'ger-DE';
         $language->name = 'German';
         $languageService->createLanguage($language);
 
-        $contentTypeService = self::getContentTypeService();
+        $contentTypeService = $this->getService(ContentTypeService::class);
         $struct = $contentTypeService->newContentTypeCreateStruct('switched');
         $struct->mainLanguageCode = 'eng-GB';
         $struct->names = ['eng-GB' => 'Switched'];
@@ -287,7 +304,7 @@ final class SwitchDatabaseTest extends TestCase
         $contentTypeService->publishContentTypeDraft($draft);
 
         $relatedId = $this->createFolder('Related');
-        $contentService = self::getContentService();
+        $contentService = $this->getService(ContentService::class);
         $content = $contentService->newContentCreateStruct(
             $contentTypeService->loadContentTypeByIdentifier('switched'),
             'eng-GB'
@@ -303,7 +320,7 @@ final class SwitchDatabaseTest extends TestCase
         $content->setField('keywords', ['stars', "\u{1F31F}"]);
         $draft = $contentService->createContent(
             $content,
-            [self::getLocationService()->newLocationCreateStruct(2)]
+            [$this->getService(LocationService::class)->newLocationCreateStruct(2)]
         );
         $contentId = $contentService->publishVersion($draft->getVersionInfo())->id;
         $this->editContent($contentId);
@@ -318,8 +335,8 @@ final class SwitchDatabaseTest extends TestCase
 
     private function editContent(int $contentId): void
     {
-        self::setAdministratorUser();
-        $contentService = self::getContentService();
+        $this->setAdministratorUser();
+        $contentService = $this->getService(ContentService::class);
         $draft = $contentService->createContentDraft($contentService->loadContentInfo($contentId));
         $update = $contentService->newContentUpdateStruct();
         $update->setField('title', "Dwarf star \u{1F31F}", 'eng-GB');
@@ -332,15 +349,15 @@ final class SwitchDatabaseTest extends TestCase
 
     private function createFolder(string $name): int
     {
-        self::setAdministratorUser();
-        $contentService = self::getContentService();
+        $this->setAdministratorUser();
+        $contentService = $this->getService(ContentService::class);
         $folder = $contentService->newContentCreateStruct(
-            self::getContentTypeService()->loadContentTypeByIdentifier('folder'),
+            $this->getService(ContentTypeService::class)->loadContentTypeByIdentifier('folder'),
             // The main language of the content that is there
             $contentService->loadContentInfo(1)->mainLanguageCode
         );
         $folder->setField('name', $name);
-        $draft = $contentService->createContent($folder, [self::getLocationService()->newLocationCreateStruct(2)]);
+        $draft = $contentService->createContent($folder, [$this->getService(LocationService::class)->newLocationCreateStruct(2)]);
 
         return $contentService->publishVersion($draft->getVersionInfo())->id;
     }
@@ -350,8 +367,8 @@ final class SwitchDatabaseTest extends TestCase
      */
     private function describeContent(int $contentId): array
     {
-        self::setAdministratorUser();
-        $contentService = self::getContentService();
+        $this->setAdministratorUser();
+        $contentService = $this->getService(ContentService::class);
         $content = $contentService->loadContent($contentId);
         $fields = [];
         foreach ($content->getFields() as $field) {
@@ -370,11 +387,11 @@ final class SwitchDatabaseTest extends TestCase
             'versions' => count([...$contentService->loadVersions($info->getContentInfo())]),
             'created' => $info->creationDate->getTimestamp(),
             'related' => $related,
-            'path' => self::getLocationService()->loadLocation((int)$info->getContentInfo()->mainLocationId)->pathString,
+            'path' => $this->getService(LocationService::class)->loadLocation((int)$info->getContentInfo()->mainLocationId)->pathString,
             'alias' => array_map(
                 static fn ($alias): string => $alias->path,
-                [...self::getUrlAliasService()->listLocationAliases(
-                    self::getLocationService()->loadLocation((int)$info->getContentInfo()->mainLocationId),
+                [...$this->getService(URLAliasService::class)->listLocationAliases(
+                    $this->getService(LocationService::class)->loadLocation((int)$info->getContentInfo()->mainLocationId),
                     false,
                     'eng-GB'
                 )]
@@ -387,10 +404,10 @@ final class SwitchDatabaseTest extends TestCase
      */
     private function search(string $text): array
     {
-        self::setAdministratorUser();
+        $this->setAdministratorUser();
         $query = new Query(['query' => new Criterion\FullText($text)]);
         $ids = [];
-        foreach (self::getSearchService()->findContent($query, ['languages' => ['ger-DE']]) as $hit) {
+        foreach ($this->getService(SearchService::class)->findContent($query, ['languages' => ['ger-DE']]) as $hit) {
             $content = $hit->valueObject;
             self::assertInstanceOf(Content::class, $content);
             $ids[] = $content->id;
@@ -506,5 +523,36 @@ final class SwitchDatabaseTest extends TestCase
         $connection = $database->connect();
         $connection->executeStatement($sql);
         $connection->close();
+    }
+
+    private function fetchOne(
+        TestDatabase $database,
+        string $sql
+    ): mixed {
+        $connection = $database->connect();
+        $value = $connection->fetchOne($sql);
+        $connection->close();
+
+        return $value;
+    }
+
+    private function setAdministratorUser(): void
+    {
+        $this->getService(PermissionResolver::class)->setCurrentUserReference(new UserReference(14));
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    private function getService(string $class): object
+    {
+        $service = self::getContainer()->get(IbexaTestKernel::getAliasServiceId($class));
+        self::assertInstanceOf($class, $service);
+
+        return $service;
     }
 }
