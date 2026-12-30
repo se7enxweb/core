@@ -81,6 +81,16 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         self::assertFalse($this->hasColumn('ezuser', 'password_updated_at'));
     }
 
+    public function testPlanReportsForeignKeysItDoesNotAdd(): void
+    {
+        $tester = $this->runCommand('exponential:database:adopt', []);
+        $display = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+
+        self::assertStringContainsString('ezcontentbrowsebookmark_location_fk', $display);
+        self::assertStringContainsString('Exponential bookmarks its system pages without a location', $display);
+        self::assertStringContainsString('ezcontentbrowsebookmark_user_fk', $display);
+    }
+
     public function testApplyAsksForABackup(): void
     {
         $rows = $this->database->countRows();
@@ -102,6 +112,20 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
         self::assertTrue($this->hasColumn('ezuser', 'password_updated_at'));
         self::assertSame($rows, array_intersect_key($this->database->countRows(), $rows));
+    }
+
+    /**
+     * The migrations of version 5.0 rename the index. Exponential bookmarks a system page with the location 0.
+     *
+     * @depends testApplyAddsWhatIsMissingAndKeepsEveryRow
+     */
+    public function testApplyAddsTheIndexAndNoForeignKeys(): void
+    {
+        $schemaManager = $this->connection->getSchemaManager();
+        self::assertTrue(
+            $schemaManager->listTableDetails('ezcontentobject_attribute')->hasIndex('ezcontentobject_attribute_co_id_ver')
+        );
+        self::assertSame([], $schemaManager->listTableDetails('ezcontentbrowsebookmark')->getForeignKeys());
     }
 
     /**

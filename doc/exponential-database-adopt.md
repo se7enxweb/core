@@ -49,7 +49,7 @@ Each part is only shown if there is something to say.
 
 | Part | Meaning |
 | --- | --- |
-| Definitions that differ, left as they are | Columns and indexes that both know, but define differently. For information. The command does not change them. |
+| Definitions that differ, left as they are | Columns and indexes that both know, but define differently, and foreign keys that only the platform has. For information. The command does not change them, and does not add the keys, because Exponential has rows they would forbid. |
 | Field types without an implementation in the platform | Content with such a field cannot be loaded, or an edit in the platform would empty the field. The setting below prevents both. |
 | Roles that give less access in the platform | Roles with a policy that has a Node and a Subtree limitation. Exponential asks for one of them, the platform for both. |
 | Settings for config/packages/ibexa.yaml | The settings for the last two. They are not needed with [`exponential_root`](exponential-settings.md), which covers both. |
