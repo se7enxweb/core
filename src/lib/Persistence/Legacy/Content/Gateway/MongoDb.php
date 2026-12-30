@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\Handler;
+use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
@@ -27,10 +28,12 @@ use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use RuntimeException;
 use Throwable;
 
@@ -641,7 +644,7 @@ final class MongoDb extends Gateway
         string $name,
         string $languageCode
     ): void {
-        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        $language = $this->loadLanguageWithBit($languageCode);
         $content = $this->storage->findOne(self::CONTENT_ITEM_TABLE, ['id' => $contentId]);
         $isMainLanguage = $content !== null
             && $content['initial_language_id'] === $language->id
@@ -857,7 +860,7 @@ final class MongoDb extends Gateway
         int $contentId,
         string $languageCode
     ): void {
-        $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+        $languageId = $this->loadLanguageWithBit($languageCode)->id;
         $this->inTransaction(function () use ($contentId, $languageCode, $languageId): void {
             $this->deleteTranslationFromVersions($contentId, $languageId);
             $this->deleteTranslationFromNames($contentId, $languageCode);
@@ -890,7 +893,7 @@ final class MongoDb extends Gateway
         int $versionNo,
         string $languageCode
     ): void {
-        $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+        $languageId = $this->loadLanguageWithBit($languageCode)->id;
         $this->inTransaction(function () use ($contentId, $versionNo, $languageCode, $languageId): void {
             $this->deleteTranslationFromVersions($contentId, $languageId, $versionNo);
             $this->deleteTranslationFromNames($contentId, $languageCode, $versionNo);
@@ -1432,5 +1435,19 @@ final class MongoDb extends Gateway
         }
 
         return $values;
+    }
+    /**
+     * The id of any other language would be taken for the bits of several ones.
+     *
+     * @throws RuntimeException for a language beyond the 62 with a bit
+     */
+    private function loadLanguageWithBit(string $languageCode): Language
+    {
+        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        if (LanguageSet::isExtraId($language->id)) {
+            throw new RuntimeException(ExtraLanguagesGuard::MESSAGE);
+        }
+
+        return $language;
     }
 }

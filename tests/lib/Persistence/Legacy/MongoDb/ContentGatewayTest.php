@@ -12,6 +12,8 @@ use Ibexa\Contracts\Core\Persistence\Content;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\Language;
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\UpdateStruct;
@@ -22,12 +24,14 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use MongoDB\Driver\Monitoring\CommandFailedEvent;
 use MongoDB\Driver\Monitoring\CommandStartedEvent;
 use MongoDB\Driver\Monitoring\CommandSubscriber;
 use MongoDB\Driver\Monitoring\CommandSucceededEvent;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 
 use function MongoDB\Driver\Monitoring\addSubscriber;
 use function MongoDB\Driver\Monitoring\removeSubscriber;
@@ -183,6 +187,59 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
         } finally {
             $this->storage->getConnection()->rollBack();
         }
+    }
+
+    /**
+     * Its id is not a bit: it would change the bits of other languages.
+     *
+     * @param callable(Gateway): void $save
+     */
+    #[DataProvider('provideTranslationCalls')]
+    public function testNothingIsSavedForALanguageWithoutABit(callable $save): void
+    {
+        $languageHandler = self::createStub(LanguageHandler::class);
+        $languageHandler->method('loadByLanguageCode')->willReturn(
+            new Language(['id' => 1000000001, 'languageCode' => 'gsw-CH'])
+        );
+        $this->languageHandler = $languageHandler;
+        $gateway = $this->createGateway();
+        $before = $this->loadTranslationRows();
+
+        try {
+            $save($gateway);
+            self::fail('Saved for a language without a bit');
+        } catch (RuntimeException $e) {
+            self::assertSame(ExtraLanguagesGuard::MESSAGE, $e->getMessage());
+        }
+        self::assertSame($before, $this->loadTranslationRows());
+    }
+
+    /**
+     * @return iterable<string, array{callable(Gateway): void}>
+     */
+    public static function provideTranslationCalls(): iterable
+    {
+        yield 'set a name' => [static function (Gateway $g): void {
+            $g->setName(10, 2, 'Name', 'gsw-CH');
+        }];
+        yield 'delete a translation' => [static function (Gateway $g): void {
+            $g->deleteTranslationFromContent(10, 'gsw-CH');
+        }];
+        yield 'delete a translation of a version' => [static function (Gateway $g): void {
+            $g->deleteTranslationFromVersion(10, 2, 'gsw-CH');
+        }];
+    }
+
+    /**
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    private function loadTranslationRows(): array
+    {
+        return [
+            $this->storage->find(Gateway::CONTENT_ITEM_TABLE, ['id' => 10]),
+            $this->storage->find(Gateway::CONTENT_VERSION_TABLE, ['contentobject_id' => 10], ['id' => 1]),
+            $this->storage->find(Gateway::CONTENT_NAME_TABLE, ['contentobject_id' => 10], ['content_version' => 1]),
+        ];
     }
 
     public function testNothingIsKeptAfterTheTransaction(): void
