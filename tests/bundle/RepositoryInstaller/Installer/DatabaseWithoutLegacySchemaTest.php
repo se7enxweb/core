@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
@@ -44,6 +45,7 @@ final class DatabaseWithoutLegacySchemaTest extends TestCase
      */
     public static function provideDatabases(): iterable
     {
+        yield 'Oracle' => [new OraclePlatform(), 'oracle'];
         yield 'SQL Server' => [new SQLServerPlatform(), 'sqlserver'];
     }
 
