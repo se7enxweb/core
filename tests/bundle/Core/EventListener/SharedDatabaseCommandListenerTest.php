@@ -88,6 +88,11 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         yield 'update, own' => [$update, ['--em' => 'own'], [], true];
         yield 'drop' => ['doctrine:schema:drop', ['--force' => true], [], false];
         yield 'drop, own' => ['doctrine:schema:drop', ['--force' => true, '--em' => 'own'], [], true];
+        $database = 'doctrine:database:drop';
+        yield 'drop the database' => [$database, ['--force' => true], [], false];
+        yield 'drop the database, by name' => [$database, ['--force' => true, '--connection' => 'default'], [], false];
+        yield 'drop the database, only shown' => [$database, [], [], false];
+        yield 'drop the database, own' => [$database, ['--force' => true, '--connection' => 'own'], [], true];
         yield 'generate' => ['doctrine:migrations:generate', [], [], true];
         yield 'migrate' => ['doctrine:migrations:migrate', [], [], true];
         yield 'adopt' => ['exponential:database:adopt', [], [], true];
@@ -99,7 +104,8 @@ final class SharedDatabaseCommandListenerTest extends TestCase
     #[DataProvider('provideOtherDatabases')]
     public function testDatabasesExponentialDoesNotUse(array $sql): void
     {
-        foreach (['doctrine:migrations:diff', 'ibexa:doctrine:migrations:diff'] as $command) {
+        $commands = ['doctrine:migrations:diff', 'ibexa:doctrine:migrations:diff', 'doctrine:database:drop'];
+        foreach ($commands as $command) {
             self::assertTrue($this->runs($command, [], $sql), $this->output->fetch());
         }
     }
@@ -161,13 +167,35 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         yield 'no Exponential in the project, tables from before an upgrade' => [[], $tables, true];
         yield 'no Exponential in the project, no tables of it' => [[], [], true];
         yield 'bridge switched off' => [['ezpublish_legacy.enabled' => false], $tables, true];
-        yield 'directory of Exponential in the settings' => [
-            ['ibexa.shared_database.exponential_settings' => []], $tables, false,
+        yield 'Exponential outside the project' => [
+            ['ibexa.shared_database.used_by_exponential' => true], $tables, false,
         ];
         yield 'names of Exponential' => [['ibexa.shared_database.exponential_names' => true], $tables, false];
-        yield 'no directory of Exponential in the settings' => [
-            ['ibexa.shared_database.exponential_settings' => null], $tables, true,
+        yield 'no Exponential outside the project' => [
+            ['ibexa.shared_database.used_by_exponential' => false], $tables, true,
         ];
+    }
+
+    public function testDroppingADatabaseThatDoesNotExistIsNotRefused(): void
+    {
+        self::assertTrue($this->runs('doctrine:database:drop', ['--connection' => 'broken'], self::EXPONENTIAL));
+    }
+
+    public function testDroppingTheDatabaseOfASilentServerIsRefused(): void
+    {
+        self::assertFalse($this->runs('doctrine:database:drop', ['--connection' => 'silent'], []));
+        self::assertStringContainsString('could not be found out', $this->getMessage());
+    }
+
+    public function testMessageAboutTheWholeDatabase(): void
+    {
+        $this->runs('doctrine:database:drop', ['--force' => true], self::EXPONENTIAL);
+
+        $message = $this->getMessage();
+        self::assertStringContainsString('"doctrine:database:drop" was not run', $message);
+        self::assertStringContainsString('Exponential uses this database too', $message);
+        self::assertStringContainsString('removes the whole database', $message);
+        self::assertStringNotContainsString('doctrine:migrations:generate', $message);
     }
 
     public function testMessageNamesReasonAndWayOut(): void
@@ -232,6 +260,9 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         $connections = [
             'default' => $default,
             'own' => DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]),
+            'silent' => DriverManager::getConnection([
+                'driver' => 'pdo_mysql', 'host' => '127.0.0.1', 'port' => 1, 'dbname' => 'site', 'serverVersion' => '8.0.36',
+            ]),
             'broken' => DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => '/missing/directory/file.db']),
         ];
 
@@ -242,6 +273,7 @@ final class SharedDatabaseCommandListenerTest extends TestCase
             $command->addOption('configuration', null, InputOption::VALUE_REQUIRED);
         } else {
             $command->addOption('force', null, InputOption::VALUE_NONE);
+            $command->addOption('connection', null, InputOption::VALUE_REQUIRED);
         }
 
         $listener = new SharedDatabaseCommandListener(
@@ -287,5 +319,10 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         );
 
         return $registry;
+    }
+
+    private function getMessage(): string
+    {
+        return (string)preg_replace('/\s+/', ' ', $this->output->fetch());
     }
 }

@@ -20,13 +20,45 @@ use RuntimeException;
 /**
  * Installer which creates the core database schema.
  */
+#[KeepsExistingContent]
 class CoreInstaller extends DbBasedInstaller implements Installer
 {
+    private bool $isUsedByExponential = false;
+
+    private bool $isDatabaseChecked = false;
+
     public function __construct(
         Connection $db,
         private readonly ?TaggedMigrationsRunner $taggedMigrationsRunner = null
     ) {
         parent::__construct($db);
+    }
+
+    /**
+     * Whether an Exponential outside the project uses the database, from "ibexa.shared_database.used_by_exponential".
+     */
+    public function setUsedByExponential(bool $isUsedByExponential): void
+    {
+        $this->isUsedByExponential = $isUsedByExponential;
+    }
+
+    /**
+     * Has to come before the first change of the database.
+     *
+     * @throws RuntimeException if Exponential works on the database
+     */
+    protected function stopIfUsedByExponential(): void
+    {
+        // Only once: the installation itself creates tables of Exponential in a project that brings one
+        if ($this->isDatabaseChecked) {
+            return;
+        }
+
+        $reason = ExponentialDatabaseCheck::getReasonToStop($this->db, $this->isUsedByExponential);
+        if ($reason !== null) {
+            throw new RuntimeException($reason);
+        }
+        $this->isDatabaseChecked = true;
     }
 
     /**
@@ -37,6 +69,8 @@ class CoreInstaller extends DbBasedInstaller implements Installer
      */
     public function importSchema()
     {
+        $this->stopIfUsedByExponential();
+
         if ($this->taggedMigrationsRunner === null) {
             throw new RuntimeException(
                 'Installing requires the "' . IbexaOnlyDependencyFactory::SERVICE_ID . '" service ' .

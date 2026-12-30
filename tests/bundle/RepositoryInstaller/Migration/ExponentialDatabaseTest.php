@@ -42,6 +42,8 @@ use Psr\Log\NullLogger;
 #[CoversTrait(ExponentialDatabaseTrait::class)]
 final class ExponentialDatabaseTest extends TestCase
 {
+    private const string SCHEMA_FILE = __DIR__ . '/../../../../src/bundle/RepositoryInstaller/Migration/sql/install-schema-sqlite.sql';
+
     /**
      * @param class-string<AbstractSqlMigration> $migration
      */
@@ -84,6 +86,22 @@ final class ExponentialDatabaseTest extends TestCase
     }
 
     /**
+     * With a release entry of the platform only the settings know that a separate Exponential uses the database.
+     *
+     * @param class-string<AbstractSqlMigration> $migration
+     */
+    #[DataProvider('provideChangingMigrations')]
+    public function testRefusesTheDatabaseOfTheExponentialInTheSettings(string $migration): void
+    {
+        $connection = $this->createDatabase(['ezpublish-version', 'ibexa-release']);
+        $connection->executeStatement('CREATE TABLE ezworkflow (id INTEGER PRIMARY KEY)');
+
+        $this->expectException(AbortMigration::class);
+        $this->expectExceptionMessage('The settings say that Exponential uses this database');
+        $this->getQueuedSql($connection, $migration, true);
+    }
+
+    /**
      * Exponential may be older than the platform there, and not have made these tables yet.
      *
      * @param class-string<AbstractSqlMigration> $migration
@@ -106,6 +124,18 @@ final class ExponentialDatabaseTest extends TestCase
         self::assertSame($tables, array_intersect_key($changed, $tables));
         self::assertEqualsCanonicalizing($newTables, array_keys(array_diff_key($changed, $tables)));
         self::assertSame([], $this->getQueuedSql($connection, $migration));
+    }
+
+    /**
+     * The installer of version 4.6 does not record the migrations.
+     */
+    public function testAsksForTheMigrationsOfTheVersionBefore(): void
+    {
+        $connection = $this->createDatabase(['ibexa-release']);
+
+        $this->expectException(AbortMigration::class);
+        $this->expectExceptionMessage('Run "ibexa:doctrine:migrations:migrate" with version 4.6 first');
+        $this->getQueuedSql($connection, InstallSchemaMigration::class);
     }
 
     /**
@@ -167,11 +197,13 @@ final class ExponentialDatabaseTest extends TestCase
         ?Configuration $configuration = null
     ): Connection {
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $configuration);
-        $connection->executeStatement('CREATE TABLE ezsite_data (name VARCHAR(60) NOT NULL PRIMARY KEY, value CLOB)');
-        $connection->executeStatement('CREATE TABLE ezcontentobject (id INTEGER PRIMARY KEY)');
-        $connection->executeStatement('CREATE TABLE ezcontentobject_version (id INTEGER PRIMARY KEY)');
-        $connection->executeStatement('CREATE TABLE ezpolicy_limitation (id INTEGER PRIMARY KEY)');
-        $connection->executeStatement('CREATE TABLE ezurlalias_ml (link INTEGER)');
+        $statements = explode(
+            AbstractSqlMigration::DEFAULT_SQL_STATEMENT_DELIMITER,
+            (string)file_get_contents(self::SCHEMA_FILE)
+        );
+        foreach (array_filter(array_map('trim', $statements)) as $statement) {
+            $connection->executeStatement($statement);
+        }
         foreach ($siteData as $name) {
             $connection->insert('ezsite_data', ['name' => $name, 'value' => '6.0']);
         }
@@ -206,9 +238,14 @@ final class ExponentialDatabaseTest extends TestCase
      */
     private function getQueuedSql(
         Connection $connection,
-        string $class
+        string $class,
+        bool $isUsedByExponential = false
     ): array {
         $migration = new $class($connection, new NullLogger(), new MigrationRunContext());
+        if ($isUsedByExponential) {
+            self::assertTrue(method_exists($migration, 'setUsedByExponential'));
+            $migration->setUsedByExponential(true);
+        }
         $migration->up($connection->createSchemaManager()->introspectSchema());
 
         return array_map(static fn ($query): string => $query->getStatement(), $migration->getSql());
