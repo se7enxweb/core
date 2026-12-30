@@ -147,6 +147,39 @@ final class ChangeReaderTest extends BaseGatewayComparisonTestCase
         self::assertSame(100000 + ChangeReader::MAX_LOCATIONS + 5, array_key_first($locations));
     }
 
+    /**
+     * Asked every two seconds, on sites with up to a million locations.
+     */
+    public function testLargeCollectionsAreReadWithAnIndex(): void
+    {
+        $locations = $this->countUses('ezcontentobject_tree', 'modified_subnode');
+        $addresses = $this->countUses('ezurlalias_ml', 'ezurlalias_ml_id');
+
+        $this->reader->findLatestTime(5000);
+        self::assertSame($locations + 1, $this->countUses('ezcontentobject_tree', 'modified_subnode'));
+
+        $this->reader->readChanges(1000, []);
+        self::assertSame($locations + 2, $this->countUses('ezcontentobject_tree', 'modified_subnode'));
+        self::assertSame($addresses + 1, $this->countUses('ezurlalias_ml', 'ezurlalias_ml_id'));
+    }
+
+    /**
+     * How often the server has used an index, as it counts itself.
+     */
+    private function countUses(
+        string $collection,
+        string $index
+    ): int {
+        $rows = $this->storage->getConnection()->aggregate($collection, [
+            ['$indexStats' => (object)[]],
+            ['$match' => ['name' => $index]],
+            ['$project' => ['uses' => '$accesses.ops']],
+        ]);
+        self::assertCount(1, $rows, "There is no index $index");
+
+        return (int)$rows[0]['uses'];
+    }
+
     public function testNewAliasIsSeen(): void
     {
         $before = $this->reader->readChanges(1000, [])['alias'];

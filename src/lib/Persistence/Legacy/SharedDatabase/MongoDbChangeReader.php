@@ -18,6 +18,10 @@ use Ibexa\DoctrineSchema\MongoDb\Connection;
  * Nothing here needs Storage::readAtOnce(): a change that one check sees only in part looks different to the next one,
  * which then clears the caches again.
  *
+ * ChangeCheck decides how often it is asked, as on SQL databases: readChanges() every two seconds, with an index for the
+ * locations and the addresses, and readSums(), which reads three whole collections, every 30 seconds or less often, so
+ * that it takes 1% of the time at most. Both can be set.
+ *
  * @internal
  */
 final class MongoDbChangeReader extends ChangeReader
