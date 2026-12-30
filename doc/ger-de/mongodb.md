@@ -86,7 +86,7 @@ MongoDB beschreibt die Einstellung in
 ## Große Teilbäume entfernen
 
 Wird das Entfernen eines großen Teilbaums unterbrochen, kann ein eigener Suchserver wie Solr noch Inhalte auflisten, die
-es schon nicht mehr gibt. Wiederholen Sie das Entfernen, oder bauen Sie den Index mit `ibexa:reindex` neu auf.
+es schon nicht mehr gibt. Wiederholen Sie das Entfernen, oder bauen Sie den Index mit `exponential:reindex` neu auf.
 
 ## Suche auf sehr großen Websites
 

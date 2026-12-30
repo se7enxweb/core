@@ -84,7 +84,7 @@ MongoDB describes the setting in
 ## Removing large subtrees
 
 If the removal of a large subtree is interrupted, a separate search server such as Solr can still list content that is
-already gone. Repeat the removal, or build the index again with `ibexa:reindex`.
+already gone. Repeat the removal, or build the index again with `exponential:reindex`.
 
 ## Searching very large sites
 
