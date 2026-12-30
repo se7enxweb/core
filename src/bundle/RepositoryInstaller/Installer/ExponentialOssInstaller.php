@@ -18,6 +18,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
  * Usage:
  *   bin/console exponential:install exponential-oss
  */
+#[KeepsExistingContent]
 class ExponentialOssInstaller extends CoreInstaller
 {
     use LegacySchemaImportTrait;
