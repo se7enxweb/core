@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Migration;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\AbstractSqlMigration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationInterface;
@@ -18,7 +19,7 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
 {
     use CurrentSchemaInstallTrait;
 
-    private bool $importsCurrentData = false;
+    private bool $needsIdCounters = false;
 
     public function getDescription(): string
     {
@@ -41,14 +42,19 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
 
         if ($this->startsWithCurrentSchema()) {
             // the schema this migration gets is the one from before the run, so the database is asked
-            if (
-                !$this->connection->createSchemaManager()->tablesExist(['ibexa_content'])
-                || (int)$this->connection->fetchOne('SELECT COUNT(*) FROM ibexa_content') > 0
-            ) {
+            if (!$this->connection->createSchemaManager()->tablesExist(['ibexa_content'])) {
                 return;
             }
 
-            $this->importsCurrentData = true;
+            if ((int)$this->connection->fetchOne('SELECT COUNT(*) FROM ibexa_content') > 0) {
+                // Oracle saves the data as soon as the first counter is set. When that failed halfway, the run before
+                // left the data, but no record of this migration. Its counters never go back, so this does no harm.
+                $this->needsIdCounters = $this->platform instanceof OraclePlatform;
+
+                return;
+            }
+
+            $this->needsIdCounters = true;
             $this->addCurrentData();
 
             return;
@@ -77,7 +83,7 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
     {
         parent::postUp($schema);
 
-        if ($this->importsCurrentData && !$this->isDryRun()) {
+        if ($this->needsIdCounters && !$this->isDryRun()) {
             $this->resetIdCounters();
         }
     }
