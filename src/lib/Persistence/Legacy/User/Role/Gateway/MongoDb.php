@@ -95,42 +95,7 @@ final class MongoDb extends Gateway
         array $contentIds,
         int $status = Role::STATUS_DEFINED
     ): array {
-        $roleIds = $this->storage->findColumn(
-            self::USER_ROLE_TABLE,
-            'role_id',
-            ['contentobject_id' => ['in' => $contentIds]]
-        );
-        $key = $status === Role::STATUS_DEFINED ? 'id' : 'version';
-        $roles = $this->storage->find(self::ROLE_TABLE, [$key => ['in' => array_values(array_unique($roleIds))]]);
-        $policies = $this->loadPolicies($roles);
-
-        $assignees = [];
-        foreach ($this->storage->find(
-            self::USER_ROLE_TABLE,
-            ['role_id' => ['in' => array_column($roles, 'id')]],
-            ['id' => 1]
-        ) as $assignment) {
-            $assignees[$assignment['role_id']][] = $assignment['contentobject_id'];
-        }
-
-        $rolesByKey = [];
-        foreach ($roles as $role) {
-            $rolesByKey[(int)$role[$key]][] = $role;
-        }
-
-        // Every assignment that leads to a role gives all rows of that role, for each of its assignees
-        $rows = [];
-        foreach ($roleIds as $roleId) {
-            foreach ($rolesByKey[$roleId] ?? [null] as $role) {
-                foreach ($assignees[$role['id'] ?? 0] ?? [null] as $contentId) {
-                    foreach ($this->getRoleRows($role, $policies) as $row) {
-                        $rows[] = ['ibexa_user_role_contentobject_id' => $contentId] + $row;
-                    }
-                }
-            }
-        }
-
-        return $rows;
+        return $this->storage->readAtOnce(fn (): array => $this->findRolesOfContent($contentIds, $status));
     }
 
     /**
@@ -148,10 +113,12 @@ final class MongoDb extends Gateway
         int $groupId,
         bool $inherited = false
     ): array {
-        $groupIds = $inherited ? $this->fetchUserGroups($groupId) : [];
-        $groupIds[] = $groupId;
+        return $this->storage->readAtOnce(function () use ($groupId, $inherited): array {
+            $groupIds = $inherited ? $this->fetchUserGroups($groupId) : [];
+            $groupIds[] = $groupId;
 
-        return $this->findAssignments(['contentobject_id' => ['in' => $groupIds]]);
+            return $this->findAssignments(['contentobject_id' => ['in' => $groupIds]]);
+        });
     }
 
     /**
@@ -183,10 +150,12 @@ final class MongoDb extends Gateway
      */
     public function loadPoliciesByUserId(int $userId): array
     {
-        $groupIds = $this->fetchUserGroups($userId);
-        $groupIds[] = $userId;
+        return $this->storage->readAtOnce(function () use ($userId): array {
+            $groupIds = $this->fetchUserGroups($userId);
+            $groupIds[] = $userId;
 
-        return $this->loadRolesForContentObjects($groupIds);
+            return $this->loadRolesForContentObjects($groupIds);
+        });
     }
 
     public function updateRole(RoleUpdateStruct $role): void
@@ -362,18 +331,68 @@ final class MongoDb extends Gateway
      */
     private function findRolesWithPolicies(array $filter): array
     {
-        $roles = $this->storage->find(self::ROLE_TABLE, $filter, ['id' => 1]);
+        return $this->storage->readAtOnce(function () use ($filter): array {
+            $roles = $this->storage->find(self::ROLE_TABLE, $filter, ['id' => 1]);
+            $policies = $this->loadPolicies($roles);
+            $rows = [];
+            foreach ($roles as $role) {
+                array_push($rows, ...$this->getRoleRows($role, $policies));
+            }
+
+            return $rows;
+        });
+    }
+
+    /**
+     * @param int[] $contentIds
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function findRolesOfContent(
+        array $contentIds,
+        int $status
+    ): array {
+        $roleIds = $this->storage->findColumn(
+            self::USER_ROLE_TABLE,
+            'role_id',
+            ['contentobject_id' => ['in' => $contentIds]]
+        );
+        $key = $status === Role::STATUS_DEFINED ? 'id' : 'version';
+        $roles = $this->storage->find(self::ROLE_TABLE, [$key => ['in' => array_values(array_unique($roleIds))]]);
         $policies = $this->loadPolicies($roles);
-        $rows = [];
+
+        $assignees = [];
+        foreach ($this->storage->find(
+            self::USER_ROLE_TABLE,
+            ['role_id' => ['in' => array_column($roles, 'id')]],
+            ['id' => 1]
+        ) as $assignment) {
+            $assignees[$assignment['role_id']][] = $assignment['contentobject_id'];
+        }
+
+        $rolesByKey = [];
         foreach ($roles as $role) {
-            array_push($rows, ...$this->getRoleRows($role, $policies));
+            $rolesByKey[(int)$role[$key]][] = $role;
+        }
+
+        // Every assignment that leads to a role gives all rows of that role, for each of its assignees
+        $rows = [];
+        foreach ($roleIds as $roleId) {
+            foreach ($rolesByKey[$roleId] ?? [null] as $role) {
+                foreach ($assignees[$role['id'] ?? 0] ?? [null] as $contentId) {
+                    foreach ($this->getRoleRows($role, $policies) as $row) {
+                        $rows[] = ['ibexa_user_role_contentobject_id' => $contentId] + $row;
+                    }
+                }
+            }
         }
 
         return $rows;
     }
 
     /**
-     * One row for each value of a limitation, and one for a policy without any.
+     * One row for each value of a limitation, and one for a policy without any. Called within
+     * Storage::readAtOnce(), because a policy and its limitations belong together.
      *
      * @param array<int, array<string, mixed>> $roles
      *
