@@ -36,7 +36,8 @@ use const DIRECTORY_SEPARATOR;
 
 #[AsCommand(
     name: 'exponential:reindex',
-    description: 'Recreates or refreshes the search engine index'
+    description: 'Recreates or refreshes the search engine index',
+    aliases: ['ibexa:reindex']
 )]
 class ReindexCommand extends Command
 {

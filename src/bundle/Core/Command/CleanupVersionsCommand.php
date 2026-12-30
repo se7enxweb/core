@@ -25,7 +25,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
     name: 'exponential:content:cleanup-versions',
-    description: 'Removes unwanted content versions. Keeps the published version untouched. By default, also keeps the last archived/draft version.'
+    description: 'Removes unwanted content versions. Keeps the published version untouched. By default, also keeps the last archived/draft version.',
+    aliases: ['ibexa:content:cleanup-versions']
 )]
 class CleanupVersionsCommand extends Command
 {

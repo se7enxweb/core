@@ -14,7 +14,10 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-#[AsCommand(name: 'exponential:user:validate-password-hashes')]
+#[AsCommand(
+    name: 'exponential:user:validate-password-hashes',
+    aliases: ['ibexa:user:validate-password-hashes']
+)]
 final class ValidatePasswordHashesCommand extends Command
 {
     /** @var UserStorage */

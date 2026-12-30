@@ -22,7 +22,8 @@ use Symfony\Component\Console\Question\ConfirmationQuestion;
 
 #[AsCommand(
     name: 'exponential:io:migrate-files',
-    description: 'Migrates files from one IO repository to another'
+    description: 'Migrates files from one IO repository to another',
+    aliases: ['ibexa:io:migrate-files']
 )]
 final class MigrateFilesCommand extends Command
 {

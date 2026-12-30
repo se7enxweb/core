@@ -26,7 +26,8 @@ use Symfony\Component\Process\Process;
 
 #[AsCommand(
     name: 'exponential:timestamps:to-utc',
-    description: 'Updates ibexa_date and ibexa_datetime timestamps to UTC'
+    description: 'Updates ibexa_date and ibexa_datetime timestamps to UTC',
+    aliases: ['ibexa:timestamps:to-utc']
 )]
 class UpdateTimestampsToUTCCommand extends Command
 {
