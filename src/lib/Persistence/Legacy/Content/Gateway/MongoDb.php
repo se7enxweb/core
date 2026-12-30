@@ -1181,6 +1181,23 @@ final class MongoDb extends Gateway
         int | array | null $versionNo,
         ?array $translations
     ): array {
+        return $this->storage->readAtOnce(
+            fn (): array => $this->findWithFields($contentIds, $versionNo, $translations)
+        );
+    }
+
+    /**
+     * @param int[] $contentIds
+     * @param int|array<int, int>|null $versionNo
+     * @param string[]|null $translations
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function findWithFields(
+        array $contentIds,
+        int | array | null $versionNo,
+        ?array $translations
+    ): array {
         $contents = [];
         foreach ($this->storage->find(self::CONTENT_ITEM_TABLE, ['id' => ['in' => $contentIds]], ['id' => 1]) as $row) {
             $contents[$row['id']] = $row;
@@ -1253,6 +1270,22 @@ final class MongoDb extends Gateway
         array $filter,
         array $order = ['id' => 1],
         int $limit = 0
+    ): array {
+        return $this->storage->readAtOnce(
+            fn (): array => $this->findVersions($filter, $order, $limit)
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     * @param array<string, int> $order
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function findVersions(
+        array $filter,
+        array $order,
+        int $limit
     ): array {
         $versions = $this->storage->find(self::CONTENT_VERSION_TABLE, $filter, $order, 0, $limit);
         $contentIds = array_values(array_unique(array_column($versions, 'contentobject_id')));

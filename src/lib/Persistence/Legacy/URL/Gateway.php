@@ -71,7 +71,7 @@ abstract class Gateway
     /**
      * Loads URL with url address.
      *
-     * @param int $url
+     * @param string $url
      *
      * @return array
      */

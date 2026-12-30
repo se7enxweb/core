@@ -5,8 +5,25 @@ Deutsch: [Inhalte auf MongoDB](ger-de/mongodb.md)
 The platform can store its content on MongoDB. This is a test version: its parts are added one after the other, and it
 is not meant for a public site yet.
 
-Saving needs transactions, and MongoDB has them only on a replica set. A single server can be a replica set with one
-member.
+## MongoDB has to be a replica set
+
+The platform needs transactions, and MongoDB has them only on a replica set. They make sure that a change is saved
+completely or not at all, and that reads that belong together, such as a policy and its limitations, see the database at
+one moment. Without a replica set, saving is refused, and so are signing in, checking permissions, searching and loading
+content.
+
+One server is enough: start it as a replica set with one member.
+
+1. Set `replication.replSetName` in `mongod.conf`, for example to `rs0`.
+2. If the server asks for a password, also set `security.keyFile`. The members of a replica set identify themselves to
+   each other with it.
+3. Restart the server and run `rs.initiate()` once in `mongosh`.
+
+MongoDB describes this in
+[Convert a Standalone mongod to a Replica Set](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/).
+One member is no protection against the failure of the server; for that, add more members.
+
+## Limits
 
 This page describes three limits: how large a copy can be, how many items a search can go through, and what criteria and
 sort clauses of your own need.
