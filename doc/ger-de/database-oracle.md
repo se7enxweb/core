@@ -20,7 +20,8 @@ Noch nicht getestet:
 
 - Eine Oracle-Datenbank mit dem Zeichensatz `AL32UTF8`.
 - Die PHP-Erweiterung `oci8`. Die Erweiterung `pdo_oci` genügt nicht.
-- Eine Version von `se7enxweb/doctrine-schema`, die **neuer als 6.0.0.2** ist.
+- Eine Version der Plattform, die **neuer als 6.0.0.6** ist, und eine Version von `se7enxweb/doctrine-schema`, die
+  **neuer als 6.0.0.2** ist. Beide sind noch nicht veröffentlicht.
 
 Prüfen Sie die Erweiterung auf der Kommandozeile und für den Webserver:
 
