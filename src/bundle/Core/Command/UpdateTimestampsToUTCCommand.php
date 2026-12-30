@@ -191,7 +191,7 @@ EOT
         if (getenv('INNER_CALL')) {
             $this->timezone = $input->getArgument('timezone');
             $this->processTimestamps((int) $input->getOption('offset'), $iterationCount, $output);
-            $output->writeln($this->done);
+            $output->writeln((string)$this->done);
         } else {
             $timezone = $input->getArgument('timezone');
             $this->timezone = $this->validateTimezone($timezone, $output);
@@ -227,7 +227,10 @@ EOT
             $progressBar = $this->getProgressBar($count, $output);
             $progressBar->start();
 
-            for ($offset = 0; $offset < $count; $offset += $iterationCount) {
+            // The last page first: a date that becomes 0 or less is no longer found, which then only moves pages
+            // that are already done
+            $lastOffset = intdiv($count - 1, $iterationCount) * $iterationCount;
+            for ($offset = $lastOffset; $offset >= 0; $offset -= $iterationCount) {
                 $processScriptFragments = [
                     $this->getPhpPath(),
                     $consoleScript,
@@ -238,11 +241,12 @@ EOT
                     '--iteration-count=' . $iterationCount,
                 ];
 
+                // The time that was used for counting: something like "-1 day" is another time in every process
                 if ($from) {
-                    $processScriptFragments[] = '--from=' . $from;
+                    $processScriptFragments[] = '--from=@' . $this->from;
                 }
                 if ($to) {
-                    $processScriptFragments[] = '--to=' . $to;
+                    $processScriptFragments[] = '--to=@' . $this->to;
                 }
                 if ($this->dryRun) {
                     $processScriptFragments[] = '--dry-run';
