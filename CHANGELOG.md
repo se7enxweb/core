@@ -5,6 +5,21 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `ibexa.shared_database.used_by_exponential: true` says that an
+  Exponential outside the project uses the database. The migrations that change
+  its tables and Doctrine's commands that remove them then stop also when the
+  database has a release entry of the platform. `exponential_root` implies it.
+- Added: `exponential:database:convert` prepares the database of an Exponential
+  that is given up for the migrations. See `doc/exponential-database-adopt.md`.
+- Updated: `doctrine:database:drop` stops on a database Exponential uses too.
+- Fixed: `exponential:install --delete-existing-content` stops on the database of
+  a separate Exponential before it changes anything. `exponential-media` dropped
+  the tables of tags and collected information, and then the migrations stopped.
+- Updated: The migration that renames the tables of version 4.6 checks first
+  that the database has everything it needs. When the migrations of version 4.6
+  are not recorded, a message says to run them with that version first.
+- Fixed: The import of the platform's first data is skipped when the platform
+  already has its own content table.
 - Added: On a database shared with Exponential, content, names, content types and
   object states are read in all content languages, also beyond the 62 that a
   language mask can hold. Saving on such a website is still refused. Websites

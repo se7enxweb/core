@@ -99,7 +99,7 @@ final class IbexaCoreBundle extends Bundle
         // Before DoctrineBundle's MiddlewaresPass (priority 0), which collects the tag this pass adds
         $container->addCompilerPass(new ExponentialNamesPass(), priority: 10);
         // Legacy Storage passes
-        $container->addCompilerPass(new MongoDbServicesPass());
+        $container->addCompilerPass(new MongoDbServicesPass(), priority: MongoDbServicesPass::PRIORITY);
         $container->addCompilerPass(new FieldValueConverterRegistryPass());
         $container->addCompilerPass(new RoleLimitationConverterPass());
         $container->addCompilerPass(new QueryTypePass());

@@ -10,12 +10,14 @@ namespace Ibexa\Tests\Integration\RepositoryInstaller\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddUrlAliasMlLinkIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RenameSchemaTo5_0Migration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\AbstractSqlMigration;
+use Ibexa\Tests\Bundle\Core\DependencyInjection\Exponential\ExponentialInstallation;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -28,6 +30,8 @@ use Symfony\Component\Console\Tester\ApplicationTester;
  */
 final class MigrateExponentialDatabaseTest extends TestCase
 {
+    private const string MEDIA_SCHEMA_FILE = __DIR__ . '/../../../../data/sqlite/media_schema.sql';
+
     private const string SQL_DIR = __DIR__ . '/../../../../src/bundle/RepositoryInstaller/Migration/sql/';
 
     private string $file;
@@ -103,6 +107,74 @@ final class MigrateExponentialDatabaseTest extends TestCase
     }
 
     /**
+     * The installer of the demo replaces tables of Exponential before the migrations run. The option allows to lose
+     * content of the platform, not the database of Exponential.
+     */
+    #[DataProvider('provideInstallations')]
+    public function testDoesNotInstallInTheDatabaseOfExponential(
+        string $type,
+        ?string $setting
+    ): void {
+        $this->connection->executeStatement((string)file_get_contents(self::MEDIA_SCHEMA_FILE));
+        $this->connection->executeStatement('CREATE TABLE ezworkflow (id INTEGER PRIMARY KEY)');
+        $this->connection->insert('eztags', ['id' => 1, 'keyword' => 'News']);
+        $this->connection->insert('ezinfocollection', ['id' => 1, 'contentobject_id' => 1]);
+        if ($setting !== null) {
+            $this->connection->insert('ezsite_data', ['name' => 'ibexa-release', 'value' => '4.6']);
+        }
+        $before = $this->getContents();
+        $installation = new ExponentialInstallation();
+
+        // The command wants a public directory it can write to
+        $workingDirectory = (string)getcwd();
+        $projectDirectory = $this->file . '-project';
+        mkdir($projectDirectory . '/public', 0777, true);
+        chdir($projectDirectory);
+        try {
+            $tester = $this->runCommand(
+                // The directory of Exponential is all a project has to set
+                $setting === 'exponential_root' ? '' : 'platform',
+                'exponential:install',
+                ['type' => $type, '--delete-existing-content' => true],
+                false,
+                match ($setting) {
+                    'exponential_root' => [$setting => $installation->getRoot()],
+                    'used_by_exponential' => [$setting => true],
+                    default => [],
+                }
+            );
+        } finally {
+            chdir($workingDirectory);
+            rmdir($projectDirectory . '/public');
+            rmdir($projectDirectory);
+            $installation->remove();
+        }
+
+        self::assertSame(
+            InstallPlatformCommand::EXIT_DATABASE_USED_BY_EXPONENTIAL,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        self::assertStringContainsString(
+            'Nothing was changed.',
+            (string)preg_replace('/\s+/', ' ', $tester->getDisplay())
+        );
+        self::assertSame($before, $this->getContents());
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function provideInstallations(): iterable
+    {
+        foreach (['ibexa-oss', 'exponential-oss', 'exponential-media'] as $type) {
+            yield $type => [$type, null];
+            yield $type . ', used_by_exponential' => [$type, 'used_by_exponential'];
+            yield $type . ', exponential_root' => [$type, 'exponential_root'];
+        }
+    }
+
+    /**
      * The command of Doctrine is for the migrations of the project. It does not know the ones of the platform, and
      * cannot create them when the project gives it their directory.
      */
@@ -145,6 +217,112 @@ final class MigrateExponentialDatabaseTest extends TestCase
     }
 
     /**
+     * A database adopted by version 4.6 has the tables and records of that version, but no release of the platform.
+     */
+    public function testConvertsTheDatabaseWhenTold(): void
+    {
+        $this->record(InstallSchemaMigration::class);
+        $this->record(ImportDataMigration::class);
+        $before = $this->getContents();
+
+        foreach ([[], ['--apply' => true]] as $input) {
+            $tester = $this->runCommand('platform', 'exponential:database:convert', $input);
+            self::assertStringContainsString('Nothing was changed.', $tester->getDisplay());
+            self::assertSame($before, $this->getContents());
+        }
+
+        $tester = $this->runCommand(
+            'platform',
+            'exponential:database:convert',
+            ['--apply' => true, '--backup-exists' => true]
+        );
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+
+        $tester = $this->runCommand('platform', 'ibexa:doctrine:migrations:migrate');
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        $tables = array_keys($this->getContents());
+        self::assertContains('ibexa_content', $tables);
+        self::assertNotContains('ezcontentobject', $tables);
+    }
+
+    /**
+     * The statement in the message is the way back as long as no table was renamed.
+     */
+    public function testRecordCanBeTakenBack(): void
+    {
+        $before = $this->getContents();
+
+        $tester = $this->runCommand('platform', 'exponential:database:convert');
+        $output = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+        self::assertStringContainsString('Every other Exponential installation on this database stops working', $output);
+        self::assertStringContainsString('There is no way back except a backup', $output);
+
+        $options = ['--apply' => true, '--backup-exists' => true];
+        $tester = $this->runCommand('platform', 'exponential:database:convert', $options);
+        $output = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+        $statement = "DELETE FROM ezsite_data WHERE name = 'ibexa-release'";
+        self::assertStringContainsString($statement, $output);
+        self::assertNotSame($before, $this->getContents());
+
+        $this->connection->executeStatement($statement);
+        self::assertSame($before, $this->getContents());
+        $this->assertRefused($this->runCommand('platform', 'ibexa:doctrine:migrations:migrate'));
+    }
+
+    /**
+     * Exponential does not have this index, and version 4.6 does not add it.
+     */
+    public function testAddsWhatAnAdoptedDatabaseLacks(): void
+    {
+        $this->record(InstallSchemaMigration::class);
+        $this->record(ImportDataMigration::class);
+        $this->connection->executeStatement('DROP INDEX ezcontentobject_attribute_co_id_ver');
+
+        $tester = $this->runCommand('platform', 'exponential:database:convert');
+        self::assertStringContainsString('ezcontentobject_attribute_co_id_ver', $tester->getDisplay());
+        self::assertSame(0, $this->countIndex('ezcontentobject_attribute_co_id_ver'));
+
+        $options = ['--apply' => true, '--backup-exists' => true];
+        $tester = $this->runCommand('platform', 'exponential:database:convert', $options);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+
+        $tester = $this->runCommand('platform', 'ibexa:doctrine:migrations:migrate');
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame(1, $this->countIndex('ibexa_content_field_co_id_ver'));
+    }
+
+    public function testDoesNotStartToRenameWhenAnIndexIsMissing(): void
+    {
+        $this->connection->executeStatement("UPDATE ezsite_data SET name = 'ibexa-release', value = '4.6'");
+        $this->connection->executeStatement('DROP INDEX ezcontentobject_tree_depth');
+        $this->record(InstallSchemaMigration::class);
+        $this->record(ImportDataMigration::class);
+        $before = $this->getContents();
+
+        $tester = $this->runCommand('platform', 'ibexa:doctrine:migrations:migrate');
+
+        self::assertNotSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertStringContainsString('lacks 1 parts of version 4.6: ezcontentobject_tree_depth', $tester->getDisplay());
+        self::assertSame(array_keys($before), array_keys($this->getContents()));
+    }
+
+    public function testDoesNotConvertAnIncompleteDatabase(): void
+    {
+        $this->connection->executeStatement('DROP TABLE eznotification');
+        $before = $this->getContents();
+
+        $tester = $this->runCommand(
+            'platform',
+            'exponential:database:convert',
+            ['--apply' => true, '--backup-exists' => true]
+        );
+
+        self::assertNotSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertStringContainsString('eznotification', $tester->getDisplay());
+        self::assertSame($before, $this->getContents());
+    }
+
+    /**
      * @return iterable<string, array{string, array<string, mixed>}>
      */
     public static function provideCommands(): iterable
@@ -182,14 +360,16 @@ final class MigrateExponentialDatabaseTest extends TestCase
 
     /**
      * @param array<string, mixed> $input
+     * @param array<string, bool|string> $settings
      */
     private function runCommand(
         string $names,
         string $command,
         array $input = [],
-        bool $isDirectoryConfigured = false
+        bool $isDirectoryConfigured = false,
+        array $settings = []
     ): ApplicationTester {
-        $kernel = new SharedDatabaseKernel($names, $isDirectoryConfigured);
+        $kernel = new SharedDatabaseKernel($names, $isDirectoryConfigured, $settings);
         $application = new Application($kernel);
         $application->setAutoExit(false);
         $application->setCatchErrors(true);
@@ -210,6 +390,13 @@ final class MigrateExponentialDatabaseTest extends TestCase
         foreach (array_filter(array_map('trim', $statements)) as $statement) {
             $this->connection->executeStatement($statement);
         }
+    }
+
+    private function countIndex(string $name): int
+    {
+        $sql = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?";
+
+        return (int)$this->connection->fetchOne($sql, [$name]);
     }
 
     /**

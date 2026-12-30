@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Bundle\Core\Command;
 
 use Ibexa\Bundle\Core\Command;
 use Ibexa\Bundle\IO\Command\MigrateFilesCommand;
+use Ibexa\Bundle\RepositoryInstaller\Command\ConvertDatabaseCommand;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Command\ValidatePasswordHashesCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,6 +46,7 @@ final class ExponentialCommandNamesTest extends TestCase
             Command\UpdateTimestampsToUTCCommand::class => ['exponential:timestamps:to-utc', ['ibexa:timestamps:to-utc']],
             Command\VirtualFieldDuplicateFixCommand::class => ['exponential:content:remove-duplicate-fields', ['ibexa:content:remove-duplicate-fields']],
             MigrateFilesCommand::class => ['exponential:io:migrate-files', ['ibexa:io:migrate-files']],
+            ConvertDatabaseCommand::class => ['exponential:database:convert', ['ibexa:database:convert']],
             InstallPlatformCommand::class => ['exponential:install', ['ibexa:install']],
             ValidatePasswordHashesCommand::class => ['exponential:user:validate-password-hashes', ['ibexa:user:validate-password-hashes']],
         ];

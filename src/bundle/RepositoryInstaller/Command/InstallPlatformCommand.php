@@ -9,13 +9,16 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
+use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
+use Ibexa\Bundle\RepositoryInstaller\Installer\KeepsExistingContent;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use LogicException;
 use Psr\Cache\CacheItemPoolInterface;
+use ReflectionClass;
 use Sensio\Bundle\DistributionBundle\Composer\ScriptHandler;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -41,6 +44,7 @@ final class InstallPlatformCommand extends Command
     public const int EXIT_UNKNOWN_INSTALL_TYPE = 6;
     public const int EXIT_MISSING_PERMISSIONS = 7;
     public const int EXIT_DATABASE_HAS_CONTENT = 8;
+    public const int EXIT_DATABASE_USED_BY_EXPONENTIAL = 9;
 
     private Connection $connection;
 
@@ -66,7 +70,8 @@ final class InstallPlatformCommand extends Command
         CacheItemPoolInterface $cachePool,
         string $environment,
         RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
-        ?DatabaseContentInspector $databaseContentInspector = null
+        ?DatabaseContentInspector $databaseContentInspector = null,
+        private readonly bool $isUsedByExponential = false
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -95,7 +100,8 @@ final class InstallPlatformCommand extends Command
             'delete-existing-content',
             null,
             InputOption::VALUE_NONE,
-            'Install even if the database holds content items. They are lost.'
+            'Install even if the database holds content items. "exponential-media" deletes them. "ibexa-oss" and '
+            . '"exponential-oss" keep them, run the open migrations and add missing tables.'
         );
     }
 
@@ -108,7 +114,12 @@ final class InstallPlatformCommand extends Command
         $this->checkCreateDatabase($output);
 
         $io = new SymfonyStyle($input, $output);
+        $type = $input->getArgument('type');
         $isMongoDb = ConnectionProvider::isMongoDb($this->connection);
+        // On MongoDB the installer deletes nothing, so a database Exponential uses as well is no reason to stop
+        $reason = $isMongoDb
+            ? null
+            : ExponentialDatabaseCheck::getReasonToStop($this->connection, $this->isUsedByExponential);
         $keepsContent = false;
         if ($isMongoDb) {
             if ($input->getOption('delete-existing-content')) {
@@ -121,24 +132,39 @@ final class InstallPlatformCommand extends Command
         } elseif (!$input->getOption('delete-existing-content')) {
             $contentItems = $this->databaseContentInspector->countContentItems();
             if ($contentItems > 0) {
-                $io->error([
-                    sprintf('The database holds %d content items, which an installation would delete. Nothing was changed.', $contentItems),
+                $io->error(array_filter([
+                    sprintf(
+                        $this->keepsExistingContent($type)
+                            ? 'The database holds %d content items. An installation of the type "%s" keeps them, runs the open migrations and adds missing tables. Nothing was changed.'
+                            : 'The database holds %d content items, which an installation of the type "%s" would delete. Nothing was changed.',
+                        $contentItems,
+                        $type
+                    ),
                     'To use the database of an existing Exponential installation together with it, run exponential:database:adopt.',
-                    'To delete its content and install again, add --delete-existing-content.',
-                ]);
+                    $reason === null ? $this->getHintToInstallAnyway($type) : null,
+                ]));
 
                 return self::EXIT_DATABASE_HAS_CONTENT;
             }
         }
 
+        // Not even with the option: a separate Exponential would lose more than its content
+        if ($reason !== null) {
+            $io->error($reason);
+
+            return self::EXIT_DATABASE_USED_BY_EXPONENTIAL;
+        }
+
         // By name only: Doctrine cannot read a column without a type, which Exponential databases on SQLite have
         if (!$isMongoDb && !$this->databaseContentInspector->isEmpty()) {
-            if (!$io->confirm('Running this command will delete data in all Ibexa generated tables. Continue?')) {
+            $question = $this->keepsExistingContent($type)
+                ? 'The database is not empty. This command runs the open migrations on it, adds missing tables and deletes no content. Continue?'
+                : 'The database is not empty. This command deletes the content in the tables of the platform. Continue?';
+            if (!$io->confirm($question)) {
                 return self::SUCCESS;
             }
         }
 
-        $type = $input->getArgument('type');
         $siteaccess = $input->getOption('siteaccess');
         $installer = $this->getInstaller($type, $output);
 
@@ -168,6 +194,22 @@ final class InstallPlatformCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function keepsExistingContent(string $type): bool
+    {
+        return $this->installers->has($type)
+            && (new ReflectionClass($this->installers->get($type)))->getAttributes(KeepsExistingContent::class) !== [];
+    }
+
+    private function getHintToInstallAnyway(string $type): string
+    {
+        if ($this->keepsExistingContent($type)) {
+            return 'To update the database, run ibexa:doctrine:migrations:migrate. To install here anyway, add '
+                . '--delete-existing-content: this type deletes nothing with it.';
+        }
+
+        return 'To delete its content and install again, add --delete-existing-content.';
     }
 
     private function checkPermissions(): void

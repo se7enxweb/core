@@ -142,7 +142,7 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
     {
         $query = 'SELECT data_int, sort_key_int FROM ' . Gateway::CONTENT_FIELD_TABLE
             . ' WHERE data_int IS NOT NULL AND ' . $this->isDate() . ' ORDER BY id, version';
-        $rows = $this->fetchRows([$query])[$query];
+        $rows = self::getDoctrineConnection()->fetchAllAssociative($query);
         $dates = array_map('intval', array_column($rows, 'data_int'));
         self::assertSame($dates, array_map('intval', array_column($rows, 'sort_key_int')));
 
