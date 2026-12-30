@@ -23,6 +23,19 @@ final class TestKernel extends IbexaTestKernel
 {
     public const string DATABASE = 'EXPONENTIAL_TEST_DATABASE';
 
+    /** With a value, the platform uses the table names of Exponential */
+    public const string NAMES = 'EXPONENTIAL_TEST_NAMES';
+
+    public function getCacheDir(): string
+    {
+        return parent::getCacheDir() . ($this->usesExponentialNames() ? '/names' : '');
+    }
+
+    public function getBuildDir(): string
+    {
+        return parent::getBuildDir() . ($this->usesExponentialNames() ? '/names' : '');
+    }
+
     public function registerBundles(): iterable
     {
         yield from parent::registerBundles();
@@ -37,8 +50,22 @@ final class TestKernel extends IbexaTestKernel
     {
         parent::loadConfiguration($loader);
 
-        $loader->load(static function (ContainerBuilder $container): void {
+        $names = $this->usesExponentialNames();
+        $loader->load(static function (ContainerBuilder $container) use ($names): void {
             $container->loadFromExtension('doctrine', ['dbal' => ['url' => '%env(' . self::DATABASE . ')%']]);
+            if ($names) {
+                $container->loadFromExtension('ibexa', [
+                    'shared_database' => [
+                        'names' => 'exponential',
+                        'opaque_field_types' => ['cjwnewsletterlist', 'ezinisetting', 'ezpackage', 'ezxmltext'],
+                    ],
+                ]);
+            }
         });
+    }
+
+    private function usesExponentialNames(): bool
+    {
+        return ($_ENV[self::NAMES] ?? '') !== '';
     }
 }

@@ -138,3 +138,24 @@ services:
             $databaseReadiness: '@Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness'
         tags:
             - { name: console.command }
+
+    Ibexa\Bundle\RepositoryInstaller\Database\Copy\DatabaseCopier:
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $contentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
+            $schemaBuilder: '@Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface'
+
+    Ibexa\Bundle\RepositoryInstaller\Command\SwitchDatabaseCommand:
+        arguments:
+            $databaseCopier: '@Ibexa\Bundle\RepositoryInstaller\Database\Copy\DatabaseCopier'
+            $projectDir: '%kernel.project_dir%'
+        tags:
+            - { name: console.command }
+
+    Ibexa\Bundle\RepositoryInstaller\EventListener\UnfinishedCopyCommandListener:
+        arguments:
+            $locator: !service_locator
+                connection: '@ibexa.persistence.connection'
+        tags:
+            - { name: kernel.event_subscriber }

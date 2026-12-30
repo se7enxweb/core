@@ -10,6 +10,11 @@ changes are listed in the `ibexa/core` release notes.
   character set, rights of the user, missing tables and columns, and whether an
   Exponential shares it. It only reads, has an exit code for scripts and
   `--format=json`, and names what to do about each fault.
+- Added: `exponential:database:switch` copies the database of a site into another,
+  empty one, in every direction between MySQL, MariaDB, PostgreSQL and SQLite,
+  and compares rows, values and the counters for new ids. It only reads the old
+  database, changes no setting and says at the end what to set. `--dry-run`
+  names the values that would not fit, `--resume` goes on after an interruption.
 - Updated: `exponential:install` runs the same check first. It stops with the
   exit code 9 before it writes anything when an installation cannot work, for
   example without the right to create tables.

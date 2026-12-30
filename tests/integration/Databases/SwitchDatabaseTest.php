@@ -1,0 +1,508 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Integration\Databases;
+
+use DateTimeImmutable;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
+use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Types;
+use Ibexa\Contracts\Core\Repository\Values\Content\Content;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
+use Ibexa\Contracts\Core\Test\IbexaKernelTestTrait;
+use Ibexa\Tests\Integration\SharedDatabase\ExponentialDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * exponential:database:switch in every direction between the servers of the job.
+ */
+final class SwitchDatabaseTest extends TestCase
+{
+    use IbexaKernelTestTrait;
+
+    private const string TARGET = 'TARGET_DATABASE_URL';
+
+    /** The last table of the alphabet, so that the others are copied when it fails */
+    private const string PROJECT_TABLE = 'z_of_the_project';
+
+    private const array PROJECT_COLUMNS = [
+        'name' => Types::STRING,
+        'body' => Types::TEXT,
+        'data' => Types::BLOB,
+        'is_set' => Types::BOOLEAN,
+        'price' => Types::DECIMAL,
+        'width' => Types::FLOAT,
+        'created' => Types::DATETIME_MUTABLE,
+        'day' => Types::DATE_MUTABLE,
+        'settings' => Types::JSON,
+        'large' => Types::BIGINT,
+    ];
+
+    protected function tearDown(): void
+    {
+        unset($_ENV[self::TARGET], $_ENV[TestKernel::NAMES]);
+        parent::tearDown();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideDirections(): iterable
+    {
+        foreach (TestDatabase::getEngines() as $source) {
+            foreach (TestDatabase::getEngines() as $target) {
+                if ($source !== $target || count(TestDatabase::getEngines()) === 1) {
+                    yield "$source to $target" => [$source, $target];
+                }
+            }
+        }
+    }
+
+    #[DataProvider('provideDirections')]
+    public function testTheSiteIsTheSameOnTheNewDatabase(
+        string $sourceEngine,
+        string $targetEngine
+    ): void {
+        $source = $this->createDatabase($sourceEngine, 'source');
+        $target = $this->createDatabase($targetEngine, 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+        $contentId = $this->createContent();
+        $this->createProjectTable($source);
+        $content = $this->describeContent($contentId);
+        self::assertSame([$contentId], $this->search('Zwergelstern'));
+
+        $_ENV[self::TARGET] = $target->url;
+        $this->assertSucceeds($this->switchDatabase(['--dry-run' => true]), 'Every value fits');
+        $connection = $target->connect();
+        self::assertSame([], $connection->createSchemaManager()->introspectTableNames());
+        $connection->close();
+
+        $output = $this->switchDatabase();
+        $this->assertSucceeds($output, 'are the same in both');
+        self::assertStringNotContainsString($target->url, $output[1]);
+
+        // The old one is as it was
+        self::assertSame($content, $this->describeContent($contentId));
+        $rows = $this->readProjectTable($source);
+        self::assertCount(4, $rows);
+        self::assertSame($rows, $this->readProjectTable($target));
+        $nextId = $this->createFolder('Next');
+
+        $this->useDatabase($target->url);
+        $this->assertIsReady();
+        self::assertSame($content, $this->describeContent($contentId));
+        self::assertSame([$contentId], $this->search('Zwergelstern'));
+        // The id of the content that was deleted is not used again
+        self::assertSame($nextId, $this->createFolder('Next'));
+        $this->editContent($contentId);
+    }
+
+    #[DataProvider('provideEngines')]
+    public function testGoesOnAfterAnInterruption(string $engine): void
+    {
+        // Only SQLite takes every value in every column
+        $source = $this->createDatabase('SQLite', 'source');
+        $target = $this->createDatabase($engine, 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+        $this->createProjectTable($source);
+        $this->execute($source, 'UPDATE ' . self::PROJECT_TABLE . " SET body = CAST(X'736563726574FF' AS TEXT) WHERE id = 7");
+
+        $_ENV[self::TARGET] = $target->url;
+        $problem = self::PROJECT_TABLE . '.body (id 7): the value is not valid UTF-8.';
+        [$status, $display] = $this->switchDatabase(['--dry-run' => true]);
+        self::assertSame(1, $status);
+        self::assertStringContainsString($problem, $display);
+        [$status, $display] = $this->switchDatabase();
+        self::assertSame(1, $status);
+        self::assertStringContainsString($problem, $display);
+        self::assertStringNotContainsString('secret', $display);
+
+        [$status, $display] = $this->switchDatabase();
+        self::assertSame(1, $status);
+        self::assertStringContainsString('--resume', $display);
+
+        $this->useDatabase($target->url);
+        self::assertStringContainsString('unfinished copy', $this->executeCommand('exponential:database:check')->getDisplay());
+        self::assertStringContainsString(
+            'was not run',
+            $this->executeCommand('doctrine:schema:update', ['--force' => true])->getDisplay()
+        );
+
+        $this->useDatabase($source->url);
+        $this->execute($source, 'UPDATE ' . self::PROJECT_TABLE . " SET body = 'mended' WHERE id = 7");
+        $this->execute($source, "UPDATE ibexa_section SET name = 'Changed meanwhile' WHERE id = 1");
+        $output = $this->switchDatabase(['--resume' => true]);
+        $this->assertSucceeds($output, 'copied before, equal');
+        self::assertSame($this->readProjectTable($source), $this->readProjectTable($target));
+
+        $this->useDatabase($target->url);
+        $this->assertIsReady();
+        self::assertSame('Changed meanwhile', self::getDoctrineConnection()->fetchOne('SELECT name FROM ibexa_section WHERE id = 1'));
+    }
+
+    #[DataProvider('provideEngines')]
+    public function testRefusesADatabaseThatIsNotEmpty(string $engine): void
+    {
+        $source = $this->createDatabase('SQLite', 'source');
+        $target = $this->createDatabase($engine, 'target');
+        $this->execute($target, 'CREATE TABLE of_somebody (id INTEGER)');
+        $this->useDatabase($source->url);
+        $this->install();
+        $_ENV[self::TARGET] = $target->url;
+
+        foreach ([[], ['--resume' => true], ['--dry-run' => true]] as $options) {
+            [$status, $display] = $this->switchDatabase($options);
+            self::assertSame(1, $status);
+            self::assertStringContainsString('is not empty: it has 1 tables', $display);
+        }
+    }
+
+    public function testCopiesNothingWithoutConfirmationOrAddress(): void
+    {
+        $source = $this->createDatabase('SQLite', 'source');
+        $target = $this->createDatabase('SQLite', 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+
+        self::assertSame(2, $this->executeCommand('exponential:database:switch', ['--maintenance-is-on' => true])->getStatusCode());
+        $_ENV[self::TARGET] = $target->url;
+        self::assertSame(2, $this->executeCommand('exponential:database:switch')->getStatusCode());
+        self::assertFileDoesNotExist($target->getFile());
+    }
+
+    #[DataProvider('provideDirections')]
+    public function testCopiesADatabaseWithExponential(
+        string $sourceEngine,
+        string $targetEngine
+    ): void {
+        $directory = (string)getenv('EXPONENTIAL_DIR');
+        if ($directory === '') {
+            self::markTestSkipped('EXPONENTIAL_DIR is the path of a checkout of Exponential.');
+        }
+
+        $source = $this->createDatabase($sourceEngine, 'source');
+        $target = $this->createDatabase($targetEngine, 'target');
+        putenv('EXPECTED_DATABASE=' . str_replace('-', ' ', $sourceEngine));
+        $connection = $source->connect();
+        (new ExponentialDatabase($connection, $directory))->create();
+        $connection->close();
+
+        $_ENV[TestKernel::NAMES] = '1';
+        $this->useDatabase($source->url);
+        $tester = $this->executeCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        $folderId = $this->createFolder('Shared');
+
+        $_ENV[self::TARGET] = $target->url;
+        [$status, $display] = $this->switchDatabase();
+        self::assertSame(1, $status);
+        self::assertStringContainsString('--with-exponential', $display);
+        $this->assertSucceeds($this->switchDatabase(['--with-exponential' => true]), 'settings/override/site.ini.append.php');
+        self::assertSame($this->countRows($source), $this->countRows($target));
+        $nextId = $this->createFolder('Next');
+
+        $this->useDatabase($target->url);
+        $this->assertIsReady();
+        self::assertSame('Shared', self::getContentService()->loadContent($folderId)->getName());
+        self::assertSame($nextId, $this->createFolder('Next'));
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @return array{int, string}
+     */
+    private function switchDatabase(array $options = []): array
+    {
+        $tester = $this->executeCommand('exponential:database:switch', $options + ['--maintenance-is-on' => true]);
+
+        // The messages are broken into lines
+        return [$tester->getStatusCode(), (string)preg_replace('/\s+/', ' ', $tester->getDisplay())];
+    }
+
+    /**
+     * @param array{int, string} $output
+     */
+    private function assertSucceeds(
+        array $output,
+        string $message
+    ): void {
+        self::assertSame(0, $output[0], $output[1]);
+        self::assertStringContainsString($message, $output[1]);
+    }
+
+    private function assertIsReady(): void
+    {
+        $tester = $this->executeCommand('exponential:database:check', ['--format' => 'json']);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        $report = json_decode($tester->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
+        $names = array_column(array_filter($report['checks'], static fn (array $check): bool => $check['status'] !== 'ok'), 'name');
+        self::assertNotContains('indexes', $names, $tester->getDisplay());
+    }
+
+    /**
+     * Content in two languages with a relation, a date before 1970 and characters of four bytes.
+     */
+    private function createContent(): int
+    {
+        self::setAdministratorUser();
+        $languageService = self::getLanguageService();
+        $language = $languageService->newLanguageCreateStruct();
+        $language->languageCode = 'ger-DE';
+        $language->name = 'German';
+        $languageService->createLanguage($language);
+
+        $contentTypeService = self::getContentTypeService();
+        $struct = $contentTypeService->newContentTypeCreateStruct('switched');
+        $struct->mainLanguageCode = 'eng-GB';
+        $struct->names = ['eng-GB' => 'Switched'];
+        $fields = [
+            'title' => 'ibexa_string',
+            'body' => 'ibexa_text',
+            'width' => 'ibexa_float',
+            'born' => 'ibexa_date',
+            'is_open' => 'ibexa_boolean',
+            'related' => 'ibexa_object_relation_list',
+            'keywords' => 'ibexa_keyword',
+        ];
+        foreach ($fields as $identifier => $type) {
+            $field = $contentTypeService->newFieldDefinitionCreateStruct($identifier, $type);
+            $field->names = ['eng-GB' => $identifier];
+            $field->isTranslatable = in_array($identifier, ['title', 'body'], true);
+            $field->isSearchable = $identifier === 'title';
+            $struct->addFieldDefinition($field);
+        }
+        $draft = $contentTypeService->createContentType($struct, [$contentTypeService->loadContentTypeGroupByIdentifier('Content')]);
+        $contentTypeService->publishContentTypeDraft($draft);
+
+        $relatedId = $this->createFolder('Related');
+        $contentService = self::getContentService();
+        $content = $contentService->newContentCreateStruct(
+            $contentTypeService->loadContentTypeByIdentifier('switched'),
+            'eng-GB'
+        );
+        $content->setField('title', "Dwarf \u{1F31F} star");
+        $content->setField('title', "Zwergelstern \u{20BB7}", 'ger-DE');
+        $content->setField('body', str_repeat("A long text with \u{1F600}\n", 20000));
+        $content->setField('body', '', 'ger-DE');
+        $content->setField('width', 0.1);
+        $content->setField('born', new DateTimeImmutable('1912-06-23 00:00:00 UTC')->getTimestamp());
+        $content->setField('is_open', true);
+        $content->setField('related', [$relatedId]);
+        $content->setField('keywords', ['stars', "\u{1F31F}"]);
+        $draft = $contentService->createContent(
+            $content,
+            [self::getLocationService()->newLocationCreateStruct(2)]
+        );
+        $contentId = $contentService->publishVersion($draft->getVersionInfo())->id;
+        $this->editContent($contentId);
+
+        // The counter of the old database is higher than the highest id
+        $deletedId = $this->createFolder('Deleted');
+        self::assertGreaterThan($contentId, $deletedId);
+        $contentService->deleteContent($contentService->loadContentInfo($deletedId));
+
+        return $contentId;
+    }
+
+    private function editContent(int $contentId): void
+    {
+        self::setAdministratorUser();
+        $contentService = self::getContentService();
+        $draft = $contentService->createContentDraft($contentService->loadContentInfo($contentId));
+        $update = $contentService->newContentUpdateStruct();
+        $update->setField('title', "Dwarf star \u{1F31F}", 'eng-GB');
+        $versionNumber = $draft->getVersionInfo()->versionNo;
+        $contentService->updateContent($draft->getVersionInfo(), $update);
+        $published = $contentService->publishVersion($contentService->loadVersionInfoById($contentId, $versionNumber));
+
+        self::assertSame($versionNumber, $published->getVersionInfo()->versionNo);
+    }
+
+    private function createFolder(string $name): int
+    {
+        self::setAdministratorUser();
+        $contentService = self::getContentService();
+        $folder = $contentService->newContentCreateStruct(
+            self::getContentTypeService()->loadContentTypeByIdentifier('folder'),
+            // The main language of the content that is there
+            $contentService->loadContentInfo(1)->mainLanguageCode
+        );
+        $folder->setField('name', $name);
+        $draft = $contentService->createContent($folder, [self::getLocationService()->newLocationCreateStruct(2)]);
+
+        return $contentService->publishVersion($draft->getVersionInfo())->id;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function describeContent(int $contentId): array
+    {
+        self::setAdministratorUser();
+        $contentService = self::getContentService();
+        $content = $contentService->loadContent($contentId);
+        $fields = [];
+        foreach ($content->getFields() as $field) {
+            $fields[] = $field->fieldDefIdentifier . ' ' . $field->languageCode . ' ' . serialize($field->value);
+        }
+        sort($fields);
+        $info = $content->getVersionInfo();
+        $related = [];
+        foreach ($contentService->loadRelationList($info) as $relation) {
+            $related[] = $relation->getRelation()?->getDestinationContentInfo()->id;
+        }
+
+        return [
+            'fields' => $fields,
+            'names' => $info->getNames(),
+            'versions' => count([...$contentService->loadVersions($info->getContentInfo())]),
+            'created' => $info->creationDate->getTimestamp(),
+            'related' => $related,
+            'path' => self::getLocationService()->loadLocation((int)$info->getContentInfo()->mainLocationId)->pathString,
+            'alias' => array_map(
+                static fn ($alias): string => $alias->path,
+                [...self::getUrlAliasService()->listLocationAliases(
+                    self::getLocationService()->loadLocation((int)$info->getContentInfo()->mainLocationId),
+                    false,
+                    'eng-GB'
+                )]
+            ),
+        ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function search(string $text): array
+    {
+        self::setAdministratorUser();
+        $query = new Query(['query' => new Criterion\FullText($text)]);
+        $ids = [];
+        foreach (self::getSearchService()->findContent($query, ['languages' => ['ger-DE']]) as $hit) {
+            $content = $hit->valueObject;
+            self::assertInstanceOf(Content::class, $content);
+            $ids[] = $content->id;
+        }
+
+        return $ids;
+    }
+
+    private function createProjectTable(TestDatabase $database): void
+    {
+        $columns = [Column::editor()->setUnquotedName('id')->setTypeName(Types::INTEGER)->setAutoincrement(true)->create()];
+        foreach (self::PROJECT_COLUMNS as $name => $type) {
+            $editor = Column::editor()->setUnquotedName($name)->setTypeName($type)->setNotNull(false);
+            if ($type === Types::STRING) {
+                $editor->setLength(100);
+            } elseif ($type === Types::DECIMAL) {
+                $editor->setPrecision(14)->setScale(4);
+            }
+            $columns[] = $editor->create();
+        }
+        $connection = $database->connect();
+        $table = Table::editor()
+            ->setUnquotedName(self::PROJECT_TABLE)
+            ->setColumns(...$columns)
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create());
+        $connection->createSchemaManager()->createTable($table->create());
+
+        $data = implode('', array_map(chr(...), range(0, 255)));
+        $created = new DateTimeImmutable('1901-02-03 04:05:06');
+        $rows = [
+            5 => ['', '', '', false, '0', 0.0, $created, $created, [], 0],
+            6 => [null, null, null, null, null, null, null, null, null, null],
+            7 => ["\u{1F600} ' \\ ", "a\r\nb", $data, true, '-1234567.8901', -1.5e-7, $created, $created, ['b' => 1, 'a' => ["\u{1F600}", 0.1]], PHP_INT_MAX],
+            8 => ['007', str_repeat('0123456789', 300000), str_repeat($data, 8000), true, '0.1', 1.0e100, $created, $created, ['x' => null], PHP_INT_MIN],
+        ];
+        foreach ($rows as $id => $values) {
+            $connection->insert(
+                self::PROJECT_TABLE,
+                ['id' => $id] + array_combine(array_keys(self::PROJECT_COLUMNS), $values),
+                ['id' => Types::INTEGER] + self::PROJECT_COLUMNS
+            );
+        }
+        $connection->close();
+    }
+
+    /**
+     * Compared as PHP sees the values, apart from what the command itself compares.
+     *
+     * @return list<string>
+     */
+    private function readProjectTable(TestDatabase $database): array
+    {
+        $connection = $database->connect();
+        $rows = [];
+        foreach ($connection->iterateAssociative('SELECT * FROM ' . self::PROJECT_TABLE . ' ORDER BY id') as $row) {
+            $values = [(int)$row['id']];
+            foreach (self::PROJECT_COLUMNS as $name => $type) {
+                $value = $connection->convertToPHPValue($row[$name], $type);
+                $values[$name] = match (true) {
+                    is_resource($value) => md5((string)stream_get_contents($value)),
+                    $type === Types::BLOB && $value !== null => md5((string)$value),
+                    $type === Types::DECIMAL && $value !== null => number_format((float)$value, 4, '.', ''),
+                    is_string($value) && strlen($value) > 1000 => md5($value),
+                    is_array($value) => $this->sort($value),
+                    default => $value,
+                };
+            }
+            $rows[] = serialize($values);
+        }
+        $connection->close();
+
+        return $rows;
+    }
+
+    /**
+     * MySQL and MariaDB change the order of the keys.
+     *
+     * @param array<mixed> $values
+     *
+     * @return array<mixed>
+     */
+    private function sort(array $values): array
+    {
+        ksort($values);
+
+        return $values;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function countRows(TestDatabase $database): array
+    {
+        $connection = $database->connect();
+        $rows = [];
+        foreach ($connection->createSchemaManager()->introspectTableNames() as $name) {
+            $name = $name->getUnqualifiedName()->getValue();
+            // The full-text index of Exponential on SQLite
+            if (!str_starts_with($name, 'expaudit_event_fts')) {
+                $rows[$name] = (int)$connection->fetchOne('SELECT COUNT(*) FROM ' . $connection->quoteSingleIdentifier($name));
+            }
+        }
+        $connection->close();
+        ksort($rows);
+
+        return $rows;
+    }
+
+    private function execute(
+        TestDatabase $database,
+        string $sql
+    ): void {
+        $connection = $database->connect();
+        $connection->executeStatement($sql);
+        $connection->close();
+    }
+}
