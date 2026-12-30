@@ -58,13 +58,13 @@ final class MongoDb extends Gateway
      */
     public function loadUserByToken(string $hash): array
     {
-        $userIds = $this->storage->findColumn(
-            self::USER_ACCOUNTKEY_TABLE,
-            'user_id',
-            ['hash_key' => $hash, 'time' => ['gte' => time()]]
-        );
-
-        return $this->findUsers(['contentobject_id' => ['in' => $userIds]]);
+        return $this->storage->readAtOnce(fn (): array => $this->findUsers([
+            'contentobject_id' => ['in' => $this->storage->findColumn(
+                self::USER_ACCOUNTKEY_TABLE,
+                'user_id',
+                ['hash_key' => $hash, 'time' => ['gte' => time()]]
+            )],
+        ]));
     }
 
     public function updateUserPassword(User $user): void
@@ -134,11 +134,15 @@ final class MongoDb extends Gateway
      */
     private function findUsers(array $filter): array
     {
-        $users = $this->storage->find(self::USER_TABLE, $filter, ['contentobject_id' => 1]);
-        $settings = array_column($this->storage->find(
-            DoctrineStorage::USER_SETTING_TABLE,
-            ['user_id' => ['in' => array_column($users, 'contentobject_id')]]
-        ), null, 'user_id');
+        // An old password must not come with the new word on whether the account is enabled
+        [$users, $settings] = $this->storage->readAtOnce(function () use ($filter): array {
+            $users = $this->storage->find(self::USER_TABLE, $filter, ['contentobject_id' => 1]);
+
+            return [$users, array_column($this->storage->find(
+                DoctrineStorage::USER_SETTING_TABLE,
+                ['user_id' => ['in' => array_column($users, 'contentobject_id')]]
+            ), null, 'user_id')];
+        });
 
         $columns = array_flip(self::COLUMNS);
 
