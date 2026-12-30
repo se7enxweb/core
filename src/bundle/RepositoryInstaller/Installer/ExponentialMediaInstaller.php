@@ -82,7 +82,9 @@ class ExponentialMediaInstaller extends CoreInstaller
     {
         $this->stopIfUsedByExponential();
 
+        // both stop here if there is no schema for this database
         $mediaSchemaFile = $this->getMediaSQLFile('media_schema.sql');
+        $this->getLegacySchemaFile();
         // The migrations rename the tables of a site of version 4.6, and can refuse to: nothing is dropped before that
         $hasTablesOfOldVersion = $this->tableExists('ezcontentobject') && !$this->tableExists('ibexa_content');
         if (!$hasTablesOfOldVersion) {

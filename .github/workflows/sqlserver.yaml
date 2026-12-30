@@ -3,7 +3,10 @@ name: SQL Server
 on:
     push:
         branches:
+            - '6.x'
             - sqlserver
+    # The two short suites only, the others take most of an hour
+    pull_request: ~
     schedule:
         - cron: '30 2 * * *'
     workflow_dispatch: ~
@@ -43,15 +46,14 @@ jobs:
             matrix:
                 php: ['8.5']
                 version: ['2022']
-                suite:
-                    - phpunit-integration-new-installation.xml
-                    - phpunit-integration.xml
-                    # phpunit-integration-legacy.xml, see .github/scripts/long-suite.php
-                    - phpunit-integration-legacy.part1.xml
-                    - phpunit-integration-legacy.part2.xml
-                    - phpunit-integration-legacy.part3.xml
-                    - phpunit-integration-legacy.part4.xml
-                    - phpunit-integration-legacy.part5.xml
+                # The parts are phpunit-integration-legacy.xml, see .github/scripts/long-suite.php
+                suite: >-
+                    ${{ fromJSON(github.event_name == 'pull_request'
+                    && '["phpunit-integration-new-installation.xml", "phpunit-integration.xml"]'
+                    || '["phpunit-integration-new-installation.xml", "phpunit-integration.xml",
+                    "phpunit-integration-legacy.part1.xml", "phpunit-integration-legacy.part2.xml",
+                    "phpunit-integration-legacy.part3.xml", "phpunit-integration-legacy.part4.xml",
+                    "phpunit-integration-legacy.part5.xml"]') }}
         steps:
             -   uses: actions/checkout@v4
             -   name: Use the doctrine packages of the Exponential Platform
@@ -94,6 +96,9 @@ jobs:
                 env:
                     DATABASE_URL: "sqlsrv://sa:Testdb-2022@127.0.0.1:${{ job.services.sqlserver.ports[1433] }}/testdb?driverOptions[TrustServerCertificate]=1"
                     DATABASE: "sqlsrv://sa:Testdb-2022@127.0.0.1:${{ job.services.sqlserver.ports[1433] }}/testdb?driverOptions[TrustServerCertificate]=1"
+            -   name: No other tests were skipped than the known ones
+                if: ${{ !contains(matrix.suite, '.part') }}
+                run: php .github/scripts/long-suite.php skipped ${{ matrix.suite }} junit.xml
             -   uses: actions/upload-artifact@v4
                 if: always()
                 with:
@@ -106,7 +111,7 @@ jobs:
     long-suite-is-complete:
         name: The parts are the whole long suite
         needs: integration-tests-sqlserver
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         runs-on: ubuntu-24.04
         timeout-minutes: 5
         steps:

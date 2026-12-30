@@ -99,7 +99,7 @@ final class RepeatedLegacySchemaImportTest extends TestCase
         parent::tearDown();
     }
 
-    public function testADatabaseWithoutASchemaOfTheKernelIsRefused(): void
+    public function testADatabaseWithoutASchemaOfTheKernelIsRefusedBeforeAnyChange(): void
     {
         if ($this->hasSchemaOfTheKernel()) {
             self::markTestSkipped('The legacy kernel has a schema for this database.');
@@ -107,7 +107,8 @@ final class RepeatedLegacySchemaImportTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('This installer has no schema of the legacy kernel for the database');
-        $this->importLegacySchema();
+        // without the migrations, the next step would fail with another message
+        $this->getInstaller()->importSchema();
     }
 
     public function testTheTablesOfExponentialAreKeptWithTheirRows(): void
@@ -159,10 +160,17 @@ final class RepeatedLegacySchemaImportTest extends TestCase
 
     private function importLegacySchema(): void
     {
+        $installer = $this->getInstaller();
+        (new ReflectionMethod($installer, 'importLegacySchema'))->invoke($installer);
+    }
+
+    private function getInstaller(): ExponentialOssInstaller
+    {
         $installer = new ExponentialOssInstaller($this->connection);
         $installer->setOutput(new BufferedOutput());
         $installer->setProjectDir($this->projectDir);
-        (new ReflectionMethod($installer, 'importLegacySchema'))->invoke($installer);
+
+        return $installer;
     }
 
     /**
