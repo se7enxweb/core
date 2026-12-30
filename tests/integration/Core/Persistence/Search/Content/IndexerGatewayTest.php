@@ -15,11 +15,13 @@ use Ibexa\Core\Search\Legacy\Content\IndexerGateway;
 use Ibexa\Tests\Integration\Core\BaseGatewayTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * @internal
  */
 #[CoversClass(IndexerGateway::class)]
+#[Group('sql')]
 final class IndexerGatewayTest extends BaseGatewayTestCase
 {
     /** @var IndexerGateway */

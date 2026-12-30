@@ -20,11 +20,13 @@ use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * @internal
  */
 #[CoversClass(DoctrineDatabase::class)]
+#[Group('sql')]
 final class DoctrineDatabaseTest extends IbexaKernelTestCase
 {
     private const int CONTENT_ID = 2342;

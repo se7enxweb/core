@@ -9,7 +9,9 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Bundle\Core\DependencyInjection\Compiler;
 
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
+use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
 use Ibexa\Core\FieldType\Null\Type as NullType;
+use Ibexa\Core\FieldType\Opaque\MongoDbVersionTableStorage;
 use Ibexa\Core\FieldType\Opaque\Type;
 use Ibexa\Core\FieldType\Opaque\VersionTableStorage;
 use Ibexa\Core\MVC\Symfony\FieldType\Opaque\PriceParameterProvider;
@@ -56,6 +58,13 @@ final class OpaqueFieldTypesPassTest extends TestCase
         self::assertSame(
             [['alias' => 'ezmultiprice']],
             $storage->getTag('ibexa.field_type.storage.external.handler')
+        );
+        $storageOnMongoDb = $container->getDefinition('ibexa.opaque_field_type.ezmultiprice.storage.mongodb');
+        self::assertSame(MongoDbVersionTableStorage::class, $storageOnMongoDb->getClass());
+        self::assertSame('ezmultipricedata', $storageOnMongoDb->getArgument(2));
+        self::assertSame(
+            [['service' => 'ibexa.opaque_field_type.ezmultiprice.storage']],
+            $storageOnMongoDb->getTag(MongoDbServicesPass::TAG)
         );
     }
 

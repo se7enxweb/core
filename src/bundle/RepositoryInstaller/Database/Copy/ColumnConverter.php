@@ -376,5 +376,14 @@ final class ColumnConverter
         ) {
             throw new UnfitValueException(sprintf('is longer than the %d characters of the column', $length));
         }
+        // Only MySQL and MariaDB have long texts of several sizes, counted in bytes
+        if (
+            $this->target === DatabasePlatformName::MySQL
+            && $length !== null
+            && $this->type === Types::TEXT
+            && strlen($value) > $length
+        ) {
+            throw new UnfitValueException(sprintf('is longer than the %d bytes of the column', $length));
+        }
     }
 }

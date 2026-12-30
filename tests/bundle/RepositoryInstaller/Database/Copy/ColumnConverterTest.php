@@ -159,6 +159,24 @@ final class ColumnConverterTest extends TestCase
         self::assertSame($text, $this->createConverter(Types::STRING)->toTarget($text));
     }
 
+    public function testLongTextIsMeasuredInBytesOnMySql(): void
+    {
+        $column = Column::editor()->setUnquotedName('value')->setTypeName(Types::TEXT)->setLength(20)->create();
+        $converter = new ColumnConverter(
+            $column,
+            $this->createCapabilities(DatabasePlatformName::SQLite),
+            $this->createCapabilities(DatabasePlatformName::MySQL)
+        );
+        $text = str_repeat("\u{E4}", 10);
+
+        self::assertSame($text, $converter->toTarget($text));
+
+        $this->expectException(UnfitValueException::class);
+        $this->expectExceptionMessage('is longer than the 20 bytes of the column');
+
+        $converter->toTarget($text . 'a');
+    }
+
     public function testToOracleEmptyTextsAreNull(): void
     {
         foreach ([true, false] as $isNotNull) {

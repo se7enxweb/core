@@ -376,6 +376,9 @@ final class SwitchDatabaseTest extends TestCase
         }
         sort($fields);
         $info = $content->getVersionInfo();
+        // Databases return the languages in an order of their own
+        $names = $info->getNames();
+        ksort($names);
         $related = [];
         foreach ($contentService->loadRelationList($info) as $relation) {
             $related[] = $relation->getRelation()?->getDestinationContentInfo()->id;
@@ -383,7 +386,7 @@ final class SwitchDatabaseTest extends TestCase
 
         return [
             'fields' => $fields,
-            'names' => $info->getNames(),
+            'names' => $names,
             'versions' => count([...$contentService->loadVersions($info->getContentInfo())]),
             'created' => $info->creationDate->getTimestamp(),
             'related' => $related,

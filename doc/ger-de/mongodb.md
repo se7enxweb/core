@@ -2,8 +2,19 @@
 
 English: [Content on MongoDB](../mongodb.md)
 
-Die Plattform kann ihre Inhalte auf MongoDB speichern. Das ist eine Testversion: Ihre Teile kommen nacheinander dazu,
-und sie ist noch nicht für eine öffentliche Website gedacht.
+Die Plattform bekommt eine Speicherung für Inhalte auf MongoDB. **Eine Website kann sie noch nicht verwenden.** Ihre Teile
+kommen nacheinander dazu. Inhalte, Benutzer, URLs, Sprachen und die Suche sind da, aber noch nicht an eine Website
+angeschlossen, und `exponential:install` funktioniert auf MongoDB nicht. Eine Website, deren `DATABASE_URL` mit
+`mongodb://` beginnt, bricht mit dieser Meldung ab: „This site stores its content in MongoDB, there is no SQL database to
+ask.“
+
+Diese Seite ist für Entwickler, die die Arbeit verfolgen, und für die Planung. Sie beschreibt, wie sich die Speicherung in
+ihren Tests verhält. Datenbanken, die eine Website verwenden kann, finden Sie unter [Datenbanken](databases.md).
+
+## Voraussetzungen
+
+- MongoDB als Replica Set, siehe den nächsten Abschnitt. Die Tests laufen mit MongoDB 5.0 und 8.0.
+- Die PHP-Erweiterung `mongodb`.
 
 ## MongoDB muss ein Replica Set sein
 
@@ -28,7 +39,7 @@ Ein einzelnes Mitglied schützt nicht vor dem Ausfall des Servers; dafür brauch
 Diese Seite beschreibt drei Grenzen: wie groß eine Kopie sein darf, wie viele Inhalte eine Suche durchgehen kann und was
 eigene Kriterien und Sortierungen brauchen.
 
-In dieser Testversion gilt: Registrieren sich zwei Personen im selben Augenblick, kann eine von ihnen eine Fehlermeldung
+Beim jetzigen Stand gilt: Registrieren sich zwei Personen im selben Augenblick, kann eine von ihnen eine Fehlermeldung
 bekommen und muss es noch einmal versuchen.
 
 ## Große Teilbäume kopieren

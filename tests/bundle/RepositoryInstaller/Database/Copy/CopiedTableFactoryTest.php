@@ -56,6 +56,27 @@ final class CopiedTableFactoryTest extends TestCase
         self::assertSame(300, $this->getColumn($table, 2)->getLength());
     }
 
+    public function testLongTextsHaveTheSizeOfANewInstallationOrMore(): void
+    {
+        $known = $this->createTable('ibexa_content', [
+            $this->createColumn('id', Types::INTEGER),
+            $this->createColumn('description', Types::TEXT, 65535),
+            $this->createColumn('data', Types::TEXT),
+        ]);
+        foreach ([[null, 65535], [65535, 65535], [16777215, 16777215]] as [$length, $expected]) {
+            $source = $this->createTable('ibexa_content', [
+                $this->createColumn('id', Types::INTEGER),
+                $this->createColumn('description', Types::TEXT, $length),
+                $this->createColumn('data', Types::TEXT, $length),
+            ]);
+
+            $table = $this->create($source, new SQLitePlatform(), new MySQL84Platform(), $known);
+
+            self::assertSame($expected, $this->getColumn($table, 1)->getLength());
+            self::assertNull($this->getColumn($table, 2)->getLength());
+        }
+    }
+
     /**
      * Exponential has the numbers 0 and 1 where the platform has booleans.
      */
