@@ -186,6 +186,8 @@ class ResizeOriginalImagesCommand extends Command
 
         $query = new Query();
         $query->filter = new Query\Criterion\ContentTypeIdentifier($contentType->identifier);
+        // Without an order, an image can be on two pages and another one on none
+        $query->sortClauses = [new Query\SortClause\ContentId()];
 
         $totalCount = $this->searchService->findContent($query)->totalCount;
         $query->limit = $iterationCount;
