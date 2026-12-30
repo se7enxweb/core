@@ -84,7 +84,7 @@ class DatabaseConnectionFactory
             return self::$connectionPool[$databaseURL];
         }
 
-        if (ConnectionSettings::supports($databaseURL)) {
+        if (class_exists(MongoDbDriver::class) && ConnectionSettings::supports($databaseURL)) {
             return self::$connectionPool[$databaseURL] = DriverManager::getConnection([
                 'driverClass' => MongoDbDriver::class,
                 MongoDbDriver::URL_PARAMETER => $databaseURL,
