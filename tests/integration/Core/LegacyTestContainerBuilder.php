@@ -13,11 +13,18 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\ChainConfigResolverPass;
 use Ibexa\Bundle\Core\SiteAccess\Config\ComplexConfigProcessor;
 use Ibexa\Contracts\Core\SiteAccess\ConfigProcessor;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Contracts\Core\Test\Persistence\Fixture;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter;
 use Ibexa\Core\Base\Container\Compiler;
+use Ibexa\Core\Base\ServiceContainer;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessService;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
+use Ibexa\DoctrineSchema\MongoDb\Connection as MongoDbConnection;
+use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase\ExponentialRowConverter;
+use Ibexa\Tests\Core\Repository\MongoDbImporter;
 use Ibexa\Tests\Integration\Core\Repository\Container\Compiler\SetAllServicesPublicPass;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Config\FileLocator;
@@ -44,6 +51,60 @@ final class LegacyTestContainerBuilder extends ContainerBuilder
     public static function createFixtureImporter(Connection $connection): FixtureImporter
     {
         return new FixtureImporter($connection, new ExponentialRowConverter($connection));
+    }
+
+    /**
+     * Creates the database anew, with its collections and indexes.
+     */
+    public static function importMongoDbSchema(ServiceContainer $container): void
+    {
+        self::getServiceOfClass($container, MongoDbConnection::class)->runOutsideTransaction(['dropDatabase' => 1]);
+        self::createMongoDbImporter($container)->importSchema();
+    }
+
+    /**
+     * Every collection is emptied, also those the test data does not name.
+     */
+    public static function importMongoDbData(
+        ServiceContainer $container,
+        Fixture $fixture
+    ): void {
+        $importer = self::createMongoDbImporter($container);
+        $importer->clear();
+        $importer->import($fixture);
+    }
+
+    private static function createMongoDbImporter(ServiceContainer $container): MongoDbImporter
+    {
+        return new MongoDbImporter(
+            self::getServiceOfClass($container, MongoDbConnection::class),
+            self::getServiceOfClass($container, CollectionDefinitions::class),
+            self::getServiceOfClass($container, Storage::class),
+            self::getServiceOfClass($container, IdGenerator::class),
+            self::getServiceOfClass($container, ExponentialNames::class, 'ibexa.mongodb.names')
+        );
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     * @param string|null $id the class when not given
+     *
+     * @return T
+     */
+    private static function getServiceOfClass(
+        ServiceContainer $container,
+        string $class,
+        ?string $id = null
+    ): object {
+        $id ??= $class;
+        $service = $container->get($id);
+        if (!$service instanceof $class) {
+            throw new \LogicException(sprintf('The service "%s" must be an instance of %s', $id, $class));
+        }
+
+        return $service;
     }
 
     /**

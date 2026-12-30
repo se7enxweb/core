@@ -74,7 +74,7 @@ jobs:
             -   name: Start a replica set with one member
                 run: |
                     shell='$(command -v mongosh || command -v mongo) --quiet --eval'
-                    docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
+                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
                     for try in $(seq 1 60); do
                         docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
                         sleep 1

@@ -23,7 +23,7 @@ define('SUITE', getenv('LONG_SUITE') ?: 'phpunit-integration-legacy');
 
 /** Files below tests/integration, about 11 to 16 minutes each on SQL Server, without the setup. */
 const PARTS = [
-    '~^Core/Repository/((Content|ContentType|Location|ObjectState|Trash)Service(Authorization)?|NonRedundantFieldSet)Test\.php$~',
+    '~^Core/Repository/((Content|ContentType|Location|ObjectState|Role|Trash|User)Service(Authorization)?|NonRedundantFieldSet)Test\.php$~',
     '~^Core/Repository/(Search(Service|EngineIndexing)[A-Za-z]*Test\.php$|Filtering/)~',
     '~^Core/Repository/(FieldType/[A-I]|Regression/)~',
     '~^Core/Repository/FieldType/~',
