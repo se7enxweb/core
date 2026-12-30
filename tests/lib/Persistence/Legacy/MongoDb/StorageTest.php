@@ -90,6 +90,9 @@ final class StorageTest extends BaseGatewayComparisonTestCase
         self::assertSame($ids(['depth' => ['gte' => 2]]), $ids(['or' => [['depth' => 2], ['depth' => ['gt' => 2]]]]));
         self::assertSame([], $ids(['or' => []]));
         self::assertSame([], $ids(['node_id' => ['in' => []]]));
+        // As in SQL, no bit at all fits nothing
+        self::assertSame([], $ids(['depth' => ['bits' => 0]]));
+        self::assertSame($ids(['depth' => ['in' => [1, 3, 5, 7]]]), $ids(['depth' => ['bits' => 1]]));
         self::assertSame($ids(['path_string' => ['prefix' => '/1/5/']]), $ids(['path_string' => ['gte' => '/1/5/', 'lt' => '/1/50']]));
         self::assertContains(5, $ids(['path_string' => ['prefix' => '/1/5/']]));
     }
