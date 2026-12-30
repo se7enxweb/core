@@ -11,7 +11,6 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
-use DOMDocument;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\FieldType\Image\ImageStorage\Gateway;
 use Ibexa\Core\IO\Exception\InvalidBinaryFileIdException;
@@ -25,6 +24,8 @@ use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
  */
 class DoctrineStorage extends Gateway
 {
+    use FilesInXml;
+
     public const string IMAGE_FILE_TABLE = 'ibexa_image_file';
 
     /**
@@ -313,46 +314,6 @@ class DoctrineStorage extends Gateway
         }
 
         return true;
-    }
-
-    /**
-     * Extract, stored in DocBook XML, file paths.
-     *
-     * @return array<string, string>|null
-     */
-    public function extractFilesFromXml(?string $xml): ?array
-    {
-        if (empty($xml)) {
-            // Empty image value
-            return null;
-        }
-
-        $files = [];
-
-        $dom = new DOMDocument();
-        $dom->loadXml($xml);
-        if ($dom->documentElement->hasAttribute('dirpath')) {
-            $url = $dom->documentElement->getAttribute('url');
-            if (empty($url)) {
-                return null;
-            }
-
-            $files['original'] = $this->redecorator->redecorateFromTarget($url);
-            foreach ($dom->documentElement->childNodes as $childNode) {
-                /** @var \DOMElement $childNode */
-                if ($childNode->nodeName !== 'alias') {
-                    continue;
-                }
-
-                $files[$childNode->getAttribute('name')] = $this->redecorator->redecorateFromTarget(
-                    $childNode->getAttribute('url')
-                );
-            }
-
-            return $files;
-        }
-
-        return null;
     }
 
     public function getImagesData(

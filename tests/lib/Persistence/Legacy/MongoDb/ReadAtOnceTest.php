@@ -9,9 +9,14 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Closure;
+use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\User\Policy;
 use Ibexa\Contracts\Core\Persistence\User\Role;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
+use Ibexa\Core\FieldType\Keyword\KeywordStorage\Gateway\MongoDbStorage as MongoDbKeywordStorage;
+use Ibexa\Core\FieldType\User\UserStorage\Gateway\MongoDbStorage as MongoDbUserStorage;
+use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\MongoDbRelationListConverter;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb as MongoDbContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
@@ -19,6 +24,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\MongoDb as MongoDbLocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway as ObjectStateGateway;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\MongoDb as MongoDbObjectStateGateway;
+use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Location\MongoDb as MongoDbLocationFilter;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter;
@@ -31,6 +37,7 @@ use Ibexa\Core\Persistence\Legacy\User\Gateway as UserGateway;
 use Ibexa\Core\Persistence\Legacy\User\Gateway\MongoDb as MongoDbUserGateway;
 use Ibexa\Core\Persistence\Legacy\User\Role\Gateway as RoleGateway;
 use Ibexa\Core\Persistence\Legacy\User\Role\Gateway\MongoDb as MongoDbRoleGateway;
+use Ibexa\Core\Persistence\Legacy\User\Role\LimitationHandler\MongoDbObjectStateHandler;
 use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageHandlerMock;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -217,6 +224,61 @@ final class ReadAtOnceTest extends BaseGatewayComparisonTestCase
                 $storage->update(ContentGateway::CONTENT_ITEM_TABLE, ['id' => 14], ['language_mask' => 7]);
             },
         ];
+        yield 'a user gets a new password and is enabled, data of the field' => [
+            static fn (Storage $storage): array => (new MongoDbUserStorage($storage))->getFieldData(0, 14),
+            static function (Storage $storage): void {
+                $storage->update(UserGateway::USER_TABLE, ['contentobject_id' => 14], ['password_hash' => 'new']);
+                $storage->update('ibexa_user_setting', ['user_id' => 14], ['is_enabled' => 1]);
+            },
+            static function (Storage $storage): void {
+                $storage->update('ibexa_user_setting', ['user_id' => 14], ['is_enabled' => 0]);
+            },
+        ];
+        yield 'a field gets another keyword' => [
+            static function (Storage $storage): mixed {
+                $field = self::createKeywordField([]);
+                (new MongoDbKeywordStorage($storage))->getFieldData($field);
+
+                return $field->value->externalData;
+            },
+            static function (Storage $storage): void {
+                (new MongoDbKeywordStorage($storage))->storeFieldData(self::createKeywordField(['new']), 2);
+            },
+            static function (Storage $storage): void {
+                (new MongoDbKeywordStorage($storage))->storeFieldData(self::createKeywordField(['old']), 2);
+            },
+        ];
+        yield 'content is published and moved while a relation to it is stored' => [
+            static function (Storage $storage): string {
+                $value = new FieldValue();
+                $value->data = ['destinationContentIds' => [14]];
+                $value->sortKey = false;
+                $stored = new StorageFieldValue();
+                (new MongoDbRelationListConverter($storage))->toStorageValue($value, $stored);
+
+                return (string)$stored->dataText;
+            },
+            static function (Storage $storage): void {
+                $storage->update(ContentGateway::CONTENT_ITEM_TABLE, ['id' => 14], ['current_version' => 5]);
+                $storage->update(
+                    LocationGateway::CONTENT_TREE_TABLE,
+                    ['contentobject_id' => 14],
+                    ['parent_node_id' => 2]
+                );
+            },
+        ];
+        yield 'a state is removed and its group renamed' => [
+            static function (Storage $storage): mixed {
+                $policy = new Policy(['limitations' => ['State' => ['1', '2']]]);
+                (new MongoDbObjectStateHandler($storage))->toLegacy($policy);
+
+                return $policy->limitations;
+            },
+            static function (Storage $storage): void {
+                $storage->delete(ObjectStateGateway::OBJECT_STATE_TABLE, ['id' => 1]);
+                $storage->update(ObjectStateGateway::OBJECT_STATE_GROUP_TABLE, ['id' => 2], ['identifier' => 'other']);
+            },
+        ];
     }
 
     /**
@@ -303,6 +365,18 @@ final class ReadAtOnceTest extends BaseGatewayComparisonTestCase
             'role_id' => 2,
             'limit_identifier' => '',
             'limit_value' => '',
+        ]);
+    }
+
+    /**
+     * @param string[] $keywords
+     */
+    private static function createKeywordField(array $keywords): Field
+    {
+        return new Field([
+            'id' => 987654,
+            'versionNo' => 1,
+            'value' => new FieldValue(['externalData' => $keywords]),
         ]);
     }
 
