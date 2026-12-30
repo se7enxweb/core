@@ -49,10 +49,17 @@ class ChangeReader
             'FROM ezcontentclass_classgroup',
         'ezurlwildcard' => "SELECT 'url_wildcard', '', COUNT(*), MAX(id), SUM(id) FROM ezurlwildcard",
         'eztags' => "SELECT 'tag', '', COUNT(*), MAX(modified), SUM(id) FROM eztags",
+        'exp_language' => "SELECT 'extra_language', {locale}, id, disabled, 0 FROM exp_language",
+        'exp_language.name' => "SELECT 'extra_language_name', {name}, id, 0, 0 FROM exp_language",
+        'exp_state_translation' => "SELECT 'extra_state_name', {name}, owner_type, owner_id, language_id " .
+            'FROM exp_state_translation',
     ];
 
     /** Tables that belong to an extension. */
     private const array OPTIONAL_TABLES = ['eztags'];
+
+    /** Only asked where Exponential has more than 62 content languages. The first part of a key is the table. */
+    private const array EXTRA_LANGUAGE_TABLES = ['exp_language', 'exp_language.name', 'exp_state_translation'];
 
     /**
      * Name of the ID and what is added up, of the values Exponential changes without leaving a trace. The remainder
@@ -96,10 +103,12 @@ class ChangeReader
     /**
      * @return string[] the optional tables this database has
      */
-    public function findOptionalTables(): array
+    public function findOptionalTables(bool $hasExtraLanguages = false): array
     {
-        return array_values(array_filter(self::OPTIONAL_TABLES, function (string $table): bool {
-            return ExponentialDatabase::hasTables($this->connection, [$table]);
+        $tables = array_merge(self::OPTIONAL_TABLES, $hasExtraLanguages ? self::EXTRA_LANGUAGE_TABLES : []);
+
+        return array_values(array_filter($tables, function (string $table): bool {
+            return ExponentialDatabase::hasTables($this->connection, [explode('.', $table)[0]]);
         }));
     }
 
@@ -125,7 +134,10 @@ class ChangeReader
         int $after,
         array $optionalTables
     ): array {
-        $tables = array_diff_key(self::SMALL_TABLES, array_flip(array_diff(self::OPTIONAL_TABLES, $optionalTables)));
+        $tables = array_diff_key(self::SMALL_TABLES, array_flip(array_diff(
+            array_merge(self::OPTIONAL_TABLES, self::EXTRA_LANGUAGE_TABLES),
+            $optionalTables
+        )));
         $locationsQuery = $this->connection->getDatabasePlatform()->modifyLimitQuery(
             'SELECT \'location\' AS kind, {path_string} AS t, node_id AS a, contentobject_id AS b, ' .
             'modified_subnode AS c FROM ezcontentobject_tree WHERE modified_subnode > ' . $after .
