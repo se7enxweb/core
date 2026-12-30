@@ -1530,7 +1530,14 @@ class ContentService implements ContentServiceInterface
         $this->repository->beginTransaction();
         try {
             $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
-            $this->copyNonTranslatableFieldsFromPublishedVersion($content);
+            // The names are built from the draft as it is now, with the translations of the published version
+            $this->copyNonTranslatableFieldsFromPublishedVersion(
+                $this->internalLoadContentById(
+                    $versionInfo->contentInfo->id,
+                    null,
+                    $versionInfo->versionNo
+                )
+            );
             $content = $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
             $this->repository->commit();
         } catch (Throwable $e) {
