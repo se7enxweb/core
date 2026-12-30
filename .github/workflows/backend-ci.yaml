@@ -8,7 +8,7 @@ on:
     workflow_dispatch: ~
 
 env:
-    DOCTRINE_SCHEMA_VERSION: dev-resilience-5.0 as 5.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: 5.0.x-dev
 
 jobs:
     cs-fix:
