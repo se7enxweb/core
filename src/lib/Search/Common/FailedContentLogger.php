@@ -36,7 +36,7 @@ final class FailedContentLogger extends AbstractLogger
      */
     public function log(
         $level,
-        string|Stringable $message,
+        string | Stringable $message,
         array $context = []
     ): void {
         if ($level === LogLevel::ERROR && isset($context['contentId'])) {

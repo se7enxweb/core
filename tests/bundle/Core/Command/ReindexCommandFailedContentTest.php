@@ -163,7 +163,7 @@ final class ReindexCommandFailedContentTest extends TestCase
         $gateway->method('countAllContent')->willReturn(count(self::CONTENT_IDS));
         $gateway->method('getAllContent')->willReturnCallback(
             static function (int $portion): \Generator {
-                yield from array_chunk(self::CONTENT_IDS, $portion);
+                yield from array_chunk(self::CONTENT_IDS, max(1, $portion));
             }
         );
         $configuration = self::createStub(RepositoryConfigurationProviderInterface::class);
