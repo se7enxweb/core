@@ -16,6 +16,7 @@ on:
             - 'src/**/MongoDb.php'
             - 'src/contracts/Test/**'
             - 'tests/integration/Core/Repository/Search**'
+            - 'tests/integration/SolrSearch/**'
     workflow_dispatch: ~
 
 concurrency:
@@ -53,6 +54,13 @@ jobs:
 
             -   name: Run the tests with Solr
                 run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --display-skipped --log-junit junit.xml
+
+            # In memory the kernel would start with an empty database
+            -   name: Fill the index with the command
+                if: always()
+                env:
+                    DATABASE_URL: sqlite://i@i/var/test-solr.db
+                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped tests/integration/SolrSearch
 
             -   uses: actions/upload-artifact@v4
                 if: always()
@@ -115,6 +123,21 @@ jobs:
                 run: >-
                     vendor/bin/phpunit -c "$LONG_SUITE.part${{ matrix.part }}.xml" --colors=never --exclude-group sql
                     --display-skipped --log-junit junit.xml
+
+            -   name: Fill the index with the command
+                if: always() && matrix.part == 1
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/reindex
+                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped tests/integration/SolrSearch
+
+            # The built-in search skips these
+            -   name: Run the tests of users and roles that need a search server
+                if: always() && matrix.part == 1
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/roles
+                run: >-
+                    vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped --display-skipped
+                    --filter 'RoleServiceTest::|RoleServiceAuthorizationTest::'
 
             -   uses: actions/upload-artifact@v4
                 if: always()
