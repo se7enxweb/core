@@ -196,7 +196,9 @@ final class DoctrineDatabase extends Gateway
             ->setMaxResults(
                 $limit
             )
-            ->setFirstResult($offset);
+            ->setFirstResult($offset)
+            ->orderBy('parent')
+            ->addOrderBy('text_md5');
 
         if (isset($languageCode)) {
             $query->andWhere(
