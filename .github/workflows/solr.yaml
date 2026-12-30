@@ -130,14 +130,16 @@ jobs:
                     DATABASE_URL: mongodb://127.0.0.1:27017/reindex
                 run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped tests/integration/SolrSearch
 
-            # The built-in search skips these
-            -   name: Run the tests of users and roles that need a search server
+            # They depend on tests of another class, so alone they are skipped
+            -   name: Run the tests of roles that depend on tests of users
                 if: always() && matrix.part == 1
                 env:
                     DATABASE_URL: mongodb://127.0.0.1:27017/roles
-                run: >-
-                    vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped --display-skipped
-                    --filter 'RoleServiceTest::|RoleServiceAuthorizationTest::'
+                run: |
+                    tests=tests/integration/Core/Repository
+                    vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped --display-skipped \
+                        --filter 'UserServiceTest::(testNewUserCreateStruct|testLoadUserGroup|testCreateUser)\b|RoleServiceTest::|RoleServiceAuthorizationTest::' \
+                        "$tests/UserServiceTest.php" "$tests/RoleServiceTest.php" "$tests/RoleServiceAuthorizationTest.php"
 
             -   uses: actions/upload-artifact@v4
                 if: always()
