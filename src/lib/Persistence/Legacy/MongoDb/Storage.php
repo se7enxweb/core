@@ -12,8 +12,11 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionTooLongException;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Rows of the platform's tables in the collections of Exponential.
@@ -31,6 +34,9 @@ final class Storage
 {
     /** MongoDB refuses a query of more than 16 MB. One with so many ids takes about 11 MB */
     public const MOST_IDS = 1000000;
+
+    private const READ_ATTEMPTS = 10;
+    private const READ_WAIT_MICROSECONDS = 50000;
 
     private const COMPARISONS = ['gt' => '$gt', 'gte' => '$gte', 'lt' => '$lt', 'lte' => '$lte'];
 
@@ -61,6 +67,52 @@ final class Storage
     public function getConnection(): Connection
     {
         return $this->connection;
+    }
+
+    /**
+     * Several reads that belong together see the database as it was at one moment, as one query with joins does in SQL.
+     *
+     * Another program can store a change between two of them. A policy and its limitations, for example, have to come
+     * from the same moment.
+     *
+     * Reads in an open transaction have this already. Otherwise a transaction is opened for them. When the database
+     * ends it, everything is read again; a mixed answer is never given.
+     *
+     * @template T
+     *
+     * @param callable(): T $read must not write
+     *
+     * @return T
+     */
+    public function readAtOnce(callable $read)
+    {
+        if ($this->connection->isTransactionActive()) {
+            return $read();
+        }
+
+        for ($attempt = 1; ; ++$attempt) {
+            try {
+                $this->connection->beginTransaction();
+                $answer = $read();
+                // MongoDB promises one moment only for a transaction that is committed
+                $this->connection->commit();
+
+                return $answer;
+            } catch (Throwable $e) {
+                if ($this->connection->isTransactionActive()) {
+                    $this->connection->rollBack();
+                }
+                if (
+                    !$e instanceof TransactionConflictException
+                    || $e instanceof TransactionTooLongException
+                    || $attempt === self::READ_ATTEMPTS
+                ) {
+                    throw $e;
+                }
+            }
+
+            usleep(self::READ_WAIT_MICROSECONDS);
+        }
     }
 
     /**
