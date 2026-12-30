@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Integration\Core;
 
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Schema\Schema;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\TypedTablesSchemaDiffProvider;
 use Ibexa\Bundle\RepositoryInstaller\Migration\DiffSchemaAdapter;
 use Ibexa\Bundle\RepositoryInstaller\Migration\SchemaBuilderEventSchemaProvider;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
@@ -140,7 +141,8 @@ final class GeneratedMigrationTest extends RepositoryTestCase
 
     private function readDatabase(): Schema
     {
-        $database = $this->getRawDatabaseConnection()->createSchemaManager()->introspectSchema();
+        // as the command does it
+        $database = (new TypedTablesSchemaDiffProvider($this->getRawDatabaseConnection()))->createFromSchema();
         foreach (self::MIGRATIONS_TABLES as $table) {
             if ($database->hasTable($table)) {
                 $database->dropTable($table);
