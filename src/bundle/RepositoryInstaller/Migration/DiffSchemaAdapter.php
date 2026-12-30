@@ -11,9 +11,11 @@ namespace Ibexa\Bundle\RepositoryInstaller\Migration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\IntegerType;
+use Doctrine\DBAL\Types\JsonType;
 
 /**
  * Turns the declared schema into the one the connected database can have, so that a comparison with the database finds
@@ -39,6 +41,7 @@ final readonly class DiffSchemaAdapter
             $this->adaptIndexLengths($table, $platform instanceof AbstractMySQLPlatform);
             if ($platform instanceof SQLitePlatform) {
                 $this->adaptNumberedColumns($table);
+                $this->adaptTypeComments($table);
             }
         }
 
@@ -99,6 +102,32 @@ final readonly class DiffSchemaAdapter
             && $this->connection->createSchemaManager()->tableExists($table->getName())
         ) {
             $column->setAutoincrement(true);
+        }
+    }
+
+    /**
+     * The migrations note the type of a JSON column in a comment, which Doctrine read until version 3. SQLite keeps it as
+     * part of the table, so that a missing comment would rebuild it.
+     */
+    private function adaptTypeComments(Table $table): void
+    {
+        $columns = array_filter(
+            $table->getColumns(),
+            static fn (Column $column): bool => $column->getType() instanceof JsonType
+        );
+        $schemaManager = $this->connection->createSchemaManager();
+        if ($columns === [] || !$schemaManager->tableExists($table->getName())) {
+            return;
+        }
+
+        $existingTable = $schemaManager->introspectTableByQuotedName($table->getName());
+        foreach ($columns as $column) {
+            if (
+                $existingTable->hasColumn($column->getName())
+                && $existingTable->getColumn($column->getName())->getComment() === '(DC2Type:json)'
+            ) {
+                $column->setComment('(DC2Type:json)');
+            }
         }
     }
 }

@@ -40,6 +40,27 @@ final class DiffSchemaAdapterTest extends TestCase
         self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));
     }
 
+    public function testATypeNotedInACommentIsNoDifference(): void
+    {
+        $this->connection->executeStatement('DROP TABLE ibexa_setting');
+        $this->connection->executeStatement(
+            <<<'SQL'
+                CREATE TABLE ibexa_setting (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    "group" VARCHAR(128) NOT NULL,
+                    identifier VARCHAR(128) NOT NULL,
+                    value CLOB NOT NULL --(DC2Type:json)
+                )
+                SQL
+        );
+        $this->connection->executeStatement('CREATE INDEX ibexa_setting_id ON ibexa_setting (id)');
+        $this->connection->executeStatement(
+            'CREATE UNIQUE INDEX ibexa_setting_group_identifier ON ibexa_setting ("group", identifier)'
+        );
+
+        self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));
+    }
+
     /**
      * The table is rebuilt for the changed column, so its key is written again.
      */
