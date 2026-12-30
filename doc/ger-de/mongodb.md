@@ -88,17 +88,16 @@ MongoDB beschreibt die Einstellung in
 
 ## Suche auf sehr großen Websites
 
-Die Suche auf MongoDB ist für bis zu etwa 50.000 Inhalte gedacht. Verwenden Sie für größere Websites Solr oder
-Elasticsearch.
+Die Suche auf MongoDB ist für bis zu etwa 50.000 Inhalte gedacht. Verwenden Sie für größere Websites Solr.
 
 Manche Kriterien, zum Beispiel für Felder, Objektzustände oder Benutzergruppen, lesen zuerst die Ids aller passenden
 Inhalte. Diese Ids werden zu einer Liste in der nächsten Abfrage, und MongoDB lehnt eine Abfrage von mehr als 16 MB ab.
 Die Plattform erlaubt deshalb 1.000.000 Ids in einer Abfrage. Eine Suche, die mehr braucht, wird abgelehnt:
 
-> The query needs a list of 1200000 ids, MongoDB takes up to 1000000 in one query. Use narrower criteria, or a search
-> engine such as Solr or Elasticsearch.
+> The query needs a list of 1200000 ids, MongoDB takes up to 1000000 in one query. Use narrower criteria, or Solr as
+> the search engine.
 
-Die Meldung rät zu engeren Kriterien oder zu einer Suchmaschine wie Solr oder Elasticsearch.
+Die Meldung rät zu engeren Kriterien oder zu Solr als Suchmaschine.
 
 PHP kann seine eigene Grenze früher erreichen: Eine solche Liste braucht beim Lesen je 100.000 Inhalte einige Dutzend
 Megabyte. Bricht PHP bei einer Suche mit „Allowed memory size exhausted“ ab, sind die Auswege dieselben.
