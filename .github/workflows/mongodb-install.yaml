@@ -5,7 +5,7 @@ name: New installation on MongoDB
 on:
     push:
         branches:
-            - '6.x'
+            - 'installer-on-mongodb-trial'
     pull_request:
         paths:
             - '.github/workflows/mongodb-install.yaml'
