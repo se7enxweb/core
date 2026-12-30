@@ -28,6 +28,7 @@ use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Contracts\DoctrineSchema\Event\SchemaBuilderEvent;
+use Ibexa\DoctrineSchema\Database\DbPlatform\OracleDbPlatform;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use RuntimeException;
 use Symfony\Component\Console\Helper\ProgressBar;
@@ -647,7 +648,11 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         // cleanup pre-existing database
         foreach ($tables as $table) {
             if ($existingSchema->hasTable($table->getName())) {
-                $statements[] = $databasePlatform->getDropTableSQL($table);
+                // the plain statement of Oracle leaves the table in the recycle bin, and is refused while another table
+                // points to this one
+                $statements[] = $databasePlatform instanceof OracleDbPlatform
+                    ? $databasePlatform->getDropTableForReinstallationSQL($table)
+                    : $databasePlatform->getDropTableSQL($table);
             }
         }
 
