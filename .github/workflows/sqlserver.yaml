@@ -43,7 +43,7 @@ jobs:
             matrix:
                 php: ['8.5']
                 version: ['2022']
-                suite: [phpunit-integration-legacy.xml, phpunit-integration.xml]
+                suite: [phpunit-integration-new-installation.xml, phpunit-integration-legacy.xml, phpunit-integration.xml]
         steps:
             -   uses: actions/checkout@v4
             -   name: Use the doctrine packages of the Exponential Platform
