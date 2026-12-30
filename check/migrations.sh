@@ -1,6 +1,6 @@
 # migrate, up-to-date and diff on a new database with both versions; then by hand, one migration in each SQL file, with b
 R=$PWD; T=$R/tool/check; P=ibexa:doctrine:migrations; export IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED=0; bad=0
-c(){ (cd $R/$S; TMPDIR=$R/tmp-$S php -d memory_limit=-1 $T/console.php $P:"$@" --no-ansi -n 2>&1); }
+c(){ (cd $R/$S; TMPDIR=$R/tmp-$S php -d variables_order=EGPCS -d memory_limit=-1 $T/console.php $P:"$@" --no-ansi -n 2>&1); }
 db(){ bash $T/db.sh new $1; export DATABASE_URL="$(bash $T/db.sh url $1)"; export DATABASE=$DATABASE_URL; }
 for S in a b; do mkdir -p $R/tmp-$S; db plain_$S; c migrate > out/migrate-$S.txt; echo "$S: migrate exit=$?"; tail -4 out/migrate-$S.txt; c up-to-date; echo "$S: up-to-date exit=$?"
  touch mark; c diff > out/diff-$S.txt; echo "$S: diff exit=$?"; f=$(find $S tmp-$S -newer mark -name 'Version*.php' -not -path '*/vendor/*' | head -1); [ -z "$f" ] || { grep -o 'addSql(.*' $f > out/diff-sql-$S.txt; mv $f out/generated-$S.txt; }; head -c 1500 out/diff-$S.txt; cat out/diff-sql-$S.txt 2>/dev/null
