@@ -146,6 +146,8 @@ EOT
         $this->supplySearchCriteria($output, $userIds, $userGroupIds, $userContentTypeIdentifiers);
 
         $filter = new Filter();
+        // without an order, a user can be on two pages and another one on none
+        $filter->withSortClause(new Query\SortClause\ContentId());
         $this->applyCriteria($filter, $userIds, $userGroupIds, $userContentTypeIdentifiers);
 
         $contentList = $this->repository->sudo(function () use ($filter): ContentList {
