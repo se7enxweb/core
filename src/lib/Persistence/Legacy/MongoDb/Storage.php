@@ -12,8 +12,11 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionTooLongException;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Rows of the platform's tables in the collections of Exponential.
@@ -23,10 +26,20 @@ use InvalidArgumentException;
  *
  * A filter is a list of conditions that must all be met: column => value, or column => [operator => value] with the
  * operators in, notIn, not, gt, gte, lt, lte, prefix, contains, bits (one of the bits is set), sameAs and differsFrom
- * (another column of the row). The keys "and", "or" and "nor" take a list of filters of which all, one or none must be met.
+ * (another column of the row), ids (integers just read from the database), sameText and containsText (upper and lower
+ * case count as the same), like and likeText (the parts of a text, anything may stand between two of them). The keys
+ * "and", "or" and "nor" take a list of filters of which all, one or none must be met.
+ *
+ * A method that reads more than once does so in readAtOnce(), or says in a comment why it does not have to.
  */
 final class Storage
 {
+    /** MongoDB refuses a query of more than 16 MB. One with so many ids takes about 11 MB */
+    public const MOST_IDS = 1000000;
+
+    private const READ_ATTEMPTS = 10;
+    private const READ_WAIT_MICROSECONDS = 50000;
+
     private const COMPARISONS = ['gt' => '$gt', 'gte' => '$gte', 'lt' => '$lt', 'lte' => '$lte'];
 
     /** @var Connection */
@@ -56,6 +69,52 @@ final class Storage
     public function getConnection(): Connection
     {
         return $this->connection;
+    }
+
+    /**
+     * Several reads that belong together see the database as it was at one moment, as one query with joins does in SQL.
+     *
+     * Another program can store a change between two of them. A policy and its limitations, for example, have to come
+     * from the same moment.
+     *
+     * Reads in an open transaction have this already. Otherwise a transaction is opened for them. When the database
+     * ends it, everything is read again; a mixed answer is never given.
+     *
+     * @template T
+     *
+     * @param callable(): T $read must not write
+     *
+     * @return T
+     */
+    public function readAtOnce(callable $read)
+    {
+        if ($this->connection->isTransactionActive()) {
+            return $read();
+        }
+
+        for ($attempt = 1; ; ++$attempt) {
+            try {
+                $this->connection->beginTransaction();
+                $answer = $read();
+                // MongoDB promises one moment only for a transaction that is committed
+                $this->connection->commit();
+
+                return $answer;
+            } catch (Throwable $e) {
+                if ($this->connection->isTransactionActive()) {
+                    $this->connection->rollBack();
+                }
+                if (
+                    !$e instanceof TransactionConflictException
+                    || $e instanceof TransactionTooLongException
+                    || $attempt === self::READ_ATTEMPTS
+                ) {
+                    throw $e;
+                }
+            }
+
+            usleep(self::READ_WAIT_MICROSECONDS);
+        }
     }
 
     /**
@@ -117,16 +176,57 @@ final class Storage
         string $column,
         array $filter = []
     ): array {
-        $collection = $this->getCollection($table);
-        $field = $this->names->getStoredColumn($table, $column);
-        $options = ['projection' => [$field => 1]];
+        return array_column($this->findColumns($table, [$column], $filter), $column);
+    }
 
-        $values = [];
-        foreach ($this->connection->find($collection, $this->getQuery($table, $filter), $options) as $document) {
-            $values[] = $this->toRow($table, $document)[$column];
+    /**
+     * Some columns only, for tables with long texts.
+     *
+     * @param string[] $columns
+     * @param array<string, mixed> $filter
+     * @param array<string, int> $order column => 1 or -1
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findColumns(
+        string $table,
+        array $columns,
+        array $filter = [],
+        array $order = [],
+        int $limit = 0
+    ): array {
+        $collection = $this->getCollection($table);
+        $defaults = $this->definitions->getDefaults($collection);
+        $fields = [];
+        foreach ($columns as $column) {
+            $fields[$column] = $this->names->getStoredColumn($table, $column);
+        }
+        $options = ['projection' => array_fill_keys(array_values($fields), 1)];
+        foreach ($order as $column => $direction) {
+            $options['sort'][$this->names->getStoredColumn($table, $column)] = $direction;
+        }
+        if ($limit > 0) {
+            $options['limit'] = $limit;
         }
 
-        return $values;
+        // Each row takes the place of its document, as a long list would otherwise be in memory twice
+        $rows = $this->connection->find($collection, $this->getQuery($table, $filter), $options);
+        for ($i = 0, $number = count($rows); $i < $number; ++$i) {
+            $document = $rows[$i];
+            $row = [];
+            foreach ($fields as $column => $field) {
+                $row[$column] = array_key_exists($field, $document)
+                    ? $this->toPlatformValue(
+                        $table,
+                        $column,
+                        $this->definitions->toStored($collection, $field, $document[$field])
+                    )
+                    : $defaults[$field];
+            }
+            $rows[$i] = $row;
+        }
+
+        return $rows;
     }
 
     /**
@@ -236,7 +336,21 @@ final class Storage
     }
 
     /**
-     * For tables whose rows get no id of their own.
+     * An id nobody else gets, for rows whose id has to be known before they are written.
+     */
+    public function getNextId(string $table): int
+    {
+        $collection = $this->getCollection($table);
+        $counter = $this->definitions->getCounterField($collection);
+        if ($counter === null) {
+            throw new InvalidArgumentException(sprintf('The rows of "%s" have no id', $table));
+        }
+
+        return $this->idGenerator->next($collection, $counter);
+    }
+
+    /**
+     * Many rows in one call. Rows without an id get one.
      *
      * @param array<int, array<string, mixed>> $rows
      */
@@ -244,15 +358,24 @@ final class Storage
         string $table,
         array $rows
     ): void {
-        $collection = $this->getCollection($table);
-        if ($this->definitions->getCounterField($collection) !== null) {
-            throw new InvalidArgumentException(sprintf('The rows of "%s" need an id each', $table));
+        if ($rows === []) {
+            return;
         }
+        $collection = $this->getCollection($table);
+        $counter = $this->definitions->getCounterField($collection);
+        $ids = $counter === null ? [] : $this->idGenerator->reserve($collection, $counter, count($rows));
 
         $defaults = $this->definitions->getDefaults($collection);
         $documents = [];
-        foreach ($rows as $row) {
-            $documents[] = $this->toDocument($table, $row) + $defaults;
+        foreach (array_values($rows) as $i => $row) {
+            $document = $this->toDocument($table, $row) + $defaults;
+            if ($counter !== null) {
+                if ($document[$counter] !== null) {
+                    throw new InvalidArgumentException(sprintf('The rows of "%s" get their id here', $table));
+                }
+                $document[$counter] = $ids[$i];
+            }
+            $documents[] = $document;
         }
         $this->connection->insertMany($collection, $documents);
     }
@@ -290,6 +413,22 @@ final class Storage
         }
 
         return $this->connection->updateEach($this->getCollection($table), $changes);
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     */
+    public function increment(
+        string $table,
+        array $filter,
+        string $column,
+        int $by
+    ): int {
+        return $this->connection->update(
+            $this->getCollection($table),
+            $this->getQuery($table, $filter),
+            ['$inc' => [$this->names->getStoredColumn($table, $column) => $by]]
+        );
     }
 
     /**
@@ -418,6 +557,11 @@ final class Storage
         string $table,
         array $filter
     ): array {
+        $number = $this->countIds($filter);
+        if ($number > self::MOST_IDS) {
+            throw TooManyIdsException::create($number, self::MOST_IDS);
+        }
+
         $conditions = [];
         foreach ($filter as $column => $condition) {
             if (in_array($column, ['and', 'or', 'nor'], true)) {
@@ -447,6 +591,25 @@ final class Storage
     }
 
     /**
+     * @param array<string, mixed> $filter
+     */
+    private function countIds(array $filter): int
+    {
+        $number = 0;
+        foreach ($filter as $column => $condition) {
+            if (in_array($column, ['and', 'or', 'nor'], true)) {
+                foreach ($condition as $part) {
+                    $number += $this->countIds($part);
+                }
+            } elseif (is_array($condition) && isset($condition['ids'])) {
+                $number += count($condition['ids']);
+            }
+        }
+
+        return $number;
+    }
+
+    /**
      * @param mixed $value
      *
      * @return array<string, mixed>
@@ -473,6 +636,9 @@ final class Storage
         switch ($operator) {
             case 'in':
                 return [$field => ['$in' => $this->getEquivalentValues($table, $column, $value)]];
+            case 'ids':
+                // Integers that were just read from the database; there can be many thousands
+                return [$field => ['$in' => $value]];
             case 'not':
             case 'notIn':
                 $values = $this->getEquivalentValues($table, $column, $operator === 'not' ? [$value] : $value);
@@ -493,6 +659,16 @@ final class Storage
                 return [$field => ['$regex' => '^' . preg_quote((string)$value)]];
             case 'contains':
                 return [$field => ['$regex' => preg_quote((string)$value)]];
+            case 'sameText':
+                return [$field => ['$regex' => '^' . preg_quote((string)$value) . '\\z', '$options' => 'i']];
+            case 'like':
+            case 'likeText':
+                // The parts of the text; anything may stand between two of them
+                $pattern = '^' . implode('.*', array_map('preg_quote', $value)) . '\\z';
+
+                return [$field => ['$regex' => $pattern, '$options' => $operator === 'like' ? 's' : 'is']];
+            case 'containsText':
+                return [$field => ['$regex' => preg_quote((string)$value), '$options' => 'i']];
             default:
                 throw new InvalidArgumentException(sprintf('The operator "%s" is not known', $operator));
         }

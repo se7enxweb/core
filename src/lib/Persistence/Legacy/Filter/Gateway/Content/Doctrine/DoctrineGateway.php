@@ -9,12 +9,15 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content\Doctrine;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Filter\CriterionVisitor;
 use Ibexa\Contracts\Core\Persistence\Filter\Doctrine\FilteringQueryBuilder;
 use Ibexa\Contracts\Core\Persistence\Filter\Query\CountQueryBuilder;
 use Ibexa\Contracts\Core\Persistence\Filter\SortClauseVisitor;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Gateway;
 use Traversable;
@@ -59,7 +62,8 @@ final class DoctrineGateway implements Gateway
         private readonly Connection $connection,
         private readonly CriterionVisitor $criterionVisitor,
         private readonly SortClauseVisitor $sortClauseVisitor,
-        private readonly CountQueryBuilder $countQueryBuilder
+        private readonly CountQueryBuilder $countQueryBuilder,
+        private readonly ?ExtraLanguages $extraLanguages = null
     ) {}
 
     /**
@@ -95,6 +99,10 @@ final class DoctrineGateway implements Gateway
         // get additional data for the same query constraints
         $names = $this->bulkFetchVersionNames(clone $query);
         $fieldValues = $this->bulkFetchFieldValues(clone $query);
+        $extraTranslations = $this->extraLanguages?->loadContentTranslations(array_map(
+            'intval',
+            array_unique([...array_column($names, 'content_id'), ...array_column($fieldValues, 'content_id')])
+        )) ?? [];
 
         $query->setFirstResult($offset);
         if ($limit > 0) {
@@ -115,6 +123,10 @@ final class DoctrineGateway implements Gateway
                 $contentId,
                 $versionNo
             );
+            if (isset($extraTranslations[$contentId][$versionNo])) {
+                $row['content_version_names'] += $extraTranslations[$contentId][$versionNo]['names'];
+                $row['content_version_extra_languages'] = $extraTranslations[$contentId][$versionNo];
+            }
 
             yield $row;
         }
@@ -146,6 +158,14 @@ final class DoctrineGateway implements Gateway
         if ('' !== $constraint) {
             $queryBuilder->where($constraint);
         }
+
+        // The version alone does not tell, the Content item itself has to be published as well
+        $queryBuilder->andWhere(
+            $expressionBuilder->eq(
+                'content.status',
+                $queryBuilder->createNamedParameter(ContentInfo::STATUS_PUBLISHED, ParameterType::INTEGER)
+            )
+        );
 
         return $queryBuilder;
     }

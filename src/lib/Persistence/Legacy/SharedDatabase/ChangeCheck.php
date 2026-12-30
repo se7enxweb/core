@@ -65,6 +65,9 @@ class ChangeCheck
     /** @var int */
     private $contentInterval;
 
+    /** @var ExtraLanguagesGuard|null */
+    private $extraLanguagesGuard;
+
     /**
      * @param object|null $purgeClient PurgeClientInterface of the package http-cache, which is optional
      */
@@ -76,7 +79,8 @@ class ChangeCheck
         int $interval,
         int $contentInterval,
         ?object $purgeClient = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        ?ExtraLanguagesGuard $extraLanguagesGuard = null
     ) {
         $this->reader = $reader;
         $this->state = $state;
@@ -87,6 +91,7 @@ class ChangeCheck
         $purge = [$purgeClient, 'purge'];
         $this->purge = is_callable($purge) ? $purge : null;
         $this->logger = $logger ?? new NullLogger();
+        $this->extraLanguagesGuard = $extraLanguagesGuard;
     }
 
     /**
@@ -183,12 +188,16 @@ class ChangeCheck
     private function findChanges(?array $state): array
     {
         $now = time();
-        $isNew = !isset($state['top'], $state['top_seen'], $state['floor'], $state['small'], $state['alias'], $state['tables']);
+        $hasExtraLanguages = $this->extraLanguagesGuard !== null && $this->extraLanguagesGuard->hasExtraLanguages();
+        // With more than 62 languages there are more tables to look at, and more to read of what is in the caches
+        $isNew = !isset($state['top'], $state['top_seen'], $state['floor'], $state['small'], $state['alias'], $state['tables'])
+            || ($state['extra_languages'] ?? false) !== $hasExtraLanguages;
         if ($isNew) {
             $top = $this->reader->findLatestTime($now + self::LATE);
             $state = [
                 'top' => $top, 'top_seen' => $now, 'floor' => $top, 'seen' => [], 'again' => 0,
-                'tables' => $this->reader->findOptionalTables(),
+                'tables' => $this->reader->findOptionalTables($hasExtraLanguages),
+                'extra_languages' => $hasExtraLanguages,
             ];
         }
 

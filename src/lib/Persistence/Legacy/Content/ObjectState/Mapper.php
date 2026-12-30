@@ -11,6 +11,8 @@ use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler
 use Ibexa\Contracts\Core\Persistence\Content\ObjectState;
 use Ibexa\Contracts\Core\Persistence\Content\ObjectState\Group;
 use Ibexa\Contracts\Core\Persistence\Content\ObjectState\InputStruct;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Handler;
 
 /**
@@ -30,8 +32,10 @@ class Mapper
      *
      * @param LanguageHandler $languageHandler
      */
-    public function __construct(LanguageHandler $languageHandler)
-    {
+    public function __construct(
+        LanguageHandler $languageHandler,
+        private readonly ?ExtraLanguages $extraLanguages = null
+    ) {
         $this->languageHandler = $languageHandler;
     }
 
@@ -68,6 +72,8 @@ class Mapper
             $objectState->name[$languageCode] = $stateTranslation['ibexa_object_state_language_name'];
             $objectState->description[$languageCode] = $stateTranslation['ibexa_object_state_language_description'];
         }
+
+        $this->addExtraLanguages($objectState, Gateway::OBJECT_STATE);
 
         return $objectState;
     }
@@ -123,6 +129,8 @@ class Mapper
             $objectStateGroup->name[$languageCode] = $groupTranslation['ibexa_object_state_group_language_name'];
             $objectStateGroup->description[$languageCode] = $groupTranslation['ibexa_object_state_group_language_description'];
         }
+
+        $this->addExtraLanguages($objectStateGroup, Gateway::OBJECT_STATE_GROUP);
 
         return $objectStateGroup;
     }
@@ -191,5 +199,20 @@ class Mapper
         }
 
         return $objectState;
+    }
+
+    /**
+     * Adds the languages that have no bit in the language mask.
+     */
+    private function addExtraLanguages(
+        ObjectState | Group $item,
+        int $ownerType
+    ): void {
+        $translations = $this->extraLanguages?->loadObjectStateTranslations($ownerType, [$item->id]) ?? [];
+        foreach ($translations[$item->id] ?? [] as $languageCode => $translation) {
+            $item->languageCodes[] = $languageCode;
+            $item->name[$languageCode] = $translation['name'];
+            $item->description[$languageCode] = $translation['description'];
+        }
     }
 }

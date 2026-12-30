@@ -20,6 +20,7 @@ services:
         class: Ibexa\Core\Persistence\Legacy\Content\ObjectState\Mapper
         arguments:
             - '@ibexa.spi.persistence.legacy.language.handler'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
 
     Ibexa\Core\Persistence\Legacy\Content\ObjectState\Handler:
         class: Ibexa\Core\Persistence\Legacy\Content\ObjectState\Handler

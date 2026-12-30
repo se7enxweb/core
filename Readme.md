@@ -25,6 +25,11 @@ The platform can use the database of an existing Exponential 6 installation, wit
 tables. See [Using the database of an Exponential installation](doc/exponential-database-adopt.md) and
 [Settings from an Exponential installation](doc/exponential-settings.md).
 
+## Content on MongoDB
+
+Storing content on MongoDB is a test version. See [Content on MongoDB](doc/mongodb.md)
+(Deutsch: [Inhalte auf MongoDB](doc/ger-de/mongodb.md)).
+
 ## Testing Locally
 
 This kernel contains a comprehensive set of unit, functional, and integration tests. At the time of writing, 9k unit tests, 8k integration tests, and several functional tests.

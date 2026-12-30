@@ -1,0 +1,275 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
+
+use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway;
+use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway\DoctrineDatabase;
+use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway\MongoDb;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+#[CoversClass(MongoDb::class)]
+final class UrlAliasGatewayTest extends BaseGatewayComparisonTestCase
+{
+    protected function insertFixtures(): void
+    {
+        parent::insertFixtures();
+        $this->insertDatabaseFixture(__DIR__ . '/../Content/UrlAlias/Gateway/_fixtures/urlaliases_multilang.php');
+        // The test data empties the table that counts the addresses, but not every database starts to count again
+        $this->getDatabaseConnection()->insert(Gateway::INCR_TABLE, ['id' => 100]);
+    }
+
+    /**
+     * @param callable(Gateway): mixed $call
+     * @param string[] $ignoredColumns
+     */
+    #[DataProvider('provideCalls')]
+    public function testSameAsSql(
+        callable $call,
+        array $ignoredColumns = []
+    ): void {
+        $sql = new DoctrineDatabase($this->getDatabaseConnection(), $this->getLanguageMaskGenerator());
+        $mongoDb = new MongoDb($this->storage, $this->getLanguageMaskGenerator());
+
+        $this->assertSameBehavior(
+            static fn (): mixed => $call($sql),
+            static fn (): mixed => $call($mongoDb),
+            [Gateway::TABLE],
+            [Gateway::TABLE => $ignoredColumns]
+        );
+    }
+
+    /**
+     * @return iterable<string, array{0: callable(Gateway): mixed, 1?: string[]}>
+     */
+    public static function provideCalls(): iterable
+    {
+        yield 'entries of a location' => [static function (Gateway $g): array {
+            self::insertAliases($g);
+
+            return [
+                $g->loadAllLocationEntries(316),
+                $g->loadLocationEntries(316),
+                $g->loadLocationEntries(316, false, 4),
+                $g->loadLocationEntries(316, true),
+                $g->loadLocationEntries(4711),
+            ];
+        }];
+        yield 'global entries' => [static function (Gateway $g): array {
+            self::insertAliases($g);
+
+            return [
+                $g->listGlobalEntries(),
+                $g->listGlobalEntries('eng-GB'),
+                [count($g->listGlobalEntries(null, 1, 1)), count($g->listGlobalEntries(null, 0, 0))],
+            ];
+        }];
+        yield 'root' => [static fn (Gateway $g): array => [$g->isRootEntry(1), $g->isRootEntry(2), $g->isRootEntry(99)]];
+        yield 'publish under a new name' => [
+            static function (Gateway $g): void {
+                $g->cleanupAfterPublish('eznode:314', 2, 6, 0, md5('new'));
+            },
+        ];
+        yield 'publish one of several languages under a new name' => [
+            static function (Gateway $g): void {
+                $g->cleanupAfterPublish('eznode:315', 2, 6, 2, md5('new'));
+            },
+        ];
+        yield 'publish under the same name' => [
+            static function (Gateway $g): void {
+                $g->cleanupAfterPublish('eznode:315', 2, 6, 2, md5('dva'));
+            },
+        ];
+        yield 'before a swap' => [static function (Gateway $g): void {
+            $g->historizeBeforeSwap('eznode:316', 7);
+        }];
+        yield 'before a swap, one language' => [static function (Gateway $g): void {
+            $g->historizeBeforeSwap('eznode:316', 4);
+        }];
+        yield 'past by id' => [static function (Gateway $g): void {
+            $g->historizeId(3, 2);
+            $g->historizeId(2, 2);
+        }];
+        yield 'other parent' => [static function (Gateway $g): void {
+            $g->reparent(3, 2);
+        }];
+        yield 'update' => [
+            static function (Gateway $g): void {
+                $g->updateRow(2, md5('dva'), ['lang_mask' => 2, 'text' => 'Dva', 'link' => 7]);
+            },
+        ];
+        yield 'insert' => [static function (Gateway $g): void {
+            self::insertAliases($g);
+        }];
+        yield 'next id' => [static fn (Gateway $g): array => [$g->getNextId(), $g->getNextId()]];
+        yield 'row' => [static fn (Gateway $g): array => [$g->loadRow(2, md5('dva')), $g->loadRow(2, md5('tri'))]];
+        yield 'address' => [static fn (Gateway $g): array => $g->loadUrlAliasData([md5('jedan')])];
+        yield 'deep address' => [
+            static fn (Gateway $g): array => $g->loadUrlAliasData([md5('jedan'), md5('dva'), md5('tri')]),
+        ];
+        yield 'address, not there' => [
+            static fn (Gateway $g): array => $g->loadUrlAliasData([md5('jedan'), md5('tri')]),
+        ];
+        yield 'generated entry' => [
+            static fn (Gateway $g): array => [
+                $g->loadAutogeneratedEntry('eznode:315'),
+                $g->loadAutogeneratedEntry('eznode:315', 2),
+                $g->loadAutogeneratedEntry('eznode:315', 3),
+            ],
+        ];
+        yield 'entries with the empty text of the start page' => [static function (Gateway $g): array {
+            // Exponential can give it to a location that has another entry too; location 4712 has nothing else
+            foreach ([['eznode:316', 0], ['eznode:4712', 7], ['eznode:4713', 8]] as [$action, $parentId]) {
+                $g->insertRow(['lang_mask' => 7] + self::getValues($action, $parentId, ''));
+            }
+            $g->insertRow(self::getValues('eznode:4713', 8, 'name'));
+            $results = [
+                $g->loadAutogeneratedEntry('eznode:316', 0),
+                $g->loadAutogeneratedEntry('eznode:4712'),
+                $g->loadAutogeneratedEntry('eznode:4713'),
+                $g->loadAutogeneratedEntry('eznode:4713', 8),
+            ];
+            $g->cleanupAfterPublish('eznode:4712', 2, 90, 7, md5('new'));
+            $g->cleanupAfterPublish('eznode:4713', 2, 91, 8, md5('new'));
+
+            return $results;
+        }];
+        yield 'path' => [static fn (Gateway $g): string => self::toText($g->loadPathData(3))];
+        yield 'path with several languages' => [static fn (Gateway $g): array => $g->loadPathData(4)[2]];
+        yield 'broken path' => [static function (Gateway $g): array {
+            $g->reparent(2, 99);
+
+            return $g->loadPathData(4);
+        }];
+        yield 'path by its parts' => [
+            static fn (Gateway $g): array => $g->loadPathDataByHierarchy([
+                ['id' => 2, 'parent' => 0, 'action' => 'eznode:314'],
+                ['id' => 3, 'parent' => 2, 'action' => 'eznode:315'],
+                ['id' => 4, 'parent' => 3, 'action' => 'eznode:316'],
+            ])[2],
+        ];
+        yield 'path by its parts, not there' => [
+            static fn (Gateway $g): array => $g->loadPathDataByHierarchy([
+                ['id' => 2, 'parent' => 0, 'action' => 'eznode:4711'],
+            ]),
+        ];
+        yield 'remove custom' => [static function (Gateway $g): array {
+            self::insertAliases($g);
+
+            return [$g->removeCustomAlias(3, md5('own')), $g->removeCustomAlias(2, md5('dva'))];
+        }];
+        yield 'remove' => [static function (Gateway $g): void {
+            $g->remove('eznode:316');
+        }];
+        yield 'remove by id' => [static function (Gateway $g): void {
+            self::insertAliases($g);
+            $g->remove('eznode:316', 4);
+        }];
+        yield 'generated entries' => [static function (Gateway $g): array {
+            $g->historizeId(4, 6);
+
+            // The new ids follow the order in which SQL happens to read the entries
+            $withoutId = static fn (array $entry): array => array_diff_key($entry, ['id' => true]);
+
+            $entries = [...$g->loadAutogeneratedEntries(3), ...$g->loadAutogeneratedEntries(3, true)];
+            $ids = array_column($entries, 'id');
+            sort($ids);
+
+            return [...array_map($withoutId, $entries), ...array_map(static fn (int | string $id): int => (int)$id, $ids)];
+        }, ['id']];
+        yield 'main language' => [static fn (Gateway $g): int => $g->getLocationContentMainLanguageId(5)];
+        yield 'main language, not there' => [
+            static fn (Gateway $g): int => $g->getLocationContentMainLanguageId(4711),
+        ];
+        yield 'remove a language' => [
+            static function (Gateway $g): void {
+                $g->bulkRemoveTranslation(2, ['eznode:314', 'eznode:315', 'eznode:316']);
+            },
+        ];
+        yield 'translations are gone' => [static function (Gateway $g): void {
+            $g->archiveUrlAliasesForDeletedTranslations(316, 3, [2]);
+            $g->archiveUrlAliasesForDeletedTranslations(317, 3, [2, 4]);
+            $g->archiveUrlAliasesForDeletedTranslations(318, 3, [2, 8]);
+        }];
+        yield 'without a location' => [static function (Gateway $g): int {
+            $g->insertRow(self::getValues('eznode:5', 0, 'users'));
+
+            return $g->deleteUrlAliasesWithoutLocation();
+        }];
+        yield 'without a parent' => [static function (Gateway $g): int {
+            $g->remove('eznode:315');
+
+            return $g->deleteUrlAliasesWithoutParent();
+        }];
+        yield 'broken links' => [static function (Gateway $g): int {
+            $g->updateRow(2, md5('dva'), ['link' => 99]);
+
+            return $g->deleteUrlAliasesWithBrokenLink();
+        }];
+        yield 'repair' => [static function (Gateway $g): void {
+            $g->insertRow(['link' => 99, 'is_original' => 0] + self::getValues('eznode:315', 2, 'past'));
+            $g->insertRow(['link' => 99, 'is_original' => 0] + self::getValues('eznode:315', 98, 'lost'));
+            // the same address is there already
+            $g->insertRow(['link' => 99, 'is_original' => 0] + self::getValues('eznode:315', 98, 'dva'));
+            $g->repairBrokenUrlAliasesForLocation(315);
+            $g->repairBrokenUrlAliasesForLocation(314);
+        }];
+        yield 'empty parts' => [static function (Gateway $g): int {
+            self::insertAliases($g);
+
+            return $g->deleteUrlNopAliasesWithoutChildren();
+        }];
+        yield 'custom children' => [static function (Gateway $g): array {
+            self::insertAliases($g);
+
+            return $g->getAllChildrenAliases(3);
+        }];
+    }
+
+    private static function insertAliases(Gateway $gateway): void
+    {
+        $gateway->insertRow(['is_alias' => 1] + self::getValues('eznode:316', 3, 'own'));
+        $gateway->insertRow(['is_alias' => 1, 'alias_redirects' => 1] + self::getValues('module:content/search', 0, 'find'));
+        $gateway->insertRow(['is_alias' => 1, 'lang_mask' => 2] + self::getValues('module:user/login', 0, 'enter'));
+        $gateway->insertRow(['lang_mask' => 1] + self::getValues('nop:', 0, 'empty'));
+        $id = $gateway->insertRow(['lang_mask' => 1] + self::getValues('nop:', 0, 'part'));
+        $gateway->insertRow(['is_alias' => 1] + self::getValues('eznode:315', $id, 'below'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function getValues(
+        string $action,
+        int $parentId,
+        string $text
+    ): array {
+        return [
+            'action' => $action,
+            'parent' => $parentId,
+            'text' => $text,
+            'text_md5' => md5($text),
+            'lang_mask' => 6,
+        ];
+    }
+
+    /**
+     * Keeps the order, which the comparison of lists does not look at.
+     *
+     * @param array<int, array<int, array<string, mixed>>> $levels
+     */
+    private static function toText(array $levels): string
+    {
+        return json_encode(array_map(static fn (array $rows): array => array_map(static function (array $row): array {
+            ksort($row);
+
+            return $row;
+        }, $rows), $levels), JSON_THROW_ON_ERROR);
+    }
+}
