@@ -10,20 +10,10 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
 use Ibexa\Core\FieldType\FieldTypeAliasResolver;
-use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
-use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
-use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
-use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
-use Ibexa\DoctrineSchema\MongoDb\Connection;
-use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use Ibexa\DoctrineSchema\MongoDb\Exception\DuplicateKeyException;
 use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
-use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
-use Ibexa\DoctrineSchema\MongoDb\SchemaInstaller;
 use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 use Throwable;
 
@@ -40,40 +30,17 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
         UniqueConstraintViolationException::class => DuplicateKeyException::class,
     ];
 
-    private static bool $isInstalled = false;
-
     protected Storage $storage;
 
     protected function setUp(): void
     {
-        $url = getenv('MONGODB_URL');
-        if (!is_string($url) || $url === '') {
+        if (MongoDbDatabase::getUrl() === null) {
             self::markTestSkipped('The environment variable MONGODB_URL names no server');
         }
         parent::setUp();
         $this->insertFixtures();
-        $this->useDatabaseOfExponential();
-
-        $connection = new Connection(ConnectionSettings::fromUrl($url));
-        $definitions = new CollectionDefinitions();
-        if (!self::$isInstalled) {
-            $connection->runOutsideTransaction(['dropDatabase' => 1]);
-            self::assertSame([], (new SchemaInstaller($connection, $definitions))->install());
-            self::$isInstalled = true;
-        }
-        $this->storage = new Storage($connection, $definitions, new IdGenerator($connection), new ExponentialNames());
-
-        $connection->delete('ezsequence', []);
-        foreach ((new ExponentialNames())->getTables() as $table => $collection) {
-            if (!$definitions->has($collection)) {
-                continue;
-            }
-            $connection->delete($collection, []);
-            $connection->insertMany(
-                $collection,
-                array_map(fn (array $row): array => $this->storage->toDocument($table, $row), $this->loadSqlRows($table))
-            );
-        }
+        MongoDbDatabase::useSchemaOfExponential($this->getDatabaseConnection());
+        $this->storage = MongoDbDatabase::fill($this->getDatabaseConnection());
     }
 
     /**
@@ -85,37 +52,11 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
     }
 
     /**
-     * Gives the SQL database what one of Exponential has and the schema of the Platform has not: the stored names of the
-     * field types, and the columns that say who moved something to the trash.
-     */
-    private function useDatabaseOfExponential(): void
-    {
-        $connection = $this->getDatabaseConnection();
-        foreach ((new ExponentialNames())->getFieldTypes() as $identifier => $storedIdentifier) {
-            foreach ([ContentTypeGateway::FIELD_DEFINITION_TABLE, ContentGateway::CONTENT_FIELD_TABLE] as $table) {
-                $connection->update(
-                    $table,
-                    ['data_type_string' => $storedIdentifier],
-                    ['data_type_string' => $identifier]
-                );
-            }
-        }
-        foreach (['trashed_by INTEGER DEFAULT 0 NOT NULL', "trashed_via VARCHAR(100) DEFAULT '' NOT NULL"] as $column) {
-            $connection->executeStatement(sprintf('ALTER TABLE %s ADD %s', LocationGateway::TRASH_TABLE, $column));
-        }
-    }
-
-    /**
      * Knows the stored names of all field types, as the one of an installation does.
      */
     protected function createFieldTypeAliasResolver(): FieldTypeAliasResolver
     {
-        $registry = new FieldTypeAliasRegistry();
-        foreach ((new ExponentialNames())->getFieldTypes() as $identifier => $storedIdentifier) {
-            $registry->register($storedIdentifier, $identifier);
-        }
-
-        return new FieldTypeAliasResolver($registry);
+        return MongoDbDatabase::createFieldTypeAliasResolver();
     }
 
     /**
