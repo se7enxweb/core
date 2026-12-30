@@ -25,13 +25,27 @@ use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\User\UserReference;
 use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionTooLongException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 #[CoversClass(LocationService::class)]
 final class LocationTest extends TestCase
 {
-    public function testCopyThatTakesTooLongSaysWhatToDo(): void
+    /**
+     * @return iterable<string, array{int|null, string}>
+     */
+    public static function provideSubtreeSizes(): iterable
     {
+        yield 'size is known' => [5000, 'the subtree with 5000 Locations was not copied'];
+        yield 'database is out of reach' => [null, 'the subtree was not copied'];
+    }
+
+    #[DataProvider('provideSubtreeSizes')]
+    public function testCopyThatTakesTooLongSaysWhatToDo(
+        ?int $size,
+        string $expectedMessage
+    ): void {
         $refusal = new TransactionTooLongException('The database ended the transaction after 60 seconds.');
         $locationHandler = self::createStub(LocationHandler::class);
         $locationHandler->method('load')->willReturnCallback(
@@ -39,7 +53,9 @@ final class LocationTest extends TestCase
         );
         $locationHandler->method('copySubtree')->willThrowException($refusal);
         $locationHandler->method('getSubtreeSize')->willReturnCallback(
-            static fn (string $path): int => $path === '/1/2/42/' ? 5000 : 0
+            static fn (string $path): int => $path === '/1/2/42/' && $size !== null
+                ? $size
+                : throw new RuntimeException('No server')
         );
         $handler = self::createStub(Handler::class);
         $handler->method('locationHandler')->willReturn($locationHandler);
@@ -76,7 +92,7 @@ final class LocationTest extends TestCase
             self::fail('The subtree was copied');
         } catch (BadStateException $e) {
             self::assertStringContainsString(
-                'the subtree with 5000 Locations was not copied, copy smaller parts of it. '
+                $expectedMessage . ', copy smaller parts of it. '
                     . 'The database ended the transaction after 60 seconds.',
                 $e->getMessage()
             );

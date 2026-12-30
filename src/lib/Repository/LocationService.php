@@ -177,8 +177,8 @@ class LocationService implements LocationServiceInterface
             throw new BadStateException(
                 '$subtree',
                 sprintf(
-                    'the subtree with %d Locations was not copied, copy smaller parts of it. %s',
-                    $this->persistenceHandler->locationHandler()->getSubtreeSize($loadedSubtree->pathString),
+                    'the subtree%s was not copied, copy smaller parts of it. %s',
+                    $this->describeSubtreeSize($loadedSubtree),
                     $e->getMessage()
                 ),
                 $e
@@ -414,6 +414,20 @@ class LocationService implements LocationServiceInterface
             $location->getPathString(),
             $limit
         );
+    }
+
+    /**
+     * For the message of a copy that failed. The database may be out of reach by then, which must not hide the reason.
+     */
+    private function describeSubtreeSize(APILocation $subtree): string
+    {
+        try {
+            $size = $this->persistenceHandler->locationHandler()->getSubtreeSize($subtree->pathString);
+        } catch (Throwable) {
+            return '';
+        }
+
+        return sprintf(' with %d Locations', $size);
     }
 
     protected function buildLocationChildrenFilter(APILocation $location): Filter
