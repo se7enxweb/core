@@ -364,26 +364,28 @@ class ReindexCommand extends Command
         array $contentIds,
         bool $commit
     ): array {
+        /** @var IncrementalIndexer $indexer */
+        $indexer = $this->searchIndexer;
         $contentIds = array_values($contentIds);
         try {
-            $this->searchIndexer->updateSearchIndex($contentIds, $commit);
+            $indexer->updateSearchIndex($contentIds, $commit);
 
-            return $this->searchIndexer->takeFailedContentIds();
+            return $indexer->takeFailedContentIds();
         } catch (Throwable $e) {
             $this->logger->warning(sprintf(
                 'Indexing %d content items together failed, they are indexed one by one: %s',
                 count($contentIds),
                 $e->getMessage()
             ));
-            $this->searchIndexer->takeFailedContentIds();
+            $indexer->takeFailedContentIds();
         }
 
         $failedContentIds = [];
         $errors = 0;
         foreach ($contentIds as $position => $contentId) {
             try {
-                $this->searchIndexer->updateSearchIndex([$contentId], false);
-                array_push($failedContentIds, ...$this->searchIndexer->takeFailedContentIds());
+                $indexer->updateSearchIndex([$contentId], false);
+                array_push($failedContentIds, ...$indexer->takeFailedContentIds());
             } catch (Throwable $e) {
                 if (++$errors === self::MAX_ERRORS_AT_START && $position === $errors - 1) {
                     throw $e;
@@ -397,7 +399,7 @@ class ReindexCommand extends Command
             }
         }
         if ($commit) {
-            $this->searchIndexer->updateSearchIndex([], true);
+            $indexer->updateSearchIndex([], true);
         }
 
         return $failedContentIds;
