@@ -14,6 +14,9 @@ use Symfony\Component\Console\Input\InputOption;
 
 require_once dirname(__DIR__, 4) . '/vendor/autoload.php';
 
+// PHP fills $_ENV only with some settings, and the configuration of the test kernel looks for the address there
+$_ENV['DATABASE_URL'] ??= (string)getenv('DATABASE_URL');
+
 $application = new Application(new InstallationKernel('test', true));
 $application->getDefinition()->addOption(new InputOption('siteaccess', null, InputOption::VALUE_OPTIONAL));
 $application->run();
