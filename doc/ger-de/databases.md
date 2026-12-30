@@ -70,7 +70,7 @@ gehört.
 | --- | --- | --- |
 | SQL Server | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf SQL Server 2022 | Die Installation und die Änderungen am Kern stehen im offenen Pull Request [#162](https://github.com/se7enxweb/core/pull/162). Keine veröffentlichte Version der Plattform enthält sie |
 | Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns stehen im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163), der #162 braucht. Keine veröffentlichte Version der Plattform enthält sie |
-| [MongoDB](mongodb.md) | Die Speicherung von Inhalten, Benutzern, URLs und Sprachen und die Suche. Getestet mit MongoDB 5.0 und 8.0 | Die Speicherung ist noch nicht an eine Website angeschlossen, und es gibt keine Installation |
+| [MongoDB](mongodb.md) | Die Speicherung von Inhalten, Benutzern, URLs und Sprachen und die Suche. Getestet mit MongoDB 5.0 und 8.0 | Es gibt keine Installation, und einige Teile einer Website brauchen noch eine SQL-Datenbank |
 
 `exponential:install` funktioniert auf keiner von ihnen.
 

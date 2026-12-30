@@ -2,10 +2,10 @@
 
 English: [Content on MongoDB](../mongodb.md)
 
-Die Plattform bekommt eine Speicherung für Inhalte auf MongoDB. **Eine Website kann sie noch nicht verwenden.** Ihre Teile
-kommen nacheinander dazu. Inhalte, Benutzer, URLs, Sprachen und die Suche sind da, aber noch nicht an eine Website
-angeschlossen, und `exponential:install` funktioniert auf MongoDB nicht. Eine Website, deren `DATABASE_URL` mit
-`mongodb://` beginnt, bricht mit dieser Meldung ab: „This site stores its content in MongoDB, there is no SQL database to
+Die Plattform bekommt eine Speicherung für Inhalte auf MongoDB. **Verwenden Sie sie noch nicht für eine Website.** Ihre
+Teile kommen nacheinander dazu. Eine Website, deren `DATABASE_URL` mit `mongodb://` beginnt, verwendet sie für Inhalte,
+Benutzer, URLs, Sprachen und die Suche. `exponential:install` funktioniert auf MongoDB aber nicht. Ein Teil, der noch eine
+SQL-Datenbank braucht, bricht mit dieser Meldung ab: „This site stores its content in MongoDB, there is no SQL database to
 ask.“
 
 Diese Seite ist für Entwickler, die die Arbeit verfolgen, und für die Planung. Sie beschreibt, wie sich die Speicherung in
