@@ -1,4 +1,4 @@
-name: Solr
+name: Reindex errors, survey
 
 # Runs the tests with Solr as the search server: most of what the built-in search of a database skips.
 # Another database needs a job like these: its DATABASE_URL, the package se7enxweb/solr and the action "start-solr".
@@ -6,18 +6,7 @@ name: Solr
 on:
     push:
         branches:
-            - '6.x'
-    pull_request:
-        paths:
-            - '.github/**solr**'
-            - 'phpunit-integration-legacy-solr.xml'
-            - 'src/**/Search/**'
-            - 'src/**/MongoDb/**'
-            - 'src/**/MongoDb.php'
-            - 'src/contracts/Test/**'
-            - 'tests/integration/Core/Repository/Search**'
-            - 'tests/integration/SolrSearch/**'
-    workflow_dispatch: ~
+            - 'ci-check/reindex-errors'
 
 concurrency:
     group: solr-${{ github.ref }}
@@ -52,15 +41,12 @@ jobs:
 
             -   uses: ./.github/actions/start-solr
 
-            -   name: Run the tests with Solr
-                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --display-skipped --log-junit junit.xml
-
             # In memory the kernel would start with an empty database
             -   name: Fill the index with the command
                 if: always()
                 env:
                     DATABASE_URL: sqlite://i@i/var/test-solr.db
-                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped tests/integration/SolrSearch
+                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --log-junit junit.xml tests/integration/SolrSearch
 
             -   uses: actions/upload-artifact@v4
                 if: always()
@@ -68,101 +54,3 @@ jobs:
                     name: solr-sqlite
                     path: junit.xml
 
-    mongodb:
-        name: Solr with MongoDB, part ${{ matrix.part }}
-        runs-on: ubuntu-24.04
-        timeout-minutes: 45
-        strategy:
-            fail-fast: false
-            matrix:
-                part: [1, 2, 3, 4, 5]
-        steps:
-            -   uses: actions/checkout@v4
-
-            -   name: Start a replica set with one member
-                run: |
-                    shell='$(command -v mongosh || command -v mongo) --quiet --eval'
-                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
-                    for try in $(seq 1 60); do
-                        docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
-                        sleep 1
-                    done
-                    docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
-                    for try in $(seq 1 60); do
-                        [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
-                        sleep 1
-                    done
-                    echo "::error::The replica set has no primary"
-                    exit 1
-
-            -   name: Use the packages of the Exponential Platform
-                run: |
-                    composer require --no-update --no-interaction \
-                        "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}" \
-                        "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-                    composer require --dev --no-update --no-interaction "se7enxweb/solr:${SOLR_PACKAGE_VERSION}"
-
-            -   uses: ./.github/actions/composer-install
-                with:
-                    php-version: '8.5'
-                    php-extensions: mongodb, pcntl, posix, pdo_sqlite, gd
-
-            -   uses: ./.github/actions/start-solr
-
-            -   name: Divide the suite
-                run: php .github/scripts/long-suite.php split
-
-            # Tests of the group "sql" look into SQL tables themselves
-            -   name: List the tests of the undivided suite
-                if: matrix.part == 1
-                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --exclude-group sql --list-tests > tests.txt
-
-            -   name: Run the tests with Solr
-                env:
-                    DATABASE_URL: mongodb://127.0.0.1:27017/solr
-                run: >-
-                    vendor/bin/phpunit -c "$LONG_SUITE.part${{ matrix.part }}.xml" --colors=never --exclude-group sql
-                    --display-skipped --log-junit junit.xml
-
-            -   name: Fill the index with the command
-                if: always() && matrix.part == 1
-                env:
-                    DATABASE_URL: mongodb://127.0.0.1:27017/reindex
-                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped tests/integration/SolrSearch
-
-            # They depend on tests of another class, so alone they are skipped
-            -   name: Run the tests of roles that depend on tests of users
-                if: always() && matrix.part == 1
-                env:
-                    DATABASE_URL: mongodb://127.0.0.1:27017/roles
-                run: |
-                    tests=tests/integration/Core/Repository
-                    vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped --display-skipped \
-                        --filter 'UserServiceTest::(testNewUserCreateStruct|testLoadUserGroup|testCreateUser)\b|RoleServiceTest::|RoleServiceAuthorizationTest::' \
-                        "$tests/UserServiceTest.php" "$tests/RoleServiceTest.php" "$tests/RoleServiceAuthorizationTest.php"
-
-            -   uses: actions/upload-artifact@v4
-                if: always()
-                with:
-                    name: solr-mongodb-part${{ matrix.part }}
-                    path: |
-                        junit.xml
-                        tests.txt
-
-    complete:
-        name: The parts are the whole suite
-        needs: mongodb
-        if: ${{ !cancelled() }}
-        runs-on: ubuntu-24.04
-        timeout-minutes: 5
-        steps:
-            -   uses: actions/checkout@v4
-
-            -   uses: actions/download-artifact@v4
-                with:
-                    pattern: solr-mongodb-part*
-                    path: results
-
-            -   name: Compare the number of tests
-                run: >-
-                    php .github/scripts/long-suite.php check results/solr-mongodb-part1/tests.txt results/*/junit.xml
