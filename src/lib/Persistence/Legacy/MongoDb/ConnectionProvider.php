@@ -28,7 +28,8 @@ final class ConnectionProvider
 
     public static function isMongoDb(DoctrineConnection $connection): bool
     {
-        return MongoDbDriver::getUrl($connection) !== null;
+        // Sites on SQL may still have a version of doctrine-schema that has no driver for MongoDB
+        return class_exists(MongoDbDriver::class) && MongoDbDriver::getUrl($connection) !== null;
     }
 
     public function getSettings(DoctrineConnection $connection): ConnectionSettings

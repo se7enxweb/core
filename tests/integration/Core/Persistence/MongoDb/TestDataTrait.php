@@ -10,7 +10,7 @@ namespace Ibexa\Tests\Integration\Core\Persistence\MongoDb;
 
 use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
-use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use Ibexa\Tests\Core\Repository\MongoDbImporter;
 use LogicException;
 
@@ -37,7 +37,7 @@ trait TestDataTrait
 
         $container = $this->getContainer();
         $connection = $container->get('doctrine.dbal.default_connection');
-        if (!$connection instanceof Connection || MongoDbDriver::getUrl($connection) === null) {
+        if (!$connection instanceof Connection || !ConnectionProvider::isMongoDb($connection)) {
             return;
         }
         $importer = $container->get('test.ibexa.mongodb_importer');

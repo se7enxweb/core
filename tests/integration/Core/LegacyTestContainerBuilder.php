@@ -134,7 +134,10 @@ final class LegacyTestContainerBuilder extends ContainerBuilder
             PassConfig::TYPE_OPTIMIZE
         );
 
-        $this->addCompilerPass(new Compiler\Storage\Legacy\MongoDbServicesPass());
+        $this->addCompilerPass(
+            new Compiler\Storage\Legacy\MongoDbServicesPass(),
+            priority: Compiler\Storage\Legacy\MongoDbServicesPass::PRIORITY
+        );
         $this->addCompilerPass(new Compiler\Storage\ExternalStorageRegistryPass());
         $this->addCompilerPass(new Compiler\Storage\Legacy\FieldValueConverterRegistryPass());
         $this->addCompilerPass(new Compiler\Storage\Legacy\RoleLimitationConverterPass());
@@ -145,7 +148,11 @@ final class LegacyTestContainerBuilder extends ContainerBuilder
 
         // Symfony 4 makes services private by default. Test cases are not prepared for this.
         // This is a simple workaround to override services as public.
-        $this->addCompilerPass(new SetAllServicesPublicPass());
+        // It has to see the services of MongoDbServicesPass, too.
+        $this->addCompilerPass(
+            new SetAllServicesPublicPass(),
+            priority: Compiler\Storage\Legacy\MongoDbServicesPass::PRIORITY - 1
+        );
     }
 
     /**
