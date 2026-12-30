@@ -196,15 +196,23 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     }
 
     /**
-     * Load the DBMS-specific Exponential Layouts DDL and create the nglayouts_* tables.
-     *
-     * The package is looked up under both names it can be installed as:
-     * se7enxweb/layouts-core (the fork, which replaces netgen/layouts-core)
-     * and netgen/layouts-core (upstream). The first one that carries the
-     * schema file for the current database platform is used. When neither
-     * is installed the step is skipped, and the installer says so.
+     * The file with the nglayouts_* tables for the current database, or null when no layouts-core package is installed.
      */
-    private function importNetgenLayoutsSchema(): void
+    protected function findLayoutsSchemaFile(): ?string
+    {
+        foreach ($this->getLayoutsSchemaCandidates() as $candidateFile) {
+            if (\is_readable($candidateFile)) {
+                return \realpath($candidateFile) ?: $candidateFile;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getLayoutsSchemaCandidates(): array
     {
         $platform = $this->db->getDatabasePlatform();
         $vendorDir = \dirname(__DIR__, 6);
@@ -217,18 +225,26 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             $relativeSchemaFile = 'resources/data/schema.mysql.sql';
         }
 
-        $candidateFiles = [
+        return [
             $vendorDir . '/se7enxweb/layouts-core/' . $relativeSchemaFile,
             $vendorDir . '/netgen/layouts-core/' . $relativeSchemaFile,
         ];
+    }
 
-        $schemaFile = null;
-        foreach ($candidateFiles as $candidateFile) {
-            if (\is_readable($candidateFile)) {
-                $schemaFile = \realpath($candidateFile);
-                break;
-            }
-        }
+    /**
+     * Load the DBMS-specific Exponential Layouts DDL and create the nglayouts_* tables.
+     *
+     * The package is looked up under both names it can be installed as:
+     * se7enxweb/layouts-core (the fork, which replaces netgen/layouts-core)
+     * and netgen/layouts-core (upstream). The first one that carries the
+     * schema file for the current database platform is used. When neither
+     * is installed the step is skipped, and the installer says so.
+     */
+    private function importNetgenLayoutsSchema(): void
+    {
+        $platform = $this->db->getDatabasePlatform();
+        $candidateFiles = $this->getLayoutsSchemaCandidates();
+        $schemaFile = $this->findLayoutsSchemaFile();
 
         if ($schemaFile === null) {
             $this->output->writeln(
