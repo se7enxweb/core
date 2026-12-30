@@ -1,0 +1,111 @@
+name: Projects on MongoDB, survey
+
+# Not a test: every step runs to the end and shows what a complete project cannot do on MongoDB yet.
+
+on:
+    push:
+        branches: ['installer-on-mongodb-survey']
+
+concurrency:
+    group: survey-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    survey:
+        name: ${{ matrix.project }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 40
+        strategy:
+            fail-fast: false
+            matrix:
+                project: [exponential-platform-legacy, exponential-platform-nexus]
+        env:
+            COMPOSER_NO_INTERACTION: 1
+            COMPOSER_MEMORY_LIMIT: -1
+            APP_ENV: dev
+            SERVER_ENVIRONMENT: dev
+        steps:
+            -   uses: actions/checkout@v4
+                with: { path: core }
+            -   uses: actions/checkout@v4
+                with: { repository: 'se7enxweb/${{ matrix.project }}', ref: 6.x, path: project }
+            -   uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    coverage: none
+                    extensions: mongodb, gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
+                    ini-values: memory_limit=-1, date.timezone=UTC
+                    tools: composer:v2
+            -   name: Start a replica set with one member
+                run: |
+                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+                    for try in $(seq 1 60); do docker exec replica mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break; sleep 1; done
+                    docker exec replica mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+                    for try in $(seq 1 60); do [ "$(docker exec replica mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && exit 0; sleep 1; done
+                    exit 1
+            -   name: Packages, with this core
+                working-directory: project
+                run: |
+                    composer config -g github-oauth.github.com "${{ github.token }}"
+                    composer config repositories.core "$(jq -nc --arg u "$GITHUB_WORKSPACE/core" '{type:"path",url:$u,options:{symlink:false,versions:{"se7enxweb/exponential-platform-dxp-core":"6.0.99"}}}')"
+                    composer require --no-update 'se7enxweb/exponential-platform-dxp-core:6.0.99' \
+                        'se7enxweb/doctrine-schema:6.x-dev as 6.0.99' 'se7enxweb/doctrine-migrations:6.x-dev as 6.0.99'
+                    composer update --no-progress --no-scripts se7enxweb/exponential-platform-dxp-core se7enxweb/doctrine-schema se7enxweb/doctrine-migrations
+                    {
+                        echo 'DATABASE_URL="mongodb://127.0.0.1:27017/site"'
+                        echo "APP_SECRET=$(openssl rand -hex 16)"
+                        echo 'MESSENGER_TRANSPORT_DSN=sync://'
+                        echo 'SEARCH_ENGINE=legacy'
+                    } >> .env.local
+                    php bin/install-legacy-links || true
+            -   name: Which services ask an SQL connection outside the core
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    grep -rlE 'use Doctrine\\(DBAL\\Connection|ORM\\EntityManager)|Doctrine\\Persistence\\ManagerRegistry' vendor src --include='*.php' 2>/dev/null \
+                        | grep -viE '/(tests?|doctrine)/|exponential-platform-dxp-core|se7enxweb/doctrine-(schema|migrations)' \
+                        | awk -F/ '{print $1"/"$2"/"$3}' | sort | uniq -c | sort -rn
+            -   name: Container
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    php bin/console cache:clear -v 2>&1 | tail -c 3000
+                    php bin/console about 2>&1 | tail -c 1500
+            -   name: Installation, exponential-oss
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: php bin/console exponential:install exponential-oss --no-interaction -v 2>&1 | tail -c 5000; exit "${PIPESTATUS[0]}"
+            -   name: Installation, exponential-media
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: php bin/console exponential:install exponential-media --no-interaction 2>&1 | tail -c 3000; exit "${PIPESTATUS[0]}"
+            -   name: Content over the repository
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    ls tests/DualKernel
+                    php tests/DualKernel/symfony_content.php write dk-survey 'Written by the Platform kernel' 2>&1 | tail -c 3000
+                    php tests/DualKernel/symfony_content.php read dk-survey 'Written by the Platform kernel' 2>&1 | tail -c 3000
+            -   name: Every console command of the project can be created
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: php bin/console list 2>&1 | tail -c 1500
+            -   name: Pages
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    php bin/console assets:install --symlink --relative public >/dev/null 2>&1 || true
+                    php -S 127.0.0.1:8080 -t public public/index.php > var/server.log 2>&1 &
+                    for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+                    admin=admin; [ "${{ matrix.project }}" = exponential-platform-nexus ] && admin=adminui
+                    for path in / "/$admin/login" "/$admin/dashboard" /legacy_site/ /legacy_admin/user/login; do
+                        code=$(curl -s -c var/cookies -b var/cookies -o var/page.html -w '%{http_code}' "http://127.0.0.1:8080$path")
+                        echo "== $path: HTTP $code"
+                        [ "$code" -lt 400 ] || php -r '$h=file_get_contents("var/page.html"); preg_match_all("#<(h1|title|h3)[^>]*>(.*?)</\\1>#s",$h,$m); foreach(array_slice($m[2],0,6) as $t) echo "   ",trim(preg_replace("/\\s+/"," ",html_entity_decode(strip_tags($t)))),"\n";'
+                    done
+            -   name: Logs
+                if: always()
+                working-directory: project
+                run: |
+                    grep -hE 'CRITICAL|Uncaught' var/log/*.log var/server.log 2>/dev/null | cut -c1-600 | sort | uniq -c | sort -rn | head -n 25 || true
+                    tail -n 40 ezpublish_legacy/var/log/error.log ezpublish_legacy/var/site/log/error.log 2>/dev/null || true
