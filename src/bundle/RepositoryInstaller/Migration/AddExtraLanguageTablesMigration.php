@@ -20,7 +20,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 /**
  * Adds the tables of the content languages beyond the 62 that have a bit in the language masks.
  *
- * A database that was made by Exponential and belongs to the platform now can have some of them already.
+ * Exponential has the same tables. On a database both use, the first upgrade makes them, and the other one finds them.
  */
 final class AddExtraLanguageTablesMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
@@ -49,10 +49,6 @@ final class AddExtraLanguageTablesMigration extends AbstractSqlMigration impleme
         }
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
 
-        // Exponential creates them itself
-        if ($this->hasExponentialNames()) {
-            return;
-        }
         $this->abortIfUsedByExponential();
 
         $missingTables = array_filter(
