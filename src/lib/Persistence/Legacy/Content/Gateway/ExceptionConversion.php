@@ -599,6 +599,15 @@ final class ExceptionConversion extends Gateway
         }
     }
 
+    public function readAhead(array $versionNumbers): void
+    {
+        try {
+            $this->innerGateway->readAhead($versionNumbers);
+        } catch (DBALException | PDOException $e) {
+            throw DatabaseException::wrap($e);
+        }
+    }
+
     public function copyRelations(
         int $originalContentId,
         int $copiedContentId,
