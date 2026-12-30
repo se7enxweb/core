@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content\Doctrine\DoctrineGateway;
 use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Gateway;
@@ -46,7 +47,8 @@ final class MongoDb implements Gateway
 
     public function __construct(
         private readonly Storage $storage,
-        private readonly Finder $finder
+        private readonly Finder $finder,
+        private readonly ?ExtraLanguages $extraLanguages = null
     ) {}
 
     public function count(
@@ -71,19 +73,24 @@ final class MongoDb implements Gateway
         int $offset
     ): iterable {
         /** @var array<SortClause&FilteringSortClause> $sortClauses */
-        $found = $this->finder->find(
-            Target::content(true),
-            $criterion,
-            $this->getCondition(),
-            $sortClauses,
-            $offset,
-            max($limit, 0),
-            [],
-            false
-        );
-        foreach (array_chunk($found['rows'], self::PORTION) as $contents) {
-            yield from $this->loadRows($contents);
-        }
+        return $this->storage->readAtOnce(function () use ($criterion, $sortClauses, $limit, $offset): array {
+            $found = $this->finder->find(
+                Target::content(true),
+                $criterion,
+                $this->getCondition(),
+                $sortClauses,
+                $offset,
+                max($limit, 0),
+                [],
+                false
+            );
+            $rows = [];
+            foreach (array_chunk($found['rows'], self::PORTION) as $contents) {
+                array_push($rows, ...$this->loadRows($contents));
+            }
+
+            return $rows;
+        });
     }
 
     private function getCondition(): Condition
@@ -94,9 +101,9 @@ final class MongoDb implements Gateway
     /**
      * @param array<int, array<string, mixed>> $contents
      *
-     * @return iterable<array<string, mixed>>
+     * @return list<array<string, mixed>>
      */
-    private function loadRows(array $contents): iterable
+    private function loadRows(array $contents): array
     {
         $ids = array_column($contents, 'id');
         $versions = [];
@@ -121,7 +128,9 @@ final class MongoDb implements Gateway
             ['language_id', ...array_values(self::FIELD_COLUMNS)],
             $contents
         );
+        $extraTranslations = $this->extraLanguages?->loadContentTranslations($ids) ?? [];
 
+        $rows = [];
         foreach ($contents as $content) {
             $id = $content['id'];
             $version = $versions[$id][$content['current_version']] ?? null;
@@ -153,9 +162,16 @@ final class MongoDb implements Gateway
                     );
                 }
             }
+            $extra = $extraTranslations[$id][$content['current_version']] ?? null;
+            if ($extra !== null) {
+                $row['content_version_names'] += $extra['names'];
+                $row['content_version_extra_languages'] = $extra;
+            }
 
-            yield $row;
+            $rows[] = $row;
         }
+
+        return $rows;
     }
 
     /**

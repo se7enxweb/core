@@ -11,6 +11,8 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb\Search;
 use ArrayObject;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Ibexa\Contracts\Core\Persistence\Content\Language;
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
@@ -22,6 +24,10 @@ use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringCriterion;
 use Ibexa\Contracts\Core\Repository\Values\Filter\FilteringSortClause;
 use Ibexa\Contracts\Core\Repository\Values\Filter\SortClauseQueryBuilder;
 use Ibexa\Core\Persistence\Doctrine\JoinedTablesTracker;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway as ExtraLanguageGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase as SqlExtraLanguageGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\MongoDb as MongoDbExtraLanguageGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase as SqlLocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\MongoDb as MongoDbLocationGateway;
 use Ibexa\Core\Persistence\Legacy\Filter\CriterionVisitor;
@@ -38,6 +44,8 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Order;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Target;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue;
@@ -45,6 +53,7 @@ use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler;
 use Ibexa\Core\Search\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Search\Legacy\Content\Location\Gateway as LocationGateway;
+use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageHandlerMock;
 use Ibexa\Tests\Core\Search\Legacy\Content\AbstractTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -68,10 +77,33 @@ final class SearchComparisonTest extends AbstractTestCase
         'two languages' => ['languages' => ['eng-GB', 'eng-US'], 'useAlwaysAvailable' => true],
         'one language' => ['languages' => ['eng-US'], 'useAlwaysAvailable' => false],
         'missing language' => ['languages' => ['ger-DE'], 'useAlwaysAvailable' => true],
+        'language without a bit' => ['languages' => ['gsw-CH'], 'useAlwaysAvailable' => true],
+        'only a language without a bit' => ['languages' => ['gsw-CH'], 'useAlwaysAvailable' => false],
+        'language without a bit between others' => [
+            'languages' => ['eng-GB', 'gsw-CH', 'eng-US'],
+            'useAlwaysAvailable' => true,
+        ],
     ];
+
+    private const int LANGUAGE_WITHOUT_BIT = 1000000001;
 
     private const array KEYWORD_FIELDS = [900001, 900002];
     private const array PLACE_FIELDS = [900011, 900012, 900013];
+
+    protected function getLanguageHandler(): LanguageHandler
+    {
+        return $this->languageHandler ??= new class(self::LANGUAGE_WITHOUT_BIT) extends LanguageHandlerMock {
+            public function __construct(int $id)
+            {
+                parent::__construct();
+                $this->languages[] = new Language([
+                    'id' => $id,
+                    'languageCode' => 'gsw-CH',
+                    'name' => 'Schwiizerdütsch',
+                ]);
+            }
+        };
+    }
 
     protected function addSqlRows(): void
     {
@@ -115,6 +147,43 @@ final class SearchComparisonTest extends AbstractTestCase
                 'longitude' => $longitude,
                 'address' => '',
             ]);
+        }
+
+        // The third item has a translation without a name
+        $sql->insert(ExtraLanguageGateway::LANGUAGE_TABLE, [
+            'id' => self::LANGUAGE_WITHOUT_BIT,
+            'locale' => 'gsw-CH',
+            'name' => 'Schwiizerdütsch',
+        ]);
+        foreach ($folders as $i => $folder) {
+            $sql->insert(ExtraLanguageGateway::CONTENT_TABLE, [
+                'contentobject_id' => $folder,
+                'version' => $versions[$folder],
+                'language_id' => self::LANGUAGE_WITHOUT_BIT,
+                'is_edited' => $i === 1 ? 1 : 0,
+            ]);
+            $sql->insert('ibexa_content_field', [
+                'id' => 900021 + $i,
+                'version' => $versions[$folder],
+                'contentobject_id' => $folder,
+                'content_type_field_definition_id' => 4,
+                'data_type_string' => 'ibexa_string',
+                'data_text' => 'Ordner',
+                'language_code' => 'gsw-CH',
+                'language_id' => 0,
+                'sort_key_int' => 0,
+                'sort_key_string' => 'ordner',
+            ]);
+            if ($i < 2) {
+                $sql->insert('ibexa_content_name', [
+                    'contentobject_id' => $folder,
+                    'content_version' => $versions[$folder],
+                    'content_translation' => 'gsw-CH',
+                    'real_translation' => 'gsw-CH',
+                    'language_id' => 0,
+                    'name' => 'Ordner ' . $i,
+                ]);
+            }
         }
 
         $sql->insert('ibexa_user', [
@@ -235,11 +304,30 @@ final class SearchComparisonTest extends AbstractTestCase
             $this->getDatabaseConnection(),
             $criteria,
             $sorting,
-            new LimitedCountQueryBuilder($this->getDatabaseConnection())
+            new LimitedCountQueryBuilder($this->getDatabaseConnection()),
+            $this->createExtraLanguages(new SqlExtraLanguageGateway($this->getDatabaseConnection()))
         );
-        $mongoDb = new MongoDbContentFilter($services->storage, $services->createFinder($few));
+        $mongoDb = new MongoDbContentFilter(
+            $services->storage,
+            $services->createFinder($few),
+            $this->createExtraLanguages(new MongoDbExtraLanguageGateway($services->storage))
+        );
 
         $this->assertSameFilter($sql, $mongoDb, 'content_id', new SortClause\ContentId());
+
+        $names = array_column(
+            iterator_to_array($mongoDb->find(new Criterion\MatchAll(), [], 1000, 0), false),
+            'content_version_extra_languages'
+        );
+        self::assertCount(3, $names);
+    }
+
+    private function createExtraLanguages(ExtraLanguageGateway $gateway): ExtraLanguages
+    {
+        $siteData = self::createStub(SiteData::class);
+        $siteData->method('getValue')->willReturn(ExtraLanguagesGuard::STATE_ENABLED);
+
+        return new ExtraLanguages(new ExtraLanguagesGuard($siteData), $gateway);
     }
 
     #[DataProvider('provideSizes')]

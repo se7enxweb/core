@@ -10,6 +10,7 @@ namespace Ibexa\Core\Persistence\Legacy\MongoDb\Search;
 
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 
 /**
  * Which translation of a field counts for a search: the first of the wanted languages that the content has.
@@ -50,6 +51,10 @@ final class FieldLanguages
         $place = 2;
         foreach (array_reverse($languageSettings['languages']) as $languageCode) {
             $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+            // It has no bit that could be compared, and takes no place in the order of those that have one
+            if (LanguageSet::isExtraId($languageId)) {
+                continue;
+            }
             $weightOfOthers += ($others & $languageId) !== 0 ? $place : 0;
             $weight += ($fieldLanguageId & $languageId) !== 0 ? $place : 0;
             $place *= 2;
