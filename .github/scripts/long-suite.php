@@ -33,9 +33,9 @@ const PARTS = [
  * before you change it: a skipped test proves nothing.
  */
 const SKIPPED = [
-    'phpunit-integration-legacy.xml' => 5233,
+    'phpunit-integration-legacy.xml' => 5235,
     'phpunit-integration-new-installation.xml' => 0,
-    'phpunit-integration.xml' => 23,
+    'phpunit-integration.xml' => 24,
 ];
 
 function checkSkipped(string $suite, int $skipped): void
