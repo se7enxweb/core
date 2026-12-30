@@ -28,6 +28,8 @@ One member is no protection against the failure of the server; for that, add mor
 This page describes three limits: how large a copy can be, how many items a search can go through, and what criteria and
 sort clauses of your own need.
 
+In this test version, when two people register at the same moment, one of them can get an error and has to try again.
+
 ## Copying large subtrees
 
 Copying a subtree is one transaction: either all of it is copied or nothing. MongoDB ends a transaction that takes
