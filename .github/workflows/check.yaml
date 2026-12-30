@@ -1,0 +1,95 @@
+name: doctrine-migrations, sites and packages with two versions
+# A temporary branch with this check only.
+on:
+    push:
+        branches: ['ci-check/**']
+permissions:
+    contents: read
+concurrency:
+    group: check-${{ github.ref }}
+    cancel-in-progress: true
+jobs:
+    packages:
+        name: suites ${{ matrix.repo }} ${{ matrix.line.name }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 120
+        strategy:
+            fail-fast: false
+            max-parallel: 4
+            matrix:
+                repo: [messenger, admin-ui, core-persistence, fieldtype-richtext]
+                line:
+                    - {name: '6', ref: 6.x, php: '8.5', a: 6.x, b: replacement-6.x, schema: 6.x-dev, root: 6.0.x-dev, version: 6.0.0.2}
+                    - {name: '5', ref: '5.0', php: '8.4', a: '5.0', b: replacement-5.0, schema: 5.0.x-dev, root: 5.0.x-dev, version: 5.0.x-dev}
+                    - {name: '4.6', ref: '4.6', php: '8.3', a: '4.6', b: replacement-4.6, schema: 4.6.x-dev, root: 4.6.x-dev, version: 4.6.x-dev}
+        env:
+            LINE: ${{ matrix.line.name }}
+            REPO: ${{ matrix.repo }}
+            DB: sqlite
+            COMPOSER_ROOT_VERSION: ${{ matrix.line.root }}
+            SCHEMA: ${{ matrix.line.schema }}
+            VERSION: ${{ matrix.line.version }}
+        steps:
+            - uses: actions/checkout@v4
+              with: {path: tool}
+            - uses: actions/checkout@v4
+              with: {repository: 'se7enxweb/${{ matrix.repo }}', ref: '${{ matrix.line.ref }}', path: a}
+            - uses: actions/checkout@v4
+              with: {repository: se7enxweb/doctrine-migrations, ref: '${{ matrix.line.a }}', path: package-a}
+            - uses: actions/checkout@v4
+              with: {repository: se7enxweb/doctrine-migrations, ref: '${{ matrix.line.b }}', path: package-b}
+            - uses: actions/checkout@v4
+              if: matrix.line.name != '4.6'
+              with: {ref: '${{ matrix.line.ref }}', path: ignores, sparse-checkout: .github}
+            - uses: shivammathur/setup-php@v2
+              with: {php-version: '${{ matrix.line.php }}', coverage: none, extensions: 'pdo_sqlite, gd, intl, xsl'}
+            - name: Install both versions
+              run: bash tool/check/install.sh
+            - name: Test suites
+              run: bash tool/check/suites.sh
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with: {name: 'suites-${{ matrix.repo }}-${{ matrix.line.name }}', path: out, retention-days: 5}
+    sites:
+        name: site ${{ matrix.site.repo }} ${{ matrix.site.ref }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 170
+        strategy:
+            fail-fast: false
+            max-parallel: 4
+            matrix:
+                site:
+                    - {repo: dxp-starter, ref: 2.x, line: '6', full: 1}
+                    - {repo: dxp-starter, ref: main, line: '5', full: 1}
+                    - {repo: nexus, ref: 1.2.0.x, line: '4.6', full: 1}
+                    - {repo: legacy, ref: 6.x, line: '6', full: 0}
+                    - {repo: nexus, ref: 6.x, line: '6', full: 0}
+                    - {repo: nexus-starter, ref: 2.x, line: '6', full: 0}
+                    - {repo: legacy, ref: 5.x, line: '5', full: 0}
+                    - {repo: legacy-starter, ref: main, line: '5', full: 0}
+                    - {repo: nexus, ref: 1.3.0.x, line: '5', full: 0}
+                    - {repo: nexus-starter, ref: 1.x, line: '5', full: 0}
+                    - {repo: nexus-starter, ref: main, line: '5', full: 0}
+        env:
+            LINE: ${{ matrix.site.line }}
+            FULL: ${{ matrix.site.full }}
+            DBS: ${{ matrix.site.full == 1 && 'sqlite mysql mariadb postgres' || 'sqlite' }}
+            VERSION: ${{ matrix.site.line == '6' && '6.0.0.2' || (matrix.site.line == '5' && '5.0.11.2' || '4.6.33.2') }}
+            COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
+        steps:
+            - uses: actions/checkout@v4
+              with: {path: tool}
+            - uses: actions/checkout@v4
+              with: {repository: 'se7enxweb/exponential-platform-${{ matrix.site.repo }}', ref: '${{ matrix.site.ref }}', path: site}
+            - uses: actions/checkout@v4
+              with: {repository: se7enxweb/doctrine-migrations, ref: "${{ matrix.site.line == '6' && 'replacement-6.x' || (matrix.site.line == '5' && 'replacement-5.0' || 'replacement-4.6') }}", path: package-b}
+            - uses: shivammathur/setup-php@v2
+              with: {php-version: "${{ matrix.site.line == '6' && '8.5' || (matrix.site.line == '5' && '8.4' || '8.3') }}", coverage: none, extensions: 'pdo_sqlite, pdo_mysql, pdo_pgsql, mysqli, pgsql, gd, intl, xsl, bcmath, zip, soap, imagick'}
+            - uses: actions/setup-node@v4
+              with: {node-version: 24}
+            - run: sudo corepack enable || true
+            - name: Update, install and answer
+              run: bash tool/check/sites.sh
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with: {name: 'site-${{ matrix.site.repo }}-${{ matrix.site.ref }}', path: out, retention-days: 5}
