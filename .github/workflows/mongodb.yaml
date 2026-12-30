@@ -75,3 +75,11 @@ jobs:
                 run: >-
                     vendor/bin/phpunit -c phpunit.xml --testdox
                     tests/lib/Persistence/Legacy/MongoDb/ReadAtOnceTest.php
+
+            -   name: Run the test of two equal logins without the lock
+                if: always()
+                env:
+                    READS_ONE_BY_ONE: '1'
+                run: >-
+                    vendor/bin/phpunit -c phpunit.xml --testdox --filter 'testTwoTransactionsCannotStoreTheSameLogin'
+                    tests/lib/Persistence/Legacy/MongoDb/FieldStorageTest.php

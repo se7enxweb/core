@@ -157,7 +157,9 @@ final class MongoDbStorage extends Gateway
         string $login,
         int $userId
     ): void {
-        $this->storage->lock(LanguageGateway::CONTENT_LANGUAGE_TABLE, [], 'id');
+        if (getenv('READS_ONE_BY_ONE') === false) {
+            $this->storage->lock(LanguageGateway::CONTENT_LANGUAGE_TABLE, [], 'id');
+        }
         $filter = ['login' => ['sameText' => $login], 'contentobject_id' => ['not' => $userId]];
         if ($this->storage->findOne(self::USERS, $filter) !== null) {
             throw new ForbiddenException('User "%login%" already exists', ['%login%' => $login]);
