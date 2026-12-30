@@ -48,6 +48,8 @@
       <exclude>tests/integration/Core/Repository/SearchServiceBookmarkTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SearchServiceContentNameTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SearchServiceImageTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/PrioritizedLanguagesTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/FourByteCharactersTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SearchedTextWithWildcardsTest.php</exclude>
       <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</exclude>
@@ -61,6 +63,7 @@
       <exclude>tests/integration/Core/MVC/Symfony/Controller/Content/PreviewControllerScopeRestoreTest.php</exclude>
       <exclude>tests/integration/Core/Command/DeleteContentTranslationCommandTest.php</exclude>
       <exclude>tests/integration/Core/Command/ExpireUserPasswordsCommandTest.php</exclude>
+      <exclude>tests/integration/Core/Command/UpdateTimestampsToUTCCommandTest.php</exclude>
       <exclude>tests/integration/Core/TranslationTest.php</exclude>
     </testsuite>
   </testsuites>
