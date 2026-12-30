@@ -1,0 +1,73 @@
+name: Released packages
+
+# The other workflows take doctrine-schema and doctrine-migrations from their branches. This one takes what a project
+# gets: the versions composer.json asks for, released ones only. It installs one empty database of each kind.
+# Red means: the code uses something composer.json does not promise yet. Raise the requirement once that package is
+# released, or do without it.
+on:
+    pull_request: ~
+    push:
+        branches:
+            - '6.x'
+    workflow_dispatch: ~
+
+concurrency:
+    group: released-packages-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+
+jobs:
+    install:
+        name: New installation with released packages (${{ matrix.name }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    -   name: SQLite
+                        url: sqlite://i@i/var/test-released-packages.db
+                    -   name: MySQL 8.0
+                        container: -e MYSQL_ROOT_PASSWORD=root -p 3307:3306 mysql:8.0
+                        ready: mysqladmin ping -h 127.0.0.1 -proot --silent
+                        url: mysql://root:root@127.0.0.1:3307/testdb?serverVersion=8.0.0
+                    -   name: MariaDB 11.4
+                        container: -e MARIADB_ROOT_PASSWORD=root -p 3307:3306 mariadb:11.4
+                        ready: healthcheck.sh --connect --innodb_initialized
+                        url: mysql://root:root@127.0.0.1:3307/testdb?serverVersion=11.4.0-MariaDB
+                    -   name: PostgreSQL 14
+                        container: -e POSTGRES_PASSWORD=postgres -p 5433:5432 postgres:14
+                        ready: pg_isready -h 127.0.0.1 -U postgres
+                        url: pgsql://postgres:postgres@127.0.0.1:5433/testdb?serverVersion=14
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+            -   name: Our packages are released versions
+                run: |
+                    composer show --format=json > "$RUNNER_TEMP/packages.json"
+                    jq -r '.installed[] | select(.name | startswith("se7enxweb/")) | "\(.name) \(.version)"' "$RUNNER_TEMP/packages.json" | tee "$RUNNER_TEMP/ours.txt"
+                    grep -q '^se7enxweb/doctrine-schema ' "$RUNNER_TEMP/ours.txt"
+                    grep -q '^se7enxweb/doctrine-migrations ' "$RUNNER_TEMP/ours.txt"
+                    if grep -E ' dev-|-dev( |$)' "$RUNNER_TEMP/ours.txt"; then
+                        echo "::error::Composer took a version that is not released, see the lines above."
+                        exit 1
+                    fi
+            -   name: Start the database
+                if: matrix.container
+                run: |
+                    docker run -d --name database ${{ matrix.container }}
+                    timeout 180 bash -c 'until docker exec database ${{ matrix.ready }}; do sleep 2; done'
+            # The bootstrap runs all migrations on an empty database, the test compares the result with schema.yaml
+            -   name: Install through the migrations
+                run: >-
+                    vendor/bin/phpunit -c phpunit-integration.xml --testdox
+                    --fail-on-skipped --fail-on-incomplete --fail-on-empty-test-suite
+                    tests/integration/Core/SchemaAlignmentTest.php
+                env:
+                    DATABASE_URL: ${{ matrix.url }}
+                    DATABASE: ${{ matrix.url }}
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: '0'
