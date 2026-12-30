@@ -69,7 +69,7 @@ class DatabaseConnectionFactory
 
         // set DbPlatform based on a database url scheme
         $scheme = parse_url($databaseURL, PHP_URL_SCHEME);
-        $driverName = 'pdo_' . $scheme;
+        $driverName = in_array($scheme, ['oci8', 'sqlsrv'], true) ? $scheme : 'pdo_' . $scheme;
         $config = new Configuration();
         if (isset($this->databasePlatforms[$driverName])) {
             $params['platform'] = $this->databasePlatforms[$driverName];

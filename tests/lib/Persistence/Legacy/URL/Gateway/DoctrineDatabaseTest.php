@@ -168,7 +168,7 @@ class DoctrineDatabaseTest extends TestCase
         $gateway = new DoctrineDatabase($this->getDatabaseConnection(), new CriteriaConverter([
             new CriterionHandler\LogicalAnd(),
             new CriterionHandler\LogicalOr(),
-            new CriterionHandler\Pattern(),
+            new CriterionHandler\Pattern($this->getDatabaseConnection()),
             new CriterionHandler\Validity(),
             new CriterionHandler\SectionId(),
             new CriterionHandler\SectionIdentifier(),

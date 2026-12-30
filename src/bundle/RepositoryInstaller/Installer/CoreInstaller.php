@@ -16,6 +16,7 @@ use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Query\Query;
 use Ibexa\Bundle\RepositoryInstaller\Event\Subscriber\BuildSchemaSubscriber;
+use Ibexa\Bundle\RepositoryInstaller\Migration\CurrentSchemaData;
 use Ibexa\Bundle\RepositoryInstaller\Migration\Exception\MigrationFailedException;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
@@ -51,8 +52,8 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     /** The first one that is installed is used. */
     private const array LAYOUTS_PACKAGES = ['se7enxweb/layouts-core', 'netgen/layouts-core'];
 
-    /** The legacy kernel and Exponential Layouts have files with their tables for these databases. */
-    private const array DATABASES_WITH_LEGACY_AND_LAYOUTS_TABLES = [
+    /** The core data, the legacy kernel and Exponential Layouts have SQL files for these databases. */
+    private const array DATABASES_WITH_OWN_FILES = [
         DatabasePlatformName::MySQL,
         DatabasePlatformName::PostgreSQL,
         DatabasePlatformName::SQLite,
@@ -219,7 +220,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         }
 
         $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
-        if (!\in_array($platformName, self::DATABASES_WITH_LEGACY_AND_LAYOUTS_TABLES, true)) {
+        if (!\in_array($platformName, self::DATABASES_WITH_OWN_FILES, true)) {
             foreach (self::LAYOUTS_PACKAGES as $package) {
                 if (\is_dir($this->getVendorDirectory() . '/' . $package)) {
                     throw new RuntimeException(\sprintf(
@@ -580,9 +581,29 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     public function importData()
     {
         if (!$this->doctrineMigrationsEnabled) {
-            $this->runQueriesFromFile($this->getKernelSQLFileForDBMS('cleandata.sql'));
+            $this->importCoreData();
         }
         $this->resetPostgreSqlSequences();
+    }
+
+    /**
+     * Databases without an SQL file of their own get the rows of the file that is the same for every database.
+     *
+     * @throws Exception
+     */
+    private function importCoreData(): void
+    {
+        $platform = $this->db->getDatabasePlatform();
+        $platformName = DatabaseCapabilitiesResolver::resolve($platform)->getName();
+        if (\in_array($platformName, self::DATABASES_WITH_OWN_FILES, true)) {
+            $this->runQueriesFromFile($this->getKernelSQLFileForDBMS('cleandata.sql'));
+
+            return;
+        }
+
+        foreach (CurrentSchemaData::getStatements($platform) as [$statement, $values, $types]) {
+            $this->db->executeStatement($statement, $values, $types);
+        }
     }
 
     /**

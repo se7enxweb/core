@@ -10,6 +10,8 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use Ibexa\DoctrineSchema\Database\DbPlatform\PostgreSqlDbPlatform;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
+use Ibexa\DoctrineSchema\Database\Oracle\OracleMiddleware;
+use Ibexa\DoctrineSchema\Database\SqlServer\SqlServerMiddleware;
 use RuntimeException;
 
 return static function (ContainerConfigurator $container): void {
@@ -42,4 +44,13 @@ return static function (ContainerConfigurator $container): void {
             'use_savepoints' => true,
         ],
     ]);
+
+    // the kernel has no DoctrineSchemaBundle, which puts the drivers of the repository in place
+    foreach ([OracleMiddleware::class, SqlServerMiddleware::class] as $middleware) {
+        if (class_exists($middleware)) {
+            $container->services()
+                ->set($middleware)
+                ->tag('doctrine.middleware', ['priority' => $middleware::PRIORITY]);
+        }
+    }
 };

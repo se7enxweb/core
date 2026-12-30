@@ -81,7 +81,7 @@ final class ContentName extends CriterionHandler
         /** @var string $value */
         $value = $criterion->value;
 
-        return LikePattern::fromWildcards($value);
+        return LikePattern::fromWildcards($value, $this->connection->getDatabasePlatform());
     }
 
     /**

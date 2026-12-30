@@ -44,7 +44,7 @@ final class RecreateMariaDbBookmarkForeignKeysMigration extends AbstractSqlMigra
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
 
         if (!$this->isMariaDB()) {
             return;

@@ -7,6 +7,7 @@
 
 namespace Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\URL\Query\Criterion;
@@ -16,6 +17,10 @@ use Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler;
 
 class Pattern implements CriterionHandler
 {
+    public function __construct(
+        private readonly Connection $connection
+    ) {}
+
     /**
      * {@inheritdoc}
      */
@@ -36,7 +41,7 @@ class Pattern implements CriterionHandler
         return $queryBuilder->expr()->like(
             'url',
             $queryBuilder->createNamedParameter(
-                '%' . LikePattern::escape($criterion->pattern) . '%',
+                '%' . LikePattern::escape($criterion->pattern, $this->connection->getDatabasePlatform()) . '%',
                 ParameterType::STRING
             ),
             LikePattern::ESCAPE

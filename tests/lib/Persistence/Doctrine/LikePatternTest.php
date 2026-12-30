@@ -10,6 +10,8 @@ namespace Ibexa\Tests\Core\Persistence\Doctrine;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Core\Persistence\Doctrine\LikePattern;
 use PHPUnit\Framework\TestCase;
 
@@ -47,7 +49,7 @@ final class LikePatternTest extends TestCase
     public function testEscapedTextMatchesOnlyItself(): void
     {
         foreach (self::TEXTS as $text) {
-            self::assertSame([$text], $this->find(LikePattern::escape($text)));
+            self::assertSame([$text], $this->find(LikePattern::escape($text, $this->connection->getDatabasePlatform())));
         }
     }
 
@@ -60,7 +62,7 @@ final class LikePatternTest extends TestCase
         string $text,
         array $expectedTexts
     ): void {
-        self::assertSame($expectedTexts, $this->find(LikePattern::fromWildcards($text)));
+        self::assertSame($expectedTexts, $this->find(LikePattern::fromWildcards($text, $this->connection->getDatabasePlatform())));
     }
 
     /**
@@ -75,6 +77,16 @@ final class LikePatternTest extends TestCase
         yield 'backslash in front of an underscore' => ['c:\_*', ['C:\_Temp']];
         yield 'the escape character' => ['*!*', ['Hello!', 'Hello!_']];
         yield 'the escape character in front of an underscore' => ['*!_', ['Hello!_']];
+    }
+
+    /**
+     * SQL Server reads "[" as the start of a set of characters, Oracle refuses an escape character in front of it.
+     */
+    public function testSquareBracketIsEscapedOnSqlServerOnly(): void
+    {
+        self::assertSame('![draft]!_%', LikePattern::fromWildcards('[draft]_*', new SQLServerPlatform()));
+        self::assertSame('[draft]!_%', LikePattern::fromWildcards('[draft]_*', new OraclePlatform()));
+        self::assertSame('[draft]!_%', LikePattern::fromWildcards('[draft]_*', $this->connection->getDatabasePlatform()));
     }
 
     /**

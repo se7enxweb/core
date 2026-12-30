@@ -1,4 +1,9 @@
 services:
+    _defaults:
+        autowire: true
+        bind:
+            Doctrine\DBAL\Connection: '@ibexa.api.storage_engine.legacy.connection'
+
     Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Query\CriterionHandler\:
         resource: '../../../../../../src/lib/Persistence/Legacy/Content/UrlWildcard/Query/CriterionHandler/*'
         tags:

@@ -16,6 +16,10 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
 
 final class ImportDataMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use CurrentSchemaInstallTrait;
+
+    private bool $importsCurrentData = false;
+
     public function getDescription(): string
     {
         return 'Imports the core Ibexa bootstrap data';
@@ -33,7 +37,22 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
+
+        if ($this->startsWithCurrentSchema()) {
+            // the schema this migration gets is the one from before the run, so the database is asked
+            if (
+                !$this->connection->createSchemaManager()->tablesExist(['ibexa_content'])
+                || (int)$this->connection->fetchOne('SELECT COUNT(*) FROM ibexa_content') > 0
+            ) {
+                return;
+            }
+
+            $this->importsCurrentData = true;
+            $this->addCurrentData();
+
+            return;
+        }
 
         // The platform has its contents in its own tables. Empty tables with the names of Exponential then belong to
         // Exponential, and nothing is written to them.
@@ -51,6 +70,15 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
             $this->addSqlFile(__DIR__ . '/sql/import-data-postgresql.sql');
         } elseif ($this->isSqlite()) {
             $this->addSqlFile(__DIR__ . '/sql/import-data-sqlite.sql');
+        }
+    }
+
+    public function postUp(Schema $schema): void
+    {
+        parent::postUp($schema);
+
+        if ($this->importsCurrentData && !$this->isDryRun()) {
+            $this->resetIdCounters();
         }
     }
 }

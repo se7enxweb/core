@@ -123,7 +123,10 @@ abstract class Handler
                 break;
 
             case CriterionOperator::LIKE:
-                $value = LikePattern::fromWildcards($this->lowerCase($criterion->value));
+                $value = LikePattern::fromWildcards(
+                    $this->lowerCase($criterion->value),
+                    $this->connection->getDatabasePlatform()
+                );
 
                 $filter = $subQuery->expr()->like(
                     $column,
@@ -136,7 +139,10 @@ abstract class Handler
                 $filter = $subQuery->expr()->like(
                     $column,
                     $outerQuery->createNamedParameter(
-                        '%' . LikePattern::escape($this->lowerCase($criterion->value)) . '%'
+                        '%' . LikePattern::escape(
+                            $this->lowerCase($criterion->value),
+                            $this->connection->getDatabasePlatform()
+                        ) . '%'
                     ),
                     LikePattern::ESCAPE
                 );
