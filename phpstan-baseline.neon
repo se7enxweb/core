@@ -229,12 +229,6 @@ parameters:
 			path: src/bundle/Core/Command/UpdateTimestampsToUTCCommand.php
 
 		-
-			message: '#^Parameter \#1 \$messages of method Symfony\\Component\\Console\\Output\\OutputInterface\:\:writeln\(\) expects iterable\<string\>\|string, int given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/bundle/Core/Command/UpdateTimestampsToUTCCommand.php
-
-		-
 			message: '#^Property Ibexa\\Bundle\\Core\\Command\\UpdateTimestampsToUTCCommand\:\:\$from \(string\) does not accept int\.$#'
 			identifier: assign.propertyType
 			count: 1
