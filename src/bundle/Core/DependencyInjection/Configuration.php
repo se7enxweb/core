@@ -525,6 +525,14 @@ EOT;
                             ->example('/var/www/exponential')
                             ->defaultNull()
                         ->end()
+                        ->booleanNode('used_by_exponential')
+                            ->info(
+                                'Whether an Exponential outside the project uses the database as well. Commands and migrations ' .
+                                'that would change or remove its tables then stop. Nothing else changes: "names" says whose tables the ' .
+                                'platform works on. "exponential_root" implies it.'
+                            )
+                            ->defaultFalse()
+                        ->end()
                         ->arrayNode('opaque_field_types')
                             ->info(
                                 'Identifiers of field types that only the Exponential kernel sharing the database implements. ' .
