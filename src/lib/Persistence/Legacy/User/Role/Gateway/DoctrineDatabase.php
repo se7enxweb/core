@@ -12,6 +12,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Persistence\User\Handler;
 use Ibexa\Contracts\Core\Persistence\User\Policy;
@@ -758,7 +759,7 @@ final class DoctrineDatabase extends Gateway
         ?int $originalRoleId
     ): void {
         // Draft was created from an existing role, so published role must get the original ID.
-        if ($originalRoleId !== null) {
+        if ($originalRoleId !== null && $this->connection->getDatabasePlatform() instanceof SQLServerPlatform) {
             $this->replaceRole($roleDraftId, $originalRoleId);
 
             return;
@@ -770,18 +771,25 @@ final class DoctrineDatabase extends Gateway
             ->set(
                 'version',
                 $query->createPositionalParameter(Role::STATUS_DEFINED, ParameterType::INTEGER)
-            )
-            ->where(
-                $query->expr()->eq(
-                    'id',
-                    $query->createPositionalParameter($roleDraftId, ParameterType::INTEGER)
-                )
             );
+        if ($originalRoleId !== null) {
+            $query->set(
+                'id',
+                $query->createPositionalParameter($originalRoleId, ParameterType::INTEGER)
+            );
+        }
+
+        $query->where(
+            $query->expr()->eq(
+                'id',
+                $query->createPositionalParameter($roleDraftId, ParameterType::INTEGER)
+            )
+        );
         $query->executeStatement();
     }
 
     /**
-     * A new row takes the place of the draft, because SQL Server never changes a generated ID.
+     * SQL Server never changes a generated ID, so a new row takes the place of the draft, with every column it has.
      *
      * Belongs into one transaction. \Ibexa\Core\Repository\RoleService::publishRoleDraft() opens it, before the
      * original role is deleted.
@@ -792,7 +800,7 @@ final class DoctrineDatabase extends Gateway
     ): void {
         $query = $this->connection->createQueryBuilder();
         $query
-            ->select('r.is_new AS is_new', 'r.name AS name', 'r.value AS value')
+            ->select('r.*')
             ->from(self::ROLE_TABLE, 'r')
             ->where(
                 $query->expr()->eq(
@@ -805,21 +813,15 @@ final class DoctrineDatabase extends Gateway
             return;
         }
 
+        $role = ['id' => $roleId, 'version' => Role::STATUS_DEFINED] + $draft;
         $this->connection->delete(self::ROLE_TABLE, ['id' => $roleDraftId], ['id' => ParameterType::INTEGER]);
         $this->connection->insert(
             self::ROLE_TABLE,
-            [
-                'id' => $roleId,
-                'is_new' => (int)$draft['is_new'],
-                'name' => $draft['name'],
-                'value' => $draft['value'],
-                'version' => Role::STATUS_DEFINED,
-            ],
-            [
-                'id' => ParameterType::INTEGER,
-                'is_new' => ParameterType::INTEGER,
-                'version' => ParameterType::INTEGER,
-            ]
+            $role,
+            array_map(
+                static fn (mixed $value): int => is_int($value) ? ParameterType::INTEGER : ParameterType::STRING,
+                $role
+            )
         );
     }
 
