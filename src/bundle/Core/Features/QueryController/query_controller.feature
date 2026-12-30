@@ -17,7 +17,7 @@ Scenario: A content view can be configured to run and render a query return a Pa
 
   @APIUser:admin
 Scenario: A content view can be configured to run and render a query and set a specific page
-    Given I create "Folder" Content items in root in "eng-GB"
+    Given I create "folder" Content items in root in "eng-GB"
     | short_name          |
     | TestPaginationItem1 |
     | TestPaginationItem2 |
