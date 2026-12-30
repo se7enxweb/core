@@ -121,8 +121,10 @@ Missing columns
 | Images and files are not shared with Exponential | Set [`exponential_root`](exponential-settings.md) and remove `var_dir` from the project. |
 | RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Record the migration instead of running it: `ibexa:doctrine:migrations:version --add`. |
 
-`exponential:install` refuses the database of an Exponential installation and names this command. Its option
-`--delete-existing-content` would delete the content of Exponential: never use it on a shared database.
+`exponential:install` refuses the database of an Exponential installation and names this command. It stops also with the
+option `--delete-existing-content`, before it changes anything. When the database has a release entry of the platform as
+well, it recognizes Exponential only by the settings `exponential_root` or `used_by_exponential`: never use the option on
+a shared database.
 
 ## Commands that are stopped
 

@@ -9,6 +9,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
+use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
@@ -40,6 +41,7 @@ final class InstallPlatformCommand extends Command
     public const int EXIT_UNKNOWN_INSTALL_TYPE = 6;
     public const int EXIT_MISSING_PERMISSIONS = 7;
     public const int EXIT_DATABASE_HAS_CONTENT = 8;
+    public const int EXIT_DATABASE_USED_BY_EXPONENTIAL = 9;
 
     private Connection $connection;
 
@@ -65,7 +67,8 @@ final class InstallPlatformCommand extends Command
         CacheItemPoolInterface $cachePool,
         string $environment,
         RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
-        ?DatabaseContentInspector $databaseContentInspector = null
+        ?DatabaseContentInspector $databaseContentInspector = null,
+        private readonly bool $isUsedByExponential = false
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -107,17 +110,25 @@ final class InstallPlatformCommand extends Command
         $this->checkCreateDatabase($output);
 
         $io = new SymfonyStyle($input, $output);
+        $reason = ExponentialDatabaseCheck::getReasonToStop($this->connection, $this->isUsedByExponential);
         if (!$input->getOption('delete-existing-content')) {
             $contentItems = $this->databaseContentInspector->countContentItems();
             if ($contentItems > 0) {
-                $io->error([
+                $io->error(array_filter([
                     sprintf('The database holds %d content items, which an installation would delete. Nothing was changed.', $contentItems),
                     'To use the database of an existing Exponential installation together with it, run exponential:database:adopt.',
-                    'To delete its content and install again, add --delete-existing-content.',
-                ]);
+                    $reason === null ? 'To delete its content and install again, add --delete-existing-content.' : null,
+                ]));
 
                 return self::EXIT_DATABASE_HAS_CONTENT;
             }
+        }
+
+        // Not even with the option: a separate Exponential would lose more than its content
+        if ($reason !== null) {
+            $io->error($reason);
+
+            return self::EXIT_DATABASE_USED_BY_EXPONENTIAL;
         }
 
         // By name only: Doctrine cannot read a column without a type, which Exponential databases on SQLite have
