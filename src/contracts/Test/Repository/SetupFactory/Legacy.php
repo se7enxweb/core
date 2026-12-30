@@ -23,9 +23,15 @@ use Ibexa\Core\Base\ServiceContainer;
 use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler as CachingLanguageHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler as CachingContentTypeHandler;
 use Ibexa\Core\Persistence\Legacy\Handler;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Repository\Values\User\UserReference;
+use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
+use Ibexa\DoctrineSchema\MongoDb\Connection as MongoDbConnection;
+use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use Ibexa\Tests\Core\Repository\IdManager\Php;
 use Ibexa\Tests\Core\Repository\LegacySchemaImporter;
+use Ibexa\Tests\Core\Repository\MongoDbImporter;
 use Ibexa\Tests\Integration\Core\LegacyTestContainerBuilder;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -160,9 +166,18 @@ class Legacy extends SetupFactory
      */
     public function insertData(): void
     {
-        $connection = $this->getDatabaseConnection();
         $this->cleanupVarDir($this->getInitialVarDir());
 
+        if ($this->isMongoDb()) {
+            $importer = $this->createMongoDbImporter();
+            // Every table is emptied, also those the test data does not name
+            $importer->clear();
+            $importer->import($this->getInitialDataFixture());
+
+            return;
+        }
+
+        $connection = $this->getDatabaseConnection();
         $fixtureImporter = LegacyTestContainerBuilder::createFixtureImporter($connection);
         $fixtureImporter->import($this->getInitialDataFixture());
     }
@@ -223,6 +238,13 @@ class Legacy extends SetupFactory
      */
     protected function initializeSchema(): void
     {
+        if (!self::$schemaInitialized && $this->isMongoDb()) {
+            $this->getServiceOfClass(MongoDbConnection::class)->runOutsideTransaction(['dropDatabase' => 1]);
+            $this->createMongoDbImporter()->importSchema();
+
+            self::$schemaInitialized = true;
+        }
+
         if (!self::$schemaInitialized) {
             $schemaImporter = new LegacySchemaImporter(
                 $this->getDatabaseConnection(),
@@ -253,6 +275,43 @@ class Legacy extends SetupFactory
         }
 
         return $this->connection;
+    }
+
+    private function isMongoDb(): bool
+    {
+        return str_starts_with(self::$db, 'mongodb');
+    }
+
+    private function createMongoDbImporter(): MongoDbImporter
+    {
+        return new MongoDbImporter(
+            $this->getServiceOfClass(MongoDbConnection::class),
+            $this->getServiceOfClass(CollectionDefinitions::class),
+            $this->getServiceOfClass(Storage::class),
+            $this->getServiceOfClass(IdGenerator::class),
+            $this->getServiceOfClass(ExponentialNames::class, 'ibexa.mongodb.names')
+        );
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     * @param string|null $id the class when not given
+     *
+     * @return T
+     */
+    private function getServiceOfClass(
+        string $class,
+        ?string $id = null
+    ): object {
+        $id ??= $class;
+        $service = $this->getServiceContainer()->get($id);
+        if (!$service instanceof $class) {
+            throw new \LogicException(sprintf('The service "%s" must be an instance of %s', $id, $class));
+        }
+
+        return $service;
     }
 
     /**
