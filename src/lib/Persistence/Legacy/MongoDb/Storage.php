@@ -130,6 +130,32 @@ final class Storage
     }
 
     /**
+     * How many bytes the rows take that share a value of an integer column.
+     *
+     * @param array<string, mixed> $filter
+     *
+     * @return array<int, int> bytes by value
+     */
+    public function findSizes(
+        string $table,
+        string $column,
+        array $filter
+    ): array {
+        $sizes = [];
+        foreach ($this->connection->aggregate($this->getCollection($table), [
+            ['$match' => (object)$this->getQuery($table, $filter)],
+            ['$group' => [
+                '_id' => '$' . $this->names->getStoredColumn($table, $column),
+                'bytes' => ['$sum' => ['$bsonSize' => '$$ROOT']],
+            ]],
+        ]) as $group) {
+            $sizes[(int)$group['_id']] = (int)$group['bytes'];
+        }
+
+        return $sizes;
+    }
+
+    /**
      * @param array<string, mixed> $filter
      */
     public function count(

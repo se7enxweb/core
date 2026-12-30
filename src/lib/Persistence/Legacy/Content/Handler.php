@@ -248,6 +248,16 @@ class Handler implements BaseContentHandler
     }
 
     /**
+     * @param array<int, int> $versionNumbers version number by content id, in the order in which copy() follows
+     *
+     * @internal for copying a subtree
+     */
+    public function readAhead(array $versionNumbers): void
+    {
+        $this->contentGateway->readAhead($versionNumbers);
+    }
+
+    /**
      * Publishes what copy() has just returned, without reading it again before and after.
      *
      * A class that extends this one may do more when it copies, loads or publishes, so it goes through its publish().
