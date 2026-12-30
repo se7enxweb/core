@@ -5,6 +5,16 @@ English: [Content on MongoDB](../mongodb.md)
 Die Plattform kann ihre Inhalte auf MongoDB speichern. Das ist eine Testversion: Ihre Teile kommen nacheinander dazu,
 und sie ist noch nicht für eine öffentliche Website gedacht.
 
+## Die Version von doctrine-schema
+
+MongoDB braucht `se7enxweb/doctrine-schema` ab Version 6.0.0.3. Ältere Versionen haben keinen Treiber dafür, und die
+Website bricht mit der Meldung "The given driver "mongodb" is unknown" ab, sobald sie die Datenbank öffnet. So
+aktualisieren Sie das Paket:
+
+```bash
+composer update se7enxweb/doctrine-schema
+```
+
 ## MongoDB muss ein Replica Set sein
 
 Die Plattform braucht Transaktionen, und die hat MongoDB nur in einem Replica Set. Sie sorgen dafür, dass eine Änderung

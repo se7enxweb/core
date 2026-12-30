@@ -5,6 +5,15 @@ Deutsch: [Inhalte auf MongoDB](ger-de/mongodb.md)
 The platform can store its content on MongoDB. This is a test version: its parts are added one after the other, and it
 is not meant for a public site yet.
 
+## The version of doctrine-schema
+
+MongoDB needs `se7enxweb/doctrine-schema` 6.0.0.3 or later. Older versions have no driver for it, and the site stops with
+"The given driver "mongodb" is unknown" as soon as it opens the database. To update the package, run:
+
+```bash
+composer update se7enxweb/doctrine-schema
+```
+
 ## MongoDB has to be a replica set
 
 The platform needs transactions, and MongoDB has them only on a replica set. They make sure that a change is saved
