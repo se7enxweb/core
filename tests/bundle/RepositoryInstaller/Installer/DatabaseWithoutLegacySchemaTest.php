@@ -13,9 +13,9 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
+use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use PHPUnit\Framework\TestCase;
-use ReflectionMethod;
 use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Filesystem\Filesystem;
@@ -25,6 +25,7 @@ use Symfony\Component\Filesystem\Filesystem;
  * the schema of another database.
  *
  * @covers \Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller
+ * @covers \Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller
  */
 final class DatabaseWithoutLegacySchemaTest extends TestCase
 {
@@ -52,25 +53,52 @@ final class DatabaseWithoutLegacySchemaTest extends TestCase
     /**
      * @dataProvider provideDatabases
      */
-    public function testTheDatabaseIsRefused(
+    public function testTheDatabaseIsRefusedBeforeItChanges(
         AbstractPlatform $platform,
         string $directory
     ): void {
-        foreach (['mysql/kernel_schema.sql', 'postgresql/kernel_schema.sql', 'sqlite/schema.sql'] as $file) {
-            (new Filesystem())->dumpFile(
-                $this->projectDirectory . '/ezpublish_legacy/kernel/sql/' . $file,
-                'CREATE TABLE exprefused_item (id integer);'
-            );
+        $this->addExponential();
+
+        foreach ([false, true] as $doctrineMigrationsEnabled) {
+            $installer = new class($this->createConnection($platform), $this->createSchemaBuilder(), $doctrineMigrationsEnabled) extends CoreInstaller {
+                public string $projectDirectory = '';
+
+                protected function getProjectDirectory(): string
+                {
+                    return $this->projectDirectory;
+                }
+            };
+            $installer->projectDirectory = $this->projectDirectory;
+            $this->assertIsRefused($installer, $directory);
         }
+    }
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage(sprintf(
-            'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
-            $directory,
-            $this->projectDirectory . '/ezpublish_legacy/kernel/sql/' . $directory . '/kernel_schema.sql'
-        ));
+    /**
+     * The installer of the demo drops the tables of an earlier one itself.
+     *
+     * @dataProvider provideDatabases
+     */
+    public function testTheDatabaseIsRefusedByTheInstallerOfTheDemo(
+        AbstractPlatform $platform,
+        string $directory
+    ): void {
+        $this->addExponential();
+        $installer = new class($this->createConnection($platform), $this->createSchemaBuilder(), false) extends ExponentialMediaInstaller {
+            public string $projectDirectory = '';
 
-        $this->importLegacySchema($platform);
+            protected function getProjectDirectory(): string
+            {
+                return $this->projectDirectory;
+            }
+
+            protected function findLayoutsSchemaFile(): string
+            {
+                return 'schema.sql';
+            }
+        };
+        $installer->projectDirectory = $this->projectDirectory;
+
+        $this->assertIsRefused($installer, $directory);
     }
 
     /**
@@ -78,17 +106,13 @@ final class DatabaseWithoutLegacySchemaTest extends TestCase
      */
     public function testNothingIsMissingWithoutExponential(AbstractPlatform $platform): void
     {
-        $this->importLegacySchema($platform);
-    }
-
-    private function importLegacySchema(AbstractPlatform $platform): void
-    {
-        $connection = $this->createMock(Connection::class);
-        $connection->method('getDatabasePlatform')->willReturn($platform);
-        $connection->expects(self::never())->method('executeStatement');
-
-        $installer = new class($connection, self::createStub(SchemaBuilderInterface::class), false) extends CoreInstaller {
+        $installer = new class($this->createConnection($platform), $this->createSchemaBuilder(), false) extends CoreInstaller {
             public string $projectDirectory = '';
+
+            public function check(): void
+            {
+                $this->checkSchemaFiles();
+            }
 
             protected function getProjectDirectory(): string
             {
@@ -96,8 +120,55 @@ final class DatabaseWithoutLegacySchemaTest extends TestCase
             }
         };
         $installer->projectDirectory = $this->projectDirectory;
+
+        $installer->check();
+    }
+
+    private function assertIsRefused(
+        CoreInstaller $installer,
+        string $directory
+    ): void {
         $installer->setOutput(new BufferedOutput());
 
-        (new ReflectionMethod(CoreInstaller::class, 'importLegacySchema'))->invoke($installer);
+        try {
+            $installer->importSchema();
+            self::fail('The installation went on without the tables of the legacy kernel.');
+        } catch (RuntimeException $e) {
+            self::assertSame(
+                sprintf(
+                    'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
+                    $directory,
+                    $this->projectDirectory . '/ezpublish_legacy/kernel/sql/' . $directory . '/kernel_schema.sql'
+                ),
+                $e->getMessage()
+            );
+        }
+    }
+
+    private function addExponential(): void
+    {
+        foreach (['mysql/kernel_schema.sql', 'postgresql/kernel_schema.sql', 'sqlite/schema.sql'] as $file) {
+            (new Filesystem())->dumpFile(
+                $this->projectDirectory . '/ezpublish_legacy/kernel/sql/' . $file,
+                'CREATE TABLE exprefused_item (id integer);'
+            );
+        }
+    }
+
+    private function createConnection(AbstractPlatform $platform): Connection
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($platform);
+        $connection->expects(self::never())->method('executeStatement');
+
+        return $connection;
+    }
+
+    private function createSchemaBuilder(): SchemaBuilderInterface
+    {
+        $schemaBuilder = $this->createMock(SchemaBuilderInterface::class);
+        $schemaBuilder->expects(self::never())->method('buildSchema');
+
+        return $schemaBuilder;
     }
 }

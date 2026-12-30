@@ -14,7 +14,9 @@ declare(strict_types=1);
  *       unless one of the patterns below takes it.
  *   php .github/scripts/long-suite.php check <list> <junit.xml>...
  *       compares the results of all parts with the output of
- *       "phpunit -c phpunit-integration-legacy.xml --list-tests"
+ *       "phpunit -c phpunit-integration-legacy.xml --list-tests", and the skipped tests with the allowed ones
+ *   php .github/scripts/long-suite.php skipped <junit.xml>...
+ *       fails when a test was skipped that skipped-tests.txt does not name
  */
 
 const SUITE = 'phpunit-integration-legacy';
@@ -137,6 +139,51 @@ function splitSuite(): void
 }
 
 /**
+ * A skipped test looks like a passed one in the number of tests.
+ *
+ * @param list<string> $reports
+ */
+function checkSkipped(array $reports): void
+{
+    $allowed = [];
+    foreach (file(__DIR__ . '/skipped-tests.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+        if ($line[0] !== '#') {
+            [$number, $name] = explode(' ', $line, 2);
+            $allowed[$name] = (int)$number;
+        }
+    }
+
+    $skipped = [];
+    foreach ($reports as $report) {
+        $document = new DOMDocument();
+        if (!$document->load($report)) {
+            fail("Cannot read $report");
+        }
+        foreach ($document->getElementsByTagName('skipped') as $element) {
+            $test = $element->parentNode;
+            if (!$test instanceof DOMElement) {
+                continue;
+            }
+            $file = (string)preg_replace('~^.*/tests/integration/~', '', $test->getAttribute('file'));
+            $name = $file . '::' . explode(' with ', $test->getAttribute('name'))[0];
+            $skipped[$name] = ($skipped[$name] ?? 0) + 1;
+        }
+    }
+
+    $isWrong = false;
+    foreach ($skipped as $name => $number) {
+        if ($number > ($allowed[$name] ?? 0)) {
+            fwrite(STDERR, sprintf('Skipped %d times, %d allowed: %s', $number, $allowed[$name] ?? 0, $name) . PHP_EOL);
+            $isWrong = true;
+        }
+    }
+    echo array_sum($skipped), ' skipped tests', PHP_EOL;
+    if ($isWrong) {
+        exit(1);
+    }
+}
+
+/**
  * @param list<string> $reports
  */
 function check(
@@ -170,10 +217,12 @@ function check(
     if ($total === 0 || $total !== $expected) {
         fail('The parts are not the whole suite');
     }
+    checkSkipped($reports);
 }
 
 match ($argv[1] ?? '') {
     'split' => splitSuite(),
     'check' => check($argv[2] ?? '', array_slice($argv, 3)),
-    default => fail('Usage: long-suite.php split | check <list> <junit.xml>...'),
+    'skipped' => checkSkipped(array_slice($argv, 2)),
+    default => fail('Usage: long-suite.php split | check <list> <junit.xml>... | skipped <junit.xml>...'),
 };
