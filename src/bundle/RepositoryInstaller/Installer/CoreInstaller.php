@@ -20,6 +20,7 @@ use RuntimeException;
 /**
  * Installer which creates the core database schema.
  */
+#[KeepsExistingContent]
 class CoreInstaller extends DbBasedInstaller implements Installer
 {
     private bool $isUsedByExponential = false;
