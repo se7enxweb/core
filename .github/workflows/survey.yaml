@@ -1,0 +1,263 @@
+name: Projects on MongoDB, survey
+
+# Not a test: every step runs to the end and shows what a complete project cannot do on MongoDB yet.
+
+on:
+    push:
+        branches: ['installer-on-mongodb-survey']
+
+concurrency:
+    group: survey-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    survey:
+        name: ${{ matrix.project }} on ${{ matrix.database }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                project: [exponential-platform-legacy, exponential-platform-nexus]
+                database: [mongodb, sqlite]
+                exclude: [{ project: exponential-platform-legacy, database: sqlite }]
+        env:
+            COMPOSER_NO_INTERACTION: 1
+            COMPOSER_MEMORY_LIMIT: -1
+            APP_ENV: dev
+            SERVER_ENVIRONMENT: dev
+        steps:
+            -   uses: actions/checkout@v4
+                with: { path: core, fetch-depth: 0 }
+            -   uses: actions/checkout@v4
+                with: { repository: 'se7enxweb/${{ matrix.project }}', ref: 6.x, path: project }
+            -   uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    coverage: none
+                    extensions: mongodb, gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
+                    ini-values: memory_limit=-1, date.timezone=UTC
+                    tools: composer:v2
+            -   name: Start a replica set with one member
+                run: |
+                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+                    for try in $(seq 1 60); do docker exec replica mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break; sleep 1; done
+                    docker exec replica mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+                    for try in $(seq 1 60); do [ "$(docker exec replica mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && exit 0; sleep 1; done
+                    exit 1
+            -   name: Packages, with the merged and the open changes
+                run: |
+                    git -C core -c user.name=7x -c user.email=info@se7enx.com merge --no-edit origin/6.x | tail -n 1
+                    cd project
+                    composer config -g github-oauth.github.com "${{ github.token }}"
+                    names=()
+                    use() {
+                        local name="se7enxweb/$3"
+                        jq -e --arg n "$name" '[.packages[], ."packages-dev"[]] | any(.name == $n)' composer.lock > /dev/null || return 0
+                        [ -d "../$1" ] || git clone -q --depth 1 -b "$2" "https://github.com/se7enxweb/$1" "../$1"
+                        echo "$name: $2 $(git -C "../$1" rev-parse --short=10 HEAD)"
+                        composer config "repositories.$1" "$(jq -nc --arg u "$GITHUB_WORKSPACE/$1" --arg n "$name" --arg v "$4" '{type:"path",url:$u,options:{symlink:false,versions:{($n):$v}}}')"
+                        composer require --no-update "$name:$4" 2>&1 | grep -v 'has been updated' || true
+                        names+=("$name")
+                    }
+                    use core '' exponential-platform-dxp-core 6.0.99
+                    use doctrine-schema 6.x doctrine-schema 6.0.99
+                    use doctrine-migrations 6.x doctrine-migrations 6.0.99
+                    use admin-ui 6.x admin-ui 6.0.99
+                    use user 6.x user 6.0.99
+                    use site-bundle 6.x site-bundle 6.0.99
+                    use fieldtype-richtext 6.x fieldtype-richtext 6.0.99
+                    use system-info 6.x system-info 6.0.99
+                    use LegacyBridge 6.x legacy-bridge 6.0.99
+                    use layouts-core master layouts-core 2.0.99
+                    use layouts-ibexa ibexa6 layouts-ibexa 3.0.99
+                    use TagsBundle tags-on-mongodb tagsbundle 7.0.99
+                    use NetgenInformationCollectionBundle ibexa6 information-collection-bundle 5.0.99
+                    use ibexa-admin-ui-extra ibexa6 ibexa-admin-ui-extra 3.0.99
+                    use NetgenEnhancedSelectionBundle ibexa6 enhanced-selection-bundle 7.0.99
+                    use ibexa-fieldtype-enhanced-link ibexa6 ibexa-fieldtype-enhanced-link 3.0.99
+                    use ibexa-search-extra ibexa6 ibexa-search-extra 5.0.99
+                    use messenger mongodb messenger 6.0.99
+                    composer update --no-progress --no-scripts "${names[@]}" 2>&1 | grep -E 'Upgrading|Downgrading|Problem|rror|- ' | head -n 60
+                    # Exponential connects to MongoDB through this library, which the projects do not have
+                    composer require --no-progress --no-scripts mongodb/mongodb 2>&1 | grep -iE 'mongodb|problem|error' | head -n 10
+                    test "$(composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -r '.versions[0]')" = 6.0.99
+                    {
+                        echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"'
+                        echo "APP_SECRET=$(openssl rand -hex 16)"
+                        echo 'MESSENGER_TRANSPORT_DSN=sync://'
+                        echo 'SEARCH_ENGINE=legacy'
+                        echo 'MAILER_DSN=smtp://127.0.0.1:1025'
+                    } >> .env.local
+                    php bin/install-legacy-links || true
+                    mkdir -p "$(readlink -m public/var/site/storage)"
+            -   name: Who reads the list of the fields a name is made of
+                if: ${{ !cancelled() && matrix.database == 'sqlite' }}
+                working-directory: project
+                run: grep -rnE 'nameSchemaIdentifiers|damWidget' vendor src templates --include=*.php --include=*.twig --include=*.js --include=*.ts --include=*.tsx --include=*.yaml -l | grep -vE '/tests/|node_modules' | head -n 60 || true
+            -   uses: actions/checkout@v4
+                if: ${{ !cancelled() }}
+                with: { repository: se7enxweb/explayouts, path: explayouts }
+            -   name: Demo site on SQLite, and its layouts as files
+                if: ${{ !cancelled() && matrix.project == 'exponential-platform-nexus' }}
+                working-directory: project
+                run: |
+                    php bin/console cache:clear -v 2>&1 | tail -c 1500
+                    php bin/console exponential:install exponential-media --no-interaction --skip-indexing 2>&1 | tail -n 3
+                    layouts=$(sqlite3 var/data_dev.db "select group_concat(uuid) from (select uuid from nglayouts_layout where status=1 order by shared desc, id)")
+                    rules=$(sqlite3 var/data_dev.db "select group_concat(uuid) from (select uuid from nglayouts_rule where status=1 order by id)")
+                    php bin/console nglayouts:export layout "$layouts" > ../layouts.json
+                    php bin/console nglayouts:export rule "$rules" > ../rules.json
+                    ls -la ../*.json
+                    cp var/data_dev.db ../demo.db
+            -   name: Switch to MongoDB
+                if: ${{ !cancelled() && matrix.database == 'mongodb' }}
+                working-directory: project
+                run: |
+                    sed -i 's|^DATABASE_URL="sqlite.*|DATABASE_URL="mongodb://127.0.0.1:27017/site"|' .env.local
+                    php bin/console cache:clear -v 2>&1 | tail -c 3000
+                    php bin/console about 2>&1 | tail -c 1500
+            -   name: Installation, exponential-oss
+                if: ${{ !cancelled() && (matrix.database == 'mongodb' || matrix.project == 'exponential-platform-legacy') }}
+                working-directory: project
+                run: php bin/console exponential:install exponential-oss --no-interaction 2>&1 | tail -c 5000; exit "${PIPESTATUS[0]}"
+            -   name: Demo content into MongoDB, by a script of this survey and not by the installer
+                if: ${{ !cancelled() && matrix.database == 'mongodb' && matrix.project == 'exponential-platform-nexus' }}
+                working-directory: project
+                run: |
+                    cat > config/packages/zz_survey.yaml <<'Y'
+                    services:
+                        survey.storage: { alias: Ibexa\Core\Persistence\Legacy\MongoDb\Storage, public: true }
+                        survey.definitions: { alias: Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions, public: true }
+                        survey.ids: { alias: Ibexa\DoctrineSchema\MongoDb\IdGenerator, public: true }
+                    Y
+                    php bin/console cache:clear 2>&1 | tail -n 3
+                    php ../core/.github/copy_demo.php ../demo.db
+                    php bin/console cache:pool:clear --all > /dev/null 2>&1 || true
+                    php bin/console ibexa:reindex --no-interaction 2>&1 | tail -n 5
+            -   name: Demo layouts into the storage of Exponential Layouts
+                if: ${{ !cancelled() && matrix.project == 'exponential-platform-nexus' }}
+                working-directory: project
+                run: |
+                    if [ "${{ matrix.database }}" = sqlite ]; then
+                        sed -E 's/CREATE TABLE /CREATE TABLE IF NOT EXISTS /I; s/IF NOT EXISTS IF NOT EXISTS/IF NOT EXISTS/I' ../explayouts/sql/sqlite/schema.sql | sqlite3 var/data_dev.db 2> /dev/null || true # indexes that are there already
+                        printf 'netgen_layouts:\n    storage: exponential\n' > config/packages/zz_storage.yaml
+                        php bin/console cache:clear 2>&1 | tail -n 2
+                        php bin/console cache:pool:clear --all > /dev/null 2>&1 || true
+                    fi
+                    count() {
+                        if [ "${{ matrix.database }}" = sqlite ]; then sqlite3 var/data_dev.db "select count(*) from $1 where ${2:-1}=${3:-1}"
+                        else docker exec replica mongosh --quiet site --eval "db.$1.countDocuments(${2:+{ $2: $3 \}})"; fi
+                    }
+                    import() {
+                        php bin/console nglayouts:import "../$1.json" --mode="$2" > "../$1.txt" 2>&1 || failed=1
+                        grep -vE '^ *$|^  at |^ [A-Z][A-Za-z\\]+(->|::)|Exception trace|require_once|In ReadOnly|ReadOnlyStorageException' "../$1.txt" | cut -c1-300 | head -n 150 || true
+                    }
+                    import layouts overwrite
+                    if [ "${{ matrix.database }}" = mongodb ] && [ "$(count explayouts_layout)" = 0 ]; then
+                        echo '::warning::Nothing imported without a setting; again with storage: exponential'
+                        printf 'netgen_layouts:\n    storage: exponential\n' > config/packages/zz_storage.yaml
+                        php bin/console cache:clear 2>&1 | tail -n 2
+                        import layouts overwrite
+                    fi
+                    import rules copy
+                    for t in layout zone block block_translation collection collection_item collection_query rule rule_target rule_condition; do echo "explayouts_$t $(count explayouts_$t 2>&1 | tail -n 1)"; done
+                    layouts=$(count explayouts_layout status 2); rules=$(count explayouts_rule)
+                    echo "published: $layouts layouts of 21, $rules rules of 18"
+                    [ "$layouts" = 21 ] && [ "$rules" = 18 ] || { echo '::error::Not everything was imported'; failed=1; }
+                    exit "${failed:-0}"
+            -   name: Content over the repository
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    ls tests/DualKernel
+                    php tests/DualKernel/symfony_content.php write dk-survey 'Written by the Platform kernel' 2>&1 | tail -c 3000
+                    php tests/DualKernel/symfony_content.php read dk-survey 'Written by the Platform kernel' 2>&1 | tail -c 3000
+                    grep -A25 -iE 'DatabaseSettings' ezpublish_legacy/settings/override/site.ini.append.php 2>/dev/null | grep -iE '^(DatabaseImplementation|\[)' | head || true
+            -   name: The same content between the Platform and Exponential
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    php bin/console ezpublish:legacybundles:install_extensions --relative 2>&1 | tail -n 1
+                    php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php 2>&1 | tail -c 300
+                    for step in "read dk-survey Written" "write dk-legacy Exponential"; do
+                        set -- $step
+                        name='Written by the Platform kernel'; [ "$1" = write ] && name='Written by Exponential'
+                        php bin/console --siteaccess=legacy_admin ezpublish:legacy:script ../tests/DualKernel/legacy_content.php --dk-mode="$1" --dk-remote-id="$2" --dk-name="$name" 2>&1 | tail -c 1500; echo
+                    done
+                    php tests/DualKernel/symfony_content.php read dk-legacy 'Written by Exponential' 2>&1 | tail -c 1500
+            -   uses: actions/setup-node@v4
+                if: ${{ !cancelled() }}
+                with: { node-version: '24' }
+            -   name: Scripts and front-end assets
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    php bin/console assets:install --symlink --relative public 2>&1 | tail -n 2
+                    php bin/console ezpublish:legacy:assets_install --symlink --relative --force public 2>&1 | tail -n 3
+                    php bin/console ezpublish:legacybundles:install_extensions --relative 2>&1 | tail -n 3
+                    [ "${{ matrix.project }}" = exponential-platform-nexus ] && php bin/console ngsite:symlink:project 2>&1 | tail -n 2
+                    php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php 2>&1 | tail -c 600
+                    php bin/console lexik:jwt:generate-keypair --skip-if-exists 2>&1 | tail -n 2
+                    php bin/console cache:clear 2>&1 | tail -n 4
+                    corepack enable || npm install -g yarn
+                    yarn install --non-interactive --network-timeout 600000 2>&1 | tail -n 5
+                    composer run-script ibexa-assets 2>&1 | tail -n 5
+                    if [ "${{ matrix.project }}" = exponential-platform-nexus ]; then yarn build:dev 2>&1 | tail -n 3; else yarn build 2>&1 | tail -n 3; yarn ibexa:build 2>&1 | tail -n 3; fi
+            -   name: Pages of the site and of Exponential
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8080 -t public public/index.php > var/server.log 2>&1 &
+                    for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+                    for path in / /legacy_site/ /legacy_site/content/view/full/2 /legacy_admin/user/login; do
+                        code=$(curl -s -L -o var/page.html -w '%{http_code}' "http://127.0.0.1:8080$path")
+                        echo "== $path: HTTP $code"
+                        [ "$code" -lt 400 ] || grep -oE '<title>.*' var/page.html | cut -c1-400 | head -n 2
+                    done
+            -   name: Pages of the demo
+                if: ${{ !cancelled() && matrix.project == 'exponential-platform-nexus' }}
+                working-directory: project
+                run: |
+                    curl -s http://127.0.0.1:8080/ -o var/front.html || true
+                    echo "blocks of layouts on the front page: $(grep -o 'ngl-block' var/front.html | wc -l)"
+                    grep -oE 'href="/[^"#?]*"' var/front.html | cut -d'"' -f2 | sort -u | grep -vE '\.(css|js|png|jpg|svg|ico|xml|webmanifest)$' | head -n 25 > var/paths.txt || true
+                    while read -r path; do echo "$(curl -s -L -o var/page.html -w '%{http_code}' "http://127.0.0.1:8080$path") $path $(grep -o 'ngl-block' var/page.html | wc -l)"; done < var/paths.txt
+            -   name: Forms, as a visitor and in the administration
+                if: ${{ !cancelled() && matrix.project == 'exponential-platform-nexus' }}
+                env: { ADMIN_PASSWORD: publish }
+                run: |
+                    docker run -d --name mail -p 1025:1025 -p 8025:8025 axllent/mailpit > /dev/null
+                    sleep 3
+                    php NetgenInformationCollectionBundle/tests/Pages/check_pages.php http://127.0.0.1:8080 http://127.0.0.1:8025
+            -   name: Pages of the administration
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    admin=admin; [ "${{ matrix.project }}" = exponential-platform-nexus ] && admin=adminui
+                    python3 -I ../core/.github/crawl.py http://127.0.0.1:8080 $admin
+            -   name: Commands that read or write the database
+                if: ${{ !cancelled() }}
+                working-directory: project
+                run: |
+                    run() { echo "== $*"; timeout 120 php bin/console "$@" --no-interaction > var/out.txt 2>&1 && echo ok || { echo "exit $?"; grep -vE '^ *$' var/out.txt | head -c 900; echo; }; }
+                    run ibexa:check-urls
+                    run ibexa:urls:regenerate-aliases --force
+                    run ibexa:content:cleanup-versions
+                    run ibexa:copy-subtree 43 2
+                    run ibexa:user:expire-password
+                    run ibexa:user:validate-password-hashes
+                    run ibexa:delete-content-translation 52 ger-DE
+                    run ibexa:reindex
+                    run ibexa:doctrine:migrations:status
+                    run doctrine:schema:validate --skip-mapping
+                    run doctrine:migrations:status
+                    run messenger:stats
+                    run ibexa:system-info:dump
+                    echo '== ezcache.php'; php bin/console ezpublish:legacy:script bin/php/ezcache.php --clear-id=content 2>&1 | tail -n 3
+            -   name: Logs
+                if: always()
+                working-directory: project
+                run: |
+                    grep -hE 'CRITICAL|Uncaught' var/log/*.log var/server.log 2>/dev/null | cut -c1-600 | sort | uniq -c | sort -rn | head -n 25 || true
+                    cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/site/log/error.log 2>/dev/null | cut -c1-300 | grep -v '^\[' | sort | uniq -c | sort -rn | head -n 30 || true
