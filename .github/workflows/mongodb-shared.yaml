@@ -71,7 +71,8 @@ jobs:
                 env:
                     COMPOSER_ROOT_VERSION: ''
                 run: |
-                    composer require --no-update --no-interaction "mongodb/mongodb:^1.21 || ^2.0"
+                    # The releases of eztags do not know more than 62 languages yet
+                    composer require --no-update --no-interaction "mongodb/mongodb:^1.21 || ^2.0" "se7enxweb/eztags:dev-master as 2.4.38"
                     for try in 1 2 3; do
                         composer update --with-all-dependencies --prefer-dist --no-progress --no-interaction --ignore-platform-req=php && exit 0
                         sleep $((try * 15))

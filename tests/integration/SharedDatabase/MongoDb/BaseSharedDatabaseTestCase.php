@@ -49,6 +49,8 @@ abstract class BaseSharedDatabaseTestCase extends KernelTestCase
         if ($directory === '' || !str_starts_with(self::getDatabaseUrl(), 'mongodb')) {
             self::markTestSkipped('Set EXPONENTIAL_DIR to an Exponential on MongoDB, and DATABASE_URL to its database.');
         }
+        // The configuration of the test kernel looks for it here only
+        $_ENV['DATABASE_URL'] = self::getDatabaseUrl();
         if (self::$exponential !== null) {
             return;
         }
@@ -121,7 +123,7 @@ abstract class BaseSharedDatabaseTestCase extends KernelTestCase
 
     protected static function getDatabaseUrl(): string
     {
-        return (string)($_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL'));
+        return (string)getenv('DATABASE_URL');
     }
 
     protected static function getExponential(): ExponentialKernel

@@ -79,8 +79,12 @@ $operations = [
     ],
 
     'step' => static function (string $class, array $step): array {
-        $step += ['missing' => 'fail'];
         $type = new $class();
+        foreach ($type->schema()['keys'] as $key => $description) {
+            if (isset($description['default']) && in_array($step['mode'], $description['modes'] ?? [$step['mode']], true)) {
+                $step += [$key => $description['default']];
+            }
+        }
         $errors = $type->validate($step);
         if ($errors) {
             throw new RuntimeException(implode('; ', $errors));
@@ -232,10 +236,16 @@ $operations = [
     },
 ];
 
-$useUser('admin');
 $results = [];
-foreach (json_decode((string)stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR) as [$name, $arguments]) {
-    $results[] = $operations[$name](...$arguments);
+try {
+    $useUser('admin');
+    foreach (json_decode((string)stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR) as [$name, $arguments]) {
+        $results[] = $operations[$name](...$arguments);
+    }
+} catch (Throwable $e) {
+    // Exponential itself shows a general message only
+    fwrite(STDERR, (string)$e);
+    $script->shutdown(1);
 }
 // Exponential writes to the standard output itself when it is asked to debug
 echo "\nRESULT", json_encode($results, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), "\n";
