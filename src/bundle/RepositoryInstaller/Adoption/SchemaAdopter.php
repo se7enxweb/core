@@ -14,6 +14,7 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
@@ -42,6 +43,15 @@ final class SchemaAdopter
 
     /** The length of a string column without one of its own */
     private const DEFAULT_STRING_LENGTH = 255;
+
+    /** The migrations of version 5.0 rename these indexes, so one that does the same job is not enough */
+    private const REQUIRED_INDEXES = ['ezcontentobject_attribute_co_id_ver'];
+
+    /** Why a foreign key is not added. Exponential deletes the bookmarks of a location or a user itself */
+    private const FOREIGN_KEY_REASONS = [
+        'ezcontentbrowsebookmark_location_fk' => 'Exponential bookmarks its system pages without a location',
+        'ezcontentbrowsebookmark_user_fk' => 'Exponential deletes the bookmarks of a user itself',
+    ];
 
     private Connection $connection;
 
@@ -73,7 +83,9 @@ final class SchemaAdopter
                 continue;
             }
 
-            $this->compareTable($plan, $table, $schemaManager->listTableDetails($existingName));
+            $existingTable = $schemaManager->listTableDetails($existingName);
+            $this->compareTable($plan, $table, $existingTable);
+            $this->compareForeignKeys($plan, $table, $existingTable);
         }
 
         return $plan;
@@ -257,7 +269,12 @@ final class SchemaAdopter
         }
 
         foreach ($table->getIndexes() as $index) {
-            if ($index->isPrimary() || $this->isCovered($index, $existingTable)) {
+            if ($index->isPrimary()) {
+                continue;
+            }
+            $isRequired = in_array($index->getName(), self::REQUIRED_INDEXES, true)
+                && !$existingTable->hasIndex($index->getName());
+            if (!$isRequired && $this->isCovered($index, $existingTable)) {
                 continue;
             }
             if ($index->isUnique()) {
@@ -281,6 +298,48 @@ final class SchemaAdopter
 
             $plan->addIndex($table, $index);
         }
+    }
+
+    /**
+     * Foreign keys are never added to a table of Exponential: they would forbid rows that are valid there.
+     */
+    private function compareForeignKeys(
+        AdoptionPlan $plan,
+        Table $table,
+        Table $existingTable
+    ): void {
+        foreach ($table->getForeignKeys() as $foreignKey) {
+            if ($this->hasForeignKey($foreignKey, $existingTable)) {
+                continue;
+            }
+
+            $reason = self::FOREIGN_KEY_REASONS[$foreignKey->getName()] ?? null;
+            $plan->addDifference(
+                $table->getName(),
+                $foreignKey->getName(),
+                'missing foreign key, not added' . ($reason === null ? '' : ': ' . $reason)
+            );
+        }
+    }
+
+    /**
+     * A foreign key under another name does the same job.
+     */
+    private function hasForeignKey(
+        ForeignKeyConstraint $foreignKey,
+        Table $existingTable
+    ): bool {
+        foreach ($existingTable->getForeignKeys() as $existingForeignKey) {
+            if (
+                strcasecmp($existingForeignKey->getForeignTableName(), $foreignKey->getForeignTableName()) === 0
+                && $existingForeignKey->getUnquotedLocalColumns() === $foreignKey->getUnquotedLocalColumns()
+                && $existingForeignKey->getUnquotedForeignColumns() === $foreignKey->getUnquotedForeignColumns()
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

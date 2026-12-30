@@ -381,7 +381,7 @@ EOT
         }
 
         $io->section('Definitions that differ, left as they are');
-        $io->table(['Table', 'Column or index', 'Difference'], array_map('array_values', $plan->getDifferences()));
+        $io->table(['Table', 'Column, index or key', 'Difference'], array_map('array_values', $plan->getDifferences()));
     }
 
     public function getDeprecatedAliases(): array
