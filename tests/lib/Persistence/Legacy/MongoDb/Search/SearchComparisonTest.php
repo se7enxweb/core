@@ -32,10 +32,12 @@ use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Location\Doctrine\DoctrineGatew
 use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Location\MongoDb as MongoDbLocationFilter;
 use Ibexa\Core\Persistence\Legacy\Filter\Query\LimitedCountQueryBuilder;
 use Ibexa\Core\Persistence\Legacy\Filter\SortClauseVisitor;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter as MongoDbCriteriaConverter;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Order;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Target;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldValue;
@@ -395,6 +397,38 @@ final class SearchComparisonTest extends AbstractTestCase
         ];
     }
 
+    #[DataProvider('provideSizes')]
+    public function testTheOppositeOfEverythingIsNothing(int $few): void
+    {
+        $finder = $this->createServices()->createFinder($few);
+        $everything = new Criterion\MatchAll();
+        $nothing = [
+            'not everything' => new Criterion\LogicalNot($everything),
+            'not (everything or a location)' => new Criterion\LogicalNot(
+                new Criterion\LogicalOr([$everything, new Criterion\ParentLocationId(2)])
+            ),
+            'not (everything and everything)' => new Criterion\LogicalNot(
+                new Criterion\LogicalAnd([$everything, $everything])
+            ),
+        ];
+        $targets = [
+            'content' => Target::content(),
+            'content filter' => Target::content(true),
+            'location' => Target::location(),
+            'location filter' => Target::location(true),
+        ];
+        foreach ($targets as $targetName => $target) {
+            self::assertGreaterThan(0, $finder->count($target, $everything, new Condition()), $targetName);
+            foreach ($nothing as $name => $criterion) {
+                self::assertSame(
+                    ['count' => 0, 'rows' => []],
+                    $finder->find($target, $criterion, new Condition(), [], 0, 10),
+                    "$targetName: $name"
+                );
+            }
+        }
+    }
+
     /**
      * SQL ignores the group here, so this is not compared.
      */
@@ -478,6 +512,15 @@ final class SearchComparisonTest extends AbstractTestCase
             'or' => new Criterion\LogicalOr([$type, $section]),
             'or with a location' => new Criterion\LogicalOr([$type, $subtree]),
             'not' => new Criterion\LogicalNot($type),
+            'not everything' => new Criterion\LogicalNot($criteria['everything']),
+            'not nothing' => new Criterion\LogicalNot($criteria['nothing']),
+            'not everything or a location' => new Criterion\LogicalNot(
+                new Criterion\LogicalOr([$criteria['everything'], $subtree])
+            ),
+            'not everything, or a type' => new Criterion\LogicalOr([
+                new Criterion\LogicalNot($criteria['everything']),
+                $type,
+            ]),
             'not in a large list' => new Criterion\LogicalNot($criteria['state']),
             'nested' => new Criterion\LogicalAnd([
                 new Criterion\LogicalOr([$section, $criteria['remote id']]),
