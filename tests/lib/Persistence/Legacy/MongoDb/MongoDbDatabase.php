@@ -74,6 +74,25 @@ final class MongoDbDatabase
         return new FieldTypeAliasResolver($registry);
     }
 
+    /**
+     * The same database over a connection of its own, as another program has it.
+     */
+    public static function openAgain(): Storage
+    {
+        $url = self::getUrl() ?? throw new RuntimeException('MONGODB_URL names no server');
+        // Without a difference in the address, the driver would use the same connection
+        $connection = new Connection(ConnectionSettings::fromUrl(
+            $url . (str_contains($url, '?') ? '&' : '?') . 'appName=another-program'
+        ));
+
+        return new Storage(
+            $connection,
+            new CollectionDefinitions(),
+            new IdGenerator($connection),
+            new ExponentialNames()
+        );
+    }
+
     public static function fill(SqlConnection $sql): Storage
     {
         $url = self::getUrl() ?? throw new RuntimeException('MONGODB_URL names no server');
