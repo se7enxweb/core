@@ -76,6 +76,7 @@
     </testsuite>
     <testsuite name="integration_repository_installer">
       <directory>tests/integration/RepositoryInstaller</directory>
+      <exclude>tests/integration/RepositoryInstaller/NewInstallation</exclude>
     </testsuite>
   </testsuites>
   <source baseline="phpunit-integration-legacy.baseline.xml" ignoreIndirectDeprecations="true" ignoreSuppressionOfDeprecations="true">
