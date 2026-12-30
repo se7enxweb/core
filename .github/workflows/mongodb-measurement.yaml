@@ -54,5 +54,6 @@ jobs:
                     DATABASE_URL: mongodb://127.0.0.1:27017/measurement
                     SEARCH_ENGINE: legacy
                 run: |
+                    set -o pipefail
                     php tests/performance/mongodb-read-at-once.php | tee result.txt
                     { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
