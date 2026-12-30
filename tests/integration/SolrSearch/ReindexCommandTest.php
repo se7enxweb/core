@@ -20,8 +20,8 @@ use Ibexa\Contracts\Core\Search\Handler as SearchHandler;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use ReflectionProperty;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
-use Symfony\Component\Console\Command\LazyCommand;
 use Symfony\Component\Console\Tester\ApplicationTester;
+use Symfony\Component\Process\Process;
 
 /**
  * Fills the index of a search server with the command. Needs Solr and the configuration
@@ -30,6 +30,7 @@ use Symfony\Component\Console\Tester\ApplicationTester;
 final class ReindexCommandTest extends IbexaKernelTestCase
 {
     private const int CONTENT_PUBLISHED = 1;
+    private const string PROJECT_DIR = __DIR__ . '/_fixtures/project';
 
     protected function setUp(): void
     {
@@ -38,9 +39,15 @@ final class ReindexCommandTest extends IbexaKernelTestCase
         self::loadFixtures();
         self::setAdministratorUser();
         // The data was written without the repository, so the index knows nothing of it
-        $handler = self::getServiceByClassName(SearchHandler::class, 'Ibexa\Solr\Handler');
-        $handler->purgeIndex();
+        $this->emptyIndex();
         self::assertSame([], $this->findIndexedIds());
+    }
+
+    private function emptyIndex(): void
+    {
+        self::getServiceByClassName(SearchHandler::class, 'Ibexa\Solr\Handler')->purgeIndex();
+        // Solr shows it after a commit, which the command does also for content that does not exist
+        $this->reindex(['--content-ids' => '999999']);
     }
 
     public function testWholeIndex(): void
@@ -58,6 +65,9 @@ final class ReindexCommandTest extends IbexaKernelTestCase
      */
     public function testSeveralProcesses(): void
     {
+        // On a site the container is built before; here two processes would build it at the same moment
+        (new Process([PHP_BINARY, self::PROJECT_DIR . '/bin/console', 'list', '--env=test']))->mustRun();
+
         $output = $this->reindex(['--processes' => '2', '--iteration-count' => '5']);
 
         self::assertStringContainsString('using 2 parallel child processes', $output);
@@ -96,7 +106,7 @@ final class ReindexCommandTest extends IbexaKernelTestCase
             $contentService->loadContentInfo($changed),
             $this->createMetadataUpdate()
         );
-        self::getServiceByClassName(SearchHandler::class, 'Ibexa\Solr\Handler')->purgeIndex();
+        $this->emptyIndex();
 
         $this->reindex(['--since' => '2040-01-01']);
         self::assertSame([$changed], $this->findIndexedIds());
@@ -118,18 +128,17 @@ final class ReindexCommandTest extends IbexaKernelTestCase
         $application = new Application(self::$kernel);
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
-        $command = $application->find('ibexa:reindex');
-        if ($command instanceof LazyCommand) {
-            $command = $command->getCommand();
-        }
         // Another process needs a console, which only a project has
-        (new ReflectionProperty(ReindexCommand::class, 'projectDir'))->setValue($command, __DIR__ . '/_fixtures/project');
+        (new ReflectionProperty(ReindexCommand::class, 'projectDir'))
+            ->setValue(IndexingErrors::getCommand($application), self::PROJECT_DIR);
+        $errors = IndexingErrors::collect($application);
         $tester = new ApplicationTester($application);
         $status = $tester->run(
             ['command' => 'ibexa:reindex'] + $options + ['--processes' => '1'],
             ['interactive' => false]
         );
         self::assertSame(0, $status, $tester->getDisplay());
+        self::assertSame([], $errors->getErrors());
 
         return $tester->getDisplay();
     }

@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 /*
  * The console of a project, with the kernel of the tests: the command for reindexing starts it for each portion.
+ * Content that cannot be indexed is an error here, so that the test hears of it.
  */
 
+use Ibexa\Tests\Integration\SolrSearch\IndexingErrors;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Input\ArgvInput;
 
@@ -19,4 +21,12 @@ require_once dirname(__DIR__, 6) . '/vendor/autoload.php';
 $input = new ArgvInput();
 $class = (string)getenv('KERNEL_CLASS');
 $kernel = new $class($input->getParameterOption('--env', 'test'), !$input->hasParameterOption('--no-debug'));
-(new Application($kernel))->run($input);
+$application = new Application($kernel);
+$application->setAutoExit(false);
+$errors = IndexingErrors::collect($application);
+$status = $application->run($input);
+if ($errors->getErrors() !== []) {
+    fwrite(STDERR, implode("\n", $errors->getErrors()) . "\n");
+    $status = 1;
+}
+exit($status);
