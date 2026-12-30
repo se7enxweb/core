@@ -1,0 +1,105 @@
+name: One MongoDB with Exponential
+
+on:
+    push:
+        branches:
+            - '6.x'
+            - 'mongodb-shared'
+    pull_request: ~
+    workflow_dispatch:
+        inputs:
+            exponential:
+                description: 'Branch or commit of se7enxweb/exponential'
+                default: 'main'
+
+concurrency:
+    group: mongodb-shared-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    tests:
+        name: Shared MongoDB ${{ matrix.mongodb }}
+        runs-on: "ubuntu-24.04"
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                mongodb: ['5.0', '8.0']
+        env:
+            # The checkout is a feature branch; the packages of the line require ibexa/core 6.0.x-dev
+            COMPOSER_ROOT_VERSION: 6.0.x-dev
+            DATABASE_URL: mongodb://127.0.0.1:27017/exponential
+            EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+            EXP_TELEMETRY_CHANNEL_INTERNAL: "1"
+        steps:
+            -   uses: actions/checkout@v4
+
+            -   uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: ${{ inputs.exponential || 'main' }}
+                    path: exponential
+
+            -   name: Start a replica set with one member
+                run: |
+                    shell='$(command -v mongosh || command -v mongo) --quiet --eval'
+                    docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
+                    for try in $(seq 1 60); do
+                        docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
+                        sleep 1
+                    done
+                    docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
+                    for try in $(seq 1 60); do
+                        [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
+                        sleep 1
+                    done
+                    echo "::error::The replica set has no primary"
+                    exit 1
+
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    se7enxweb/doctrine-schema:6.x-dev se7enxweb/doctrine-migrations:6.x-dev
+
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: dom, libxml, mbstring, iconv, simplexml, gd, intl, xsl, curl, zlib, mongodb, pdo_sqlite, sqlite3, zip
+
+            -   name: Install the packages of Exponential
+                working-directory: exponential
+                env:
+                    COMPOSER_ROOT_VERSION: ''
+                run: |
+                    composer require --no-update --no-interaction "mongodb/mongodb:^1.21 || ^2.0"
+                    for try in 1 2 3; do
+                        composer update --with-all-dependencies --prefer-dist --no-progress --no-interaction --ignore-platform-req=php && exit 0
+                        sleep $((try * 15))
+                    done
+                    exit 1
+
+            -   name: Install Exponential on MongoDB
+                working-directory: exponential
+                env:
+                    EXP_INSTALL_DB_PASSWORD: ''
+                run: |
+                    php bin/php/ezpgenerateautoloads.php -s -e
+                    mkdir -p settings/override
+                    printf '%s\n' '<?php /* #?ini charset="utf-8"?' '[ManualSettings]' 'BuildOnInstall=disabled' '*/ ?>' > settings/override/exphelp.ini.append.php
+                    php -d memory_limit=1G bin/php/install.php --db=mongodb --db-host=127.0.0.1 --db-port=27017 \
+                        --db-name=exponential --db-user='' --apply --password="$(openssl rand -hex 12)" --no-crontab
+
+            -   name: Each reads what the other writes
+                run: >-
+                    php -d memory_limit=2G vendor/bin/phpunit -c tests/integration/SharedDatabase/MongoDb/phpunit.xml
+                    --colors=never --fail-on-skipped --exclude-group extra-languages
+
+            -   name: Next to more than 62 languages
+                if: always()
+                run: >-
+                    php -d memory_limit=2G vendor/bin/phpunit -c tests/integration/SharedDatabase/MongoDb/phpunit.xml
+                    --colors=never --fail-on-skipped --group extra-languages
+
+            -   name: Show the errors of Exponential
+                if: failure()
+                run: tail -n 200 exponential/var/log/error.log exponential/var/*/log/error.log || true

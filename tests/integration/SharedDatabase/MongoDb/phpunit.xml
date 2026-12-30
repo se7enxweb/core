@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Needs EXPONENTIAL_DIR, an installed https://github.com/se7enxweb/exponential on MongoDB, and DATABASE_URL, its database, which is changed -->
+<phpunit
+    backupGlobals="false"
+    bootstrap="../../../../bootstrap.php"
+    processIsolation="false"
+    colors="true"
+    failOnWarning="true"
+    failOnNotice="true"
+    failOnDeprecation="true"
+    displayDetailsOnTestsThatTriggerDeprecations="true"
+    cacheDirectory="../../../../.phpunit.cache"
+    backupStaticProperties="false"
+>
+  <php>
+    <ini name="error_reporting" value="-1"/>
+    <env name="KERNEL_CLASS" value="Ibexa\Tests\Integration\SharedDatabase\MongoDb\TestKernel"/>
+    <env name="SEARCH_ENGINE" value="legacy"/>
+  </php>
+  <testsuites>
+    <testsuite name="integration_shared_mongodb">
+      <directory>.</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>
