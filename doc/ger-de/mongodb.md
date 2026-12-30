@@ -5,8 +5,25 @@ English: [Content on MongoDB](../mongodb.md)
 Die Plattform kann ihre Inhalte auf MongoDB speichern. Das ist eine Testversion: Ihre Teile kommen nacheinander dazu,
 und sie ist noch nicht für eine öffentliche Website gedacht.
 
-Zum Speichern braucht es Transaktionen, und die hat MongoDB nur in einem Replica Set. Auch ein einzelner Server kann
-ein Replica Set mit einem Mitglied sein.
+## MongoDB muss ein Replica Set sein
+
+Die Plattform braucht Transaktionen, und die hat MongoDB nur in einem Replica Set. Sie sorgen dafür, dass eine Änderung
+ganz oder gar nicht gespeichert wird und dass zusammengehörige Abfragen, etwa eine Richtlinie und ihre Einschränkungen,
+die Datenbank in ein und demselben Augenblick sehen. Ohne Replica Set wird das Speichern abgelehnt, ebenso das Anmelden,
+das Prüfen von Berechtigungen, das Suchen und das Laden von Inhalten.
+
+Ein Server genügt: Starten Sie ihn als Replica Set mit einem Mitglied.
+
+1. Setzen Sie `replication.replSetName` in `mongod.conf`, zum Beispiel auf `rs0`.
+2. Verlangt der Server ein Passwort, setzen Sie auch `security.keyFile`. Damit weisen sich die Mitglieder eines Replica
+   Sets untereinander aus.
+3. Starten Sie den Server neu und führen Sie in `mongosh` einmal `rs.initiate()` aus.
+
+MongoDB beschreibt das unter
+[Convert a Standalone mongod to a Replica Set](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/).
+Ein einzelnes Mitglied schützt nicht vor dem Ausfall des Servers; dafür braucht es weitere Mitglieder.
+
+## Grenzen
 
 Diese Seite beschreibt drei Grenzen: wie groß eine Kopie sein darf, wie viele Inhalte eine Suche durchgehen kann und was
 eigene Kriterien und Sortierungen brauchen.
