@@ -7,8 +7,6 @@
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Exception;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
@@ -2267,21 +2265,12 @@ class LocationServiceTest extends BaseTestCase
 
         // The assertion above only proves the bookmark is not *listed* but loadBookmarks()
         // Check the row itself to actually cover the cleanup.
-        $connection = $this->getRawDatabaseConnection();
-        $query = $connection->createQueryBuilder();
-        $query
-            ->select('COUNT(' . DoctrineDatabase::COLUMN_ID . ')')
-            ->from(DoctrineDatabase::TABLE_BOOKMARKS)
-            ->where(
-                $query->expr()->eq(
-                    DoctrineDatabase::COLUMN_LOCATION_ID,
-                    $query->createNamedParameter($childLocation->getId(), ParameterType::INTEGER)
-                )
-            );
-
         self::assertSame(
-            0,
-            (int)$query->executeQuery()->fetchOne(),
+            [],
+            $this->getStoredRows()->find(
+                DoctrineDatabase::TABLE_BOOKMARKS,
+                [DoctrineDatabase::COLUMN_LOCATION_ID => $childLocation->getId()]
+            ),
             'Bookmark row of a deleted Location should have been removed'
         );
     }
@@ -2399,6 +2388,112 @@ class LocationServiceTest extends BaseTestCase
         );
 
         $this->assertDefaultContentStates($copiedLocation->contentInfo);
+    }
+
+    /**
+     * The start data has old paths of the children of "Media" below "/media2", the next free path for a second "Media".
+     */
+    #[Depends('testCopySubtree')]
+    public function testCopySubtreeToPathWithHistory(): void
+    {
+        $locationService = $this->getRepository()->getLocationService();
+        $source = $locationService->loadLocation($this->generateId('location', 43));
+
+        $copy = $locationService->copySubtree(
+            $source,
+            $locationService->loadLocation($this->generateId('location', 2))
+        );
+
+        self::assertSame(
+            ['/Media2/Files', '/Media2/Images', '/Media2/Multimedia'],
+            $this->getPathsOfChildren($copy)
+        );
+        self::assertSame(
+            ['/Media/Files', '/Media/Images', '/Media/Multimedia'],
+            $this->getPathsOfChildren($source)
+        );
+    }
+
+    /**
+     * Another location has the path of one of the copied locations as its custom alias.
+     */
+    #[Depends('testCopySubtree')]
+    public function testCopySubtreeKeepsCustomAliases(): void
+    {
+        $repository = $this->getRepository();
+        $locationService = $repository->getLocationService();
+        $urlAliasService = $repository->getURLAliasService();
+        $source = $locationService->loadLocation($this->generateId('location', 43));
+        $design = $locationService->loadLocation($this->generateId('location', 56));
+        $urlAliasService->createUrlAlias($design, '/Media2/Files', 'eng-GB');
+
+        $copy = $locationService->copySubtree(
+            $source,
+            $locationService->loadLocation($this->generateId('location', 2))
+        );
+
+        self::assertSame(
+            ['/Media2/Files2', '/Media2/Images', '/Media2/Multimedia'],
+            $this->getPathsOfChildren($copy)
+        );
+        self::assertSame(
+            ['/Media/Files', '/Media/Images', '/Media/Multimedia'],
+            $this->getPathsOfChildren($source)
+        );
+        self::assertSame($design->id, $urlAliasService->lookup('/Media2/Files')->destination);
+    }
+
+    /**
+     * "News" is taken, so its number makes it the same as the name in the other language.
+     */
+    #[Depends('testCopySubtree')]
+    public function testCopySubtreeWithNumberedNameOfAnotherLanguage(): void
+    {
+        $repository = $this->getRepository();
+        $locationService = $repository->getLocationService();
+        $urlAliasService = $repository->getURLAliasService();
+        $this->createFolder(['eng-GB' => 'News', 'ger-DE' => 'News2'], $this->generateId('location', 43));
+        $urlAliasService->createUrlAlias(
+            $locationService->loadLocation($this->generateId('location', 56)),
+            '/Media2/News',
+            'eng-GB'
+        );
+
+        $copy = $locationService->copySubtree(
+            $locationService->loadLocation($this->generateId('location', 43)),
+            $locationService->loadLocation($this->generateId('location', 2))
+        );
+
+        $aliases = [];
+        foreach ($locationService->loadLocationChildren($copy) as $child) {
+            if ($child->contentInfo->name !== 'News') {
+                continue;
+            }
+            foreach ($urlAliasService->listLocationAliases($child, false, null, true) as $alias) {
+                $languageCodes = $alias->languageCodes;
+                sort($languageCodes);
+                $aliases[$alias->path] = $languageCodes;
+            }
+        }
+        self::assertSame(['/Media2/News2' => ['eng-GB', 'ger-DE']], $aliases);
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getPathsOfChildren(Location $parent): array
+    {
+        $repository = $this->getRepository(false);
+        $urlAliasService = $repository->getURLAliasService();
+        $paths = [];
+        foreach ($repository->getLocationService()->loadLocationChildren($parent) as $child) {
+            $path = $urlAliasService->reverseLookup($child)->path;
+            self::assertSame($child->id, $urlAliasService->lookup($path)->destination);
+            $paths[] = $path;
+        }
+        sort($paths);
+
+        return $paths;
     }
 
     /**
@@ -3232,19 +3327,11 @@ class LocationServiceTest extends BaseTestCase
         $locationService->moveSubtree($location, $newParentLocation);
 
         // path location string is not present on API level, so we need to query database
-        $serviceContainer = $this->getSetupFactory()->getServiceContainer();
-        /** @var Connection $connection */
-        $connection = $serviceContainer->get('ibexa.persistence.connection');
-        $query = $connection->createQueryBuilder();
-        $query
-            ->select('path_identification_string')
-            ->from(Gateway::CONTENT_TREE_TABLE)
-            ->where('node_id = :nodeId')
-            ->setParameter('nodeId', $location->id);
+        $rows = $this->getStoredRows()->find(Gateway::CONTENT_TREE_TABLE, ['node_id' => $location->id]);
 
         self::assertEquals(
             'top_node/parent/move_me',
-            $query->executeQuery()->fetchOne()
+            $rows[0]['path_identification_string'] ?? null
         );
     }
 

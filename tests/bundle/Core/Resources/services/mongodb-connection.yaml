@@ -1,0 +1,8 @@
+services:
+    # The kernel does not load DoctrineSchemaBundle, whose service this repeats: it accepts the address of a MongoDB
+    Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory:
+        decorates: doctrine.dbal.connection_factory
+        # Outside SqliteConnectionFactory, in the kernels that do load the bundle
+        decoration_priority: -1
+        arguments:
+            $innerFactory: '@.inner'

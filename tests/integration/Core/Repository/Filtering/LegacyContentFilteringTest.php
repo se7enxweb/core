@@ -13,7 +13,11 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Contracts\Core\Repository\Values\Filter\Filter;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\MissingHandlerException;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Integration\Core\Repository\Filtering\Fixtures\LegacyLocationSortClause;
+use Ibexa\Tests\Integration\Core\Repository\Filtering\Fixtures\LegacyLocationSortQueryBuilder;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -33,6 +37,10 @@ final class LegacyContentFilteringTest extends RepositoryTestCase
      */
     public function testLegacyLocationSortClause(): void
     {
+        if (MongoDbDriver::getUrl($this->getRawDatabaseConnection()) !== null) {
+            self::markTestSkipped('The sort clause is written with Doctrine');
+        }
+
         $parentFolder = $this->createFolderWithRemoteId('legacy-parent', 'Legacy Parent');
         $deepFolder = $this->createFolderWithRemoteId(
             'legacy-folder-deep',
@@ -54,6 +62,31 @@ final class LegacyContentFilteringTest extends RepositoryTestCase
             ['legacy-folder-deep', 'legacy-folder-shallow'],
             $this->findRemoteIdsSortedByDepth($locationIds, Query::SORT_DESC)
         );
+    }
+
+    /**
+     * MongoDB cannot use a clause written with Doctrine. It has to say so instead of leaving out the order.
+     */
+    public function testDoctrineSortClauseIsRefusedOnMongoDb(): void
+    {
+        if (MongoDbDriver::getUrl($this->getRawDatabaseConnection()) === null) {
+            self::markTestSkipped('The database is an SQL one');
+        }
+
+        $locationIds = [];
+        foreach (['legacy-folder-first', 'legacy-folder-second'] as $remoteId) {
+            $folder = $this->createFolderWithRemoteId($remoteId, $remoteId);
+            $locationIds[] = (int)$folder->getContentInfo()->getMainLocationId();
+        }
+
+        try {
+            $this->findRemoteIdsSortedByDepth($locationIds, Query::SORT_ASC);
+            self::fail('The search answered');
+        } catch (MissingHandlerException $e) {
+            self::assertStringContainsString(LegacyLocationSortClause::class, $e->getMessage());
+            self::assertStringContainsString(LegacyLocationSortQueryBuilder::class, $e->getMessage());
+            self::assertStringContainsString(SortClauseHandler::class, $e->getMessage());
+        }
     }
 
     protected static function getKernelClass(): string

@@ -8,7 +8,6 @@
 namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
 
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
-use Doctrine\DBAL\ParameterType;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\ForbiddenException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
@@ -18,7 +17,9 @@ use Ibexa\Core\FieldType\User\Type;
 use Ibexa\Core\FieldType\User\Value as UserValue;
 use Ibexa\Core\Persistence\Legacy\User\Gateway as UserGateway;
 use Ibexa\Core\Repository\Values\User\User;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MissingValueException;
 use Ibexa\Tests\Core\FieldType\DataProvider\UserValidatorConfigurationSchemaProvider;
+use Ibexa\Tests\Integration\Core\Persistence\MongoDb\SetupFactory as MongoDbSetupFactory;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -260,7 +261,9 @@ class UserIntegrationTest extends BaseIntegrationTestCase
         return [
             [
                 null,
-                NotNullConstraintViolationException::class,
+                static::resolveSetupFactory() instanceof MongoDbSetupFactory
+                    ? MissingValueException::class
+                    : NotNullConstraintViolationException::class,
             ],
             // @todo: Define more failure cases ...
         ];
@@ -550,16 +553,7 @@ class UserIntegrationTest extends BaseIntegrationTestCase
 
     private function userAccountExists(int $contentId): bool
     {
-        $connection = $this->getRawDatabaseConnection();
-
-        $query = $connection->createQueryBuilder();
-        $query
-            ->select('COUNT(contentobject_id)')
-            ->from(UserGateway::USER_TABLE)
-            ->where('contentobject_id = :contentobject_id')
-            ->setParameter('contentobject_id', $contentId, ParameterType::INTEGER);
-
-        return (int)$query->executeQuery()->fetchOne() > 0;
+        return $this->getStoredRows()->find(UserGateway::USER_TABLE, ['contentobject_id' => $contentId]) !== [];
     }
 
     /**

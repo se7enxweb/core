@@ -12,8 +12,10 @@ use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Contracts\Test\Core\Schema\AbstractSchemaAlignmentTestCase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Group;
 
 #[CoversNothing]
+#[Group('sql')]
 final class SchemaAlignmentTest extends AbstractSchemaAlignmentTestCase
 {
     protected function setUp(): void
