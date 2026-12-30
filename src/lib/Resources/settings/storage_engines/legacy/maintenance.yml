@@ -1,0 +1,5 @@
+services:
+    Ibexa\Core\Persistence\Legacy\Maintenance\Gateway:
+        class: Ibexa\Core\Persistence\Legacy\Maintenance\Gateway\DoctrineDatabase
+        arguments:
+            - '@ibexa.persistence.connection'
