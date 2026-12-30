@@ -104,5 +104,3 @@
 1 Core/Repository/SearchServiceTest.php::testSortModifiedField
 1 Core/Repository/SearchServiceTest.php::testSpellcheckWithCorrectQuery
 1 Core/Repository/SearchServiceTest.php::testSpellcheckWithIncorrectQuery
-2 IO/ClusterTableTest.php::testAFileExponentialDeletedIsNotFoundUntilItIsWrittenAgain
-2 IO/ClusterTableTest.php::testAFileIsFound
