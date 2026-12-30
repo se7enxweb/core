@@ -1,0 +1,27 @@
+name: The tests of the repeated installation fail without the change
+on:
+    push:
+        branches: ['repeat-legacy-schema-check']
+permissions:
+    contents: read
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            -   uses: actions/checkout@v4
+                with: {fetch-depth: 5}
+            -   uses: ibexa/gh-workflows/actions/setup-composer-root-version@main
+            -   run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: 'pdo_sqlite, pdo_mysql, pdo_pgsql, gd'
+            -   name: Databases
+                run: |
+                    docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=mysql -e MYSQL_DATABASE=testdb mysql:8.4
+                    docker run -d --name maria -p 3307:3306 -e MARIADB_ROOT_PASSWORD=mysql -e MARIADB_DATABASE=testdb mariadb:11.4
+                    docker run -d --name pgsql -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb postgres:16
+                    for i in $(seq 60); do php -r 'new PDO("mysql:host=127.0.0.1;port=3306;dbname=testdb","root","mysql"); new PDO("mysql:host=127.0.0.1;port=3307;dbname=testdb","root","mysql"); new PDO("pgsql:host=127.0.0.1;dbname=testdb","postgres","postgres");' 2>/dev/null && break; sleep 2; done; sleep 5
+            -   name: Tests without and with the change
+                run: bash .github/repeat-check.sh
