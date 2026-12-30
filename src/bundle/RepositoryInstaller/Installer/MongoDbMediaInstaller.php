@@ -22,10 +22,7 @@ final class MongoDbMediaInstaller implements Installer
 
     public function importSchema(): void
     {
-        throw new RuntimeException(
-            'The type "exponential-media" needs Exponential Platform Layouts, which are not available on MongoDB yet. '
-            . 'Use the type "exponential-oss".'
-        );
+        throw new RuntimeException(MongoDbInstaller::NO_MEDIA_SITE);
     }
 
     public function importData(): void {}

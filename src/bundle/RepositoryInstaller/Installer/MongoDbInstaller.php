@@ -32,9 +32,14 @@ use Throwable;
  */
 final class MongoDbInstaller implements Installer
 {
-    public const string NOTICE = 'MongoDB storage is a test version. Layouts and tags are not available on it yet. '
-        . 'It is meant for sites with up to about 50,000 content items; for larger sites, use Solr or Elasticsearch '
-        . 'for search. Saving content needs a MongoDB replica set.';
+    /** What is missing on MongoDB. Both sentences change once the packages for layouts and tags can use it. */
+    public const string MISSING_PARTS = 'Layouts and tags are not available on it yet.';
+    public const string NO_MEDIA_SITE = 'The type "exponential-media" needs Exponential Platform Layouts, which are not '
+        . 'available on MongoDB yet. Use the type "exponential-oss".';
+
+    public const string NOTICE = 'MongoDB storage is a test version. ' . self::MISSING_PARTS . ' '
+        . 'It is meant for sites with up to about 50,000 content items; for larger sites, use Solr for search. '
+        . 'Saving content needs a MongoDB replica set.';
 
     private const string DATA_FILE = __DIR__ . '/../Migration/sql/import-data.yaml';
 

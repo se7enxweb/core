@@ -49,12 +49,17 @@ final class ReindexCommandProcessCountTest extends TestCase
     {
         $command = $this->createCommand(
             $this->createMock(LegacySearchIndexer::class),
-            // No server is asked
-            (new MongoDbConnectionFactory(new ConnectionFactory()))
-                ->createConnection(['url' => 'mongodb://127.0.0.1:1/site'])
+            $this->createMongoDbConnection()
         );
 
         self::assertSame(1, $this->getAutoProcessCount($command));
+    }
+
+    public function testOtherSearchEnginesOnMongoDbKeepTheParallelChildProcesses(): void
+    {
+        $command = $this->createCommand($this->createMock(Indexer::class), $this->createMongoDbConnection());
+
+        self::assertSame($this->getCpuBasedCount($command), $this->getAutoProcessCount($command));
     }
 
     public function testOtherSearchEnginesOnSqliteKeepTheParallelChildProcesses(): void
@@ -72,6 +77,15 @@ final class ReindexCommandProcessCountTest extends TestCase
         $command = $this->createCommand($this->createMock(LegacySearchIndexer::class), null);
 
         self::assertSame($this->getCpuBasedCount($command), $this->getAutoProcessCount($command));
+    }
+
+    /**
+     * No server is asked.
+     */
+    private function createMongoDbConnection(): Connection
+    {
+        return (new MongoDbConnectionFactory(new ConnectionFactory()))
+            ->createConnection(['url' => 'mongodb://127.0.0.1:1/site']);
     }
 
     private function createCommand(
