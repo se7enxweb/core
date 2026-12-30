@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Databases;
 
-use DateTimeImmutable;
+use DateTime;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Table;
@@ -274,9 +274,11 @@ final class SwitchDatabaseTest extends TestCase
             'related' => 'ibexa_object_relation_list',
             'keywords' => 'ibexa_keyword',
         ];
+        $position = 0;
         foreach ($fields as $identifier => $type) {
             $field = $contentTypeService->newFieldDefinitionCreateStruct($identifier, $type);
             $field->names = ['eng-GB' => $identifier];
+            $field->position = ++$position;
             $field->isTranslatable = in_array($identifier, ['title', 'body'], true);
             $field->isSearchable = $identifier === 'title';
             $struct->addFieldDefinition($field);
@@ -295,7 +297,7 @@ final class SwitchDatabaseTest extends TestCase
         $content->setField('body', str_repeat("A long text with \u{1F600}\n", 20000));
         $content->setField('body', '', 'ger-DE');
         $content->setField('width', 0.1);
-        $content->setField('born', new DateTimeImmutable('1912-06-23 00:00:00 UTC')->getTimestamp());
+        $content->setField('born', new DateTime('1912-06-23 00:00:00 UTC')->getTimestamp());
         $content->setField('is_open', true);
         $content->setField('related', [$relatedId]);
         $content->setField('keywords', ['stars', "\u{1F31F}"]);
@@ -417,7 +419,7 @@ final class SwitchDatabaseTest extends TestCase
         $connection->createSchemaManager()->createTable($table->create());
 
         $data = implode('', array_map(chr(...), range(0, 255)));
-        $created = new DateTimeImmutable('1901-02-03 04:05:06');
+        $created = new DateTime('1901-02-03 04:05:06');
         $rows = [
             5 => ['', '', '', false, '0', 0.0, $created, $created, [], 0],
             6 => [null, null, null, null, null, null, null, null, null, null],

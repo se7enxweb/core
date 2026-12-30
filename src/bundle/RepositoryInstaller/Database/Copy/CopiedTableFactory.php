@@ -177,8 +177,11 @@ final class CopiedTableFactory
         }
         if ($this->target instanceof AbstractMySQLPlatform) {
             $editor->setUnsigned($model->getUnsigned() && $this->source instanceof AbstractMySQLPlatform);
-            // A column that tells "a" from "A" on purpose
-            if (str_ends_with((string)$source->getCollation(), '_bin')) {
+            // A text that tells "a" from "A" on purpose. MariaDB stores JSON in such a column, MySQL has a type for it
+            if (
+                in_array($type, [Types::STRING, Types::TEXT, Types::ENUM], true)
+                && str_ends_with((string)$source->getCollation(), '_bin')
+            ) {
                 $editor->setCharset(DefaultTableOptions::CHARSET)->setCollation(DefaultTableOptions::CHARSET . '_bin');
             }
         }

@@ -125,7 +125,13 @@ final readonly class TestDatabase
 
     private static function connectToServer(string $engine): Connection
     {
-        return DriverManager::getConnection((new DsnParser(self::DRIVERS))->parse(self::getServers()[$engine]));
+        $params = (new DsnParser(self::DRIVERS))->parse(self::getServers()[$engine]);
+        if (self::getScheme($engine) === 'pgsql') {
+            // PostgreSQL has no connection without a database
+            $params['dbname'] = 'postgres';
+        }
+
+        return DriverManager::getConnection($params);
     }
 
     private static function getScheme(string $engine): string
