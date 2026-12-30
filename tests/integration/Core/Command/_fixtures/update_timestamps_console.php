@@ -17,6 +17,8 @@ use Symfony\Component\Console\Output\ConsoleOutput;
 require_once dirname(__DIR__, 5) . '/vendor/autoload.php';
 
 ini_set('display_errors', 'stderr');
+// PHP fills this only with an "E" in variables_order, and the configuration of the kernel reads the database from it
+$_ENV += getenv();
 
 $kernel = new IbexaTestKernel('test', true);
 $kernel->boot();
