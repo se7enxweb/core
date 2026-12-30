@@ -23,7 +23,6 @@ use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use Ibexa\DoctrineSchema\MongoDb\StructureVersion;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Yaml\Yaml;
 
@@ -123,27 +122,6 @@ final class InstallerTest extends TestCase
         // Both ways out
         self::assertStringContainsString('6.0.15-mongodb-corrections', $output);
         self::assertStringContainsString('bin/mongodb/create_indexes.js', $output);
-    }
-
-    public function testAServerWithoutReplicaSetIsRefused(): void
-    {
-        $url = getenv('MONGODB_STANDALONE_URL');
-        if (!is_string($url) || $url === '') {
-            self::markTestSkipped('The environment variable MONGODB_STANDALONE_URL names no server');
-        }
-        $connection = new Connection(ConnectionSettings::fromUrl($url));
-        $connection->runOutsideTransaction(['dropDatabase' => 1]);
-        $this->idGenerator = new IdGenerator($connection);
-        $this->storage = new Storage($connection, $this->definitions, $this->idGenerator, new ExponentialNames());
-
-        try {
-            $this->install();
-            self::fail('A server without transactions was accepted');
-        } catch (RuntimeException $e) {
-            self::assertStringContainsString('not part of a replica set', $e->getMessage());
-        }
-
-        self::assertSame([], $connection->listCollections());
     }
 
     public function testExistingContentStaysAsItIs(): void

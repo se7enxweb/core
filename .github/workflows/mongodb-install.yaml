@@ -70,7 +70,6 @@ jobs:
             -   name: Tests of the installer
                 env:
                     MONGODB_URL: mongodb://127.0.0.1:27017/testdb
-                    MONGODB_STANDALONE_URL: mongodb://127.0.0.1:27018/testdb
                 run: >-
                     vendor/bin/phpunit -c phpunit.xml --testdox --fail-on-skipped --fail-on-empty-test-suite
                     --filter 'MongoDb.(InstallerTest|InstallCommandTest)' tests/lib/Persistence/Legacy/MongoDb
@@ -79,6 +78,7 @@ jobs:
                 if: ${{ !cancelled() }}
                 env:
                     DATABASE_URL: mongodb://127.0.0.1:27017/installation
+                    MONGODB_STANDALONE_URL: mongodb://127.0.0.1:27018/testdb
                 run: >-
                     vendor/bin/phpunit -c phpunit-integration-legacy.xml --testdox --fail-on-skipped
                     --fail-on-empty-test-suite tests/integration/RepositoryInstaller/MongoDb
