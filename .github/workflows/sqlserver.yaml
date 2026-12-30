@@ -14,7 +14,7 @@ concurrency:
 
 env:
     COMPOSER_ROOT_VERSION: 5.1.x-dev
-    DOCTRINE_SCHEMA_VERSION: dev-sqlserver-driver-5.0 as 5.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: 5.0.x-dev
     DOCTRINE_MIGRATIONS_VERSION: 5.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1

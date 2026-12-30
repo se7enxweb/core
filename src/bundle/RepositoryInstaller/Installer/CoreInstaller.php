@@ -261,6 +261,15 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         };
     }
 
+    /**
+     * Seven directory levels up when this package is installed via Composer
+     * (vendor/se7enxweb/exponential-platform-dxp-core/src/bundle/RepositoryInstaller/Installer).
+     */
+    protected function getProjectDirectory(): string
+    {
+        return \dirname(__DIR__, 7);
+    }
+
     private function getVendorDirectory(): string
     {
         return \dirname(__DIR__, 6);
@@ -328,12 +337,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     private function importLegacySchema(): void
     {
         $platform = $this->db->getDatabasePlatform();
-        // Project root is seven directory levels above __DIR__ when this package
-        // is installed via Composer (vendor/se7enxweb/exponential-platform-dxp-core/
-        // src/bundle/RepositoryInstaller/Installer).
-        $projectDir = \dirname(__DIR__, 7);
-
-        $legacyDirectory = $projectDir . '/ezpublish_legacy';
+        $legacyDirectory = $this->getProjectDirectory() . '/ezpublish_legacy';
         if (!\is_dir($legacyDirectory)) {
             return;
         }
