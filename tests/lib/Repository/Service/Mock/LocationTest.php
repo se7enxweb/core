@@ -68,8 +68,8 @@ final class LocationTest extends TestCase
 
         $repository = $this->createMock(Repository::class);
         $repository->method('getPermissionResolver')->willReturn($permissionResolver);
-        $repository->expects(self::once())->method('rollback');
-        $repository->expects(self::never())->method('commit');
+        $repository->expects($this->once())->method('rollback');
+        $repository->expects($this->never())->method('commit');
 
         $contentDomainMapper = self::createStub(ContentDomainMapper::class);
         $contentDomainMapper->method('buildLocation')->willReturnCallback(
