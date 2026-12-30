@@ -213,7 +213,10 @@ EOT
             $progressBar = $this->getProgressBar($count, $output);
             $progressBar->start();
 
-            for ($offset = 0; $offset < $count; $offset += $iterationCount) {
+            // The last page first: a date that becomes 0 or less is no longer found, which then only moves pages
+            // that are already done
+            $lastOffset = intdiv($count - 1, $iterationCount) * $iterationCount;
+            for ($offset = $lastOffset; $offset >= 0; $offset -= $iterationCount) {
                 $processScriptFragments = [
                     $this->getPhpPath(),
                     $consoleScript,
@@ -224,11 +227,12 @@ EOT
                     '--iteration-count=' . $iterationCount,
                 ];
 
+                // The time that was used for counting: something like "-1 day" is another time in every process
                 if ($from) {
-                    $processScriptFragments[] = '--from=' . $from;
+                    $processScriptFragments[] = '--from=@' . $this->from;
                 }
                 if ($to) {
-                    $processScriptFragments[] = '--to=' . $to;
+                    $processScriptFragments[] = '--to=@' . $this->to;
                 }
                 if ($this->dryRun) {
                     $processScriptFragments[] = '--dry-run';
@@ -300,6 +304,7 @@ EOT
         $query = $this->connection->createQueryBuilder();
         $query
             ->select('a.id, a.version, a.data_int')
+            ->distinct()
             ->from('ezcontentobject_attribute', 'a')
             ->join('a', 'ezcontentobject_version', 'v', 'a.contentobject_id = v.contentobject_id')
             ->where(
@@ -311,6 +316,9 @@ EOT
             ->andWhere('a.data_int is not null')
             ->andWhere('a.data_int > 0')
             ->andWhere('v.version = a.version')
+            // Without an order, a date can be on two pages and another one on none
+            ->orderBy('a.id')
+            ->addOrderBy('a.version')
             ->setFirstResult($offset)
             ->setMaxResults($limit);
 
@@ -473,11 +481,11 @@ EOT
     ) {
         $query = $this->connection->createQueryBuilder();
         $query
-            ->update('ezcontentobject_attribute', 'a')
-            ->set('a.data_int', $newTimestamp)
-            ->set('a.sort_key_int', $newTimestamp)
-            ->where('a.id = :id')
-            ->andWhere('a.version = :version')
+            ->update('ezcontentobject_attribute')
+            ->set('data_int', $newTimestamp)
+            ->set('sort_key_int', $newTimestamp)
+            ->where('id = :id')
+            ->andWhere('version = :version')
             ->setParameter(':id', $contentAttributeId)
             ->setParameter(':version', $contentAttributeVersion);
 
