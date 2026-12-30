@@ -11,7 +11,9 @@ namespace Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content\Doctrine;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DBALException;
 use Doctrine\DBAL\FetchMode;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Filter\CriterionVisitor;
 use Ibexa\Contracts\Core\Persistence\Filter\Doctrine\FilteringQueryBuilder;
 use Ibexa\Contracts\Core\Persistence\Filter\SortClauseVisitor;
@@ -159,6 +161,14 @@ final class DoctrineGateway implements Gateway
         if (null !== $constraint) {
             $queryBuilder->where($constraint);
         }
+
+        // The version alone does not tell, the Content item itself has to be published as well
+        $queryBuilder->andWhere(
+            $expressionBuilder->eq(
+                'content.status',
+                $queryBuilder->createNamedParameter(ContentInfo::STATUS_PUBLISHED, ParameterType::INTEGER)
+            )
+        );
 
         return $queryBuilder;
     }

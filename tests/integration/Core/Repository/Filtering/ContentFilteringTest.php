@@ -700,6 +700,85 @@ final class ContentFilteringTest extends BaseRepositoryFilteringTestCase
 
         return $locationService->loadLocation($mainLocationId);
     }
+
+    /**
+     * @covers \Ibexa\Contracts\Core\Repository\ContentService::find
+     * @covers \Ibexa\Contracts\Core\Repository\ContentService::count
+     */
+    public function testContentListContainsPublishedContentOnly(): void
+    {
+        $repository = $this->getRepository(false);
+        $contentService = $repository->getContentService();
+        $trashService = $repository->getTrashService();
+
+        $folder = $this->createFolder(['eng-GB' => 'Folder'], 2);
+        $child = $this->createFolder(['eng-GB' => 'Child'], $folder->contentInfo->mainLocationId);
+        $other = $this->createFolder(['eng-GB' => 'Other'], 2);
+        $ids = [$folder->id, $child->id, $other->id];
+
+        $trashItem = $trashService->trash($this->loadMainLocation($repository->getLocationService(), $folder));
+        self::assertNotNull($trashItem);
+
+        $sortClauses = [
+            null,
+            new SortClause\ContentId(Query::SORT_ASC),
+            new SortClause\ContentName(Query::SORT_DESC),
+            new SortClause\DatePublished(Query::SORT_ASC),
+            new SortClause\Location\Depth(Query::SORT_ASC),
+        ];
+        foreach ($sortClauses as $sortClause) {
+            $filter = new Filter(new Criterion\ContentId($ids));
+            if (null !== $sortClause) {
+                $filter->withSortClause($sortClause);
+            }
+
+            $contentList = $contentService->find($filter, []);
+            self::assertSame([$other->id], $this->listContentIds($contentList));
+            self::assertSame(1, $contentList->getTotalCount());
+            self::assertSame(1, $contentService->count($filter, []));
+        }
+
+        // the condition applies to each of the alternatives
+        $filter = (new Filter(new Criterion\ContentId($folder->id)))->orWithCriterion(new Criterion\ContentId($other->id));
+        self::assertSame([$other->id], $this->listContentIds($contentService->find($filter, [])));
+
+        // restored content is published again
+        $trashedIds = [];
+        $childItem = null;
+        foreach ($trashService->findTrashItems(new Query()) as $item) {
+            $trashedIds[] = $item->contentInfo->id;
+            if ($item->contentInfo->id === $child->id) {
+                $childItem = $item;
+            }
+        }
+        sort($trashedIds);
+        self::assertSame([$folder->id, $child->id], $trashedIds);
+        self::assertNotNull($childItem);
+
+        $folderLocation = $trashService->recover($trashItem);
+        $trashService->recover($childItem, $folderLocation);
+        $contentList = $contentService->find(
+            new Filter(new Criterion\ContentId($ids), [new SortClause\ContentId(Query::SORT_ASC)]),
+            []
+        );
+        self::assertSame($ids, $this->listContentIds($contentList));
+        self::assertSame(3, $contentList->getTotalCount());
+    }
+
+    /**
+     * @param iterable<Content> $contentList
+     *
+     * @return int[]
+     */
+    private function listContentIds(iterable $contentList): array
+    {
+        $ids = [];
+        foreach ($contentList as $content) {
+            $ids[] = $content->id;
+        }
+
+        return $ids;
+    }
 }
 
 class_alias(ContentFilteringTest::class, 'eZ\Publish\API\Repository\Tests\Filtering\ContentFilteringTest');
