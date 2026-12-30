@@ -686,10 +686,22 @@ class LocationHandlerTest extends TestCase
             ->method('setSectionForSubtree')
             ->with($subtreeContentRows[0]['node_id'] + $offset, 12345);
 
+        $announcements = [];
+        $contentHandler = $this->contentHandler;
+        self::assertInstanceOf(MockObject::class, $contentHandler);
+        $contentHandler
+            ->expects($this->exactly(2))
+            ->method('readAhead')
+            ->willReturnCallback(static function (array $versionNumbers) use (&$announcements): void {
+                $announcements[] = $versionNumbers;
+            });
+
         $handler->copySubtree(
             $subtreeContentRows[0]['node_id'],
             $destinationData['node_id']
         );
+
+        self::assertSame([[21 => 1, 211 => 1, 215 => 1, 22 => 1, 216 => 1], []], $announcements);
     }
 
     public function testCountLocationsByContent(): void

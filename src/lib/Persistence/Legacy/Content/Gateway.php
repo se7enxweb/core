@@ -555,4 +555,14 @@ abstract class Gateway
      * @throws DatabaseException
      */
     abstract public function loadVersionInfoList(array $contentIds): array;
+
+    /**
+     * Announces versions that are read next, one after the other in this order, to be copied in the active transaction.
+     *
+     * A database that answers slowly to many small questions can read them in blocks. The result stays the same, so
+     * nothing has to be done here. An empty list ends it.
+     *
+     * @param array<int, int> $versionNumbers version number by content id
+     */
+    public function readAhead(array $versionNumbers): void {}
 }
