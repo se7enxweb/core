@@ -44,19 +44,21 @@ trait CurrentSchemaInstallTrait
         $data = Yaml::parseFile(__DIR__ . '/sql/import-data.yaml');
         foreach ($data as $table => $rows) {
             foreach ($rows as $row) {
+                // Doctrine Migrations cannot write a parameter that is null into its log
+                $values = array_values(array_filter($row, static fn (mixed $value): bool => $value !== null));
                 $this->addSql(
                     sprintf(
                         'INSERT INTO %s (%s) VALUES (%s)',
                         $this->platform->quoteSingleIdentifier($table),
                         implode(', ', array_map($this->platform->quoteSingleIdentifier(...), array_keys($row))),
-                        implode(', ', array_fill(0, count($row), '?'))
+                        implode(', ', array_map(static fn (mixed $value): string => $value === null ? 'NULL' : '?', $row))
                     ),
-                    array_values($row),
+                    $values,
                     array_map(
                         static fn (mixed $value): ParameterType => is_int($value)
                             ? ParameterType::INTEGER
                             : ParameterType::STRING,
-                        array_values($row)
+                        $values
                     )
                 );
             }

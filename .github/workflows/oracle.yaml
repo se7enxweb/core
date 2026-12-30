@@ -3,7 +3,7 @@ name: Oracle
 on:
     push:
         branches:
-            - oracle
+            - installed-data-trial
     schedule:
         - cron: '30 1 * * *'
     workflow_dispatch: ~
@@ -44,7 +44,7 @@ jobs:
             fail-fast: false
             matrix:
                 php: ['8.5']
-                suite: [phpunit-integration-legacy.xml, phpunit-integration.xml]
+                suite: [phpunit-integration-new-installation.xml]
         steps:
             -   uses: actions/checkout@v4
             -   name: Use the doctrine packages of the Exponential Platform
@@ -60,7 +60,7 @@ jobs:
             -   name: The Oracle extension is there
                 run: php --ri oci8
             -   name: Run integration test suite vs Oracle
-                run: vendor/bin/phpunit -c ${{ matrix.suite }} --log-junit junit.xml
+                run: vendor/bin/phpunit -c ${{ matrix.suite }} --testdox --log-junit junit.xml
                 env:
                     DATABASE_URL: "oci8://testdb:testdb@127.0.0.1:${{ job.services.oracle.ports[1521] }}/FREEPDB1"
                     DATABASE: "oci8://testdb:testdb@127.0.0.1:${{ job.services.oracle.ports[1521] }}/FREEPDB1"

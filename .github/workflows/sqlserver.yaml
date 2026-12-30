@@ -3,7 +3,7 @@ name: SQL Server
 on:
     push:
         branches:
-            - sqlserver
+            - installed-data-trial
     schedule:
         - cron: '30 2 * * *'
     workflow_dispatch: ~
@@ -43,7 +43,7 @@ jobs:
             matrix:
                 php: ['8.5']
                 version: ['2022']
-                suite: [phpunit-integration-legacy.xml, phpunit-integration.xml]
+                suite: [phpunit-integration-new-installation.xml]
         steps:
             -   uses: actions/checkout@v4
             -   name: Use the doctrine packages of the Exponential Platform
@@ -76,7 +76,7 @@ jobs:
             # PHPUnit writes junit.xml only at the end; events.txt grows with every test and is there after a timeout, too
             -   name: Run integration test suite vs SQL Server
                 timeout-minutes: 240
-                run: vendor/bin/phpunit -c ${{ matrix.suite }} --log-junit junit.xml --log-events-text events.txt
+                run: vendor/bin/phpunit -c ${{ matrix.suite }} --testdox --log-junit junit.xml --log-events-text events.txt
                 env:
                     DATABASE_URL: "sqlsrv://sa:Testdb-2022@127.0.0.1:${{ job.services.sqlserver.ports[1433] }}/testdb?driverOptions[TrustServerCertificate]=1"
                     DATABASE: "sqlsrv://sa:Testdb-2022@127.0.0.1:${{ job.services.sqlserver.ports[1433] }}/testdb?driverOptions[TrustServerCertificate]=1"
