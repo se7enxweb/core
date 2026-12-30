@@ -10,6 +10,7 @@ on:
         paths:
             - '.github/workflows/mongodb-install.yaml'
             - 'src/bundle/RepositoryInstaller/**'
+            - 'src/bundle/Core/Command/ReindexCommand.php'
             - 'src/lib/Persistence/Legacy/MongoDb/**'
             - 'src/lib/Resources/settings/**'
             - 'tests/integration/RepositoryInstaller/**'
@@ -86,4 +87,5 @@ jobs:
                 if: ${{ !cancelled() }}
                 run: |
                     vendor/bin/phpunit -c phpunit.xml tests/bundle/RepositoryInstaller
+                    vendor/bin/phpunit -c phpunit.xml --filter ReindexCommand tests/bundle/Core/Command
                     vendor/bin/phpunit -c phpunit-integration-legacy.xml --testsuite integration_repository_installer
