@@ -39,7 +39,7 @@ jobs:
                     git checkout ${{ matrix.version }}
                     git checkout "$GITHUB_SHA" -- tests/integration/SolrSearch .github/actions phpunit-integration-legacy-solr.xml
                     git log --oneline -1
-                    composer config --json --merge autoload-dev.psr-4 '{"Ibexa\\Tests\\Integration\\SolrSearch\\": "tests/integration/SolrSearch"}'
+                    php -r '$c = json_decode(file_get_contents("composer.json"), true); $c["autoload-dev"]["psr-4"]["Ibexa\\Tests\\Integration\\SolrSearch\\"] = "tests/integration/SolrSearch"; file_put_contents("composer.json", json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));'
                     grep SolrSearch composer.json
 
             -   name: Use the packages of the Exponential Platform
