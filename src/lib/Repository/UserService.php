@@ -31,6 +31,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\ContentTypeId
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LocationId as CriterionLocationId;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalAnd as CriterionLogicalAnd;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\ParentLocationId as CriterionParentLocationId;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Location\Id as SortClauseLocationId;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
@@ -1060,6 +1061,8 @@ class UserService implements UserServiceInterface
                 new CriterionLocationId($parentLocationIds),
             ]
         );
+
+        $searchQuery->sortClauses = [new SortClauseLocationId()];
 
         $searchResult = $this->repository->getSearchService()->findLocations($searchQuery);
 

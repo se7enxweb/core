@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Repository\SearchService;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query as ContentQuery;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion as ContentCriterion;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\ContentId as ContentIdSortClause;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchHit;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult as ContentSearchResults;
 use Ibexa\Contracts\Core\Repository\Values\URL\SearchResult;
@@ -406,6 +407,7 @@ class UrlTest extends BaseServiceMockTest
             [
                 10, -1, new ContentQuery([
                     'filter' => new ContentCriterion\MatchNone(),
+                    'sortClauses' => [new ContentIdSortClause()],
                     'offset' => 10,
                 ]), [],
             ],
@@ -415,6 +417,7 @@ class UrlTest extends BaseServiceMockTest
                         new ContentCriterion\ContentId([1, 2, 3]),
                         new ContentCriterion\Visibility(ContentCriterion\Visibility::VISIBLE),
                     ]),
+                    'sortClauses' => [new ContentIdSortClause()],
                     'offset' => 10,
                 ]), [1, 2, 3],
             ],
@@ -424,6 +427,7 @@ class UrlTest extends BaseServiceMockTest
                         new ContentCriterion\ContentId([1, 2, 3]),
                         new ContentCriterion\Visibility(ContentCriterion\Visibility::VISIBLE),
                     ]),
+                    'sortClauses' => [new ContentIdSortClause()],
                     'offset' => 10,
                     'limit' => 10,
                 ]), [1, 2, 3],
