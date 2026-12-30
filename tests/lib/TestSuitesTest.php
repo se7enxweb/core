@@ -114,8 +114,10 @@ final class TestSuitesTest extends TestCase
     /**
      * @param array<string> $starts
      */
-    private function startsWithOneOf(string $file, array $starts): bool
-    {
+    private function startsWithOneOf(
+        string $file,
+        array $starts
+    ): bool {
         foreach ($starts as $start) {
             if (str_starts_with($file, $start)) {
                 return true;
@@ -126,7 +128,7 @@ final class TestSuitesTest extends TestCase
     }
 
     /**
-     * @return array<\DOMElement>
+     * @return array<DOMElement>
      */
     private function getSuites(): array
     {
@@ -146,8 +148,10 @@ final class TestSuitesTest extends TestCase
     /**
      * @return array<string>
      */
-    private function getPaths(DOMElement $suite, string $type): array
-    {
+    private function getPaths(
+        DOMElement $suite,
+        string $type
+    ): array {
         $paths = [];
         foreach ($suite->getElementsByTagName($type) as $element) {
             // PHPUnit drops the slash at the end as well
