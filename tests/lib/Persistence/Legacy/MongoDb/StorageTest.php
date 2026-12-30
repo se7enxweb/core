@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\MongoDb\TooManyIdsException;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -61,6 +62,25 @@ final class StorageTest extends BaseGatewayComparisonTestCase
                 ['contentclass_id' => 1, 'version' => 0, 'data_type_string' => 'ezstring']
             )
         );
+    }
+
+    public function testAsManyIdsAsPossible(): void
+    {
+        $ids = range(1, Storage::MOST_IDS);
+
+        self::assertSame(
+            $this->storage->count(self::TABLE),
+            $this->storage->count(self::TABLE, ['id' => ['ids' => $ids]])
+        );
+    }
+
+    public function testTooManyIdsAreRefusedWithTheirNumber(): void
+    {
+        $half = range(1, intdiv(Storage::MOST_IDS, 2));
+
+        $this->expectException(TooManyIdsException::class);
+        $this->expectExceptionMessage('a list of 1000001 ids, MongoDB takes up to 1000000 in one query');
+        $this->storage->count(self::TABLE, ['id' => ['ids' => $half], 'nor' => [['id' => ['ids' => [...$half, 0]]]]]);
     }
 
     public function testConditions(): void

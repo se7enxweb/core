@@ -29,6 +29,9 @@ use InvalidArgumentException;
  */
 final class Storage
 {
+    /** MongoDB refuses a query of more than 16 MB. One with so many ids takes about 11 MB */
+    public const MOST_IDS = 1000000;
+
     private const COMPARISONS = ['gt' => '$gt', 'gte' => '$gte', 'lt' => '$lt', 'lte' => '$lte'];
 
     /** @var Connection */
@@ -152,8 +155,10 @@ final class Storage
             $options['limit'] = $limit;
         }
 
-        $rows = [];
-        foreach ($this->connection->find($collection, $this->getQuery($table, $filter), $options) as $document) {
+        // Each row takes the place of its document, as a long list would otherwise be in memory twice
+        $rows = $this->connection->find($collection, $this->getQuery($table, $filter), $options);
+        for ($i = 0, $number = count($rows); $i < $number; ++$i) {
+            $document = $rows[$i];
             $row = [];
             foreach ($fields as $column => $field) {
                 $row[$column] = array_key_exists($field, $document)
@@ -164,7 +169,7 @@ final class Storage
                     )
                     : $defaults[$field];
             }
-            $rows[] = $row;
+            $rows[$i] = $row;
         }
 
         return $rows;
@@ -484,6 +489,11 @@ final class Storage
         string $table,
         array $filter
     ): array {
+        $number = $this->countIds($filter);
+        if ($number > self::MOST_IDS) {
+            throw TooManyIdsException::create($number, self::MOST_IDS);
+        }
+
         $conditions = [];
         foreach ($filter as $column => $condition) {
             if (in_array($column, ['and', 'or', 'nor'], true)) {
@@ -510,6 +520,25 @@ final class Storage
         }
 
         return count($conditions) === 1 ? $conditions[0] : ['$and' => $conditions];
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     */
+    private function countIds(array $filter): int
+    {
+        $number = 0;
+        foreach ($filter as $column => $condition) {
+            if (in_array($column, ['and', 'or', 'nor'], true)) {
+                foreach ($condition as $part) {
+                    $number += $this->countIds($part);
+                }
+            } elseif (is_array($condition) && isset($condition['ids'])) {
+                $number += count($condition['ids']);
+            }
+        }
+
+        return $number;
     }
 
     /**
