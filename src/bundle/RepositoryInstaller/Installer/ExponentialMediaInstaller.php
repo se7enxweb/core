@@ -65,6 +65,7 @@ class ExponentialMediaInstaller extends CoreInstaller
             );
         }
 
+        $this->checkSchemaFiles();
         $mediaSchemaFile = $this->getKernelSQLFileForDBMS('media_schema.sql');
         $this->dropMediaSchemaTables($mediaSchemaFile);
         parent::importSchema();

@@ -98,6 +98,8 @@ class CoreInstaller extends DbBasedInstaller implements Installer
      */
     public function importSchema()
     {
+        $this->checkSchemaFiles();
+
         if (!$this->doctrineMigrationsEnabled) {
             $this->triggerSchemaBuilderEventInstallDeprecation();
             $this->executeQueries($this->getQueriesFromSchemaBuilderEvent());
@@ -114,6 +116,18 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         }
 
         $this->reportExecutedQueries($this->taggedMigrationsRunner->run());
+    }
+
+    /**
+     * Has to come before the first change of the database: an installation that cannot be finished must not remove the
+     * tables of the one before.
+     *
+     * @throws RuntimeException if the project has a part without tables for this database
+     */
+    protected function checkSchemaFiles(): void
+    {
+        $this->findLayoutsSchemaFile();
+        $this->findLegacySchemaFile();
     }
 
     private function triggerSchemaBuilderEventInstallDeprecation(): void
@@ -337,29 +351,10 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     private function importLegacySchema(): void
     {
         $platform = $this->db->getDatabasePlatform();
-        $legacyDirectory = $this->getProjectDirectory() . '/ezpublish_legacy';
-        if (!\is_dir($legacyDirectory)) {
+        $schemaFile = $this->findLegacySchemaFile();
+        if ($schemaFile === null) {
             return;
         }
-
-        $platformName = DatabaseCapabilitiesResolver::resolve($platform)->getName();
-        $schemaDirectory = $legacyDirectory . '/kernel/sql/';
-        $schemaFile = $schemaDirectory . match ($platformName) {
-            DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
-            DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
-            DatabasePlatformName::SQLite => 'sqlite/schema.sql',
-            default => throw new RuntimeException(\sprintf(
-                'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
-                $platformName->value,
-                $schemaDirectory . $platformName->value . '/kernel_schema.sql'
-            )),
-        };
-
-        if (!\is_readable($schemaFile)) {
-            return;
-        }
-
-        $schemaFile = \realpath($schemaFile) ?: $schemaFile;
 
         // Rewrite every CREATE TABLE → CREATE TABLE IF NOT EXISTS so that
         // re-running the installer does not fail on existing tables.
@@ -407,6 +402,32 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         }
 
         $this->importLegacyExtensionSchema();
+    }
+
+    /**
+     * The file with the tables of the legacy kernel for the current database, or null when the project has none.
+     */
+    private function findLegacySchemaFile(): ?string
+    {
+        $legacyDirectory = $this->getProjectDirectory() . '/ezpublish_legacy';
+        if (!\is_dir($legacyDirectory)) {
+            return null;
+        }
+
+        $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
+        $schemaDirectory = $legacyDirectory . '/kernel/sql/';
+        $schemaFile = $schemaDirectory . match ($platformName) {
+            DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
+            DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
+            DatabasePlatformName::SQLite => 'sqlite/schema.sql',
+            default => throw new RuntimeException(\sprintf(
+                'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
+                $platformName->value,
+                $schemaDirectory . $platformName->value . '/kernel_schema.sql'
+            )),
+        };
+
+        return \is_readable($schemaFile) ? (\realpath($schemaFile) ?: $schemaFile) : null;
     }
 
     /**
