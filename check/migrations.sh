@@ -12,4 +12,9 @@ for i in $(seq 40); do c up-to-date > /dev/null && break; [ ! -e $F ] || mv $F o
  if [ -n "$v" ]; then bash $T/db.sh file byhand $F || { echo "FAIL the file of $v does not run"; bad=1; break; }; c version --add "$v" > out/next.log || { cat out/next.log; bad=1; break; }; echo "file: $v"; else c migrate next > out/next.log || { cat out/next.log; bad=1; break; }; echo "nothing to do, recorded with migrate next"; fi; done
 c up-to-date; php $T/dump.php byhand > out/dump-byhand.txt
 diff out/dump-b.txt out/dump-byhand.txt && echo "PASS by hand, one migration in each file: same schema and content" || { echo "DIFFERENT by hand"; bad=1; }
+# one SQL file for all migrations on an empty database, then "migrate"
+for S in a b; do db whole_$S; mkdir -p out/whole-$S; c migrate --dry-run --write-sql=$R/out/whole-$S/all.sql > out/whole-$S/dry-run.txt; echo "$S whole file: written exit=$?"; f=$(find out/whole-$S -name '*.sql*' | head -1)
+ [ -n "$f" ] || { echo "  no file"; tail -5 out/whole-$S/dry-run.txt; continue; }; bash $T/db.sh file whole_$S $R/$f > out/whole-$S/run.txt 2>&1 && echo "  the file runs" || { echo "  the file does not run"; tail -3 out/whole-$S/run.txt | cut -c1-300; }
+ c version --add --all > out/whole-$S/add.txt; echo "  version --add --all exit=$?"; c migrate > out/whole-$S/migrate.txt; echo "  migrate exit=$?"; php $T/dump.php whole_$S > out/dump-whole-$S.txt
+ echo "  rows after migrate: $(grep -E '^D (ibexa_content|ezcontentobject) ' out/dump-$S.txt), with one file: $(grep -E '^D (ibexa_content|ezcontentobject) ' out/dump-whole-$S.txt)"; diff out/dump-$S.txt out/dump-whole-$S.txt > out/whole-$S/diff.txt && echo "  the same as after migrate" || echo "  $(grep -c '^[<>]' out/whole-$S/diff.txt) lines differ from migrate"; done
 exit $bad
