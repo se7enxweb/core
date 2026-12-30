@@ -15,6 +15,7 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\DiffSchemaAdapter;
 use Ibexa\Bundle\RepositoryInstaller\Migration\SchemaBuilderEventSchemaProvider;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -31,6 +32,9 @@ final class GeneratedMigrationTest extends RepositoryTestCase
     {
         parent::setUp();
 
+        if (MongoDbDriver::getUrl($this->getRawDatabaseConnection()) !== null) {
+            self::markTestSkipped('MongoDB has no tables a migration could change.');
+        }
         if (NamesMiddleware::isUsedBy($this->getRawDatabaseConnection())) {
             self::markTestSkipped('The command stops on a database that Exponential uses too.');
         }
