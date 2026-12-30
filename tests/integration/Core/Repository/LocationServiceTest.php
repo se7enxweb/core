@@ -2534,6 +2534,8 @@ class LocationServiceTest extends BaseTestCase
     }
 
     /**
+     * Another location has the path of one of the copied locations as its custom alias.
+     *
      * @depends testCopySubtree
      */
     public function testCopySubtreeKeepsCustomAliases(): void
@@ -2541,61 +2543,60 @@ class LocationServiceTest extends BaseTestCase
         $repository = $this->getRepository();
         $locationService = $repository->getLocationService();
         $urlAliasService = $repository->getURLAliasService();
-
-        $source = $locationService->loadLocation(
-            $this->createFolder(['eng-GB' => 'Archive'], 43)->contentInfo->getMainLocationId()
-        );
-        $this->createFolder(['eng-GB' => 'News'], $source->id);
-        $this->createFolder(['eng-GB' => 'Photos'], $source->id);
-        // Makes the path element "Archive" as well, which belongs to no location
+        $source = $locationService->loadLocation($this->generateId('location', 43));
         $design = $locationService->loadLocation($this->generateId('location', 56));
-        $urlAliasService->createUrlAlias($design, '/Archive/News', 'eng-GB');
+        $urlAliasService->createUrlAlias($design, '/Media2/Files', 'eng-GB');
 
         $copy = $locationService->copySubtree(
             $source,
             $locationService->loadLocation($this->generateId('location', 2))
         );
 
-        self::assertSame(['/Archive/News2', '/Archive/Photos'], $this->getPathsOfChildren($copy));
-        self::assertSame(['/Media/Archive/News', '/Media/Archive/Photos'], $this->getPathsOfChildren($source));
-        self::assertSame($design->id, $urlAliasService->lookup('/Archive/News')->destination);
+        self::assertSame(
+            ['/Media2/Files2', '/Media2/Images', '/Media2/Multimedia'],
+            $this->getPathsOfChildren($copy)
+        );
+        self::assertSame(
+            ['/Media/Files', '/Media/Images', '/Media/Multimedia'],
+            $this->getPathsOfChildren($source)
+        );
+        self::assertSame($design->id, $urlAliasService->lookup('/Media2/Files')->destination);
     }
 
     /**
      * "News" is taken, so its number makes it the same as the name in the other language.
      *
-     * @depends testCopySubtreeKeepsCustomAliases
+     * @depends testCopySubtree
      */
     public function testCopySubtreeWithNumberedNameOfAnotherLanguage(): void
     {
         $repository = $this->getRepository();
         $locationService = $repository->getLocationService();
         $urlAliasService = $repository->getURLAliasService();
-
-        $source = $locationService->loadLocation(
-            $this->createFolder(['eng-GB' => 'Archive'], 43)->contentInfo->getMainLocationId()
-        );
-        $this->createFolder(['eng-GB' => 'News', 'ger-DE' => 'News2'], $source->id);
+        $this->createFolder(['eng-GB' => 'News', 'ger-DE' => 'News2'], $this->generateId('location', 43));
         $urlAliasService->createUrlAlias(
             $locationService->loadLocation($this->generateId('location', 56)),
-            '/Archive/News',
+            '/Media2/News',
             'eng-GB'
         );
 
         $copy = $locationService->copySubtree(
-            $source,
+            $locationService->loadLocation($this->generateId('location', 43)),
             $locationService->loadLocation($this->generateId('location', 2))
         );
 
-        $children = $locationService->loadLocationChildren($copy)->locations;
-        self::assertCount(1, $children);
         $aliases = [];
-        foreach ($urlAliasService->listLocationAliases($children[0], false, null, true) as $alias) {
-            $languageCodes = $alias->languageCodes;
-            sort($languageCodes);
-            $aliases[$alias->path] = $languageCodes;
+        foreach ($locationService->loadLocationChildren($copy) as $child) {
+            if ($child->contentInfo->name !== 'News') {
+                continue;
+            }
+            foreach ($urlAliasService->listLocationAliases($child, false, null, true) as $alias) {
+                $languageCodes = $alias->languageCodes;
+                sort($languageCodes);
+                $aliases[$alias->path] = $languageCodes;
+            }
         }
-        self::assertSame(['/Archive/News2' => ['eng-GB', 'ger-DE']], $aliases);
+        self::assertSame(['/Media2/News2' => ['eng-GB', 'ger-DE']], $aliases);
     }
 
     /**
