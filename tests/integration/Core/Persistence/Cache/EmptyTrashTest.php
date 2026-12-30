@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Persistence\Cache;
 
+use Ibexa\Contracts\Core\Persistence\Content\Location\CreateStruct;
 use Ibexa\Contracts\Core\Repository\TrashService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
@@ -32,28 +33,26 @@ final class EmptyTrashTest extends RepositoryTestCase
         $parent = $this->createFolder(['eng-GB' => 'Parent']);
         $child = $this->createFolder(['eng-GB' => 'Child'], $this->getLocation($parent)->id);
         $alone = $this->createFolder(['eng-GB' => 'Alone']);
-        $twoPlaces = $this->createFolder(['eng-GB' => 'In two places']);
-        $locationService = $this->getIbexaTestCore()->getLocationService();
-        $secondLocation = $locationService->createLocation(
-            $twoPlaces->contentInfo,
-            $locationService->newLocationCreateStruct($this->getLocation($this->createFolder(['eng-GB' => 'Other']))->id)
-        );
+        $backInTree = $this->createFolder(['eng-GB' => 'Back in the tree']);
+        $newParent = $this->createFolder(['eng-GB' => 'New parent']);
         $pointsToChild = $this->createFolderThatPointsTo($child);
         $pointsToAlone = $this->createFolderThatPointsTo($alone);
-        $pointsToTwoPlaces = $this->createFolderThatPointsTo($twoPlaces);
+        $pointsToBackInTree = $this->createFolderThatPointsTo($backInTree);
 
         $trashService = $this->getIbexaTestCore()->getServiceByClassName(TrashService::class);
-        $locations = [$this->getLocation($parent), $this->getLocation($child), $this->getLocation($alone), $secondLocation];
+        $locations = [$this->getLocation($parent), $this->getLocation($child), $this->getLocation($alone), $this->getLocation($backInTree)];
         // the child goes with its parent
         $trashService->trash($locations[0]);
         $trashService->trash($locations[2]);
         $trashService->trash($locations[3]);
+        // this content stays when the trash is emptied, as it has another location by then
+        $this->addLocation($backInTree, $this->getLocation($newParent));
 
         $expectedTags = $this->findTagsBeforeTheTrashIsEmptied();
         foreach ($locations as $location) {
             self::assertContains('lp-' . $location->id, $expectedTags);
         }
-        foreach ([$parent, $child, $alone, $twoPlaces, $pointsToChild, $pointsToAlone, $pointsToTwoPlaces] as $content) {
+        foreach ([$parent, $child, $alone, $backInTree, $pointsToChild, $pointsToAlone, $pointsToBackInTree] as $content) {
             self::assertContains('c-' . $content->id, $expectedTags);
         }
 
@@ -125,12 +124,30 @@ final class EmptyTrashTest extends RepositoryTestCase
         return $contentService->publishVersion($draft->getVersionInfo());
     }
 
+    /**
+     * The repository does not do this with content in the trash, but a database can have it.
+     */
+    private function addLocation(
+        Content $content,
+        Location $parent
+    ): void {
+        $this->getLegacyHandler()->locationHandler()->create(new CreateStruct([
+            'remoteId' => md5(__METHOD__),
+            'contentId' => $content->id,
+            'contentVersion' => $content->contentInfo->currentVersionNo,
+            'parentId' => $parent->id,
+            'sortField' => Location::SORT_FIELD_NAME,
+            'sortOrder' => Location::SORT_ORDER_ASC,
+        ]));
+    }
+
     private function getLocation(Content $content): Location
     {
-        $location = $content->contentInfo->getMainLocation();
-        self::assertNotNull($location);
+        $locationId = $content->contentInfo->mainLocationId;
+        self::assertNotNull($locationId);
 
-        return $location;
+        // getMainLocation() reads the location only when it is used, which can be after it went into the trash
+        return $this->getIbexaTestCore()->getLocationService()->loadLocation($locationId);
     }
 
     /**
