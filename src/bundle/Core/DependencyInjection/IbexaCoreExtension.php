@@ -142,6 +142,7 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         $this->registerOrmConfiguration($config, $container);
         $this->registerUITranslationsConfiguration($config, $container);
         $this->registerInstallerConfiguration($config, $container);
+        $this->registerSharedDatabaseConfiguration($config, $container);
 
         // Routing
         $this->handleRouting($config, $container, $loader);
@@ -324,6 +325,19 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         ContainerBuilder $container
     ): void {
         $container->setParameter('ibexa.ui.translations.enabled', $config['ui']['translations']['enabled'] ?? false);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function registerSharedDatabaseConfiguration(
+        array $config,
+        ContainerBuilder $container
+    ): void {
+        $container->setParameter(
+            'ibexa.shared_database.used_by_exponential',
+            $config['shared_database']['used_by_exponential']
+        );
     }
 
     /**
