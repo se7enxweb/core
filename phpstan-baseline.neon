@@ -5348,24 +5348,6 @@ parameters:
 			path: src/lib/FieldType/Image/ImageStorage/Gateway.php
 
 		-
-			message: '#^Cannot access property \$childNodes on DOMElement\|null\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: src/lib/FieldType/Image/ImageStorage/Gateway/DoctrineStorage.php
-
-		-
-			message: '#^Cannot call method getAttribute\(\) on DOMElement\|null\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/lib/FieldType/Image/ImageStorage/Gateway/DoctrineStorage.php
-
-		-
-			message: '#^Cannot call method hasAttribute\(\) on DOMElement\|null\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/lib/FieldType/Image/ImageStorage/Gateway/DoctrineStorage.php
-
-		-
 			message: '#^Method Ibexa\\Core\\FieldType\\Image\\ImageStorage\\Gateway\\DoctrineStorage\:\:getAllVersionsImageXmlForFieldId\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -5679,12 +5661,6 @@ parameters:
 
 		-
 			message: '#^Method Ibexa\\Core\\FieldType\\MapLocation\\MapLocationStorage\\Gateway\:\:deleteFieldData\(\) has parameter \$fieldIds with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/lib/FieldType/MapLocation/MapLocationStorage/Gateway.php
-
-		-
-			message: '#^Method Ibexa\\Core\\FieldType\\MapLocation\\MapLocationStorage\\Gateway\:\:getFieldData\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/lib/FieldType/MapLocation/MapLocationStorage/Gateway.php
