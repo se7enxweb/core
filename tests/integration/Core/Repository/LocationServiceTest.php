@@ -2490,6 +2490,114 @@ class LocationServiceTest extends BaseTest
     }
 
     /**
+     * The start data has old paths of the children of "Media" below "/media2", the next free path for a second "Media".
+     *
+     * @depends testCopySubtree
+     */
+    public function testCopySubtreeToPathWithHistory(): void
+    {
+        $locationService = $this->getRepository()->getLocationService();
+        $source = $locationService->loadLocation($this->generateId('location', 43));
+
+        $copy = $locationService->copySubtree(
+            $source,
+            $locationService->loadLocation($this->generateId('location', 2))
+        );
+
+        self::assertSame(
+            ['/Media2/Files', '/Media2/Images', '/Media2/Multimedia'],
+            $this->getPathsOfChildren($copy)
+        );
+        self::assertSame(
+            ['/Media/Files', '/Media/Images', '/Media/Multimedia'],
+            $this->getPathsOfChildren($source)
+        );
+    }
+
+    /**
+     * @depends testCopySubtree
+     */
+    public function testCopySubtreeKeepsCustomAliases(): void
+    {
+        $repository = $this->getRepository();
+        $locationService = $repository->getLocationService();
+        $urlAliasService = $repository->getURLAliasService();
+
+        $source = $locationService->loadLocation(
+            $this->createFolder(['eng-GB' => 'Archive'], 43)->contentInfo->getMainLocationId()
+        );
+        $this->createFolder(['eng-GB' => 'News'], $source->id);
+        $this->createFolder(['eng-GB' => 'Photos'], $source->id);
+        // Makes the path element "Archive" as well, which belongs to no location
+        $design = $locationService->loadLocation($this->generateId('location', 56));
+        $urlAliasService->createUrlAlias($design, '/Archive/News', 'eng-GB');
+
+        $copy = $locationService->copySubtree(
+            $source,
+            $locationService->loadLocation($this->generateId('location', 2))
+        );
+
+        self::assertSame(['/Archive/News2', '/Archive/Photos'], $this->getPathsOfChildren($copy));
+        self::assertSame(['/Media/Archive/News', '/Media/Archive/Photos'], $this->getPathsOfChildren($source));
+        self::assertSame($design->id, $urlAliasService->lookup('/Archive/News')->destination);
+    }
+
+    /**
+     * "News" is taken, so its number makes it the same as the name in the other language.
+     *
+     * @depends testCopySubtreeKeepsCustomAliases
+     */
+    public function testCopySubtreeWithNumberedNameOfAnotherLanguage(): void
+    {
+        $repository = $this->getRepository();
+        $locationService = $repository->getLocationService();
+        $urlAliasService = $repository->getURLAliasService();
+
+        $source = $locationService->loadLocation(
+            $this->createFolder(['eng-GB' => 'Archive'], 43)->contentInfo->getMainLocationId()
+        );
+        $this->createFolder(['eng-GB' => 'News', 'ger-DE' => 'News2'], $source->id);
+        $urlAliasService->createUrlAlias(
+            $locationService->loadLocation($this->generateId('location', 56)),
+            '/Archive/News',
+            'eng-GB'
+        );
+
+        $copy = $locationService->copySubtree(
+            $source,
+            $locationService->loadLocation($this->generateId('location', 2))
+        );
+
+        $children = $locationService->loadLocationChildren($copy)->locations;
+        self::assertCount(1, $children);
+        $aliases = [];
+        foreach ($urlAliasService->listLocationAliases($children[0], false, null, true) as $alias) {
+            $languageCodes = $alias->languageCodes;
+            sort($languageCodes);
+            $aliases[$alias->path] = $languageCodes;
+        }
+        self::assertSame(['/Archive/News2' => ['eng-GB', 'ger-DE']], $aliases);
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getPathsOfChildren(Location $parent): array
+    {
+        $repository = $this->getRepository(false);
+        $urlAliasService = $repository->getURLAliasService();
+        $paths = [];
+        foreach ($repository->getLocationService()->loadLocationChildren($parent) as $child) {
+            $path = $urlAliasService->reverseLookup($child)->path;
+            self::assertSame($child->id, $urlAliasService->lookup($path)->destination);
+            $paths[] = $path;
+        }
+        sort($paths);
+
+        return $paths;
+    }
+
+    /**
      * Test for the copySubtree() method.
      *
      * @covers \Ibexa\Contracts\Core\Repository\LocationService::copySubtree()
