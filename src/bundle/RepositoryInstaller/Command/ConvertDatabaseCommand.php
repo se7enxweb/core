@@ -24,7 +24,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  */
 #[AsCommand(
     name: 'exponential:database:convert',
-    description: 'Allows the migrations to convert the database of an Exponential installation for the platform for good'
+    description: 'Allows the migrations to convert the database of an Exponential installation for the platform for good',
+    aliases: ['ibexa:database:convert']
 )]
 final class ConvertDatabaseCommand extends Command
 {
