@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use RuntimeException;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
@@ -56,6 +57,8 @@ class ExponentialMediaInstaller extends CoreInstaller
      */
     public function importSchema(): void
     {
+        $this->stopIfUsedByExponential();
+
         // The demo data fills the Layouts tables: stop before a table is dropped, not in the middle of the data
         if ($this->findLayoutsSchemaFile() === null) {
             throw new RuntimeException(
@@ -66,8 +69,18 @@ class ExponentialMediaInstaller extends CoreInstaller
         }
 
         $mediaSchemaFile = $this->getKernelSQLFileForDBMS('media_schema.sql');
-        $this->dropMediaSchemaTables($mediaSchemaFile);
+        // The migrations rename the tables of a site of version 4.6, and can refuse to: nothing is dropped before that
+        $hasTablesOfOldVersion = ExponentialDatabase::hasTables($this->db, ['ezcontentobject'])
+            && !ExponentialDatabase::hasTables($this->db, ['ibexa_content']);
+        if (!$hasTablesOfOldVersion) {
+            $this->dropMediaSchemaTables($mediaSchemaFile);
+        }
+
         parent::importSchema();
+
+        if ($hasTablesOfOldVersion) {
+            $this->dropMediaSchemaTables($mediaSchemaFile);
+        }
         $this->runQueriesFromFile($mediaSchemaFile);
     }
 
@@ -93,6 +106,8 @@ class ExponentialMediaInstaller extends CoreInstaller
 
     public function importData(): void
     {
+        $this->stopIfUsedByExponential();
+
         $this->runQueriesFromFile($this->getKernelSQLFileForDBMS('media_data.sql'));
         $this->resetPostgreSqlSequences();
     }
