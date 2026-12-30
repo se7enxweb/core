@@ -44,7 +44,7 @@ trait LegacySchemaImportTrait
      * Creates the tables of the Exponential legacy kernel when the project has one: the kernel
      * schema of the database's platform, and on MySQL/MariaDB the legacy extension schema too.
      *
-     * Every CREATE TABLE becomes CREATE TABLE IF NOT EXISTS, so the step can run again. Skipped
+     * The step can run again: what exists is kept, be it a table, a sequence, an index or a constraint. Skipped
      * when the project has no ezpublish_legacy directory.
      *
      * @throws RuntimeException when the project has that directory, and there is no schema for the database
@@ -77,15 +77,20 @@ trait LegacySchemaImportTrait
         $schemaFile = realpath($schemaFile) ?: $schemaFile;
 
         $sql = (string) preg_replace(
-            '/\bCREATE TABLE (?!IF NOT EXISTS )/i',
-            'CREATE TABLE IF NOT EXISTS ',
+            '/\bCREATE (VIRTUAL )?TABLE (?!IF NOT EXISTS )/i',
+            'CREATE $1TABLE IF NOT EXISTS ',
             (string) file_get_contents($schemaFile)
         );
 
         // PostgreSQL index names share one namespace per schema, so a legacy index named like a
-        // Platform index fails with "relation already exists". An index that exists is kept.
-        if ($platform instanceof PostgreSQLPlatform) {
-            $sql = (string) preg_replace('/\bCREATE (UNIQUE )?INDEX (?!IF NOT EXISTS )/i', 'CREATE $1INDEX IF NOT EXISTS ', $sql);
+        // Platform index fails with "relation already exists". An index that exists is kept. MySQL has its indexes
+        // in the CREATE TABLE statements, and knows no IF NOT EXISTS for the others.
+        if ($platformName !== DatabasePlatformName::MySQL) {
+            $sql = (string) preg_replace(
+                '/\bCREATE (UNIQUE INDEX|INDEX|SEQUENCE) (?!IF NOT EXISTS )/i',
+                'CREATE $1 IF NOT EXISTS ',
+                $sql
+            );
         }
 
         $queries = array_filter(
@@ -105,11 +110,48 @@ trait LegacySchemaImportTrait
         $tablesBeforeImport = $this->listAllTableNames();
 
         foreach ($queries as $query) {
+            if ($this->addsWhatExists($query)) {
+                continue;
+            }
             $this->db->executeStatement($query);
             $this->addMissingLegacyColumns($query, $tablesBeforeImport);
         }
 
         $this->importLegacyExtensionSchema();
+    }
+
+    /**
+     * Whether the statement is an ALTER TABLE that adds an index or a constraint the table has already, from an
+     * earlier installation in the same database. Neither MySQL nor PostgreSQL has an IF NOT EXISTS for it.
+     */
+    private function addsWhatExists(string $query): bool
+    {
+        if (!preg_match(
+            '/^(?:\s|--[^\n]*\n)*ALTER\s+TABLE\s+(?:ONLY\s+)?[`"]?(?<table>\w+)[`"]?\s+ADD\s+'
+            . '(?:CONSTRAINT|(?:(?:FULLTEXT|UNIQUE)\s+)?(?:INDEX|KEY))\s+[`"]?(?<name>\w+)[`"]?(?<primary>\s+PRIMARY\s+KEY)?/i',
+            $query,
+            $match
+        )) {
+            return false;
+        }
+
+        if (!$this->db->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            return (int) $this->db->fetchOne(
+                'SELECT COUNT(*) FROM information_schema.statistics '
+                . 'WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
+                [$match['table'], $match['name']]
+            ) > 0;
+        }
+
+        // A table has one primary key, whatever its name is
+        $isPrimaryKey = isset($match['primary']);
+
+        return (int) $this->db->fetchOne(
+            'SELECT COUNT(*) FROM pg_constraint c INNER JOIN pg_class t ON t.oid = c.conrelid '
+            . 'WHERE pg_table_is_visible(t.oid) AND t.relname = ? AND '
+            . ($isPrimaryKey ? "c.contype = 'p'" : 'c.conname = ?'),
+            $isPrimaryKey ? [$match['table']] : [$match['table'], $match['name']]
+        ) > 0;
     }
 
     /**

@@ -21,17 +21,33 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
  */
 trait ExponentialDatabaseTrait
 {
+    private bool $isUsedByExponential = false;
+
+    /**
+     * Whether an Exponential outside the project uses the database, from "ibexa.shared_database.used_by_exponential".
+     */
+    public function setUsedByExponential(bool $isUsedByExponential): void
+    {
+        $this->isUsedByExponential = $isUsedByExponential;
+    }
+
     /**
      * Stops before the tables Exponential works on get other names or contents.
      */
     private function abortIfUsedByExponential(): void
     {
+        // The settings know it when the database also has a release entry of the platform
+        $this->abortIf(
+            !$this->hasExponentialNames() && $this->isUsedByExponential && ExponentialDatabase::hasOwnTables($this->connection),
+            'The settings say that Exponential uses this database. It would stop working, so its tables were not changed. ' .
+            'If it does not use the database any more, remove "ibexa.shared_database.used_by_exponential" or "exponential_root".'
+        );
         $this->abortIf(
             !$this->hasExponentialNames() && ExponentialDatabase::isUsedBy($this->connection),
             'This database belongs to an Exponential installation, which would stop working. Its tables were not changed. ' .
             'To use the database together with Exponential, set "ibexa.shared_database.names" to "exponential". ' .
-            'To give it up for Exponential and convert it for the platform for good, make a backup, add a row with ' .
-            'the name "ibexa-release" and the value "4.6" to the table "ezsite_data", and run the migrations again.'
+            'To convert it for the platform for good, also for the Exponential inside a Platform Legacy project, run ' .
+            '"exponential:database:convert", which explains the steps.'
         );
     }
 
