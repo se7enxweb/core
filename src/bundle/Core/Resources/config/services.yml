@@ -83,6 +83,15 @@ services:
         tags:
             - { name: kernel.event_subscriber }
 
+    Ibexa\Bundle\Core\EventListener\SharedDatabaseCommandListener:
+        arguments:
+            $locator: !service_locator
+                doctrine: '@doctrine'
+                platform_connection: '@ibexa.persistence.connection'
+            $parameters: '@parameter_bag'
+        tags:
+            - { name: kernel.event_subscriber }
+
     Ibexa\Core\MVC\Symfony\Controller\Controller:
         class: Ibexa\Core\MVC\Symfony\Controller\Controller
         abstract: true

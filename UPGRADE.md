@@ -1,5 +1,29 @@
 # Upgrade notes for the Exponential 6.x line
 
+## 6.0.0.6: a database Exponential uses as well
+
+`ibexa:doctrine:migrations:migrate` stops on the database of an Exponential
+installation instead of renaming its tables. When the database also has a
+release entry of the platform and an Exponential outside the project still
+uses it, say so before you run the migrations:
+
+```yaml
+ibexa:
+    shared_database:
+        used_by_exponential: true
+```
+
+A project that comes from version 4.6 with
+`ibexa.shared_database.exponential_root` gets an error about an unknown
+option. Replace the line by `used_by_exponential: true` as long as that
+Exponential uses the database, otherwise remove it. See
+`doc/exponential-shared-database.md`, also for converting a database for good.
+
+Before you upgrade a site of version 4.6, run
+`ibexa:doctrine:migrations:migrate` once with version 4.6. Its installer does
+not record the migrations, and the migrations of this version then stop with
+a message that says so.
+
 ## Deliberate divergence from upstream: the language bitmask is kept
 
 The 6.x line of this repository (`se7enxweb/exponential-platform-dxp-core`)

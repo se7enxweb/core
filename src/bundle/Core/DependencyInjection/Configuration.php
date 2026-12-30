@@ -58,6 +58,7 @@ class Configuration extends SiteAccessConfiguration
         $this->addOrmSection($rootNode);
         $this->addUITranslationsSection($rootNode);
         $this->addInstallerSection($rootNode);
+        $this->addSharedDatabaseSection($rootNode);
 
         // Delegate SiteAccess config to configuration parsers
         $this->mainSiteAccessConfigParser->addSemanticConfig($this->generateScopeBaseNode($rootNode));
@@ -476,6 +477,35 @@ EOT;
                                     ->info('When enabled UI will be translated based on translations from i18n package')
                                 ->end()
                             ->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end();
+    }
+
+    /**
+     * Defines configuration for a database that Exponential uses as well.
+     *
+     * The configuration is available at:
+     * ```yaml
+     * ibexa:
+     *     shared_database:
+     *         used_by_exponential: true
+     * ```
+     */
+    private function addSharedDatabaseSection(ArrayNodeDefinition $rootNode): void
+    {
+        $rootNode
+            ->children()
+                ->arrayNode('shared_database')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->booleanNode('used_by_exponential')
+                            ->info(
+                                'Whether an Exponential outside the project uses the database as well. Commands and migrations ' .
+                                'that would change or remove its tables then stop. Nothing else changes.'
+                            )
+                            ->defaultFalse()
                         ->end()
                     ->end()
                 ->end()

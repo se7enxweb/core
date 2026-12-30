@@ -152,6 +152,7 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         $this->registerUrlWildcardsConfiguration($config, $container);
         $this->registerOrmConfiguration($config, $container);
         $this->registerUITranslationsConfiguration($config, $container);
+        $this->registerSharedDatabaseConfiguration($config, $container);
 
         // Routing
         $this->handleRouting($config, $container, $loader);
@@ -327,6 +328,19 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
 
         $entityMappings = $config['orm']['entity_mappings'];
         $container->setParameter('ibexa.orm.entity_mappings', $entityMappings);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function registerSharedDatabaseConfiguration(
+        array $config,
+        ContainerBuilder $container
+    ): void {
+        $container->setParameter(
+            'ibexa.shared_database.used_by_exponential',
+            $config['shared_database']['used_by_exponential']
+        );
     }
 
     private function registerUITranslationsConfiguration(
