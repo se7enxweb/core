@@ -182,7 +182,7 @@ EOT
         if (getenv('INNER_CALL')) {
             $this->timezone = $input->getArgument('timezone');
             $this->processTimestamps((int) $input->getOption('offset'), $iterationCount, $output);
-            $output->writeln($this->done);
+            $output->writeln((string)$this->done);
         } else {
             $timezone = $input->getArgument('timezone');
             $this->timezone = $this->validateTimezone($timezone, $output);
