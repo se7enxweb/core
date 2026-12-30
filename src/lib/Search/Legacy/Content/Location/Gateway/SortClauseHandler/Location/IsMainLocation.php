@@ -36,7 +36,7 @@ class IsMainLocation extends SortClauseHandler
         $query
             ->addSelect(
                 sprintf(
-                    '%s AS %s',
+                    'CASE WHEN %s THEN 1 ELSE 0 END AS %s',
                     $query->expr()->eq(
                         't.node_id',
                         't.main_node_id'
