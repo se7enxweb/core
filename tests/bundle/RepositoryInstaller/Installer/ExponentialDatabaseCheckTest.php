@@ -135,7 +135,7 @@ final class ExponentialDatabaseCheckTest extends TestCase
         $schemaBuilder = $this->createMock(SchemaBuilderInterface::class);
         // The installer asks for a file of Exponential Platform Layouts first, which this package does not have
         $installer = new class($connection, $schemaBuilder, true) extends ExponentialMediaInstaller {
-            protected function findLayoutsSchemaFile(): ?string
+            protected function findLayoutsSchemaFile(): string
             {
                 return __FILE__;
             }
