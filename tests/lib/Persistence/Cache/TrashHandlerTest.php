@@ -14,6 +14,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Relation;
 use Ibexa\Contracts\Core\Persistence\User\Handler as PersistenceUserHandler;
 use Ibexa\Contracts\Core\Persistence\User\RoleAssignment;
 use Ibexa\Contracts\Core\Repository\Values\Content\Trash\TrashItemDeleteResult;
+use Ibexa\Contracts\Core\Repository\Values\Content\Trash\TrashItemDeleteResultList;
 use Ibexa\Core\Persistence\Cache\ContentHandler;
 use Ibexa\Core\Persistence\Cache\LocationHandler;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -269,66 +270,45 @@ class TrashHandlerTest extends AbstractCacheHandlerTestCase
 
     public function testEmptyTrash(): void
     {
-        $trashedId = 6;
-        $contentId = 42;
-        $relationSourceContentId = 44;
-
         $handlerMethodName = $this->getHandlerMethodName();
 
         $innerHandler = $this->createMock($this->getHandlerClassName());
-
+        $innerHandler->expects($this->never())->method('findTrashItems');
         $innerHandler
-            ->expects($this->exactly(2))
-            ->method('findTrashItems')
-            ->willReturn(new Location\Trash\TrashResult([
-                'items' => [new Trashed(['id' => $trashedId, 'contentId' => $contentId])],
-                // trigger the bulk loading several times to have some minimal coverage on the loop exit logic
-                'totalCount' => 101,
-            ]));
-
-        $this->persistenceHandlerMock
-            ->method($handlerMethodName)
-            ->willReturn($innerHandler);
+            ->expects($this->once())
+            ->method('emptyTrash')
+            ->willReturn(new TrashItemDeleteResultList(['items' => [
+                new TrashItemDeleteResult([
+                    'trashItemId' => 6,
+                    'contentId' => 42,
+                    'contentRemoved' => true,
+                    'reverseRelationContentIds' => [44],
+                ]),
+                // it has another location
+                new TrashItemDeleteResult(['trashItemId' => 7, 'contentId' => 43]),
+            ]]));
+        $this->persistenceHandlerMock->method($handlerMethodName)->willReturn($innerHandler);
 
         $contentHandlerMock = $this->createMock(ContentHandler::class);
-
         $contentHandlerMock
-            ->expects($this->exactly(2))
+            ->expects($this->once())
             ->method('loadReverseRelations')
-            ->with($contentId)
-            ->willReturn([new Relation(['sourceContentId' => $relationSourceContentId])]);
+            ->with(43)
+            ->willReturn([new Relation(['sourceContentId' => 45])]);
+        $this->persistenceHandlerMock->method('contentHandler')->willReturn($contentHandlerMock);
 
-        $this->persistenceHandlerMock
-            ->method('contentHandler')
-            ->willReturn($contentHandlerMock);
-
-        $cacheIdentifierGeneratorArguments = [
-            ['content', [$relationSourceContentId], false],
-            ['content', [$contentId], false],
-            ['location_path', [$trashedId], false],
-        ];
-
-        $tags = [
-            'c-' . $relationSourceContentId,
-            'c-' . $contentId,
-            'lp-' . $trashedId,
-        ];
-        $matcher = $this->exactly(6);
-
-        //one set of arguments and tags for each relation
         $this->cacheIdentifierGeneratorMock
-            ->expects($matcher)
             ->method('generateTag')
-            ->willReturnCallback(static function (...$parameters) use ($matcher, $cacheIdentifierGeneratorArguments, $tags): string {
-                self::assertSame(array_merge($cacheIdentifierGeneratorArguments, $cacheIdentifierGeneratorArguments)[$matcher->numberOfInvocations() - 1], $parameters);
-
-                return array_merge($tags, $tags)[$matcher->numberOfInvocations() - 1];
+            ->willReturnCallback(static function (
+                string $name,
+                array $values
+            ): string {
+                return ['content' => 'c-', 'location_path' => 'lp-'][$name] . $values[0];
             });
-
         $this->cacheMock
             ->expects($this->once())
             ->method('invalidateTags')
-            ->with($tags);
+            ->with(['c-44', 'c-42', 'lp-6', 'c-45', 'c-43', 'lp-7']);
 
         /** @var TrashHandler $handler */
         $handler = $this->persistenceCacheHandler->$handlerMethodName();
