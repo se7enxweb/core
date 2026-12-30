@@ -10,6 +10,8 @@ namespace Ibexa\Tests\Integration\Core;
 
 use Doctrine\DBAL\Connection;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 
 /**
  * Reads and changes rows behind the back of the repository, in SQL and in MongoDB.
@@ -23,6 +25,16 @@ final readonly class StoredRows
         private Connection $connection,
         private ?Storage $storage
     ) {}
+
+    /**
+     * @return list<string> every table, in MongoDB without the counters for new ids
+     */
+    public function getTables(): array
+    {
+        return $this->storage !== null
+            ? array_map((new ExponentialNames())->getPlatformTable(...), (new CollectionDefinitions())->getNames())
+            : $this->connection->createSchemaManager()->listTableNames();
+    }
 
     /**
      * @param array<string, int|string> $criteria column => value, all of them have to match
