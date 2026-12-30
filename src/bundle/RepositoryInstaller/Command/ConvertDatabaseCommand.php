@@ -150,9 +150,10 @@ final class ConvertDatabaseCommand extends Command
         $this->connection->insert('ezsite_data', ['name' => 'ibexa-release', 'value' => '4.6']);
         $io->success('Recorded. The next run of "ibexa:doctrine:migrations:migrate" converts the database.');
         $io->note(
-            'If the migrations fail before any table has a new name, this takes the record back, and Exponential goes on '
-            . 'as before: DELETE FROM ezsite_data WHERE name = \'ibexa-release\'. After that only the backup helps.'
+            'If the migrations fail before any table has a new name, this statement takes the record back, and Exponential '
+            . 'goes on as before. After that only the backup helps.'
         );
+        $io->writeln('DELETE FROM ezsite_data WHERE name = \'ibexa-release\';');
 
         return self::SUCCESS;
     }
