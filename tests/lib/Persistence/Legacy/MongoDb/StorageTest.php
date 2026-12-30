@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\MongoDb\TooManyIdsException;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -63,6 +64,25 @@ final class StorageTest extends BaseGatewayComparisonTestCase
         );
     }
 
+    public function testAsManyIdsAsPossible(): void
+    {
+        $ids = range(1, Storage::MOST_IDS);
+
+        self::assertSame(
+            $this->storage->count(self::TABLE),
+            $this->storage->count(self::TABLE, ['id' => ['ids' => $ids]])
+        );
+    }
+
+    public function testTooManyIdsAreRefusedWithTheirNumber(): void
+    {
+        $half = range(1, intdiv(Storage::MOST_IDS, 2));
+
+        $this->expectException(TooManyIdsException::class);
+        $this->expectExceptionMessage('a list of 1000001 ids, MongoDB takes up to 1000000 in one query');
+        $this->storage->count(self::TABLE, ['id' => ['ids' => $half], 'nor' => [['id' => ['ids' => [...$half, 0]]]]]);
+    }
+
     public function testConditions(): void
     {
         $ids = fn (array $filter): array => $this->sorted($this->storage->findColumn('ibexa_content_tree', 'node_id', $filter));
@@ -70,6 +90,9 @@ final class StorageTest extends BaseGatewayComparisonTestCase
         self::assertSame($ids(['depth' => ['gte' => 2]]), $ids(['or' => [['depth' => 2], ['depth' => ['gt' => 2]]]]));
         self::assertSame([], $ids(['or' => []]));
         self::assertSame([], $ids(['node_id' => ['in' => []]]));
+        // As in SQL, no bit at all fits nothing
+        self::assertSame([], $ids(['depth' => ['bits' => 0]]));
+        self::assertSame($ids(['depth' => ['in' => [1, 3, 5, 7]]]), $ids(['depth' => ['bits' => 1]]));
         self::assertSame($ids(['path_string' => ['prefix' => '/1/5/']]), $ids(['path_string' => ['gte' => '/1/5/', 'lt' => '/1/50']]));
         self::assertContains(5, $ids(['path_string' => ['prefix' => '/1/5/']]));
     }

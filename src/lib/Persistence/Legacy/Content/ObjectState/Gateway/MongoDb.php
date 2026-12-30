@@ -206,9 +206,11 @@ final class MongoDb extends Gateway
         int $contentId,
         int $stateGroupId
     ): array {
-        $stateIds = array_column($this->loadLinks($contentId, $stateGroupId), 'contentobject_state_id');
+        return $this->storage->readAtOnce(function () use ($contentId, $stateGroupId): array {
+            $stateIds = array_column($this->loadLinks($contentId, $stateGroupId), 'contentobject_state_id');
 
-        return $stateIds === [] ? [] : $this->loadStates(['id' => ['in' => $stateIds]]);
+            return $stateIds === [] ? [] : $this->loadStates(['id' => ['in' => $stateIds]]);
+        });
     }
 
     public function getContentCount(int $stateId): int
@@ -245,12 +247,16 @@ final class MongoDb extends Gateway
      */
     private function loadStates(array $filter): array
     {
-        $states = $this->storage->find(self::OBJECT_STATE_TABLE, $filter, ['priority' => 1, 'id' => 1]);
-        $translations = $this->loadTranslations(
-            self::OBJECT_STATE_LANGUAGE_TABLE,
-            'contentobject_state_id',
-            array_column($states, 'id')
-        );
+        // A state left out here would not limit anything any more
+        [$states, $translations] = $this->storage->readAtOnce(function () use ($filter): array {
+            $states = $this->storage->find(self::OBJECT_STATE_TABLE, $filter, ['priority' => 1, 'id' => 1]);
+
+            return [$states, $this->loadTranslations(
+                self::OBJECT_STATE_LANGUAGE_TABLE,
+                'contentobject_state_id',
+                array_column($states, 'id')
+            )];
+        });
 
         $rows = [];
         foreach ($states as $state) {
@@ -279,12 +285,15 @@ final class MongoDb extends Gateway
      */
     private function loadGroups(array $filter): array
     {
-        $groups = $this->storage->find(self::OBJECT_STATE_GROUP_TABLE, $filter, ['id' => 1]);
-        $translations = $this->loadTranslations(
-            self::OBJECT_STATE_GROUP_LANGUAGE_TABLE,
-            'contentobject_state_group_id',
-            array_column($groups, 'id')
-        );
+        [$groups, $translations] = $this->storage->readAtOnce(function () use ($filter): array {
+            $groups = $this->storage->find(self::OBJECT_STATE_GROUP_TABLE, $filter, ['id' => 1]);
+
+            return [$groups, $this->loadTranslations(
+                self::OBJECT_STATE_GROUP_LANGUAGE_TABLE,
+                'contentobject_state_group_id',
+                array_column($groups, 'id')
+            )];
+        });
 
         $rows = [];
         foreach ($groups as $group) {

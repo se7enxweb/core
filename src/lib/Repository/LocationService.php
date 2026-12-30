@@ -46,6 +46,7 @@ use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\Repository\Mapper\ContentDomainMapper;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionTooLongException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
@@ -124,6 +125,7 @@ class LocationService implements LocationServiceInterface
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException If the current user user is not allowed copy the subtree to the given parent location
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException If the current user user does not have read access to the whole source subtree
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException if the target location is a sub location of the given location
+     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\BadStateException if the subtree is too large for one transaction of the database
      *
      * @param Location $subtree - the subtree denoted by the location to copy
      * @param Location $targetParentLocation - the target parent location for the copy operation
@@ -170,6 +172,17 @@ class LocationService implements LocationServiceInterface
             );
 
             $this->repository->commit();
+        } catch (TransactionTooLongException $e) {
+            $this->repository->rollback();
+            throw new BadStateException(
+                '$subtree',
+                sprintf(
+                    'the subtree%s was not copied, copy smaller parts of it. %s',
+                    $this->describeSubtreeSize($loadedSubtree),
+                    $e->getMessage()
+                ),
+                $e
+            );
         } catch (Throwable $e) {
             $this->repository->rollback();
             throw $e;
@@ -401,6 +414,20 @@ class LocationService implements LocationServiceInterface
             $location->getPathString(),
             $limit
         );
+    }
+
+    /**
+     * For the message of a copy that failed. The database may be out of reach by then, which must not hide the reason.
+     */
+    private function describeSubtreeSize(APILocation $subtree): string
+    {
+        try {
+            $size = $this->persistenceHandler->locationHandler()->getSubtreeSize($subtree->pathString);
+        } catch (Throwable) {
+            return '';
+        }
+
+        return sprintf(' with %d Locations', $size);
     }
 
     protected function buildLocationChildrenFilter(APILocation $location): Filter

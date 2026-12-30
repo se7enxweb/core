@@ -60,6 +60,7 @@ services:
         arguments:
             - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData'
             - '@?ibexa.cache_pool'
+            - '@?logger'
 
     ibexa.api.storage_engine.legacy.connection: '@ibexa.persistence.connection'
 

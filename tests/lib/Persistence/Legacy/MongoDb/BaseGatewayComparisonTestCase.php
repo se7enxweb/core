@@ -63,16 +63,22 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
      * @param callable(): mixed $sql
      * @param callable(): mixed $mongoDb
      * @param string[] $tables tables whose rows have to be the same afterwards
+     * @param array<string, string[]> $ignoredColumns columns of a table that may differ
      */
     protected function assertSameBehavior(
         callable $sql,
         callable $mongoDb,
-        array $tables = []
+        array $tables = [],
+        array $ignoredColumns = []
     ): void {
         self::assertSame($this->answer($sql), $this->answer($mongoDb), 'The gateways answer differently');
 
         foreach ($tables as $table) {
-            $rows = $this->loadSqlRows($table);
+            $ignored = array_flip($ignoredColumns[$table] ?? []);
+            $rows = array_map(
+                static fn (array $row): array => array_diff_key($row, $ignored),
+                $this->loadSqlRows($table)
+            );
             $columns = $rows === [] ? [] : array_flip(array_keys($rows[0]));
             $stored = array_map(
                 static fn (array $row): array => array_intersect_key($row, $columns),

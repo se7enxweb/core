@@ -68,22 +68,36 @@ final class MongoDb implements Gateway
         int $offset
     ): iterable {
         /** @var array<SortClause&FilteringSortClause> $sortClauses */
-        $locations = $this->finder->find(
-            Target::location(true),
+        [$locations, $contents] = $this->storage->readAtOnce(function () use (
             $criterion,
-            $this->getCondition(),
             $sortClauses,
-            $offset,
-            max($limit, 0),
-            [],
-            false
-        )['rows'];
-        $contents = array_column($this->storage->find(
-            ContentGateway::CONTENT_ITEM_TABLE,
-            ['id' => ['ids' => array_values(array_unique(array_column($locations, 'contentobject_id')))]]
-        ), null, 'id');
+            $limit,
+            $offset
+        ): array {
+            $locations = $this->finder->find(
+                Target::location(true),
+                $criterion,
+                $this->getCondition(),
+                $sortClauses,
+                $offset,
+                max($limit, 0),
+                [],
+                false
+            )['rows'];
+            $contents = array_column($this->storage->find(
+                ContentGateway::CONTENT_ITEM_TABLE,
+                ['id' => ['ids' => array_values(array_unique(array_column($locations, 'contentobject_id')))]]
+            ), null, 'id');
+
+            return [$locations, $contents];
+        });
 
         foreach ($locations as $location) {
+            $content = $contents[$location['contentobject_id']] ?? null;
+            if ($content === null) {
+                // Deleted after the location was read
+                continue;
+            }
             $row = [];
             foreach (self::LOCATION_COLUMNS as $column) {
                 $row['location_' . $column] = $location[$column];
@@ -91,7 +105,7 @@ final class MongoDb implements Gateway
             foreach (DoctrineGateway::COLUMN_MAP as $alias => $source) {
                 [$table, $column] = explode('.', $source);
                 if ($table === 'content') {
-                    $row[$alias] = $contents[$location['contentobject_id']][$column];
+                    $row[$alias] = $content[$column];
                 }
             }
             $row['content_main_location_id'] = $location['main_node_id'];

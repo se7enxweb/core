@@ -694,9 +694,8 @@ final class MongoDb extends Gateway
         ?array $translations,
         bool $useAlwaysAvailable
     ): array {
-        $nodes = $this->storage->find(self::CONTENT_TREE_TABLE, $filter, ['node_id' => 1]);
-        if (empty($translations) || $nodes === []) {
-            return $nodes;
+        if (empty($translations)) {
+            return $this->storage->find(self::CONTENT_TREE_TABLE, $filter, ['node_id' => 1]);
         }
 
         try {
@@ -705,12 +704,16 @@ final class MongoDb extends Gateway
                 $useAlwaysAvailable
             );
         } catch (NotFoundException $e) {
-            return $nodes;
+            return $this->storage->find(self::CONTENT_TREE_TABLE, $filter, ['node_id' => 1]);
         }
-        $translated = array_flip($this->storage->findColumn(ContentGateway::CONTENT_ITEM_TABLE, 'id', [
-            'id' => ['in' => array_values(array_unique(array_column($nodes, 'contentobject_id')))],
-            'language_mask' => ['bits' => $mask],
-        ]));
+        [$nodes, $translated] = $this->storage->readAtOnce(function () use ($filter, $mask): array {
+            $nodes = $this->storage->find(self::CONTENT_TREE_TABLE, $filter, ['node_id' => 1]);
+
+            return [$nodes, array_flip($this->storage->findColumn(ContentGateway::CONTENT_ITEM_TABLE, 'id', [
+                'id' => ['in' => array_values(array_unique(array_column($nodes, 'contentobject_id')))],
+                'language_mask' => ['bits' => $mask],
+            ]))];
+        });
 
         return array_values(array_filter(
             $nodes,
