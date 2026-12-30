@@ -36,6 +36,7 @@ interface LocationService
      * @throws UnauthorizedException If the current user user is not allowed copy the subtree to the given parent location
      * @throws UnauthorizedException If the current user user does not have read access to the whole source subtree
      * @throws InvalidArgumentException if the target location is a sub location of the given location
+     * @throws BadStateException if the subtree is too large for one transaction of the database
      *
      * @param Location $subtree the subtree denoted by the location to copy
      * @param Location $targetParentLocation the target parent location for the copy operation
