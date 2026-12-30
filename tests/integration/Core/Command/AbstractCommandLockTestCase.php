@@ -13,6 +13,14 @@ use Doctrine\DBAL\DriverManager;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
+use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
+use Ibexa\DoctrineSchema\MongoDb\Connection as MongoDbConnection;
+use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
+use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
+use Ibexa\Tests\Integration\Core\StoredRows;
 use PDO;
 
 /**
@@ -23,6 +31,11 @@ abstract class AbstractCommandLockTestCase extends IbexaKernelTestCase
 {
     /** Somebody else, who has a connection of their own and does not wait for a lock. */
     private Connection $other;
+
+    private StoredRows $otherRows;
+
+    /** Null when the database is an SQL one. */
+    private ?Storage $storage = null;
 
     protected static function getKernelClass(): string
     {
@@ -38,16 +51,33 @@ abstract class AbstractCommandLockTestCase extends IbexaKernelTestCase
         self::setAdministratorUser();
 
         $connection = self::getDoctrineConnection();
+        $url = MongoDbDriver::getUrl($connection);
+        if ($url !== null) {
+            $storage = self::getContainer()->get(Storage::class);
+            self::assertInstanceOf(Storage::class, $storage);
+            $this->storage = $storage;
+            $other = new MongoDbConnection(ConnectionSettings::fromUrl($url));
+            $this->otherRows = new StoredRows(
+                $connection,
+                new Storage($other, new CollectionDefinitions(), new IdGenerator($other), new ExponentialNames())
+            );
+
+            return;
+        }
+
         $params = $connection->getParams();
         if (($params['driver'] ?? null) === 'pdo_sqlite') {
             $params['driverOptions'] = [PDO::ATTR_TIMEOUT => 0];
         }
         $this->other = DriverManager::getConnection($params, $connection->getConfiguration());
+        $this->otherRows = new StoredRows($this->other, null);
     }
 
     protected function tearDown(): void
     {
-        $this->other->close();
+        if ($this->storage === null) {
+            $this->other->close();
+        }
         self::loadSchema();
         self::loadFixtures();
 
@@ -64,23 +94,29 @@ abstract class AbstractCommandLockTestCase extends IbexaKernelTestCase
      */
     protected function saveBesideTheCommand(): void
     {
-        self::assertFalse(
-            self::getDoctrineConnection()->isTransactionActive(),
-            'The command has a transaction open.'
-        );
-        $this->other->executeStatement("UPDATE ibexa_section SET name = 'Saved' WHERE id = 1");
+        self::assertFalse($this->isTransactionActive(), 'The command has a transaction open.');
+        $this->otherRows->update('ibexa_section', ['id' => 1], ['name' => 'Saved']);
+        self::assertSame('Saved', $this->otherRows->find('ibexa_section', ['id' => 1])[0]['name']);
+    }
+
+    protected function isTransactionActive(): bool
+    {
+        return $this->storage !== null
+            ? $this->storage->getConnection()->isTransactionActive()
+            : self::getDoctrineConnection()->isTransactionActive();
     }
 
     /**
-     * @param string[] $queries
+     * @param array<string, array<string, int|string>> $criteria table => column => value
      *
-     * @return array<string, list<array<string, mixed>>>
+     * @return array<string, list<array<string, mixed>>> in the same order every time
      */
-    protected function fetchRows(array $queries): array
+    protected function fetchRows(array $criteria): array
     {
         $rows = [];
-        foreach ($queries as $query) {
-            $rows[$query] = array_values($this->other->fetchAllAssociative($query));
+        foreach ($criteria as $table => $values) {
+            $rows[$table] = $this->otherRows->find($table, $values);
+            sort($rows[$table]);
         }
 
         return $rows;

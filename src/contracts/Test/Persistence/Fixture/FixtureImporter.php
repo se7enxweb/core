@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Contracts\Core\Test\Persistence\Fixture;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception as DBALException;
@@ -16,6 +17,7 @@ use Ibexa\Contracts\Core\Test\Persistence\AppendOnlyFixture;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 
 /**
  * Database fixture importer.
@@ -29,11 +31,19 @@ final class FixtureImporter
     /** @var array<string, string|null> */
     private static array $resetSequenceStatements = [];
 
+    /** @var (Closure(): FixtureImporterInterface)|null */
+    private ?Closure $mongoDbImporter;
+
+    /**
+     * @param (Closure(): FixtureImporterInterface)|null $mongoDbImporter used when the connection is one to MongoDB
+     */
     public function __construct(
         Connection $connection,
-        private readonly ?RowConverterInterface $rowConverter = null
+        private readonly ?RowConverterInterface $rowConverter = null,
+        ?Closure $mongoDbImporter = null
     ) {
         $this->connection = $connection;
+        $this->mongoDbImporter = $mongoDbImporter;
     }
 
     /**
@@ -41,6 +51,16 @@ final class FixtureImporter
      */
     public function import(Fixture $fixture): void
     {
+        if (
+            $this->mongoDbImporter !== null
+            && class_exists(MongoDbDriver::class)
+            && MongoDbDriver::getUrl($this->connection) !== null
+        ) {
+            ($this->mongoDbImporter)()->import($fixture);
+
+            return;
+        }
+
         $data = $fixture->load();
 
         $tablesList = array_keys($data);

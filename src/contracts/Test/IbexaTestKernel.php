@@ -18,6 +18,7 @@ use Ibexa\Contracts\Core\Persistence\TransactionHandler;
 use Ibexa\Contracts\Core\Repository;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory;
 use Ibexa\Tests\Integration\Core\IO\FlysystemTestAdapter;
 use Ibexa\Tests\Integration\Core\IO\FlysystemTestAdapterInterface;
 use JMS\TranslationBundle\JMSTranslationBundle;
@@ -186,6 +187,10 @@ class IbexaTestKernel extends Kernel
     protected function loadServices(LoaderInterface $loader): void
     {
         $loader->load(self::getResourcesPath() . '/services/fixture-services.yaml');
+        // Released versions of doctrine-schema may not have it yet
+        if (class_exists(MongoDbConnectionFactory::class)) {
+            $loader->load(self::getResourcesPath() . '/services/mongodb-connection.yaml');
+        }
     }
 
     /**

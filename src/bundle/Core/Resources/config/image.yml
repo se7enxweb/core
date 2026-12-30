@@ -262,6 +262,11 @@ services:
         arguments:
             $connection: '@ibexa.persistence.connection'
 
+    Ibexa\Bundle\Core\Imagine\VariationPurger\MongoDbImageFileRowReader:
+        arguments: ['@Ibexa\Core\Persistence\Legacy\MongoDb\Storage']
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\Core\Imagine\VariationPurger\LegacyStorageImageFileRowReader' }
+
     ibexa.image_alias.variation_path_generator:
         # < platform 2015.05
         # alias: Ibexa\Bundle\Core\Imagine\VariationPathGenerator\OriginalDirectoryVariationPathGenerator
