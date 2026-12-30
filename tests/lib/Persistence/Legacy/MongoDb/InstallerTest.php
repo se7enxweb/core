@@ -79,7 +79,9 @@ final class InstallerTest extends TestCase
             dirname(__DIR__, 5) . '/src/bundle/RepositoryInstaller/Migration/sql/import-data.yaml'
         );
         // SQL counts the ids of the addresses in this table, MongoDB has a counter
-        $highestAddress = max(array_column($data[UrlAliasGateway::INCR_TABLE], 'id'));
+        $addressIds = array_column($data[UrlAliasGateway::INCR_TABLE], 'id');
+        self::assertNotEmpty($addressIds);
+        $highestAddress = max($addressIds);
         unset($data[UrlAliasGateway::INCR_TABLE]);
         self::assertGreaterThan($highestAddress, $this->storage->getNextId(UrlAliasGateway::TABLE));
         foreach ($data as $table => $rows) {
