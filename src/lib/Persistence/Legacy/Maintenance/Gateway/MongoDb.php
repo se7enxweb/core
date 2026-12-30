@@ -153,24 +153,22 @@ final class MongoDb extends Gateway
             ['data_type_string' => ['in' => $fieldTypes], 'data_int' => ['gt' => 0]]
         )]];
         $modified = array_filter(['$gte' => $from, '$lte' => $to], 'is_int');
-        if ($modified !== []) {
-            $pipeline[] = ['$lookup' => [
-                'from' => $this->storage->getCollection(ContentGateway::CONTENT_VERSION_TABLE),
-                'let' => ['content' => '$contentobject_id', 'version' => '$version'],
-                'pipeline' => [
-                    ['$match' => [
-                        '$expr' => ['$and' => [
-                            ['$eq' => ['$contentobject_id', '$$content']],
-                            ['$eq' => ['$version', '$$version']],
-                        ]],
-                        'modified' => $modified,
+        // Also without a time: like SQL, only fields whose version exists
+        $pipeline[] = ['$lookup' => [
+            'from' => $this->storage->getCollection(ContentGateway::CONTENT_VERSION_TABLE),
+            'let' => ['content' => '$contentobject_id', 'version' => '$version'],
+            'pipeline' => [
+                ['$match' => [
+                    '$expr' => ['$and' => [
+                        ['$eq' => ['$contentobject_id', '$$content']],
+                        ['$eq' => ['$version', '$$version']],
                     ]],
-                    ['$project' => ['_id' => 1]],
-                ],
-                'as' => 'versions',
-            ]];
-            $pipeline[] = ['$match' => ['versions' => ['$ne' => []]]];
-        }
+                ] + ($modified === [] ? [] : ['modified' => $modified])],
+                ['$project' => ['_id' => 1]],
+            ],
+            'as' => 'versions',
+        ]];
+        $pipeline[] = ['$match' => ['versions' => ['$ne' => []]]];
 
         return $this->storage->getConnection()->aggregate(
             $this->storage->getCollection(ContentGateway::CONTENT_FIELD_TABLE),

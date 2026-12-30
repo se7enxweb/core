@@ -41,6 +41,8 @@ abstract class Gateway
     ): int;
 
     /**
+     * The fields that countDates() counts, each one once, sorted by id and version.
+     *
      * @param string[] $fieldTypes as they are stored
      *
      * @return array<int, array{id: int, version: int, data_int: int}>

@@ -136,6 +136,52 @@ final class MaintenanceTest extends BaseGatewayComparisonTestCase
         yield 'fields deleted' => [static fn (Gateway $g): int => $g->deleteFields([1, 2, 99999], 1)];
     }
 
+    /**
+     * The command changes the dates in pages, so a date on two pages would be moved twice.
+     */
+    public function testDatesAreSortedAndListedOnce(): void
+    {
+        $sql = $this->getDatabaseConnection();
+        // Databases of Exponential have no unique key for the versions of a content item
+        $table = ContentGateway::CONTENT_VERSION_TABLE;
+        $sql->executeStatement(sprintf('CREATE TABLE versions_copy AS SELECT * FROM %s', $table));
+        $sql->executeStatement(sprintf('DROP TABLE %s', $table));
+        $sql->executeStatement(sprintf('ALTER TABLE versions_copy RENAME TO %s', $table));
+
+        $field = $this->storage->findOne(ContentGateway::CONTENT_FIELD_TABLE, [], ['id' => 1]);
+        self::assertNotNull($field);
+        $version = $this->storage->findOne(
+            $table,
+            ['contentobject_id' => $field['contentobject_id'], 'version' => $field['version']]
+        );
+        self::assertNotNull($version);
+        $date = ['data_type_string' => 'ezdate', 'data_int' => 86400] + $field;
+        $rows = [
+            [$table, ['id' => 90001] + $version],
+            [ContentGateway::CONTENT_FIELD_TABLE, ['id' => 90003] + $date],
+            [ContentGateway::CONTENT_FIELD_TABLE, ['id' => 90001] + $date],
+            [ContentGateway::CONTENT_FIELD_TABLE, ['id' => 90002] + $date],
+            // left over from a version that is gone
+            [ContentGateway::CONTENT_FIELD_TABLE, ['id' => 90004, 'version' => 98765] + $date],
+        ];
+        foreach ($rows as [$rowTable, $row]) {
+            $sql->insert($rowTable, $row);
+            $this->storage->insert($rowTable, $row);
+        }
+
+        foreach ([new Gateway\DoctrineDatabase($sql), new Gateway\MongoDb($this->storage)] as $gateway) {
+            foreach ([[null, null], [$version['modified'], $version['modified']]] as [$from, $to]) {
+                $call = static fn (int $offset, int $limit): array => array_column(
+                    $gateway->findDates(['ezdate'], $from, $to, $offset, $limit),
+                    'id'
+                );
+                self::assertSame(3, $gateway->countDates(['ezdate'], $from, $to));
+                self::assertSame([90001, 90002, 90003], $call(0, 10));
+                self::assertSame([[90001, 90002], [90003], []], [$call(0, 2), $call(2, 2), $call(4, 2)]);
+            }
+        }
+    }
+
     public function testDuplicateFields(): void
     {
         $field = $this->storage->findOne(ContentGateway::CONTENT_FIELD_TABLE, [], ['id' => 1]);

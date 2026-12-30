@@ -70,6 +70,9 @@ final class DoctrineDatabase extends Gateway
     ): array {
         $rows = $this->createQueryForDates($fieldTypes, $from, $to)
             ->select('a.id, a.version, a.data_int')
+            // Without an order, a date can be on two pages and another one on none
+            ->orderBy('a.id')
+            ->addOrderBy('a.version')
             ->setFirstResult($offset)
             ->setMaxResults($limit)
             ->executeQuery()
@@ -165,22 +168,34 @@ final class DoctrineDatabase extends Gateway
         ?int $from,
         ?int $to
     ): QueryBuilder {
+        // Not a join: databases of Exponential can have a version twice, which would give its dates twice
+        $versions = $this->connection->createQueryBuilder()
+            ->select('1')
+            ->from(ContentGateway::CONTENT_VERSION_TABLE, 'v')
+            ->where('v.contentobject_id = a.contentobject_id')
+            ->andWhere('v.version = a.version');
+        if ($from !== null) {
+            $versions->andWhere('v.modified >= :fromTimestamp');
+        }
+        if ($to !== null) {
+            $versions->andWhere('v.modified <= :toTimestamp');
+        }
+
         $query = $this->connection->createQueryBuilder();
         $query
             ->from(ContentGateway::CONTENT_FIELD_TABLE, 'a')
-            ->join('a', ContentGateway::CONTENT_VERSION_TABLE, 'v', 'a.contentobject_id = v.contentobject_id')
             ->where($query->expr()->in(
                 'a.data_type_string',
                 $query->createNamedParameter($fieldTypes, ArrayParameterType::STRING)
             ))
             ->andWhere('a.data_int is not null')
             ->andWhere('a.data_int > 0')
-            ->andWhere('v.version = a.version');
+            ->andWhere(sprintf('EXISTS (%s)', $versions->getSQL()));
         if ($from !== null) {
-            $query->andWhere('v.modified >= :fromTimestamp')->setParameter('fromTimestamp', $from);
+            $query->setParameter('fromTimestamp', $from);
         }
         if ($to !== null) {
-            $query->andWhere('v.modified <= :toTimestamp')->setParameter('toTimestamp', $to);
+            $query->setParameter('toTimestamp', $to);
         }
 
         return $query;
