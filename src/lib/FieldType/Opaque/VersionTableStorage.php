@@ -10,23 +10,16 @@ namespace Ibexa\Core\FieldType\Opaque;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
-use Ibexa\Contracts\Core\FieldType\ReferenceAwareExternalStorage;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
-use Ibexa\Core\FieldType\NullStorage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\GeneratedColumn;
 
 /**
- * Keeps the rows an Exponential data type has in a table of its own, one or more per field and version.
- *
- * Exponential copies them when it creates a version, and shows an empty field when they are missing. The rows are
- * copied in the database only: they are never read into a value.
+ * The rows of an Exponential data type in an SQL database.
  */
-final class VersionTableStorage extends NullStorage implements ReferenceAwareExternalStorage
+final class VersionTableStorage extends BaseVersionTableStorage
 {
     private const string CONTENT_COLUMN = 'contentobject_id';
-    private const string SOURCE_FIELD_ID = 'fieldId';
-    private const string SOURCE_VERSION = 'versionNo';
 
     /**
      * @param non-empty-string $table
@@ -37,56 +30,6 @@ final class VersionTableStorage extends NullStorage implements ReferenceAwareExt
         private readonly string $fieldIdColumn,
         private readonly string $versionColumn
     ) {}
-
-    public function hasFieldData(): bool
-    {
-        return true;
-    }
-
-    /**
-     * Notes only where the rows are, for a copy of the content item: it is stored as new fields.
-     */
-    public function getFieldData(
-        VersionInfo $versionInfo,
-        Field $field
-    ): void {
-        $field->value->externalData = [
-            self::SOURCE_FIELD_ID => (int)$field->id,
-            self::SOURCE_VERSION => (int)$versionInfo->versionNo,
-        ];
-    }
-
-    public function storeFieldData(
-        VersionInfo $versionInfo,
-        Field $field
-    ): bool {
-        $source = $field->value->externalData;
-        if (is_array($source) && isset($source[self::SOURCE_FIELD_ID], $source[self::SOURCE_VERSION])) {
-            $this->copyRows($versionInfo, $field, $source[self::SOURCE_FIELD_ID], $source[self::SOURCE_VERSION]);
-        }
-
-        return false;
-    }
-
-    public function copyLegacyField(
-        VersionInfo $versionInfo,
-        Field $field,
-        Field $originalField
-    ): bool {
-        $this->copyRows($versionInfo, $field, (int)$originalField->id, (int)$originalField->versionNo);
-
-        return false;
-    }
-
-    public function referenceLegacyField(
-        VersionInfo $versionInfo,
-        Field $field,
-        Field $originalField
-    ): ?bool {
-        $this->copyRows($versionInfo, $field, (int)$originalField->id, (int)$originalField->versionNo);
-
-        return false;
-    }
 
     /**
      * @param int[] $fieldIds
@@ -109,7 +52,7 @@ final class VersionTableStorage extends NullStorage implements ReferenceAwareExt
         return true;
     }
 
-    private function copyRows(
+    protected function copyRows(
         VersionInfo $versionInfo,
         Field $field,
         int $sourceFieldId,

@@ -38,7 +38,7 @@ abstract class Gateway extends StorageGateway
      * @param VersionInfo $versionInfo
      * @param Field $field
      *
-     * @return array
+     * @phpstan-return void
      */
     abstract public function getFieldData(
         VersionInfo $versionInfo,

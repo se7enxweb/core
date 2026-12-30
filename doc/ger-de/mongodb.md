@@ -28,6 +28,9 @@ Ein einzelnes Mitglied schützt nicht vor dem Ausfall des Servers; dafür brauch
 Diese Seite beschreibt drei Grenzen: wie groß eine Kopie sein darf, wie viele Inhalte eine Suche durchgehen kann und was
 eigene Kriterien und Sortierungen brauchen.
 
+In dieser Testversion gilt: Registrieren sich zwei Personen im selben Augenblick, kann eine von ihnen eine Fehlermeldung
+bekommen und muss es noch einmal versuchen.
+
 ## Große Teilbäume kopieren
 
 Das Kopieren eines Teilbaums ist eine einzige Transaktion: Entweder wird alles kopiert oder nichts. MongoDB beendet eine
