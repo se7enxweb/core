@@ -30,6 +30,7 @@ use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
+use LogicException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
@@ -712,6 +713,10 @@ class Handler implements BaseContentHandler
         $contentId,
         MetadataUpdateStruct $content
     ) {
+        if ($content->expectedCurrentVersionNo !== null) {
+            throw new LogicException('Only a publication can expect a current version');
+        }
+
         $this->contentGateway->updateContent($contentId, $content);
         $this->updatePathIdentificationString($contentId, $content);
 
