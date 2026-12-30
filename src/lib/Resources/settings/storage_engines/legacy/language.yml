@@ -14,6 +14,15 @@ services:
     ibexa.persistence.legacy.language.gateway:
         alias: Ibexa\Core\Persistence\Legacy\Content\Language\Gateway\ExceptionConversion
 
+    # The languages beyond the 62 with a bit in the language masks
+    Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase:
+        class: Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase
+        arguments:
+            - '@ibexa.api.storage_engine.legacy.connection'
+
+    Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway:
+        alias: Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase
+
     Ibexa\Core\Persistence\Legacy\Content\Language\Mapper:
         class: Ibexa\Core\Persistence\Legacy\Content\Language\Mapper
 
