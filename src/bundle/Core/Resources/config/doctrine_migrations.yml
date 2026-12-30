@@ -4,6 +4,8 @@ services:
         public: false
         arguments:
             $connection: '@ibexa.persistence.connection'
+        calls:
+            - [setUsedByExponential, ['%ibexa.shared_database.used_by_exponential%']]
         tags:
             - { name: !php/const Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag::TAG }
 
@@ -12,6 +14,8 @@ services:
         public: false
         arguments:
             $connection: '@ibexa.persistence.connection'
+        calls:
+            - [setUsedByExponential, ['%ibexa.shared_database.used_by_exponential%']]
         tags:
             - { name: !php/const Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag::TAG }
 
@@ -20,6 +24,8 @@ services:
         public: false
         arguments:
             $connection: '@ibexa.persistence.connection'
+        calls:
+            - [setUsedByExponential, ['%ibexa.shared_database.used_by_exponential%']]
         tags:
             - { name: !php/const Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag::TAG }
 
@@ -44,6 +50,8 @@ services:
         public: false
         arguments:
             $connection: '@ibexa.persistence.connection'
+        calls:
+            - [setUsedByExponential, ['%ibexa.shared_database.used_by_exponential%']]
         tags:
             - { name: !php/const Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag::TAG }
 
@@ -68,5 +76,7 @@ services:
         public: false
         arguments:
             $connection: '@ibexa.persistence.connection'
+        calls:
+            - [setUsedByExponential, ['%ibexa.shared_database.used_by_exponential%']]
         tags:
             - { name: !php/const Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag::TAG }
