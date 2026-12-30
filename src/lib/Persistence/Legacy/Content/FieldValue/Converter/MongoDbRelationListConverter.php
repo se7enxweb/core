@@ -39,24 +39,28 @@ final class MongoDbRelationListConverter extends RelationListConverter
         }
 
         $ids = array_map('intval', array_values($destinationContentIds));
-        $contents = $this->storage->findColumns(
-            ContentGateway::CONTENT_ITEM_TABLE,
-            ['id', 'remote_id', 'current_version', 'content_type_id'],
-            ['id' => ['in' => $ids]]
-        );
-        $locations = array_column($this->storage->findColumns(
-            LocationGateway::CONTENT_TREE_TABLE,
-            ['contentobject_id', 'node_id', 'parent_node_id'],
-            ['contentobject_id' => ['in' => $ids], 'node_id' => ['sameAs' => 'main_node_id']]
-        ), null, 'contentobject_id');
-        $identifiers = array_column($this->storage->findColumns(
-            ContentTypeGateway::CONTENT_TYPE_TABLE,
-            ['id', 'identifier'],
-            [
-                'id' => ['in' => array_values(array_unique(array_column($contents, 'content_type_id')))],
-                'status' => Type::STATUS_DEFINED,
-            ]
-        ), 'identifier', 'id');
+        [$contents, $locations, $types] = $this->storage->readAtOnce(fn (): array => [
+            $contents = $this->storage->findColumns(
+                ContentGateway::CONTENT_ITEM_TABLE,
+                ['id', 'remote_id', 'current_version', 'content_type_id'],
+                ['id' => ['in' => $ids]]
+            ),
+            $this->storage->findColumns(
+                LocationGateway::CONTENT_TREE_TABLE,
+                ['contentobject_id', 'node_id', 'parent_node_id'],
+                ['contentobject_id' => ['in' => $ids], 'node_id' => ['sameAs' => 'main_node_id']]
+            ),
+            $this->storage->findColumns(
+                ContentTypeGateway::CONTENT_TYPE_TABLE,
+                ['id', 'identifier'],
+                [
+                    'id' => ['in' => array_values(array_unique(array_column($contents, 'content_type_id')))],
+                    'status' => Type::STATUS_DEFINED,
+                ]
+            ),
+        ]);
+        $locations = array_column($locations, null, 'contentobject_id');
+        $identifiers = array_column($types, 'identifier', 'id');
 
         $rows = [];
         foreach ($contents as $content) {

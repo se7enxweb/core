@@ -65,7 +65,7 @@ final class MongoDb extends Gateway
         int $location1Id,
         int $location2Id
     ): void {
-        // Read before the first change, else the second one would take everything back
+        // Read before the first change, else the second one would take everything back. The swap is one transaction
         $ids = [];
         foreach ([$location1Id, $location2Id] as $locationId) {
             $ids[$locationId] = $this->storage->findColumn(self::TABLE, 'id', ['node_id' => $locationId]);

@@ -88,6 +88,7 @@ final class MongoDbStorage extends Gateway
             'contentobject_attribute_id' => (int)$fieldId,
             'contentobject_attribute_version' => (int)$versionNo,
         ];
+        // All of this is part of the transaction that stores or deletes the content
         $urlIds = array_values(array_unique($this->storage->findColumn(self::LINKS, 'url_id', $links)));
         if ($urlIds === []) {
             return;

@@ -73,6 +73,7 @@ final class MongoDb implements Gateway
         string $token,
         ?string $identifier = null
     ): array {
+        // The ID of a type never changes, and its tokens are deleted with it, so these reads need no readAtOnce()
         $typeIds = $this->storage->findColumn(TokenTypeGateway::TABLE_NAME, 'id', ['identifier' => $tokenType]);
 
         return $this->storage->findOne(

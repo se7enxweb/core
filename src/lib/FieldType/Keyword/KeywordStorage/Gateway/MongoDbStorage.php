@@ -16,6 +16,9 @@ use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use RuntimeException;
 
 /**
+ * What is stored or deleted here is part of the transaction that stores or deletes the content, so the reads before a
+ * change need no readAtOnce().
+ *
  * @internal
  */
 final class MongoDbStorage extends Gateway
@@ -67,11 +70,14 @@ final class MongoDbStorage extends Gateway
 
     public function getFieldData(Field $field): void
     {
-        $ids = $this->findAssignedKeywordIds((int)$field->id, (int)$field->versionNo);
-        $field->value->externalData = $ids === [] ? [] : array_column(
-            $this->storage->findColumns(self::KEYWORDS, ['keyword'], ['id' => ['ids' => $ids]], ['id' => 1]),
-            'keyword'
-        );
+        $field->value->externalData = $this->storage->readAtOnce(function () use ($field): array {
+            $ids = $this->findAssignedKeywordIds((int)$field->id, (int)$field->versionNo);
+
+            return $ids === [] ? [] : array_column(
+                $this->storage->findColumns(self::KEYWORDS, ['keyword'], ['id' => ['ids' => $ids]], ['id' => 1]),
+                'keyword'
+            );
+        });
     }
 
     public function getContentTypeId(Field $field): int

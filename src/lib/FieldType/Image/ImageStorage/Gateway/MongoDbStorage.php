@@ -81,7 +81,7 @@ final class MongoDbStorage extends Gateway
         int $versionNo,
         mixed $fieldId
     ): void {
-        // Another version can still show the same file
+        // Another version can still show the same file. Content is stored or deleted in the same transaction
         $files = ['contentobject_attribute_id' => (int)$fieldId];
         if ($this->storage->findOne(self::FILES, $files) === null) {
             return;

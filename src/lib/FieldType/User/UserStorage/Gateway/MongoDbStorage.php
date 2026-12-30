@@ -45,6 +45,7 @@ final class MongoDbStorage extends Gateway
         $fieldId,
         $userId = null
     ): array {
+        // A field never moves to other content, so its ID can be read before the rest
         $userId = (int)($userId ?: $this->findContentId((int)$fieldId));
         // An old password must not come with the new word on whether the account is enabled
         [$user, $settings] = $this->storage->readAtOnce(fn (): array => [
