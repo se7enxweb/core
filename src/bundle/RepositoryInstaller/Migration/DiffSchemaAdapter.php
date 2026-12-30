@@ -115,12 +115,13 @@ final readonly class DiffSchemaAdapter
             $table->getColumns(),
             static fn (Column $column): bool => $column->getType() instanceof JsonType
         );
+        $name = $table->getName();
         $schemaManager = $this->connection->createSchemaManager();
-        if ($columns === [] || !$schemaManager->tableExists($table->getName())) {
+        if ($columns === [] || $name === '' || !$schemaManager->tableExists($name)) {
             return;
         }
 
-        $existingTable = $schemaManager->introspectTableByQuotedName($table->getName());
+        $existingTable = $schemaManager->introspectTableByQuotedName($name);
         foreach ($columns as $column) {
             if (
                 $existingTable->hasColumn($column->getName())
