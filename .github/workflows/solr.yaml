@@ -22,11 +22,23 @@ env:
 
 jobs:
     sql:
-        name: Solr with SQLite
+        name: Reindex with Solr and SQLite, ${{ matrix.version }}
         runs-on: ubuntu-24.04
         timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                version: ['this branch', 'v6.0.0.6']
         steps:
             -   uses: actions/checkout@v4
+
+            -   name: Use the released version, with the test and the action of this branch
+                if: matrix.version != 'this branch'
+                run: |
+                    git fetch --depth 1 origin tag ${{ matrix.version }}
+                    git checkout ${{ matrix.version }}
+                    git checkout "$GITHUB_SHA" -- tests/integration/SolrSearch .github/actions/start-solr phpunit-integration-legacy-solr.xml
+                    git log --oneline -1
 
             -   name: Use the packages of the Exponential Platform
                 run: |
@@ -51,6 +63,6 @@ jobs:
             -   uses: actions/upload-artifact@v4
                 if: always()
                 with:
-                    name: solr-sqlite
+                    name: reindex-${{ strategy.job-index }}
                     path: junit.xml
 
