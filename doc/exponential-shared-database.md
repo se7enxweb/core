@@ -1,0 +1,74 @@
+# A database Exponential uses as well
+
+The platform of version 5 works with table names of its own (`ibexa_content`). Exponential 6 works with the names it
+always had (`ezcontentobject`). The migrations of this version rename the tables, so a separate Exponential installation
+on the same database would stop working.
+
+Three setups let both work on the same content:
+
+- version 4.6 of the platform, which uses the names of Exponential
+- version 6 of the platform with `ibexa.shared_database.names: exponential`
+- Platform Legacy 5, whose own Exponential knows the new names
+
+## What stops
+
+The migrations that rename or change the tables of Exponential stop with a message before anything changes, and are not
+recorded as executed. They recognize the database by its version entries in `ezsite_data`: Exponential records
+`ezpublish-version`, the platform `ibexa-release` (`ezplatform-release` before version 4). With an entry of the platform
+the database counts as one of the platform, and is upgraded.
+
+These commands of Doctrine stop as well: `doctrine:database:drop`, `doctrine:schema:drop`, `doctrine:migrations:diff`,
+`ibexa:doctrine:migrations:diff`, and `doctrine:schema:update` with `--complete` or with an entity whose table has a name
+of Exponential.
+
+## A separate Exponential next to an entry of the platform
+
+A database can have a release entry of the platform and still be used by an Exponential installation in a directory of
+its own. Only the settings can tell:
+
+```yaml
+ibexa:
+    shared_database:
+        used_by_exponential: true
+```
+
+The migrations and commands above then stop as long as the database has tables only Exponential creates. The setting
+changes nothing else. Remove it when that Exponential does not use the database any more.
+
+A project that comes from version 4.6 with `ibexa.shared_database.exponential_root` gets an error about an unknown option.
+This version cannot read the settings of an Exponential installation, as Exponential cannot use its tables. Replace the
+line by `used_by_exponential: true` as long as that Exponential uses the database, otherwise remove it.
+
+## Upgrading a site of version 4.6
+
+The installer of version 4.6 does not record the migrations of that version. Before the upgrade, run
+`ibexa:doctrine:migrations:migrate` once with version 4.6. Otherwise the migrations of this version stop with a message
+that says so, and nothing is changed.
+
+## Converting a database for good
+
+A database that Exponential created and version 4.6 adopted has no release entry of the platform. To move it to this
+version, for example from Platform Legacy 4.6 to Platform Legacy 5:
+
+1. Make sure that no separate Exponential installation uses the database any more, and remove
+   `used_by_exponential`.
+2. Back up the database.
+3. Look at what the command says, then run it:
+
+```bash
+php bin/console exponential:database:convert
+php bin/console exponential:database:convert --apply
+php bin/console ibexa:doctrine:migrations:migrate
+```
+
+`exponential:database:convert` adds the release entry of the platform, and an index and two foreign keys that Exponential
+does not have and the migrations need. It refuses when other parts of version 4.6 are missing, and when the database has
+bookmarks of system pages of Exponential, which the platform cannot keep yet. In a script, add
+`--backup-exists --no-interaction`.
+
+Every other Exponential installation on the database stops working with the migrations, and there is no way back except
+the backup. If the migrations fail before any table has a new name, remove the entry, and Exponential goes on as before:
+
+```sql
+DELETE FROM ezsite_data WHERE name = 'ibexa-release';
+```
