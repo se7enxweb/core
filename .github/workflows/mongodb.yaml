@@ -75,3 +75,16 @@ jobs:
                 run: >-
                     vendor/bin/phpunit -c phpunit.xml --testdox
                     tests/lib/Persistence/Legacy/MongoDb/ReadAtOnceTest.php
+
+            # Both of these runs have to fail
+            -   name: Run the test of the dates with the SQL gateway as it was before
+                if: always()
+                run: |
+                    cp -v .github/before/DoctrineDatabase.php src/lib/Persistence/Legacy/Maintenance/Gateway/
+                    vendor/bin/phpunit -c phpunit.xml --testdox --filter testDatesAreSortedAndListedOnce tests/lib/Persistence/Legacy/MongoDb/MaintenanceTest.php
+            -   name: Run the test of the dates with the MongoDB gateway as it was before
+                if: always()
+                run: |
+                    git checkout -- src
+                    cp -v .github/before/MongoDb.php src/lib/Persistence/Legacy/Maintenance/Gateway/
+                    vendor/bin/phpunit -c phpunit.xml --testdox --filter testDatesAreSortedAndListedOnce tests/lib/Persistence/Legacy/MongoDb/MaintenanceTest.php
