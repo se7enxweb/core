@@ -81,7 +81,7 @@ final class RandomSortClauseHandlerPlatformSupportTest extends TestCase
         string $handlerClass,
         AbstractPlatform $platform
     ): AbstractRandom {
-        $connection = $this->createStub(Connection::class);
+        $connection = self::createStub(Connection::class);
         $connection
             ->method('getDatabasePlatform')
             ->willReturn($platform);

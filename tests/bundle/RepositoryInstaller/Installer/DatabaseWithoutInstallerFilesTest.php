@@ -55,7 +55,7 @@ final class DatabaseWithoutInstallerFilesTest extends TestCase
 
     private function getFile(AbstractPlatform $platform): string
     {
-        $connection = $this->createStub(Connection::class);
+        $connection = self::createStub(Connection::class);
         $connection->method('getDatabasePlatform')->willReturn($platform);
 
         $installer = new class($connection) extends DbBasedInstaller {
