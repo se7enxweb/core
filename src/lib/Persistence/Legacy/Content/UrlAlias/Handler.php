@@ -23,6 +23,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\DTO\SwappedLocationProperties;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\DTO\UrlAliasForSwappedLocation;
+use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Throwable;
 
 /**
@@ -220,6 +221,9 @@ class Handler implements UrlAliasHandlerInterface
                             'text_md5' => $newTextMD5,
                         ]
                     );
+                } catch (TransactionConflictException $e) {
+                    // Nothing can be written after it, so the whole transaction has to be tried again
+                    throw $e;
                 } catch (\RuntimeException $e) {
                     while ($e->getPrevious() !== null) {
                         $e = $e->getPrevious();

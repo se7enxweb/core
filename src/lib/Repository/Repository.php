@@ -267,6 +267,8 @@ class Repository implements RepositoryInterface
 
     private TransactionHandler $transactionHandler;
 
+    private int $transactionLevel = 0;
+
     private ContentCollector $contentCollector;
 
     private ValidatorInterface $validator;
@@ -808,6 +810,7 @@ class Repository implements RepositoryInterface
     public function beginTransaction(): void
     {
         $this->transactionHandler->beginTransaction();
+        ++$this->transactionLevel;
     }
 
     /**
@@ -821,6 +824,7 @@ class Repository implements RepositoryInterface
     {
         try {
             $this->transactionHandler->commit();
+            --$this->transactionLevel;
         } catch (Exception $e) {
             throw new RuntimeException($e->getMessage(), 0, $e);
         }
@@ -839,6 +843,16 @@ class Repository implements RepositoryInterface
             $this->transactionHandler->rollback();
         } catch (Exception $e) {
             throw new RuntimeException($e->getMessage(), 0, $e);
+        } finally {
+            $this->transactionLevel = max(0, $this->transactionLevel - 1);
         }
+    }
+
+    /**
+     * @internal
+     */
+    public function internalIsInTransaction(): bool
+    {
+        return $this->transactionLevel > 0;
     }
 }

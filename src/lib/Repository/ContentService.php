@@ -65,6 +65,7 @@ use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\FieldType\FieldTypeRegistry;
 use Ibexa\Core\Repository\Collector\ContentCollector;
 use Ibexa\Core\Repository\Helper\RelationProcessor;
+use Ibexa\Core\Repository\Helper\TransactionRepeater;
 use Ibexa\Core\Repository\Mapper\ContentDomainMapper;
 use Ibexa\Core\Repository\Mapper\ContentMapper;
 use Ibexa\Core\Repository\Validator\Constraint\LocationIsContainerContentType;
@@ -1524,25 +1525,25 @@ class ContentService implements ContentServiceInterface
             );
         }
 
-        $this->repository->beginTransaction();
-        try {
-            $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
-            // The names are built from the draft as it is now, with the translations of the published version
-            $this->copyNonTranslatableFieldsFromPublishedVersion(
-                $this->internalLoadContentById(
-                    $versionInfo->contentInfo->id,
-                    null,
-                    $versionInfo->versionNo
-                )
-            );
-            $content = $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+        return (new TransactionRepeater($this->repository))->run(
+            function () use (
+                $content,
+                $versionInfo,
+                $translations
+            ): APIContent {
+                $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
+                // The names are built from the draft as it is now, with the translations of the published version
+                $this->copyNonTranslatableFieldsFromPublishedVersion(
+                    $this->internalLoadContentById(
+                        $versionInfo->contentInfo->id,
+                        null,
+                        $versionInfo->versionNo
+                    )
+                );
 
-        return $content;
+                return $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
+            }
+        );
     }
 
     /**
@@ -1988,37 +1989,41 @@ class ContentService implements ContentServiceInterface
 
         $defaultObjectStates = $this->getDefaultObjectStates();
 
-        $this->repository->beginTransaction();
-        try {
-            $spiContent = $this->persistenceHandler->contentHandler()->copy(
-                $contentInfo->id,
-                $versionInfo ? $versionInfo->versionNo : null,
-                $this->permissionResolver->getCurrentUserReference()->getUserId()
-            );
-
-            $objectStateHandler = $this->persistenceHandler->objectStateHandler();
-            foreach ($defaultObjectStates as $objectStateGroupId => $objectState) {
-                $objectStateHandler->setContentState(
-                    $spiContent->versionInfo->contentInfo->id,
-                    $objectStateGroupId,
-                    $objectState->id
-                );
-            }
-
-            $content = $this->internalPublishVersion(
-                $this->contentDomainMapper->buildVersionInfoDomainObject($spiContent->versionInfo),
-                $spiContent->versionInfo->creationDate
-            );
-
-            $this->repository->getLocationService()->createLocation(
-                $content->getVersionInfo()->getContentInfo(),
+        $content = (new TransactionRepeater($this->repository))->run(
+            function () use (
+                $contentInfo,
+                $versionInfo,
+                $defaultObjectStates,
                 $destinationLocationCreateStruct
-            );
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+            ): APIContent {
+                $spiContent = $this->persistenceHandler->contentHandler()->copy(
+                    $contentInfo->id,
+                    $versionInfo ? $versionInfo->versionNo : null,
+                    $this->permissionResolver->getCurrentUserReference()->getUserId()
+                );
+
+                $objectStateHandler = $this->persistenceHandler->objectStateHandler();
+                foreach ($defaultObjectStates as $objectStateGroupId => $objectState) {
+                    $objectStateHandler->setContentState(
+                        $spiContent->versionInfo->contentInfo->id,
+                        $objectStateGroupId,
+                        $objectState->id
+                    );
+                }
+
+                $content = $this->internalPublishVersion(
+                    $this->contentDomainMapper->buildVersionInfoDomainObject($spiContent->versionInfo),
+                    $spiContent->versionInfo->creationDate
+                );
+
+                $this->repository->getLocationService()->createLocation(
+                    $content->getVersionInfo()->getContentInfo(),
+                    $destinationLocationCreateStruct
+                );
+
+                return $content;
+            }
+        );
 
         return $this->internalLoadContentById($content->id);
     }

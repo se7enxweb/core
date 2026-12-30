@@ -51,7 +51,10 @@ final class TransactionHandler implements TransactionHandlerInterface
 
     public function rollback(): void
     {
-        $this->connection->rollBack();
+        // A commit that was refused has ended the transaction already
+        if ($this->connection->isTransactionActive()) {
+            $this->connection->rollBack();
+        }
 
         if ($this->contentTypeHandler !== null) {
             $this->contentTypeHandler->clearCache();
