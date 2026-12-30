@@ -41,6 +41,7 @@ use Ibexa\Contracts\Core\Repository\Validator\ContentValidator;
 use Ibexa\Contracts\Core\Search\Handler as SearchHandler;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\FieldType\FieldTypeRegistry;
+use Ibexa\Core\Persistence\TransactionState;
 use Ibexa\Core\Repository\Collector\ContentCollector;
 use Ibexa\Core\Repository\Helper\RelationProcessor;
 use Ibexa\Core\Repository\Mapper\ContentDomainMapper;
@@ -266,8 +267,6 @@ class Repository implements RepositoryInterface
     private ConfigResolverInterface $configResolver;
 
     private TransactionHandler $transactionHandler;
-
-    private int $transactionLevel = 0;
 
     private ContentCollector $contentCollector;
 
@@ -810,7 +809,6 @@ class Repository implements RepositoryInterface
     public function beginTransaction(): void
     {
         $this->transactionHandler->beginTransaction();
-        ++$this->transactionLevel;
     }
 
     /**
@@ -824,7 +822,6 @@ class Repository implements RepositoryInterface
     {
         try {
             $this->transactionHandler->commit();
-            --$this->transactionLevel;
         } catch (Exception $e) {
             throw new RuntimeException($e->getMessage(), 0, $e);
         }
@@ -843,16 +840,17 @@ class Repository implements RepositoryInterface
             $this->transactionHandler->rollback();
         } catch (Exception $e) {
             throw new RuntimeException($e->getMessage(), 0, $e);
-        } finally {
-            $this->transactionLevel = max(0, $this->transactionLevel - 1);
         }
     }
 
     /**
+     * Also true when the transaction was not started here, but on the handler or on the connection.
+     *
      * @internal
      */
     public function internalIsInTransaction(): bool
     {
-        return $this->transactionLevel > 0;
+        return !$this->transactionHandler instanceof TransactionState
+            || $this->transactionHandler->isTransactionActive();
     }
 }

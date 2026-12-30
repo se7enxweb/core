@@ -8,8 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Persistence\MongoDb;
 
+use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Ibexa\Contracts\Core\Persistence\TransactionHandler;
 use Ibexa\Contracts\Core\Repository\Events\Content\PublishVersionEvent;
 use Ibexa\Contracts\Core\Repository\Events\User\CreateUserEvent;
+use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
@@ -18,10 +21,12 @@ use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Ibexa\Tests\Core\Repository\Parallel\ParallelProcessList;
 use Ibexa\Tests\Integration\Core\Repository\Parallel\BaseParallelTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
- * Another program holds the address that a new content item gets, for a second. MongoDB refuses to wait for it.
+ * Another program changes for a second what a publication needs, too. MongoDB refuses to wait for it.
  */
 final class RepeatedChangesTest extends BaseParallelTestCase
 {
@@ -88,27 +93,96 @@ final class RepeatedChangesTest extends BaseParallelTestCase
         self::assertCount(1, $this->getStoredRows()->find('ibexa_user', ['login' => 'two']));
     }
 
-    public function testTheTransactionOfTheCallerIsNotRepeated(): void
+    /**
+     * SQL waits for such a change and publishes then. The change is kept.
+     */
+    public function testAContentGetsAnotherSectionWhileItIsPublished(): void
     {
-        $parentAddress = $this->getParentAddress($this->createFolder(['eng-GB' => 'First'], 2)->contentInfo);
+        $contentService = $this->getRepository()->getContentService();
+        $contentInfo = $this->createFolder(['eng-GB' => 'Folder'], 2)->contentInfo;
+        $draft = $contentService->createContentDraft($contentInfo);
+
+        $this->whileAnotherTransactionWaits(
+            static function (Connection $other) use ($contentInfo): void {
+                $other->update('ezcontentobject', ['id' => $contentInfo->id], ['$set' => ['section_id' => 3]]);
+            },
+            true,
+            static function () use ($contentService, $draft): void {
+                $start = microtime(true);
+                $contentService->publishVersion($draft->versionInfo);
+                self::assertGreaterThan(0.5, microtime(true) - $start, 'The publication met no conflict');
+            }
+        );
+
+        $rows = $this->getStoredRows()->find('ibexa_content', ['id' => $contentInfo->id]);
+        self::assertSame([3, 2], [(int)$rows[0]['section_id'], (int)$rows[0]['current_version']]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideWaysToStartATransaction(): iterable
+    {
+        yield 'on the repository' => ['repository'];
+        yield 'on the transaction handler' => [TransactionHandler::class];
+        yield 'on the connection' => [Connection::class];
+    }
+
+    #[DataProvider('provideWaysToStartATransaction')]
+    public function testTheTransactionOfTheCallerIsNotRepeated(string $startedOn): void
+    {
+        $firstFolder = $this->createFolder(['eng-GB' => 'First'], 2)->contentInfo;
+        $parentAddress = $this->getParentAddress($firstFolder);
         $draft = $this->createDraft('Second');
         $this->collectEvents();
-        $repository = $this->getRepository(false);
+        $contentService = $this->getRepository(false)->getContentService();
+        $transactions = $this->getTransactions($startedOn);
+        $rows = $this->getStoredRows();
 
-        $this->whileAddressIsHeld($parentAddress, 'second', static function () use ($repository, $draft): void {
-            $repository->beginTransaction();
-            try {
-                $repository->getContentService()->publishVersion($draft->versionInfo);
-                self::fail('The publication met no conflict');
-            } catch (TransactionConflictException) {
-                // The caller gets the conflict itself and decides what to do
-            } finally {
-                $repository->rollback();
+        $this->whileAddressIsHeld(
+            $parentAddress,
+            'second',
+            static function () use ($transactions, $contentService, $rows, $draft, $firstFolder): void {
+                $transactions->beginTransaction();
+                try {
+                    $rows->update('ibexa_content', ['id' => $firstFolder->id], ['name' => 'Of the caller']);
+                    $start = microtime(true);
+                    try {
+                        $contentService->publishVersion($draft->versionInfo);
+                        self::fail('The publication met no conflict');
+                    } catch (TransactionConflictException) {
+                        self::assertLessThan(0.5, microtime(true) - $start, 'It ran more than once');
+                    }
+                    try {
+                        $transactions->commit();
+                        self::fail('The rest of the transaction was stored');
+                    } catch (RuntimeException) {
+                        // Everything or nothing
+                    }
+                } finally {
+                    $transactions->rollBack();
+                }
             }
-        });
+        );
 
         self::assertSame([], $this->events);
-        self::assertTrue($repository->getContentService()->loadVersionInfoById($draft->id)->isDraft());
+        self::assertSame('First', $rows->find('ibexa_content', ['id' => $firstFolder->id])[0]['name']);
+        $versions = $rows->find('ibexa_content_version', ['contentobject_id' => $draft->id]);
+        self::assertSame([VersionInfo::STATUS_DRAFT], array_map('intval', array_column($versions, 'status')));
+    }
+
+    private function getTransactions(string $startedOn): Repository|TransactionHandler|Connection
+    {
+        $transactions = $startedOn === 'repository'
+            ? $this->getRepository(false)
+            : $this->getSetupFactory()->getServiceContainer()->get($startedOn);
+        self::assertTrue(
+            $transactions instanceof Repository
+            || $transactions instanceof TransactionHandler
+            || $transactions instanceof Connection
+        );
+
+        return $transactions;
     }
 
     private function createDraft(string $name): Content
@@ -157,23 +231,44 @@ final class RepeatedChangesTest extends BaseParallelTestCase
         string $address,
         callable $change
     ): void {
+        $this->whileAnotherTransactionWaits(
+            static function (Connection $other) use ($parentAddress, $address): void {
+                $other->insert('ezurlalias_ml', [
+                    'parent' => $parentAddress,
+                    'text_md5' => md5($address),
+                    'text' => $address,
+                    'id' => 999999,
+                    'link' => 999999,
+                ]);
+            },
+            false,
+            $change
+        );
+    }
+
+    /**
+     * @param callable(Connection): void $otherChange
+     * @param callable(): void $change
+     */
+    private function whileAnotherTransactionWaits(
+        callable $otherChange,
+        bool $isCommitted,
+        callable $change
+    ): void {
         $url = (string)MongoDbDriver::getUrl($this->getRawDatabaseConnection());
         [$write, $read] = $this->createGate();
         $processList = new ParallelProcessList();
-        $this->addParallelProcess($processList, static function () use ($url, $parentAddress, $address, $write): void {
-            $other = new Connection(ConnectionSettings::fromUrl($url));
-            $other->beginTransaction();
-            $other->insert('ezurlalias_ml', [
-                'parent' => $parentAddress,
-                'text_md5' => md5($address),
-                'text' => $address,
-                'id' => 999999,
-                'link' => 999999,
-            ]);
-            fwrite($write, '1');
-            usleep(self::HELD_MICROSECONDS);
-            $other->rollBack();
-        });
+        $this->addParallelProcess(
+            $processList,
+            static function () use ($url, $otherChange, $isCommitted, $write): void {
+                $other = new Connection(ConnectionSettings::fromUrl($url));
+                $other->beginTransaction();
+                $otherChange($other);
+                fwrite($write, '1');
+                usleep(self::HELD_MICROSECONDS);
+                $isCommitted ? $other->commit() : $other->rollBack();
+            }
+        );
         $this->runParallelProcesses($processList, static function () use ($read, $change): void {
             stream_set_timeout($read, 30);
             self::assertSame('1', fread($read, 1));

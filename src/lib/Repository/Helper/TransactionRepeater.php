@@ -36,7 +36,7 @@ final class TransactionRepeater
     /**
      * @template T
      *
-     * @param callable(): T $change must read again what it depends on, as it can run more than once
+     * @param callable(int): T $change gets the number of the attempt, from 1. It must read again what it depends on
      *
      * @return T
      */
@@ -47,7 +47,7 @@ final class TransactionRepeater
         for ($attempt = 1; ; ++$attempt) {
             $this->repository->beginTransaction();
             try {
-                $result = $change();
+                $result = $change($attempt);
                 $this->repository->commit();
 
                 return $result;

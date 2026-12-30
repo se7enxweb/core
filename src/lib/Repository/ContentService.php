@@ -1526,22 +1526,32 @@ class ContentService implements ContentServiceInterface
         }
 
         return (new TransactionRepeater($this->repository))->run(
-            function () use (
+            function (int $attempt) use (
                 $content,
                 $versionInfo,
                 $translations
             ): APIContent {
                 $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
                 // The names are built from the draft as it is now, with the translations of the published version
-                $this->copyNonTranslatableFieldsFromPublishedVersion(
-                    $this->internalLoadContentById(
-                        $versionInfo->contentInfo->id,
-                        null,
-                        $versionInfo->versionNo
-                    )
+                $currentContent = $this->internalLoadContentById(
+                    $versionInfo->contentInfo->id,
+                    null,
+                    $versionInfo->versionNo
                 );
+                $this->copyNonTranslatableFieldsFromPublishedVersion($currentContent);
+                $expectedCurrentVersionNo = null;
+                if ($attempt > 1) {
+                    // Another change has met this one. A publication refuses this one, as on SQL, any other change stays
+                    $expectedCurrentVersionNo = $content->contentInfo->currentVersionNo;
+                    $content = $currentContent;
+                }
 
-                return $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
+                return $this->internalPublishVersion(
+                    $content->getVersionInfo(),
+                    null,
+                    $translations,
+                    $expectedCurrentVersionNo
+                );
             }
         );
     }
@@ -1755,7 +1765,8 @@ class ContentService implements ContentServiceInterface
     protected function internalPublishVersion(
         APIVersionInfo $versionInfo,
         $publicationDate = null,
-        array $translations = Language::ALL
+        array $translations = Language::ALL,
+        ?int $expectedCurrentVersionNo = null
     ) {
         if (!$versionInfo->isDraft()) {
             throw new BadStateException('$versionInfo', 'Only versions in draft status can be published.');
@@ -1787,6 +1798,7 @@ class ContentService implements ContentServiceInterface
         $metadataUpdateStruct->publicationDate = $publicationDate;
         $metadataUpdateStruct->modificationDate = $currentTime;
         $metadataUpdateStruct->isHidden = $contentInfo->isHidden;
+        $metadataUpdateStruct->expectedCurrentVersionNo = $expectedCurrentVersionNo;
 
         $contentId = $contentInfo->id;
         $spiContent = $this->persistenceHandler->contentHandler()->publish(

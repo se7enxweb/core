@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Persistence\MongoDb;
 
+use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
@@ -52,9 +53,10 @@ final class ParallelChangesTest extends BaseParallelTestCase
     }
 
     /**
-     * Another program is about to archive the published version, as every publication does first.
+     * Another program holds the published version for a moment, so both publications start while it is still the current
+     * one. As on SQL, the first one is stored and the second one is refused.
      */
-    public function testAPublicationAtTheSameTimeIsRefusedAndTheDraftStays(): void
+    public function testOneOfTwoPublicationsAtTheSameTimeIsRefusedAndItsDraftStays(): void
     {
         $contentService = $this->getRepository()->getContentService();
         $contentInfo = $this->createFolder(['eng-GB' => 'Content'], 2)->contentInfo;
@@ -98,26 +100,27 @@ final class ParallelChangesTest extends BaseParallelTestCase
                     foreach ($gates as $gate) {
                         fwrite($gate[0][0], '1');
                     }
-                }
-                try {
-                    foreach ($gates as $gate) {
-                        stream_set_timeout($gate[1][1], 30);
-                        $answers[] = fread($gate[1][1], 20);
-                    }
-                } finally {
+                    usleep(500000);
                     $other->rollBack();
+                }
+                foreach ($gates as $gate) {
+                    stream_set_timeout($gate[1][1], 30);
+                    $answers[] = fread($gate[1][1], 20);
                 }
             }
         );
-        self::assertSame(['refused', 'refused'], $answers);
+        $published = array_search('published', $answers, true);
+        sort($answers);
+        self::assertSame(['published', 'refused'], $answers);
 
-        self::assertTrue($contentService->loadVersionInfo($contentInfo, 1)->isPublished());
-        self::assertTrue($contentService->loadVersionInfo($contentInfo, 2)->isDraft());
-        self::assertTrue($contentService->loadVersionInfo($contentInfo, 3)->isDraft());
-
-        $published = $contentService->publishVersion($drafts[0]->versionInfo);
-        self::assertSame(2, $published->contentInfo->currentVersionNo);
-        self::assertTrue($contentService->loadVersionInfo($contentInfo, 3)->isDraft());
+        $statuses = array_column(
+            $this->getStoredRows()->find('ibexa_content_version', ['contentobject_id' => $contentInfo->id]),
+            'status',
+            'version'
+        );
+        self::assertSame(VersionInfo::STATUS_ARCHIVED, (int)$statuses[1]);
+        self::assertSame(VersionInfo::STATUS_PUBLISHED, (int)$statuses[2 + (int)$published]);
+        self::assertSame(VersionInfo::STATUS_DRAFT, (int)$statuses[3 - (int)$published]);
     }
 
     public function testUsersCreatedAtTheSameTimeAreAllStored(): void

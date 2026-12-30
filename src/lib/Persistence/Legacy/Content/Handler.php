@@ -30,8 +30,6 @@ use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
-use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
-use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionTooLongException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
@@ -302,29 +300,27 @@ class Handler implements BaseContentHandler
         VersionInfo $versionInfo,
         MetadataUpdateStruct $metaDataUpdateStruct
     ): void {
+        $expectedVersionNo = $metaDataUpdateStruct->expectedCurrentVersionNo;
+        if ($expectedVersionNo !== null && $versionInfo->contentInfo->currentVersionNo != $expectedVersionNo) {
+            throw new BadState(
+                '$contentId',
+                "Someone just published another version of Content item {$contentId}"
+            );
+        }
+
+        // Archive currently published version
+        if ($versionInfo->contentInfo->currentVersionNo != $versionNo) {
+            $this->setStatus(
+                $contentId,
+                VersionInfo::STATUS_ARCHIVED,
+                $versionInfo->contentInfo->currentVersionNo
+            );
+        }
+
         // Set always available name for the content
         $metaDataUpdateStruct->name = $versionInfo->names[$versionInfo->contentInfo->mainLanguageCode];
 
-        try {
-            // Archive currently published version
-            if ($versionInfo->contentInfo->currentVersionNo != $versionNo) {
-                $this->setStatus(
-                    $contentId,
-                    VersionInfo::STATUS_ARCHIVED,
-                    $versionInfo->contentInfo->currentVersionNo
-                );
-            }
-            $this->contentGateway->updateContent($contentId, $metaDataUpdateStruct, $versionInfo);
-        } catch (TransactionTooLongException $e) {
-            throw $e;
-        } catch (TransactionConflictException $e) {
-            // SQL lets the second of two publications wait and refuses it then, MongoDB refuses it at once
-            throw new BadState(
-                '$contentId',
-                "Content item {$contentId} was not published. {$e->getMessage()}",
-                $e
-            );
-        }
+        $this->contentGateway->updateContent($contentId, $metaDataUpdateStruct, $versionInfo);
         $this->locationGateway->createLocationsFromNodeAssignments(
             $contentId,
             $versionNo
