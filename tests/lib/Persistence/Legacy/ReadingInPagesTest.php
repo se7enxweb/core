@@ -178,7 +178,7 @@ final class ReadingInPagesTest extends TestCase
     }
 
     /**
-     * @param string[] $columns
+     * @param list<string> $columns
      * @param Closure(int): array<array<string, mixed>> $readPage
      *
      * @return list<list<string>>
