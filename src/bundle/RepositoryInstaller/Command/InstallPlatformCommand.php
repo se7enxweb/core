@@ -120,8 +120,8 @@ final class InstallPlatformCommand extends Command
         $io = new SymfonyStyle($input, $output);
         if ($report?->isDatabaseMissing()) {
             // Most of it can only be asked now that the database exists
-            $report = $this->databaseReadiness?->check(CheckPurpose::Installation);
-            if ($report !== null && !$this->isReady($io, $report)) {
+            $report = $this->databaseReadiness->check(CheckPurpose::Installation);
+            if (!$this->isReady($io, $report)) {
                 return self::EXIT_DATABASE_NOT_READY;
             }
         }

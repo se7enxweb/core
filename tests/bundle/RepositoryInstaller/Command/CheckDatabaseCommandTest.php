@@ -94,7 +94,7 @@ final class CheckDatabaseCommandTest extends TestCase
         $check->method('getDatabase')->willReturn(new DatabaseDescription('MariaDB', '11.4', SupportLevel::Supported));
         $check->expects($purpose === null ? $this->any() : $this->once())
             ->method('check')
-            ->with($purpose ?? $this->anything())
+            ->with($purpose ?? self::anything())
             ->willReturn($results);
 
         $tester = new CommandTester(new CheckDatabaseCommand(new DatabaseReadiness([$check])));

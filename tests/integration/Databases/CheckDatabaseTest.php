@@ -35,7 +35,7 @@ final class CheckDatabaseTest extends TestCase
         $this->install();
         $report = $this->check(false);
         self::assertSame([], $this->getProblems($report), $this->describe($report));
-        self::assertStringStartsWith((string)$report['database']['product'], $engine);
+        self::assertSame(strstr($engine . '-', '-', true), $report['database']['product']);
         self::assertSame('supported', $report['database']['level']);
 
         $connection = $database->connect();
