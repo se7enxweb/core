@@ -275,9 +275,8 @@ class Handler implements BaseLocationHandler
 
                 $this->setContentStates($content, $defaultObjectStates);
 
-                $content = $this->contentHandler->publish(
-                    $content->versionInfo->contentInfo->id,
-                    $content->versionInfo->contentInfo->currentVersionNo,
+                $this->contentHandler->publishCopy(
+                    $content,
                     new MetadataUpdateStruct(
                         [
                             'publicationDate' => $time,
