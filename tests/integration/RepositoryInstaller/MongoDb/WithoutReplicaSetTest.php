@@ -8,9 +8,15 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\RepositoryInstaller\MongoDb;
 
+use Doctrine\Bundle\DoctrineBundle\ConnectionFactory;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckStatus;
+use Ibexa\Bundle\RepositoryInstaller\Database\MongoDbCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\MongoDbInstaller;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory;
 use Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
@@ -23,15 +29,12 @@ use RuntimeException;
  * Needs a second server, one that is not part of a replica set.
  */
 #[CoversClass(MongoDbInstaller::class)]
+#[CoversClass(MongoDbCheck::class)]
 final class WithoutReplicaSetTest extends TestCase
 {
     public function testNothingIsWritten(): void
     {
-        $url = getenv('MONGODB_STANDALONE_URL');
-        if (!is_string($url) || $url === '') {
-            self::markTestSkipped('The environment variable MONGODB_STANDALONE_URL names no server');
-        }
-        $connection = new Connection(ConnectionSettings::fromUrl($url));
+        $connection = new Connection(ConnectionSettings::fromUrl($this->getUrl()));
         $connection->runOutsideTransaction(['dropDatabase' => 1]);
         $definitions = new CollectionDefinitions();
         $idGenerator = new IdGenerator($connection);
@@ -49,5 +52,32 @@ final class WithoutReplicaSetTest extends TestCase
         }
 
         self::assertSame([], $connection->listCollections());
+    }
+
+    public function testTheCheckNamesTheMissingReplicaSet(): void
+    {
+        $check = new MongoDbCheck(
+            (new MongoDbConnectionFactory(new ConnectionFactory()))->createConnection(['url' => $this->getUrl()]),
+            new ConnectionProvider(),
+            new CollectionDefinitions()
+        );
+        $errors = [];
+        foreach ($check->check(CheckPurpose::Installation) as $result) {
+            if ($result->status === CheckStatus::Error) {
+                $errors[] = $result->name;
+            }
+        }
+
+        self::assertSame(['transactions'], $errors);
+    }
+
+    private function getUrl(): string
+    {
+        $url = getenv('MONGODB_STANDALONE_URL');
+        if (!is_string($url) || $url === '') {
+            self::markTestSkipped('The environment variable MONGODB_STANDALONE_URL names no server');
+        }
+
+        return $url;
     }
 }
