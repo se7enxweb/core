@@ -31,7 +31,7 @@ To give the database up for a separate Exponential and rename its tables for goo
 project moves to a new version, back it up, run `exponential:database:convert`, which explains the consequences, then the
 same with `--apply`, and run the migrations. Remove `exponential_root`, `used_by_exponential` and `names` from
 the settings first. The command refuses a database with bookmarks of system pages of Exponential, which the platform
-cannot keep yet.
+cannot keep yet. It exists from version 6.0.0.6 on.
 
 The installer of version 4.6 does not record the migrations of that version. Before you upgrade such a site, run
 `ibexa:doctrine:migrations:migrate` once with version 4.6. Otherwise the migrations of this version stop with a message
@@ -183,3 +183,6 @@ tables with `schema_filter`.
   remove the tables of Exponential.
 - `doctrine:schema:update` is only stopped with `--complete`, or when an entity of the project describes a table whose name
   starts with `ez` or `exp`.
+- `doctrine:database:drop` is not stopped, and `ibexa.shared_database.used_by_exponential` and
+  `exponential:database:convert` do not exist.
+- `exponential:install` does not stop when you add `--delete-existing-content`. It then deletes the content of Exponential.

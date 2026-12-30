@@ -65,8 +65,8 @@ yourself before the site is public.
 
 ## Settings
 
-The three helpers are off by default. They need a version of `se7enxweb/doctrine-schema` **newer than 6.0.0.2**. These
-are the defaults:
+The three helpers are off by default. They need `se7enxweb/doctrine-schema` **6.0.0.3 or newer**, which
+needs version 6.0.0.6 or newer of the platform. These are the defaults:
 
 ```yaml
 # config/packages/ibexa_doctrine_schema.yaml

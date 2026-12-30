@@ -65,8 +65,9 @@ In einem Skript beantwortet `--no-interaction` alle Fragen mit der Voreinstellun
 
 ## Einstellungen
 
-Die drei Helfer sind ausgeschaltet, solange Sie nichts einstellen. Sie brauchen eine Version von
-`se7enxweb/doctrine-schema`, die **neuer als 6.0.0.2** ist. Das sind die Voreinstellungen:
+Die drei Helfer sind ausgeschaltet, solange Sie nichts einstellen. Sie brauchen
+`se7enxweb/doctrine-schema` **6.0.0.3 oder neuer**, das wiederum Version 6.0.0.6 oder neuer der Plattform braucht. Das sind
+die Voreinstellungen:
 
 ```yaml
 # config/packages/ibexa_doctrine_schema.yaml

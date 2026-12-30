@@ -27,6 +27,15 @@ Einstellung gesetzt ist oder nicht. Exponential würde sonst nicht mehr funktion
 Das alles braucht eine Version von Linie 6, die **neuer als 6.0.0.6** ist. Für die anderen Linien siehe
 [Linien 5 und 4.6](#linien-5-und-46).
 
+Soll kein eigenständiges Exponential die Datenbank mehr verwenden, können Sie ihre Tabellen endgültig umbenennen, zum
+Beispiel wenn ein Projekt mit Platform Legacy auf eine neue Version wechselt. Sichern Sie die Datenbank. Führen Sie
+`exponential:database:convert` aus, das die Folgen erklärt, dann dasselbe mit `--apply` und danach die Migrationen. Sie vorher `exponential_root`, `used_by_exponential` und `names` aus den Einstellungen. Der Befehl lehnt eine Datenbank mit
+Lesezeichen auf Systemseiten von Exponential ab, die die Plattform noch nicht behalten kann. Es gibt ihn ab Version 6.0.0.6.
+
+Das Installationsprogramm von Version 4.6 trägt die Migrationen dieser Version nicht als ausgeführt ein. Führen Sie vor dem
+Upgrade einer solchen Website einmal `ibexa:doctrine:migrations:migrate` mit Version 4.6 aus. Sonst halten die Migrationen
+dieser Version mit einer Meldung an, die das sagt, und nichts wird geändert.
+
 ## Verwendung
 
 Stellen Sie die Datenbank von Exponential als Datenbank der Plattform ein (`DATABASE_URL`) und setzen Sie die Namen wie
@@ -119,20 +128,24 @@ Missing columns
 | Images and files are not shared with Exponential | Setzen Sie [`exponential_root`](exponential-settings.md) und entfernen Sie `var_dir` aus dem Projekt. |
 | RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Tragen Sie die Migration als ausgeführt ein, statt sie auszuführen: `ibexa:doctrine:migrations:version --add`. |
 
-`exponential:install` lehnt die Datenbank einer Exponential-Installation ab und nennt diesen Befehl. Seine Option
-`--delete-existing-content` würde die Inhalte von Exponential löschen: Verwenden Sie sie nie auf einer gemeinsamen
-Datenbank.
+`exponential:install` lehnt die Datenbank einer Exponential-Installation ab und nennt diesen Befehl. Es hält auch mit der
+Option `--delete-existing-content` an, bevor es etwas ändert. Hat die Datenbank auch einen Versionseintrag der Plattform,
+erkennt es Exponential nur an den Einstellungen `exponential_root` oder `used_by_exponential`: Verwenden Sie die Option nie
+auf einer gemeinsamen Datenbank.
 
 ## Befehle, die angehalten werden
 
 Diese Befehle von Doctrine vergleichen die ganze Datenbank mit dem, was die Plattform und die Entitäten des Projekts
 beschreiben. Den Rest entfernen sie, oder sie schreiben eine Migration, die das tut. Auf einer Datenbank, die Exponential
 verwendet, halten sie mit einer Meldung an. Das gilt auch für ein Projekt, das Exponential enthält, mit der Legacy Bridge
-oder mit `exponential_root`. Setzen Sie `exponential_root` auch dann, wenn Exponential außerhalb des Projekts läuft und die
-Datenbank einen Versionseintrag der Plattform hat:
+oder mit `exponential_root`. Läuft Exponential außerhalb des Projekts auf einer Datenbank, die einen Versionseintrag der
+Plattform hat, und hat die Plattform dort eigene Tabellen, setzen Sie `ibexa.shared_database.used_by_exponential: true`. Dann
+halten auch die Migrationen an, die die Tabellen von Exponential ändern würden. Sonst ändert die Einstellung nichts, und
+`exponential_root` schließt sie ein:
 
 - `doctrine:migrations:diff` und `ibexa:doctrine:migrations:diff`
 - `doctrine:schema:update` und `doctrine:schema:drop`
+- `doctrine:database:drop`, das die ganze Datenbank entfernt
 
 Schreiben Sie die Migrationen des Projekts von Hand: `doctrine:migrations:generate` legt eine leere an. Hat ein Projekt eine
 eigene Datenbank, kann es die Befehle dort verwenden: `--em` wählt ihren Entity Manager. `doctrine:migrations:diff` beachtet
@@ -171,3 +184,7 @@ ausführen, oder nehmen Sie die Tabellen mit `schema_filter` aus.
   aus, und sie können die Tabellen von Exponential entfernen.
 - `doctrine:schema:update` wird nur mit `--complete` angehalten, oder wenn eine Entität des Projekts eine Tabelle
   beschreibt, deren Name mit `ez` oder `exp` beginnt.
+- `doctrine:database:drop` wird nicht angehalten, und `ibexa.shared_database.used_by_exponential` und
+  `exponential:database:convert` gibt es nicht.
+- `exponential:install` hält nicht an, wenn Sie `--delete-existing-content` ergänzen. Es löscht dann die Inhalte von
+  Exponential.
