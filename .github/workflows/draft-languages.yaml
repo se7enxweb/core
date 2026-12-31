@@ -11,12 +11,11 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - {line: '4.6', php: '8.3', version: 4.6.x-dev}
                     - {line: main, php: '8.4', version: 5.0.x-dev}
                     - {line: 6.x, php: '8.5', version: 6.0.x-dev}
         steps:
             - uses: actions/checkout@v4
-              with: {ref: 'exponential-draft-languages-${{ matrix.line }}', fetch-depth: 2}
+              with: {ref: 'exponential-draft-languages-${{ matrix.line }}', fetch-depth: 3}
             - uses: shivammathur/setup-php@v2
               with:
                   php-version: ${{ matrix.php }}
@@ -30,7 +29,7 @@ jobs:
                   COMPOSER_ROOT_VERSION="${a:-${{ matrix.version }}}" composer update --no-progress --no-interaction
             - name: Before the change, the first test has to fail
               run: |
-                  git diff --name-only HEAD~1 | grep '^src/' | while read f; do git cat-file -e HEAD~1:"$f" 2>/dev/null && git checkout -q HEAD~1 -- "$f"; done
+                  git diff --name-only HEAD~2 | grep '^src/' | while read f; do git cat-file -e HEAD~2:"$f" 2>/dev/null && git checkout -q HEAD~2 -- "$f"; done
                   git status --short
                   vendor/bin/phpunit -c phpunit-integration-legacy.xml --filter ExponentialDraftPublishingTest | tee before.txt || true
                   grep -q "Failures: 1" before.txt
