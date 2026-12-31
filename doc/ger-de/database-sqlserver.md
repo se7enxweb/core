@@ -6,10 +6,11 @@ English: [SQL Server](../database-sqlserver.md)
 nicht auf einer öffentlichen Website. Die Tests der Plattform laufen auf SQL Server 2022. Den Stand aller Datenbanken finden
 Sie unter [Datenbanken](databases.md).
 
+**Eine vollständige Installation ist noch nicht möglich.** Die Pakete `user` und `messenger` kennen SQL Server nicht, und
+`exponential:install` hält dort an. Eine Korrektur ist in Vorbereitung.
+
 Noch nicht getestet:
 
-- der Befehl `exponential:install` als Ganzes. Sein wichtigster Teil, das Anlegen der Tabellen und der ersten Inhalte, ist
-  getestet
 - jede andere Version von SQL Server. Der Treiber ist für 2017 und neuer geschrieben
 - Azure SQL Database und Azure SQL Managed Instance
 - die Suche mit Solr auf einer Website mit SQL Server
