@@ -21,6 +21,9 @@ changes are listed in the `ibexa/core` release notes.
   those for more than 62 languages, get the collation of the content table. With
   another one, the database can refuse to compare their texts ("Illegal mix of
   collations"). Both say so when the options for new tables name another one.
+- Fixed: The path above a custom URL alias, such as `/team` for `/team/people`,
+  can be looked up when it has no destination of its own: a visitor gets the
+  start page and not an error. `URLAlias::$destination` is null then.
 
 ## 6.0.0.8
 
