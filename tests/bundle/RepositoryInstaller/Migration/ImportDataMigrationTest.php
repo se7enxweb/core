@@ -64,6 +64,14 @@ final class ImportDataMigrationTest extends TestCase
         self::assertSame([], $this->getQueuedSql(new Schema()));
     }
 
+    public function testLeavesEmptyTablesOfExponentialAlone(): void
+    {
+        $schema = $this->createContentTable();
+        $schema->createTable('ibexa_content')->addColumn('id', 'integer');
+
+        self::assertSame([], $this->getQueuedSql($schema));
+    }
+
     private function createContentTable(): Schema
     {
         $schema = new Schema();

@@ -22,6 +22,8 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
  */
 final class RenameSchemaTo5_0Migration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use ExponentialDatabaseTrait;
+
     public function getDescription(): string
     {
         return 'Renames the legacy core database schema to the Ibexa naming scheme (introduced in 5.0)';
@@ -40,17 +42,23 @@ final class RenameSchemaTo5_0Migration extends AbstractSqlMigration implements I
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUsedByExponential();
 
         if ($schema->hasTable('ibexa_content')) {
             return;
         }
 
-        if ($this->isMySQL() || $this->isMariaDB()) {
-            $this->addSqlFile(__DIR__ . '/sql/rename-schema-to-5-0-mysql.sql');
-        } elseif ($this->isPostgreSQL()) {
-            $this->addSqlFile(__DIR__ . '/sql/rename-schema-to-5-0-postgresql.sql');
-        } elseif ($this->isSqlite()) {
-            $this->addSqlFile(__DIR__ . '/sql/rename-schema-to-5-0-sqlite.sql');
-        }
+        // Without the tables there is nothing to check: they are only planned, by a migration that has not run
+        $missing = $schema->hasTable('ezcontentobject') ? SchemaRenaming::getMissing($this->connection) : [];
+        $this->abortIf(
+            $missing !== [],
+            sprintf(
+                'The tables cannot be renamed, and nothing was changed. The database lacks %d parts of version 4.6: %s.',
+                count($missing),
+                implode(', ', array_slice($missing, 0, 20)) . (count($missing) > 20 ? ', ...' : '')
+            )
+        );
+
+        $this->addSqlFile(SchemaRenaming::getFile($this->connection));
     }
 }

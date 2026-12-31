@@ -26,6 +26,7 @@ use Ibexa\Tests\Bundle\Core\DependencyInjection\Stub\Filter\CustomSortClauseQuer
 use Ibexa\Tests\Bundle\Core\DependencyInjection\Stub\QueryTypeBundle\QueryType\TestQueryType;
 use Ibexa\Tests\Bundle\Core\DependencyInjection\Stub\StubPolicyProvider;
 use Matthias\SymfonyDependencyInjectionTest\PhpUnit\AbstractExtensionTestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\Compiler\CheckExceptionOnInvalidReferenceBehaviorPass;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -928,6 +929,37 @@ class IbexaCoreExtensionTest extends AbstractExtensionTestCase
             CustomSortClauseQueryBuilder::class,
             ServiceTags::FILTERING_SORT_CLAUSE_QUERY_BUILDER,
         ];
+    }
+
+    public function testNoExponentialUsesTheDatabaseByDefault(): void
+    {
+        $this->load();
+
+        $this->assertContainerBuilderHasParameter('ibexa.shared_database.used_by_exponential', false);
+    }
+
+    public function testExponentialThatUsesTheDatabaseChangesNothingElse(): void
+    {
+        $this->load();
+        $expected = $this->container->getParameterBag()->all();
+        $services = $this->container->getServiceIds();
+        $expected['ibexa.shared_database.used_by_exponential'] = true;
+
+        $this->load(['shared_database' => ['used_by_exponential' => true]]);
+
+        self::assertEquals($expected, $this->container->getParameterBag()->all());
+        self::assertEqualsCanonicalizing($services, $this->container->getServiceIds());
+    }
+
+    /**
+     * Version 4.6 reads the settings of that installation, this one cannot. Nothing may run with half of its meaning.
+     */
+    public function testDirectoryOfExponentialIsNotAccepted(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageMatches('/"exponential_root".*"used_by_exponential"/');
+
+        $this->load(['shared_database' => ['exponential_root' => '/var/www/exponential']]);
     }
 
     public function testDoesNotLoadTestServicesByDefault(): void

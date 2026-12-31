@@ -17,6 +17,8 @@ services:
     Ibexa\Bundle\RepositoryInstaller\Migration\SchemaBuilderEventSchemaProvider:
         autowire: true
         public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
 
     Ibexa\Bundle\RepositoryInstaller\Installer\DbBasedInstaller:
         abstract: true
@@ -63,6 +65,13 @@ services:
             $cachePool: '@ibexa.cache_pool'
             $environment: "%kernel.environment%"
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
+        tags:
+            - { name: console.command }
+
+    Ibexa\Bundle\RepositoryInstaller\Command\ConvertDatabaseCommand:
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $isUsedByExponential: '%ibexa.shared_database.used_by_exponential%'
         tags:
             - { name: console.command }
 

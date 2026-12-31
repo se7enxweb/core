@@ -35,6 +35,12 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
     {
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
 
+        // The platform has its contents in its own tables. Empty tables with the names of Exponential then belong to
+        // Exponential, and nothing is written to them.
+        if ($schema->hasTable('ibexa_content')) {
+            return;
+        }
+
         if (!$schema->hasTable('ezcontentobject') || $this->connection->fetchOne('SELECT 1 FROM ezcontentobject LIMIT 1') !== false) {
             return;
         }
