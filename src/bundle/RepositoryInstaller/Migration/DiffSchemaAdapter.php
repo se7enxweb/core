@@ -21,6 +21,7 @@ use Doctrine\DBAL\Types\IntegerType;
 use Doctrine\DBAL\Types\StringType;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
+use Ibexa\Bundle\RepositoryInstaller\Sqlite\OptionalIds;
 
 /**
  * Turns the declared schema into the one the connected database can have, so that a comparison with the database finds
@@ -107,7 +108,8 @@ final class DiffSchemaAdapter
      * does, whether that was declared or not.
      *
      * In the other tables the installer lets the number be NULL, because Exponential up to 6.0.14 inserts a row first and
-     * numbers it afterwards. A database in which it is mandatory is the concern of the command that repairs the keys.
+     * numbers it afterwards; a table that a migration adds gets it the same way. A database in which it is mandatory is
+     * the concern of the command that repairs the keys.
      */
     private function adaptNumberedColumns(
         Table $table,
@@ -116,6 +118,9 @@ final class DiffSchemaAdapter
         $primaryKey = $table->hasPrimaryKey() ? $table->getPrimaryKey() : null;
         $key = $primaryKey === null ? [] : $primaryKey->getColumns();
         if (count($key) !== 1) {
+            if ($existingTable === null) {
+                OptionalIds::allowRowsWithoutId($table);
+            }
             foreach ($table->getColumns() as $column) {
                 if ($column->getAutoincrement()) {
                     $column->setAutoincrement(false);

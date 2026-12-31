@@ -16,6 +16,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Migration\DiffSchemaAdapter;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Ibexa\DoctrineSchema\Importer\SchemaImporter;
+use Ibexa\Tests\Bundle\RepositoryInstaller\Sqlite\TestDatabase;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -92,6 +93,67 @@ final class DiffSchemaAdapterTest extends TestCase
         }
 
         self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));
+
+        // the table is rebuilt for another change
+        $schema = self::getDeclaredSchema();
+        $schema->getTable('ezcontentclass')->getColumn('identifier')->setLength(100);
+        $statements = $this->generateMigration($schema);
+        self::assertNotSame([], $statements);
+        foreach ($statements as $sql) {
+            $this->connection->executeStatement($sql);
+        }
+
+        $this->assertARowCanBeNumberedAfterTheInsert();
+    }
+
+    /**
+     * The migrations create the tables from this file, with an optional id in the three tables that keep several versions
+     * of a row. A generated migration leaves them alone, and if it rebuilds them for another change, the id stays optional.
+     *
+     * @dataProvider providePlatforms
+     */
+    public function testADatabaseInstalledByMigrationsKeepsItsOptionalIds(SqlitePlatform $platform): void
+    {
+        $sql = file_get_contents(
+            dirname(__DIR__, 4) . '/src/bundle/RepositoryInstaller/Migration/sql/install-schema-sqlite.sql'
+        );
+        self::assertIsString($sql);
+        $this->connect($platform);
+        $this->connection->executeStatement($sql);
+        $this->assertIdsAreOptional();
+
+        self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));
+
+        $schema = self::getDeclaredSchema();
+        $schema->getTable('ezcontentclass')->getColumn('identifier')->setLength(100);
+        $schema->getTable('ezcontentclass_attribute')->getColumn('identifier')->setLength(100);
+        $schema->getTable('ezcontentobject_attribute')->getColumn('data_type_string')->setLength(100);
+        $statements = $this->generateMigration($schema);
+        foreach (TestDatabase::TABLES as $table) {
+            self::assertContains("DROP TABLE $table", $statements);
+        }
+        foreach ($statements as $statement) {
+            $this->connection->executeStatement($statement);
+        }
+
+        $this->assertIdsAreOptional();
+        self::assertSame([], $this->generateMigration($schema));
+    }
+
+    /**
+     * @dataProvider providePlatforms
+     */
+    public function testATableThatIsAddedAcceptsRowsWithoutId(SqlitePlatform $platform): void
+    {
+        $this->install($platform);
+        $this->connection->executeStatement('DROP TABLE ezcontentclass');
+
+        foreach ($this->generateMigration(self::getDeclaredSchema()) as $sql) {
+            $this->connection->executeStatement($sql);
+        }
+
+        $this->assertARowCanBeNumberedAfterTheInsert();
+        self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));
     }
 
     /**
@@ -131,13 +193,18 @@ final class DiffSchemaAdapterTest extends TestCase
         self::assertSame(self::getDeclaredSchema()->toSql($sqlite), $schema->toSql($sqlite));
     }
 
-    private function install(SqlitePlatform $platform): void
+    private function connect(SqlitePlatform $platform): void
     {
         $this->connection = DriverManager::getConnection([
             'driver' => 'pdo_sqlite',
             'memory' => true,
             'platform' => $platform,
         ]);
+    }
+
+    private function install(SqlitePlatform $platform): void
+    {
+        $this->connect($platform);
         foreach (self::getDeclaredSchema()->toSql(new SqliteDbPlatform()) as $sql) {
             $this->connection->executeStatement($sql);
         }
@@ -161,6 +228,27 @@ final class DiffSchemaAdapterTest extends TestCase
         int $version
     ): void {
         $this->connection->insert('ezcontentclass', ['id' => $id, 'version' => $version, 'identifier' => 'folder']);
+    }
+
+    private function assertIdsAreOptional(): void
+    {
+        foreach (TestDatabase::TABLES as $table) {
+            self::assertSame(
+                ['id 0 1', 'version 1 2'],
+                $this->connection->fetchFirstColumn(
+                    "SELECT name || ' ' || \"notnull\" || ' ' || pk FROM pragma_table_info('$table') WHERE pk > 0 ORDER BY pk"
+                ),
+                $table
+            );
+        }
+    }
+
+    private function assertARowCanBeNumberedAfterTheInsert(): void
+    {
+        $this->connection->insert('ezcontentclass', ['version' => 0, 'identifier' => 'folder']);
+        $this->connection->executeStatement('UPDATE ezcontentclass SET id = 1 WHERE id IS NULL');
+
+        self::assertSame(1, (int)$this->connection->fetchOne('SELECT id FROM ezcontentclass'));
     }
 
     private static function getDeclaredSchema(): Schema
