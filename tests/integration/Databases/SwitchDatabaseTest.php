@@ -439,7 +439,14 @@ final class SwitchDatabaseTest extends TestCase
         [$status, $display] = $this->switchDatabase();
         self::assertSame(1, $status);
         self::assertStringContainsString('--with-exponential', $display);
-        $this->assertSucceeds($this->switchDatabase(['--with-exponential' => true]), 'settings/override/site.ini.append.php');
+        $output = $this->switchDatabase(['--with-exponential' => true, '-vvv' => true]);
+        if ($output[0] !== 0 && $target->isSqlServer()) {
+            $connection = $target->connect();
+            $output[1] = substr($output[1], (int)strpos($output[1], 'ExceptionConverter.php')) . "\nCOLUMNS: " . json_encode($connection->fetchAllAssociative(
+                "SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME LIKE '%dfs%'"
+            ));
+        }
+        $this->assertSucceeds($output, 'settings/override/site.ini.append.php');
         self::assertSame($this->countRows($source), $this->countRows($target));
         $nextId = $this->createFolder('Next');
 
