@@ -530,6 +530,14 @@ EOT;
                                 ->end()
                             ->end()
                         ->end()
+                        ->booleanNode('hide_platform_tables')
+                            ->info(
+                                'Whether "doctrine:migrations:diff", "doctrine:schema:update" and "doctrine:schema:validate" leave ' .
+                                'out the tables of the platform. No entity describes these tables, so the commands would drop ' .
+                                'them. Every other command sees all tables. Recommended for new projects.'
+                            )
+                            ->defaultFalse()
+                        ->end()
                     ->end()
                 ->end()
             ->end();
