@@ -8,6 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core;
 
+use DAMA\DoctrineTestBundle\Doctrine\DBAL\PostConnectEventListener;
+use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Events;
 use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Doctrine\DBAL\Schema\Comparator;
 use Doctrine\DBAL\Schema\Schema;
@@ -99,6 +104,46 @@ final class GeneratedMigrationTest extends RepositoryTestCase
         self::assertSame(['DROP SEQUENCE extra_seq CASCADE'], $this->generateMigration($database));
     }
 
+    /**
+     * The tables are where "search_path" of the user or the database says.
+     */
+    public function testNothingIsChangedIfTheTablesAreNotInTheSchemaPublic(): void
+    {
+        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+        if (!$connection->getDatabasePlatform() instanceof PostgreSqlPlatform) {
+            self::markTestSkipped('Only PostgreSQL has a search path.');
+        }
+
+        // PostgreSQL creates no database in the transaction that the suite puts around each test, so these connections are new
+        $databaseName = (string)$connection->getDatabase();
+        $keepStaticConnections = StaticDriver::isKeepStaticConnections();
+        StaticDriver::setKeepStaticConnections(false);
+        $serverConnection = $this->connectTo($databaseName, $connection);
+        try {
+            $serverConnection->executeStatement('CREATE DATABASE generated_migration');
+            $otherConnection = $this->connectTo('generated_migration', $connection);
+            $otherConnection->executeStatement('CREATE SCHEMA site');
+            $otherConnection->executeStatement('ALTER DATABASE generated_migration SET search_path TO site');
+            // the search path is that of new connections
+            $otherConnection->close();
+            $schemaBuilder = $this->getIbexaTestCore()->getServiceByClassName(SchemaBuilderInterface::class);
+            foreach ($schemaBuilder->buildSchema()->toSql($connection->getDatabasePlatform()) as $sql) {
+                $otherConnection->executeStatement($sql);
+            }
+
+            $database = $otherConnection->getSchemaManager()->createSchema();
+
+            self::assertSame([], $this->generateMigration($database, $otherConnection));
+        } finally {
+            if (isset($otherConnection)) {
+                $otherConnection->close();
+            }
+            $serverConnection->executeStatement('DROP DATABASE IF EXISTS generated_migration');
+            $serverConnection->close();
+            StaticDriver::setKeepStaticConnections($keepStaticConnections);
+        }
+    }
+
     public function testNewContentStillGetsItsNumbersAfterAGeneratedMigration(): void
     {
         foreach ($this->generateMigration($this->readDatabase()) as $sql) {
@@ -128,6 +173,25 @@ final class GeneratedMigrationTest extends RepositoryTestCase
         self::assertGreaterThan(0, $field->id);
     }
 
+    private function connectTo(
+        string $databaseName,
+        Connection $connection
+    ): Connection {
+        $params = $connection->getParams();
+        unset($params['url']);
+        $params['dbname'] = $databaseName;
+
+        // the suite opens a transaction on every new connection
+        $eventManager = clone $connection->getEventManager();
+        foreach ($eventManager->getListeners(Events::postConnect) as $listener) {
+            if ($listener instanceof PostConnectEventListener) {
+                $eventManager->removeEventListener(Events::postConnect, $listener);
+            }
+        }
+
+        return DriverManager::getConnection($params, $connection->getConfiguration(), $eventManager);
+    }
+
     private function readDatabase(): Schema
     {
         $database = $this->getIbexaTestCore()->getDoctrineConnection()->getSchemaManager()->createSchema();
@@ -143,9 +207,11 @@ final class GeneratedMigrationTest extends RepositoryTestCase
     /**
      * @return list<string>
      */
-    private function generateMigration(Schema $database): array
-    {
-        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+    private function generateMigration(
+        Schema $database,
+        ?Connection $connection = null
+    ): array {
+        $connection = $connection ?? $this->getIbexaTestCore()->getDoctrineConnection();
         $provider = new SchemaBuilderEventSchemaProvider(
             $this->getIbexaTestCore()->getServiceByClassName(SchemaBuilderInterface::class),
             $connection
