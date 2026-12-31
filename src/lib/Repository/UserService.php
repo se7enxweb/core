@@ -174,7 +174,7 @@ class UserService implements UserServiceInterface
         );
 
         $publishedContent = (new TransactionRepeater($this->repository))->run(
-            function () use (
+            static function () use (
                 $contentService,
                 $userGroupCreateStruct,
                 $locationCreateStruct
@@ -400,7 +400,7 @@ class UserService implements UserServiceInterface
         $loadedUserGroup = $this->loadUserGroup($userGroup->id);
 
         $publishedContent = (new TransactionRepeater($this->repository))->run(
-            function () use (
+            static function () use (
                 $contentService,
                 $loadedUserGroup,
                 $userGroupUpdateStruct
