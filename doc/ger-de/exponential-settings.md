@@ -288,6 +288,16 @@ HTTP-Cache erfüllt jede Überwachung, die die Adresse aufruft, denselben Zweck.
 - Scheitert die Prüfung, zum Beispiel weil `var/cache` nicht beschreibbar ist, wird einmal ein Fehler protokolliert, und die
   Seiten werden wie ohne die Prüfung ausgeliefert.
 
+## Entwürfe aus Exponential
+
+Ein Entwurf aus Exponential enthält nur die Sprache, die bearbeitet wird. Veröffentlicht die Plattform einen solchen
+Entwurf, zum Beispiel über REST oder GraphQL, ergänzt sie die übrigen Sprachen der veröffentlichten Version, wie es
+Exponential selbst tut. Eine Sprache, die in einem Entwurf der Plattform absichtlich entfernt wurde, bleibt entfernt.
+
+Die Plattform erkennt den Entwurf an den Orten, die Exponential mit ihm speichert. Inhalte ohne Ort haben keine.
+Veröffentlichen Sie einen Entwurf solcher Inhalte deshalb in Exponential, oder geben Sie beim Veröffentlichen durch die
+Plattform die Sprachen an.
+
 ## Was keine Entsprechung hat
 
 `exponential:settings:show` listet es auf: Host-Zuordnung über einen Teil des Namens (`HostMatchMethod` anders als `strict`)

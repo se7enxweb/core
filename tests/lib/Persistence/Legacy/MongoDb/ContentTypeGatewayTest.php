@@ -133,6 +133,17 @@ final class ContentTypeGatewayTest extends BaseGatewayComparisonTestCase
         yield 'update type' => [static function (Gateway $g): void {
             $g->updateType(4, 0, self::getType());
         }];
+        yield 'names without the always available language' => [static function (Gateway $g): array {
+            $type = self::getType();
+            $type->name = ['eng-US' => 'Recipe', 'eng-GB' => 'Receipt'];
+            $typeId = $g->insertType($type);
+            $field = self::getField();
+            $field->mainLanguageCode = 'eng-US';
+            $g->insertFieldDefinition($typeId, Type::STATUS_DEFINED, $field, self::getStorageField());
+            $g->updateType(4, 0, $type);
+
+            return $g->loadTypeData($typeId, Type::STATUS_DEFINED);
+        }];
         yield 'update field' => [static function (Gateway $g): array {
             [, $fieldId] = self::createType($g);
             $field = self::getField();

@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Location\UpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\ObjectState;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Core\Persistence\ExponentialDraftDetection;
 use Ibexa\Core\Persistence\Legacy\Content\Handler as ContentHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
@@ -26,7 +27,7 @@ use Ibexa\Core\Persistence\PartialSubtreeRemoval;
 /**
  * The Location Handler interface defines operations on Location elements in the storage engine.
  */
-class Handler implements BaseLocationHandler, PartialSubtreeRemoval
+class Handler implements BaseLocationHandler, ExponentialDraftDetection, PartialSubtreeRemoval
 {
     /**
      * Gateway for handling location data.
@@ -379,6 +380,13 @@ class Handler implements BaseLocationHandler, PartialSubtreeRemoval
     public function findLocationsOfContentToRemoveFirst(int $contentId): array
     {
         return $this->locationGateway->findLocationsOfContentToRemoveFirst($contentId);
+    }
+
+    public function isDraftMadeInExponential(
+        int $contentId,
+        int $versionNo
+    ): bool {
+        return $this->locationGateway->isDraftMadeInExponential($contentId, $versionNo);
     }
 
     public function getSubtreeSize(

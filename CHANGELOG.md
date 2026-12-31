@@ -16,12 +16,22 @@ changes are listed in the `ibexa/core` release notes.
   platform are compared; their result stays the same. See `doc/databases.md`.
 - Added: `exponential:database:check` warns about tables on MySQL and MariaDB
   that have another collation than the content table.
+- Changed: `doctrine:schema:drop` removes only the tables of the entities, as on
+  the lines 5 and 4.6. It removed those of the platform too, with all content.
+  It still removes `ibexa_messenger_messages`, the table of the queue, which can
+  hold waiting jobs: Symfony adds it. To remove every table on purpose, run
+  `php bin/console doctrine:schema:drop --full-database --force`.
 - Fixed: On Oracle, `exponential:database:check` no longer warns about long texts
   that are defined as in a new installation.
 - Fixed: On MySQL and MariaDB, the tables `exponential:database:adopt` adds, and
   those for more than 62 languages, get the collation of the content table. With
   another one, the database can refuse to compare their texts ("Illegal mix of
   collations"). Both say so when the options for new tables name another one.
+- Fixed: Saving a content type keeps the "always available" entry in its names,
+  descriptions and language mask, and in those of its fields. Without it,
+  Exponential on the same database showed the class without a name, and left it
+  out of its list, on a siteaccess that has none of the languages of the class.
+  A type that was saved before gets the entry back when it is saved once more.
 
 ## 6.0.0.8
 
@@ -37,6 +47,12 @@ changes are listed in the `ibexa/core` release notes.
 - Fixed: Content loads on MySQL and MariaDB with more than 62 languages switched
   on, also if the tables of the site do not have the collation
   `utf8mb4_unicode_520_ci`. Loading stopped with "Illegal mix of collations".
+- Fixed: Content keeps its other languages when the platform publishes a draft that was made in Exponential, for example
+  through REST or GraphQL.
+- Fixed: The platform removes the bookmarks of a location itself, and a migration
+  drops the foreign key from the bookmarks to the locations. With this key,
+  Exponential could not bookmark the pages of its administration on a database
+  both use. In SQLite the key stays in existing databases.
 
 ## 6.x, up to 6.0.0.7
 

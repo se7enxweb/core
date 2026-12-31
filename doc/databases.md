@@ -190,8 +190,13 @@ ibexa:
 Read every migration before you run it. A `DROP TABLE` or `ALTER TABLE` for a table with `ibexa_` or `ez` at the
 beginning of its name does not belong into a migration of your project.
 
-The setting does not change `doctrine:schema:drop`. **Never run this command on the database of the platform:** it removes
-the tables with the content too.
+`doctrine:schema:drop` removes the tables of your entities, in versions newer than 6.0.0.8 with or without the setting.
+**Up to 6.0.0.8 it removes the tables of the platform too, with all content.**
+
+- **It also removes `ibexa_messenger_messages`, the table of the queue.** Symfony adds this table to those of the
+  entities. It can hold jobs that are still waiting. Let the workers finish them first.
+- **To remove every table on purpose,** run `php bin/console doctrine:schema:drop --full-database --force`. If the entity
+  manager has no entities, Doctrine removes nothing, even with this option.
 
 ## The address of the database
 

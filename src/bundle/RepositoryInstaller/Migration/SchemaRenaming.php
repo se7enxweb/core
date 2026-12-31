@@ -29,11 +29,10 @@ final class SchemaRenaming
 
     private const string ADD_INDEX = 'CREATE INDEX ezcontentobject_attribute_co_id_ver ON ezcontentobject_attribute (contentobject_id, version)';
 
-    /** Name of the foreign key => column of the bookmarks, table and column it refers to. */
-    private const array ADDED_FOREIGN_KEYS = [
-        'ezcontentbrowsebookmark_location_fk' => ['node_id', 'ezcontentobject_tree', 'node_id'],
-        'ezcontentbrowsebookmark_user_fk' => ['user_id', 'ezuser', 'contentobject_id'],
-    ];
+    private const string ADDED_FOREIGN_KEY = 'ezcontentbrowsebookmark_user_fk';
+
+    private const string ADD_FOREIGN_KEY = 'ALTER TABLE ezcontentbrowsebookmark ADD CONSTRAINT ezcontentbrowsebookmark_user_fk'
+        . ' FOREIGN KEY (user_id) REFERENCES ezuser (contentobject_id) ON DELETE CASCADE';
 
     public static function getFile(Connection $connection): string
     {
@@ -85,31 +84,14 @@ final class SchemaRenaming
      */
     public static function getAdditions(array $missing): array
     {
-        $statements = in_array(self::ADDED_INDEX, $missing, true) ? [self::ADDED_INDEX => self::ADD_INDEX] : [];
-        foreach (array_intersect_key(self::ADDED_FOREIGN_KEYS, array_flip($missing)) as $name => [$column, $table, $key]) {
-            $statements[$name] = "ALTER TABLE ezcontentbrowsebookmark ADD CONSTRAINT $name FOREIGN KEY ($column) "
-                . "REFERENCES $table ($key) ON DELETE CASCADE";
-        }
-
-        return $statements;
+        return array_intersect_key(
+            [self::ADDED_INDEX => self::ADD_INDEX, self::ADDED_FOREIGN_KEY => self::ADD_FOREIGN_KEY],
+            array_flip($missing)
+        );
     }
 
     /**
-     * Exponential bookmarks a page of its administration with the location 0, which the foreign key does not allow.
-     *
-     * @param string[] $missing
-     */
-    public static function countSystemPageBookmarks(
-        Connection $connection,
-        array $missing
-    ): int {
-        return in_array('ezcontentbrowsebookmark_location_fk', $missing, true)
-            ? (int)$connection->fetchOne('SELECT COUNT(*) FROM ezcontentbrowsebookmark WHERE node_id = 0')
-            : 0;
-    }
-
-    /**
-     * Bookmarks of deleted locations and users, which the foreign keys do not allow.
+     * Bookmarks of deleted users, which the foreign key does not allow.
      *
      * @param string[] $missing
      *
@@ -119,16 +101,13 @@ final class SchemaRenaming
         Connection $connection,
         array $missing
     ): array {
-        $obsolete = [];
-        foreach (array_intersect_key(self::ADDED_FOREIGN_KEYS, array_flip($missing)) as [$column, $table, $key]) {
-            $condition = "$column NOT IN (SELECT $key FROM $table)";
-            $count = (int)$connection->fetchOne("SELECT COUNT(*) FROM ezcontentbrowsebookmark WHERE $condition");
-            if ($count > 0) {
-                $obsolete[$condition] = $count;
-            }
+        if (!in_array(self::ADDED_FOREIGN_KEY, $missing, true)) {
+            return [];
         }
+        $condition = 'user_id NOT IN (SELECT contentobject_id FROM ezuser)';
+        $count = (int)$connection->fetchOne("SELECT COUNT(*) FROM ezcontentbrowsebookmark WHERE $condition");
 
-        return $obsolete;
+        return $count > 0 ? [$condition => $count] : [];
     }
 
     /**

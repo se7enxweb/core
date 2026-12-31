@@ -83,12 +83,6 @@ ALTER TABLE ibexa_content_tree RENAME INDEX modified_subnode TO ibexa_content_mo
 -- ibexa:sql-statement-separator
 ALTER TABLE ibexa_content_tree RENAME INDEX ezcontentobject_tree_remote_id TO ibexa_content_tree_remote_id;
 -- ibexa:sql-statement-separator
-ALTER TABLE ibexa_content_bookmark DROP FOREIGN KEY ezcontentbrowsebookmark_location_fk;
--- ibexa:sql-statement-separator
-ALTER TABLE ibexa_content_bookmark
-    ADD CONSTRAINT ibexa_content_bookmark_location_fk FOREIGN KEY (node_id)
-        REFERENCES ibexa_content_tree(node_id) ON DELETE CASCADE;
--- ibexa:sql-statement-separator
 ALTER TABLE ezcontentobject RENAME TO ibexa_content;
 -- ibexa:sql-statement-separator
 ALTER TABLE ibexa_content RENAME INDEX ezcontentobject_classid TO ibexa_content_type_id;

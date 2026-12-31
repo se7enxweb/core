@@ -31,8 +31,8 @@ Soll kein eigenständiges Exponential die Datenbank mehr verwenden, können Sie 
 Beispiel wenn ein Projekt mit Platform Legacy auf eine neue Version wechselt. Entfernen Sie zuerst `exponential_root`,
 `used_by_exponential` und `names` aus den Einstellungen und sichern Sie die Datenbank. Führen Sie dann
 `exponential:database:convert` aus, das die Folgen erklärt, dasselbe noch einmal mit `--apply` und danach die Migrationen.
-Der Befehl lehnt eine Datenbank mit Lesezeichen auf Systemseiten von Exponential ab, die die Plattform noch nicht behalten
-kann. Es gibt ihn ab Version 6.0.0.6.
+Lesezeichen auf Systemseiten von Exponential bleiben in der Datenbank, und die Plattform führt sie nicht auf. Es gibt den
+Befehl ab Version 6.0.0.6.
 
 Das Installationsprogramm von Version 4.6 trägt die Migrationen dieser Version nicht als ausgeführt ein. Führen Sie vor dem
 Upgrade einer solchen Website einmal `ibexa:doctrine:migrations:migrate` mit Version 4.6 aus. Sonst halten die Migrationen
