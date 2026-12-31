@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\RepositoryInstaller\Migration;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Provider\SchemaProvider;
 use Ibexa\Bundle\RepositoryInstaller\Event\Subscriber\BuildSchemaSubscriber;
@@ -23,13 +24,22 @@ use Ibexa\Contracts\DoctrineSchema\Event\SchemaBuilderEvent;
  * Wired onto {@see IbexaOnlyDependencyFactory} so that
  * "ibexa:doctrine:migrations:diff" (and any other command that needs a target schema) can compare the live
  * database against the schema Ibexa's packages expect, without requiring a Doctrine ORM entity manager.
+ *
+ * {@see DiffSchemaAdapter} leaves out what the connected database cannot have.
+ * {@see ForeignKeyCheck} stops a migration that would delete rows of other tables on SQLite.
  */
 final class SchemaBuilderEventSchemaProvider implements SchemaProvider
 {
-    public function __construct(private readonly SchemaBuilderInterface $schemaBuilder) {}
+    public function __construct(
+        private readonly SchemaBuilderInterface $schemaBuilder,
+        private readonly Connection $connection
+    ) {}
 
     public function createSchema(): Schema
     {
-        return $this->schemaBuilder->buildSchema();
+        $schema = (new DiffSchemaAdapter($this->connection))->adapt($this->schemaBuilder->buildSchema());
+        (new ForeignKeyCheck($this->connection))->check($schema);
+
+        return $schema;
     }
 }

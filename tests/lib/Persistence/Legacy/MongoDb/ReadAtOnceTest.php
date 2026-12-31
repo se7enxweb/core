@@ -19,12 +19,15 @@ use Ibexa\Core\FieldType\User\UserStorage\Gateway\MongoDbStorage as MongoDbUserS
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\MongoDbRelationListConverter;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb as MongoDbContentGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway as ExtraLanguageGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\MongoDb as MongoDbExtraLanguageGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\MongoDb as MongoDbLocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway as ObjectStateGateway;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\MongoDb as MongoDbObjectStateGateway;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content\MongoDb as MongoDbContentFilter;
 use Ibexa\Core\Persistence\Legacy\Filter\Gateway\Location\MongoDb as MongoDbLocationFilter;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\Condition;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter;
@@ -191,6 +194,69 @@ final class ReadAtOnceTest extends BaseGatewayComparisonTestCase
                 );
             },
         ];
+        yield 'another version is published, filter of contents' => [
+            static fn (Storage $storage): array => iterator_to_array(
+                (new MongoDbContentFilter($storage, self::createFinder($storage)))
+                    ->find(new Criterion\SectionId(2), [], 100, 0),
+                false
+            ),
+            static function (Storage $storage): void {
+                $published = ['contentobject_id' => 14, 'version' => 4];
+                $version = $storage->findOne(ContentGateway::CONTENT_VERSION_TABLE, $published);
+                self::assertNotNull($version);
+                $storage->update(ContentGateway::CONTENT_VERSION_TABLE, $published, ['status' => 3]);
+                unset($version['id']);
+                $storage->insert(ContentGateway::CONTENT_VERSION_TABLE, ['version' => 5] + $version);
+                $storage->update(ContentGateway::CONTENT_ITEM_TABLE, ['id' => 14], ['current_version' => 5]);
+            },
+        ];
+        yield 'content gets another name in a language without a bit' => [
+            static fn (Storage $storage): array => (new MongoDbExtraLanguageGateway($storage))
+                ->loadContentTranslations([14]),
+            static function (Storage $storage): void {
+                $storage->update(ExtraLanguageGateway::CONTENT_TABLE, ['contentobject_id' => 14], ['is_edited' => 1]);
+                $storage->update(
+                    ContentGateway::CONTENT_NAME_TABLE,
+                    ['contentobject_id' => 14, 'content_translation' => 'gsw-CH'],
+                    ['name' => 'New']
+                );
+            },
+            static function (Storage $storage): void {
+                self::addLanguageWithoutBit($storage);
+                $storage->insert(ExtraLanguageGateway::CONTENT_TABLE, [
+                    'contentobject_id' => 14,
+                    'version' => 4,
+                    'language_id' => 1000000001,
+                    'is_edited' => 0,
+                ]);
+                $storage->insert(ContentGateway::CONTENT_NAME_TABLE, [
+                    'contentobject_id' => 14,
+                    'content_version' => 4,
+                    'content_translation' => 'gsw-CH',
+                    'real_translation' => 'gsw-CH',
+                    'language_id' => 0,
+                    'name' => 'Old',
+                ]);
+            },
+        ];
+        yield 'a language without a bit gets another code, a state another name' => [
+            static fn (Storage $storage): array => (new MongoDbExtraLanguageGateway($storage))
+                ->loadObjectStateTranslations(ExtraLanguageGateway::OBJECT_STATE, [1]),
+            static function (Storage $storage): void {
+                $storage->update(ExtraLanguageGateway::LANGUAGE_TABLE, ['id' => 1000000001], ['locale' => 'als-CH']);
+                $storage->update(ExtraLanguageGateway::OBJECT_STATE_TABLE, ['owner_id' => 1], ['name' => 'New']);
+            },
+            static function (Storage $storage): void {
+                self::addLanguageWithoutBit($storage);
+                $storage->insert(ExtraLanguageGateway::OBJECT_STATE_TABLE, [
+                    'owner_type' => ExtraLanguageGateway::OBJECT_STATE,
+                    'owner_id' => 1,
+                    'language_id' => 1000000001,
+                    'name' => 'Old',
+                    'description' => '',
+                ]);
+            },
+        ];
         yield 'content gets other fields and another section' => [
             static fn (Storage $storage): array => self::createContentGateway($storage)->load(14, 4),
             static function (Storage $storage): void {
@@ -324,6 +390,14 @@ final class ReadAtOnceTest extends BaseGatewayComparisonTestCase
                 $mixed[] = $position;
             }
         }
+    }
+
+    private static function addLanguageWithoutBit(Storage $storage): void
+    {
+        $storage->insert(
+            ExtraLanguageGateway::LANGUAGE_TABLE,
+            ['id' => 1000000001, 'locale' => 'gsw-CH', 'name' => 'Schwiizerdütsch', 'disabled' => 0]
+        );
     }
 
     private static function createDraft(Storage $storage): void

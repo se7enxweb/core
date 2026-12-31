@@ -28,10 +28,12 @@
       <directory>tests/integration/Core</directory>
       <!-- Migrated to the ibexa/test-core Bootstrapper; see phpunit-integration.xml -->
       <exclude>tests/integration/Core/BasicKernelTest.php</exclude>
+      <exclude>tests/integration/Core/GeneratedMigrationTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SerializationTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</exclude>
       <exclude>tests/integration/Core/IO/ClusterTableTest.php</exclude>
+      <exclude>tests/integration/Core/Persistence/Cache/EmptyTrashTest.php</exclude>
       <exclude>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</exclude>
       <exclude>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ContentService/CopyTranslationsFromPublishedVersionTest.php</exclude>
@@ -54,7 +56,9 @@
       <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ExtraLanguagesReadingTest.php</exclude>
-      <exclude>tests/integration/Core/Repository/UserService</exclude>
+      <exclude>tests/integration/Core/Repository/UserService/CustomUserGroupContentTypeTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/UserService/FindUserGroupsTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/UserService/FindUsersTest.php</exclude>
       <exclude>tests/integration/Core/SchemaAlignmentTest.php</exclude>
       <exclude>tests/integration/Core/Repository/Permission/PermissionResolverResetTest.php</exclude>
       <exclude>tests/integration/Core/Doctrine/SchemaBuilderTablesSchemaListenerTest.php</exclude>
@@ -64,6 +68,7 @@
       <exclude>tests/integration/Core/MVC/Symfony/Controller/Content/PreviewControllerScopeRestoreTest.php</exclude>
       <exclude>tests/integration/Core/Command/DeleteContentTranslationCommandTest.php</exclude>
       <exclude>tests/integration/Core/Command/ExpireUserPasswordsCommandTest.php</exclude>
+      <exclude>tests/integration/Core/Command/UpdateTimestampsToUTCCommandTest.php</exclude>
       <exclude>tests/integration/Core/TranslationTest.php</exclude>
     </testsuite>
     <testsuite name="integration_debug">

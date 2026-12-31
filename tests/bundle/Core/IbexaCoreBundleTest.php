@@ -9,9 +9,11 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Bundle\Core;
 
 use Ibexa\Bundle\Core\IbexaCoreBundle;
+use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 
@@ -64,6 +66,22 @@ final class IbexaCoreBundleTest extends TestCase
         $this->expectExceptionMessage('The package `ibexa/cloud` is mandatory for Ibexa Cloud deployments.');
 
         $this->bundle->build($container);
+    }
+
+    /**
+     * Only then does it move what the passes of other bundles and of the kernel have changed.
+     */
+    public function testServicesForMongoDbAreAddedAfterEveryOtherPass(): void
+    {
+        $container = new ContainerBuilder();
+        $kernelPass = new class() implements CompilerPassInterface {
+            public function process(ContainerBuilder $container): void {}
+        };
+        $container->addCompilerPass($kernelPass, priority: -10000);
+        $this->bundle->build($container);
+
+        $passes = $container->getCompilerPassConfig()->getBeforeOptimizationPasses();
+        self::assertInstanceOf(MongoDbServicesPass::class, end($passes));
     }
 
     private function createIbexaCloudExtension(): Extension

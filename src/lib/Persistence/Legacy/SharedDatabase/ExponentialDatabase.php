@@ -19,6 +19,15 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
  */
 final class ExponentialDatabase
 {
+    /** Tables of every Exponential database, none of which the platform has. */
+    public const array TABLES = [
+        'ezoperation_memento',
+        'ezpending_actions',
+        'ezsession',
+        'eztrigger',
+        'ezworkflow',
+    ];
+
     private const string SITE_DATA_TABLE = 'ezsite_data';
 
     /**
@@ -47,6 +56,20 @@ final class ExponentialDatabase
     {
         return in_array('ezpublish-version', $names, true)
             && array_intersect(['ibexa-release', 'ezplatform-release'], $names) === [];
+    }
+
+    /**
+     * True when the database has a table only Exponential creates, whatever version is recorded in it.
+     */
+    public static function hasOwnTables(Connection $connection): bool
+    {
+        foreach (self::TABLES as $table) {
+            if (self::hasTables($connection, [$table])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

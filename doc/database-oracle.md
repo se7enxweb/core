@@ -2,8 +2,9 @@
 
 Deutsch: [Oracle](ger-de/database-oracle.md)
 
-**This is a test version.** Try it with a copy of your data, not on a public site. The tests of the platform run on
-Oracle 23ai Free, those of the driver also on Oracle 18c XE. For the state of all databases see [Databases](databases.md).
+**Oracle is in preparation and not supported yet.** You can try it with a copy of your data, not on a public site. The tests
+of the platform run on Oracle 23ai Free, those of the driver also on Oracle 18c XE. For the state of all databases see
+[Databases](databases.md).
 
 Not tested yet:
 
@@ -18,8 +19,9 @@ Not tested yet:
 
 - An Oracle database with the character set `AL32UTF8`.
 - The PHP extension `oci8`. The extension `pdo_oci` is not enough.
-- A version of the platform **newer than 6.0.0.6** and a version of `se7enxweb/doctrine-schema` **newer than 6.0.0.2**.
-  Neither is released yet.
+- A version of the platform **newer than 6.0.0.7**, which is not released yet, `se7enxweb/doctrine-schema` **6.0.0.5 or
+  later** and `se7enxweb/doctrine-migrations` **6.0.0.2 or later**. Update the last two with
+  `composer update se7enxweb/doctrine-schema se7enxweb/doctrine-migrations`.
 
 Check the extension on the command line and for the web server:
 

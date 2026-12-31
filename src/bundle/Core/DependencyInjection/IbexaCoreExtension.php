@@ -438,6 +438,10 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
             $config['shared_database']['opaque_field_types']
         );
         $container->setParameter(
+            'ibexa.shared_database.used_by_exponential',
+            $config['shared_database']['used_by_exponential'] || $config['shared_database']['exponential_root'] !== null
+        );
+        $container->setParameter(
             'ibexa.shared_database.currency',
             $config['shared_database']['currency']
         );

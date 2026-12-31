@@ -2,6 +2,8 @@
 # Effectively overrides all other settings
 
 parameters:
+    # So the tests on MongoDB remove subtrees in parts, too
+    ibexa.mongodb.locations_removed_at_once: 3
     # for tests of features using prioritized languages list
     languages:
         - eng-GB

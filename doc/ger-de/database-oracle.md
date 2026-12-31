@@ -2,8 +2,9 @@
 
 English: [Oracle](../database-oracle.md)
 
-**Das ist eine Testversion.** Probieren Sie sie mit einer Kopie Ihrer Daten aus, nicht auf einer öffentlichen Website. Die
-Tests der Plattform laufen auf Oracle 23ai Free, die des Treibers auch auf Oracle 18c XE. Den Stand aller Datenbanken
+**Oracle ist in Vorbereitung und wird noch nicht unterstützt.** Sie können es mit einer Kopie Ihrer Daten ausprobieren,
+nicht auf einer öffentlichen Website. Die Tests der Plattform laufen auf Oracle 23ai Free, die des Treibers auch auf Oracle
+18c XE. Den Stand aller Datenbanken
 finden Sie unter [Datenbanken](databases.md).
 
 Noch nicht getestet:
@@ -20,8 +21,9 @@ Noch nicht getestet:
 
 - Eine Oracle-Datenbank mit dem Zeichensatz `AL32UTF8`.
 - Die PHP-Erweiterung `oci8`. Die Erweiterung `pdo_oci` genügt nicht.
-- Eine Version der Plattform, die **neuer als 6.0.0.6** ist, und eine Version von `se7enxweb/doctrine-schema`, die
-  **neuer als 6.0.0.2** ist. Beide sind noch nicht veröffentlicht.
+- Eine Version der Plattform, die **neuer als 6.0.0.7** ist (noch nicht veröffentlicht), `se7enxweb/doctrine-schema` ab
+  Version **6.0.0.5** und `se7enxweb/doctrine-migrations` ab Version **6.0.0.2**. Die letzten beiden aktualisieren Sie mit
+  `composer update se7enxweb/doctrine-schema se7enxweb/doctrine-migrations`.
 
 Prüfen Sie die Erweiterung auf der Kommandozeile und für den Webserver:
 

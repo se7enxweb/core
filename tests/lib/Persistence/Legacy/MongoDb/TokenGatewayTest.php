@@ -20,8 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(MongoDb::class)]
 final class TokenGatewayTest extends BaseGatewayComparisonTestCase
 {
-    /** Below a minute: the comparison counts such times as the current one, as a second can pass between two calls */
-    private const int TTL = 30;
+    private const int TTL = 1000;
 
     /**
      * @param callable(TokenTypeGateway, TokenGateway): mixed $call

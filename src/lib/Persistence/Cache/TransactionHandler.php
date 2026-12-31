@@ -8,12 +8,21 @@
 namespace Ibexa\Core\Persistence\Cache;
 
 use Ibexa\Contracts\Core\Persistence\TransactionHandler as TransactionHandlerInterface;
+use Ibexa\Core\Persistence\TransactionState;
 
 /**
  * Persistence Transaction Cache Handler class.
  */
-class TransactionHandler extends AbstractInMemoryPersistenceHandler implements TransactionHandlerInterface
+class TransactionHandler extends AbstractInMemoryPersistenceHandler implements TransactionHandlerInterface, TransactionState
 {
+    public function isTransactionActive(): bool
+    {
+        $handler = $this->persistenceHandler->transactionHandler();
+
+        // A handler that cannot tell counts as being in one, as nothing may be repeated or divided then
+        return !$handler instanceof TransactionState || $handler->isTransactionActive();
+    }
+
     /**
      * {@inheritdoc}
      */

@@ -135,6 +135,33 @@ final class ExceptionConversion extends Gateway
         }
     }
 
+    public function findLocationsToRemoveFirst(int $nodeId): array
+    {
+        try {
+            return $this->innerGateway->findLocationsToRemoveFirst($nodeId);
+        } catch (DBALException | PDOException $e) {
+            throw DatabaseException::wrap($e);
+        }
+    }
+
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array
+    {
+        try {
+            return $this->innerGateway->findLocationsOfContentToRemoveFirst($contentId);
+        } catch (DBALException | PDOException $e) {
+            throw DatabaseException::wrap($e);
+        }
+    }
+
+    public function findTrashItemsToDeleteFirst(): array
+    {
+        try {
+            return $this->innerGateway->findTrashItemsToDeleteFirst();
+        } catch (DBALException | PDOException $e) {
+            throw DatabaseException::wrap($e);
+        }
+    }
+
     public function getSubtreeSize(
         string $path,
         ?int $limit = null

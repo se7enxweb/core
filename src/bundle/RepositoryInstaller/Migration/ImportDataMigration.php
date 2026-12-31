@@ -19,7 +19,7 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
     use CurrentSchemaInstallTrait;
     use ExponentialDatabaseTrait;
 
-    private bool $importsCurrentData = false;
+    private bool $hasToResetIdCounters = false;
 
     public function getDescription(): string
     {
@@ -42,16 +42,26 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
 
         if ($this->startsWithCurrentSchema()) {
             // the schema this migration gets is the one from before the run, so the database is asked
-            if (
-                !$this->connection->createSchemaManager()->tablesExist(['ibexa_content'])
-                || (int)$this->connection->fetchOne('SELECT COUNT(*) FROM ibexa_content') > 0
-            ) {
+            if (!$this->connection->createSchemaManager()->tablesExist(['ibexa_content'])) {
                 return;
             }
 
-            $this->importsCurrentData = true;
+            if ((int)$this->connection->fetchOne('SELECT COUNT(*) FROM ibexa_content') > 0) {
+                // Oracle keeps the data of an earlier run that failed at the counters. SQL Server takes it back.
+                $this->hasToResetIdCounters = $this->isOracle();
+
+                return;
+            }
+
+            $this->hasToResetIdCounters = true;
             $this->addCurrentData();
 
+            return;
+        }
+
+        // The platform has its contents in its own tables. Empty tables with the names of Exponential then belong to
+        // Exponential, and nothing is written to them.
+        if (!$this->hasExponentialNames() && $schema->hasTable('ibexa_content')) {
             return;
         }
 
@@ -74,7 +84,7 @@ final class ImportDataMigration extends AbstractSqlMigration implements IbexaMig
     {
         parent::postUp($schema);
 
-        if ($this->importsCurrentData && !$this->isDryRun()) {
+        if ($this->hasToResetIdCounters && !$this->isDryRun()) {
             $this->resetIdCounters();
         }
     }

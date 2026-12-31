@@ -1,0 +1,316 @@
+# Used when the address of the database is one of MongoDB. Nothing here is created on an SQL database.
+parameters:
+    # A subtree with more locations is removed in parts of this size, each in a transaction of its own
+    ibexa.mongodb.locations_removed_at_once: 500
+    # The most ids a transaction takes from a counter at once; ids that are left over are not used
+    ibexa.mongodb.ids_reserved_at_once: 100
+
+services:
+    # What every service for MongoDB needs
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\ServiceSwitch:
+        arguments:
+            - '@ibexa.persistence.connection'
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider: ~
+
+    Ibexa\DoctrineSchema\MongoDb\Connection:
+        arguments:
+            - '@ibexa.persistence.connection'
+        factory: ['@Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider', getConnection]
+
+    Ibexa\DoctrineSchema\MongoDb\ConnectionSettings:
+        arguments:
+            - '@ibexa.persistence.connection'
+        factory: ['@Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider', getSettings]
+
+    Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions:
+        arguments:
+            - !tagged_iterator ibexa.mongodb.collections
+        factory: [Ibexa\Core\Persistence\Legacy\MongoDb\CollectionDefinitionsFactory, create]
+
+    Ibexa\DoctrineSchema\MongoDb\IdGenerator:
+        arguments:
+            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+            - '%ibexa.mongodb.ids_reserved_at_once%'
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Storage:
+        arguments:
+            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+            - '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+            - '@Ibexa\DoctrineSchema\MongoDb\IdGenerator'
+            - '@ibexa.mongodb.names'
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\TransactionHandler:
+        arguments:
+            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\TransactionHandler' }
+
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\DoctrineSchema\MongoDb\ConnectionSettings'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase' }
+
+    # Finding content by criteria, for the search, the filters and the trash
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages:
+        arguments:
+            - '@Ibexa\Contracts\Core\Persistence\Content\Language\Handler'
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler\ContentHandler:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+        tags: [ibexa.mongodb.search.criterion_handler]
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler\LocationHandler:
+        arguments:
+            - '@Ibexa\Contracts\Core\Repository\PermissionResolver'
+        tags: [ibexa.mongodb.search.criterion_handler]
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler\UserHandler:
+        arguments:
+            - '@Ibexa\Core\Persistence\TransformationProcessor\PreprocessedBased'
+        tags: [ibexa.mongodb.search.criterion_handler]
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriterionHandler\FieldHandler:
+        arguments:
+            - '@Ibexa\Contracts\Core\Persistence\Content\Type\Handler'
+            - '@Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry'
+            - '@ibexa.api.service.field_type'
+            - '@Ibexa\Core\Persistence\TransformationProcessor\PreprocessedBased'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages'
+            - []
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers'
+        tags: [ibexa.mongodb.search.criterion_handler]
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler\CommonHandler:
+        arguments:
+            - '@Ibexa\Contracts\Core\Repository\PermissionResolver'
+        tags: [ibexa.mongodb.search.sort_clause_handler]
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseHandler\FieldHandler:
+        arguments:
+            - '@Ibexa\Contracts\Core\Persistence\Content\Type\Handler'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\FieldLanguages'
+        tags: [ibexa.mongodb.search.sort_clause_handler]
+
+    # MongoDbServicesPass gives it the handlers for SQL that are not from core
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers: ~
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter:
+        arguments:
+            - !tagged_iterator ibexa.mongodb.search.criterion_handler
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers'
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseConverter:
+        arguments:
+            - !tagged_iterator ibexa.mongodb.search.sort_clause_handler
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\SqlHandlers'
+
+    Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\CriteriaConverter'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\SortClauseConverter'
+
+    # Gateways
+
+    Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@ibexa.spi.persistence.legacy.language.handler'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+            - '@Ibexa\Core\FieldType\FieldTypeAliasResolverInterface'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder'
+            - '%ibexa.mongodb.locations_removed_at_once%'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\Type\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Content\Language\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\Language\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase' }
+
+    Ibexa\Core\Persistence\Legacy\Content\Section\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\Section\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\UrlWildcard\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Setting\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Setting\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\URL\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\User\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\User\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\User\Role\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase.inner' }
+
+    Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase' }
+
+    Ibexa\Core\Persistence\Legacy\Notification\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Notification\Gateway\DoctrineDatabase' }
+
+    Ibexa\Core\Persistence\Legacy\UserPreference\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\UserPreference\Gateway\DoctrineDatabase' }
+
+    Ibexa\Core\Persistence\Legacy\Token\Gateway\Token\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Token\Gateway\Token\Doctrine\DoctrineGateway' }
+
+    Ibexa\Core\Persistence\Legacy\Token\Gateway\TokenType\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Token\Gateway\TokenType\Doctrine\DoctrineGateway' }
+
+    Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content\Doctrine\DoctrineGateway' }
+
+    Ibexa\Core\Persistence\Legacy\Filter\Gateway\Location\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Filter\Gateway\Location\Doctrine\DoctrineGateway' }
+
+    Ibexa\Core\Persistence\Legacy\Maintenance\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Maintenance\Gateway' }
+
+    # Field types
+
+    Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage\Gateway\MongoDbStorage:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage\Gateway\DoctrineStorage' }
+
+    Ibexa\Core\FieldType\Keyword\KeywordStorage\Gateway\MongoDbStorage:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\FieldType\Keyword\KeywordStorage\Gateway\DoctrineStorage' }
+
+    Ibexa\Core\FieldType\Media\MediaStorage\Gateway\MongoDbStorage:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\FieldType\Media\MediaStorage\Gateway\DoctrineStorage' }
+
+    Ibexa\Core\FieldType\Url\UrlStorage\Gateway\MongoDbStorage:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\FieldType\Url\UrlStorage\Gateway\DoctrineStorage' }
+
+    Ibexa\Core\FieldType\MapLocation\MapLocationStorage\Gateway\MongoDbStorage:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\FieldType\MapLocation\MapLocationStorage\Gateway\DoctrineStorage' }
+
+    Ibexa\Core\FieldType\User\UserStorage\Gateway\MongoDbStorage:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\FieldType\User\UserStorage\Gateway\DoctrineStorage' }
+
+    Ibexa\Core\FieldType\Image\ImageStorage\Gateway\MongoDbStorage:
+        arguments:
+            - '@Ibexa\Core\IO\UrlRedecorator'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\FieldType\Image\ImageStorage\Gateway\DoctrineStorage' }
+
+    Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\MongoDbRelationListConverter:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationListConverter' }
+
+    Ibexa\Core\Persistence\Legacy\User\Role\LimitationHandler\MongoDbObjectStateHandler:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\User\Role\LimitationHandler\ObjectStateHandler' }

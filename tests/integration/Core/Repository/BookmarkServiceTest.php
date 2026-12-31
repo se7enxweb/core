@@ -8,9 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
-use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
-use Doctrine\DBAL\ParameterType;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
@@ -21,6 +19,7 @@ use Ibexa\Contracts\Core\Repository\Values\Filter\Filter;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
 use Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase;
 use Ibexa\Core\Repository\BookmarkService;
+use Ibexa\Tests\Integration\Core\StoredRows;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Depends;
 
@@ -240,7 +239,7 @@ class BookmarkServiceTest extends BaseTestCase
         $location = $this->loadMainLocation($folder);
 
         $bookmarkService->createBookmark($location);
-        self::assertBookmarkRowCount(1, $location->getId(), $this->getRawDatabaseConnection());
+        self::assertBookmarkRowCount(1, $location->getId(), $this->getStoredRows());
 
         $repository->getTrashService()->trash($location);
 
@@ -256,7 +255,7 @@ class BookmarkServiceTest extends BaseTestCase
         $location = $this->loadMainLocation($folder);
 
         $bookmarkService->createBookmark($location);
-        self::assertBookmarkRowCount(1, $location->getId(), $this->getRawDatabaseConnection());
+        self::assertBookmarkRowCount(1, $location->getId(), $this->getStoredRows());
 
         $repository->getContentService()->deleteContent($folder->getContentInfo());
 
@@ -293,7 +292,7 @@ class BookmarkServiceTest extends BaseTestCase
             );
         }
 
-        self::assertBookmarkRowCount(0, $locationId, $this->getRawDatabaseConnection());
+        self::assertBookmarkRowCount(0, $locationId, $this->getStoredRows());
     }
 
     /**
@@ -302,22 +301,14 @@ class BookmarkServiceTest extends BaseTestCase
     private static function assertBookmarkRowCount(
         int $expectedCount,
         int $locationId,
-        Connection $connection
+        StoredRows $storedRows
     ): void {
-        $query = $connection->createQueryBuilder();
-        $query
-            ->select('COUNT(' . DoctrineDatabase::COLUMN_ID . ')')
-            ->from(DoctrineDatabase::TABLE_BOOKMARKS)
-            ->where(
-                $query->expr()->eq(
-                    DoctrineDatabase::COLUMN_LOCATION_ID,
-                    $query->createNamedParameter($locationId, ParameterType::INTEGER)
-                )
-            );
-
-        self::assertSame(
+        self::assertCount(
             $expectedCount,
-            (int)$query->executeQuery()->fetchOne(),
+            $storedRows->find(
+                DoctrineDatabase::TABLE_BOOKMARKS,
+                [DoctrineDatabase::COLUMN_LOCATION_ID => $locationId]
+            ),
             sprintf(
                 'Expected %d "%s" row(s) for Location %d',
                 $expectedCount,
