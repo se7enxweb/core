@@ -1026,15 +1026,13 @@ class Handler implements UrlAliasHandlerInterface
 
             $oldParentAliasId = $row['id'];
 
-            // Ensure that same action entries remain grouped by the same id
-            if (!isset($newIdsMap[$oldParentAliasId])) {
-                $newIdsMap[$oldParentAliasId] = $this->gateway->getNextId();
-            }
-
             $row['action'] = $actionMap[$row['action']];
             $row['parent'] = $newParentAliasId;
-            $row['id'] = $row['link'] = $newIdsMap[$oldParentAliasId];
-            $this->gateway->insertRow($row);
+            // Ensure that same action entries remain grouped by the same id
+            $row['id'] = $newIdsMap[$oldParentAliasId] = $this->storeCopiedEntry(
+                $row,
+                $newIdsMap[$oldParentAliasId] ?? null
+            );
 
             $alreadyGeneratedAliases[] = $identifier;
 
@@ -1047,6 +1045,65 @@ class Handler implements UrlAliasHandlerInterface
         }
 
         return $alreadyGeneratedAliases;
+    }
+
+    /**
+     * Stores the entry of a copied location.
+     *
+     * The copy can get a path that was used before, or that a custom alias has made. That path can have entries of its
+     * own: those of the history are taken over and others stay, with the same rules as for a published location.
+     *
+     * @param array<string, mixed> $row
+     * @param int|null $id of the entries of the same location in other languages, null for the first one
+     *
+     * @return int ID of the entry
+     */
+    private function storeCopiedEntry(
+        array $row,
+        ?int $id
+    ): int {
+        $parentId = (int)$row['parent'];
+        $text = $row['text'];
+        $uniqueCounter = 1;
+        $existingRow = $this->gateway->loadRow($parentId, $row['text_md5']);
+        while (
+            !empty($existingRow)
+            && (int)$existingRow['is_original'] === 1
+            && $existingRow['action'] !== $row['action']
+        ) {
+            $row['text'] = $text . ++$uniqueCounter;
+            $row['text_md5'] = $this->getHash($row['text']);
+            $existingRow = $this->gateway->loadRow($parentId, $row['text_md5']);
+        }
+
+        if (!empty($existingRow) && $existingRow['action'] === $row['action']) {
+            // The name in this language is the one another language got with its number: one entry has both
+            $row['lang_mask'] = (int)$row['lang_mask'] | ((int)$existingRow['lang_mask'] & ~1);
+        }
+
+        $id ??= empty($existingRow) ? $this->gateway->getNextId() : (int)$existingRow['id'];
+        $row['id'] = $row['link'] = $id;
+        if (empty($existingRow)) {
+            $this->gateway->insertRow($row);
+        } else {
+            $this->gateway->updateRow(
+                $parentId,
+                $row['text_md5'],
+                [
+                    'action' => $row['action'],
+                    'action_type' => 'eznode',
+                    'lang_mask' => (int)$row['lang_mask'],
+                    'text' => $row['text'],
+                    'id' => $id,
+                    'link' => $id,
+                    'alias_redirects' => 1,
+                    'is_original' => 1,
+                    'is_alias' => 0,
+                ]
+            );
+        }
+
+        return $id;
     }
 
     /**
