@@ -2,7 +2,7 @@ name: SQLite shared with Exponential
 
 # A complete project of line 4.6 on SQLite, whose database Exponential uses as well. Exponential (6.0.14 and main) creates
 # classes, content and translations, the platform edits them. First with a database that the released core v4.6.33.7 has
-# installed and this core repairs, then with a new database.
+# installed and this core repairs, then with a new database from the installer and one from the migrations.
 
 on:
     push:
@@ -134,7 +134,29 @@ jobs:
                   sqlite3 var/data_prod.db "SELECT id, locale FROM ezcontent_language" | tee /dev/stderr | grep -q 'ger-DE'
                   php ../core/tests/sqlite/edit_content.php existing new
 
-            - name: The same database, used by Exponential main and the platform
+            - name: A new database installed by migrations, used by Exponential 6.0.14 and the platform
+              run: |
+                  mv var/data_prod.db ../new.db
+                  printf 'ibexa:\n    installer:\n        doctrine_migrations: true\n' > config/packages/zz_install_by_migrations.yaml
+                  php bin/console cache:clear
+                  php bin/console exponential:install --no-interaction exponential-oss
+                  php bin/console ibexa:doctrine:migrations:up-to-date
+                  test "$(sqlite3 var/data_prod.db "SELECT COUNT(*) FROM ibexa_doctrine_migration_versions WHERE version LIKE '%InstallSchemaMigration'")" = 1
+                  php bin/console --siteaccess=legacy_admin ezpublish:legacy:script bin/php/ezcache.php --clear-all
+                  php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
+                  bash ../exponential.sh migrations
+                  php ../core/tests/sqlite/edit_content.php existing migrations
+                  # a generated migration leaves the tables as they are
+                  mkdir -p migrations
+                  php bin/console ibexa:doctrine:migrations:diff --allow-empty-diff --no-interaction
+                  if grep -rnE 'CREATE TABLE (ezcontentclass|ezcontentclass_attribute|ezcontentobject_attribute) ' migrations; then exit 1; fi
+                  # back to the database of the installer
+                  mv config/packages/zz_install_by_migrations.yaml var/data_prod.db ..
+                  mv ../new.db var/data_prod.db
+                  php bin/console cache:clear
+                  php bin/console --siteaccess=legacy_admin ezpublish:legacy:script bin/php/ezcache.php --clear-all
+
+            - name: The database of the installer, used by Exponential main and the platform
               run: |
                   composer require --no-progress --update-with-dependencies se7enxweb/exponential:dev-main
                   composer show se7enxweb/exponential | grep -E '^versions'
