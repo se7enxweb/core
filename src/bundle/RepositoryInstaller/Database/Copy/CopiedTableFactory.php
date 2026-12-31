@@ -162,6 +162,13 @@ final class CopiedTableFactory
         array $primaryKeyColumns,
         array $indexedColumns
     ): Column {
+        if ($source->getLength() === -1) {
+            // How Doctrine reads NVARCHAR(MAX) and VARBINARY(MAX)
+            $source = $source->edit()
+                ->setTypeName($source->getTypeName() === Types::BINARY ? Types::BLOB : Types::TEXT)
+                ->setLength(null)
+                ->create();
+        }
         $name = $source->getObjectName()->getIdentifier()->getValue();
         $knownColumn = $this->findKnownColumn($known, $name);
         $model = $knownColumn ?? $source;

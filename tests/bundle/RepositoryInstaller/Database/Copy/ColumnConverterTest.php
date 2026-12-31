@@ -236,6 +236,26 @@ final class ColumnConverterTest extends TestCase
         $converter->toTarget($text);
     }
 
+    public function testFractionsOfASecondStayOnSqlServerOnly(): void
+    {
+        $value = '2020-01-01 10:20:30.987654';
+        foreach ([Types::DATETIME_MUTABLE => '', Types::DATETIMETZ_MUTABLE => ' +02:00'] as $type => $zone) {
+            $converter = $this->createConverter($type, DatabasePlatformName::SQLServer, DatabasePlatformName::PostgreSQL);
+            self::assertSame('2020-01-01 10:20:30' . $zone, $converter->toTarget($value . $zone));
+            self::assertSame(
+                $converter->toComparable('2020-01-01 10:20:30' . $zone),
+                $converter->toComparable($value . $zone)
+            );
+        }
+
+        $converter = $this->createConverter(Types::DATETIME_MUTABLE, DatabasePlatformName::MySQL, DatabasePlatformName::SQLServer);
+        self::assertSame($value, $converter->toTarget($value));
+
+        $converter = $this->createConverter(Types::DATETIME_MUTABLE, DatabasePlatformName::MySQL, DatabasePlatformName::PostgreSQL);
+        $this->expectException(UnfitValueException::class);
+        $converter->toTarget($value);
+    }
+
     private function createConverter(
         string $type,
         DatabasePlatformName $source = DatabasePlatformName::SQLite,

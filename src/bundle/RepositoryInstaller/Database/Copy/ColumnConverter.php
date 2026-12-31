@@ -67,6 +67,9 @@ final class ColumnConverter
 
     private readonly DatabasePlatformName $target;
 
+    /** Doctrine writes fractions of a second on SQL Server only */
+    private readonly bool $isFractionCut;
+
     private int $emptyTexts = 0;
 
     /**
@@ -81,6 +84,9 @@ final class ColumnConverter
         $this->isSourceEmptyNull = $source->isEmptyStringNull();
         $this->isTargetEmptyNull = $target->isEmptyStringNull();
         $this->target = $target->getName();
+        $this->isFractionCut = $source->getName() === DatabasePlatformName::SQLServer
+            && $this->target !== DatabasePlatformName::SQLServer
+            && in_array($this->type, [...self::DATES, ...self::DATES_WITH_ZONE], true);
     }
 
     public function getParameterType(): ParameterType
@@ -168,7 +174,9 @@ final class ColumnConverter
     {
         return match (true) {
             $value === null => null,
-            is_string($value) => $value,
+            is_string($value) => $this->isFractionCut
+                ? (string)preg_replace('/(:\d\d:\d\d)\.\d+/', '$1', $value)
+                : $value,
             is_bool($value) => $value ? '1' : '0',
             // With every digit, which (string) does not give
             is_float($value) => var_export($value, true),
@@ -349,7 +357,7 @@ final class ColumnConverter
             throw new UnfitValueException('has more digits after the point than the column holds');
         }
         if (in_array($this->type, self::DATES, true)) {
-            if (str_contains($canonical, '.')) {
+            if ($this->target !== DatabasePlatformName::SQLServer && str_contains($canonical, '.')) {
                 throw new UnfitValueException('has a fraction of a second, which the column does not hold');
             }
             if ($this->target !== DatabasePlatformName::MySQL && preg_match('/^\d{4}-00|^\d{4}-\d\d-00/', $canonical) === 1) {

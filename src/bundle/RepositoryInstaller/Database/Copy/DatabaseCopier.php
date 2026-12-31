@@ -117,6 +117,9 @@ final class DatabaseCopier
             $factory = $this->createTableFactory($source, $target);
             $tables = $this->describeTables($source, $factory, $notes);
             array_push($notes, ...$factory->getNotes(), ...$this->describeUncopied($sourceEngine, $source));
+            if ($sourceEngine instanceof SqlServerCopyEngine && !$targetEngine instanceof SqlServerCopyEngine) {
+                $notes[] = 'Dates have fractions of a second on SQL Server only. They are cut off.';
+            }
 
             if ($options->isDryRun) {
                 $progress->startStep('Reading every row, writing nothing');

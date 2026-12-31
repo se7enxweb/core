@@ -88,6 +88,20 @@ final class CopiedTableFactoryTest extends TestCase
         }
     }
 
+    public function testLargestTypesOfSqlServerHaveNoLength(): void
+    {
+        $source = $this->createTable('of_the_project', [
+            $this->createColumn('id', Types::INTEGER),
+            $this->createColumn('body', Types::STRING, -1),
+            $this->createColumn('data', Types::BINARY, -1),
+        ]);
+
+        $table = $this->create($source, new SQLServerPlatform(), new PostgreSQLPlatform());
+
+        self::assertSame([Types::INTEGER, Types::TEXT, Types::BLOB], $this->getTypes($table));
+        self::assertNull($this->getColumn($table, 1)->getLength());
+    }
+
     /**
      * With the length of a new installation, so that a longer text is noticed before the server refuses it.
      */

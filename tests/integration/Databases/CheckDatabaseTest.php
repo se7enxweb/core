@@ -98,6 +98,15 @@ final class CheckDatabaseTest extends TestCase
                 $connection->executeStatement('DROP OWNED BY ' . $user);
             }
             $connection->close();
+            if ($database->isSqlServer()) {
+                // It keeps a login that is still connected
+                foreach ($administrator->fetchFirstColumn(
+                    'SELECT session_id FROM sys.dm_exec_sessions WHERE login_name = ?',
+                    [self::USER]
+                ) as $session) {
+                    $administrator->executeStatement('KILL ' . (int)$session);
+                }
+            }
             $administrator->executeStatement(($database->isSqlServer() ? 'DROP LOGIN ' : 'DROP USER ') . $user);
             $administrator->close();
         }
