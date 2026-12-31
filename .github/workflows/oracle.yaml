@@ -18,9 +18,7 @@ concurrency:
 
 env:
     COMPOSER_ROOT_VERSION: 5.1.x-dev
-    # the driver is still in a branch of its own; every other branch uses the merged one
-    DOCTRINE_SCHEMA_VERSION: ${{ github.ref_name == 'oracle-5' && 'dev-oracle-driver-5.0 as 5.0.x-dev' || '5.0.x-dev' }}
-    DOCTRINE_MIGRATIONS_VERSION: 5.0.x-dev
+    # the part for Oracle has no release yet
     TEST_CORE_VERSION: 5.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1
@@ -70,12 +68,8 @@ jobs:
                     extensions: oci8, pdo_sqlite, gd
                     ini-values: memory_limit=-1
                     tools: composer:v2
-            -   name: Use the doctrine packages of this line
-                run: >-
-                    composer require --no-update --no-interaction
-                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
-                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
-                    && composer require --dev --no-update --no-interaction "se7enxweb/test-core:${TEST_CORE_VERSION}"
+            -   name: Use the test-core of this line
+                run: composer require --dev --no-update --no-interaction "se7enxweb/test-core:${TEST_CORE_VERSION}"
             -   name: Composer update (default security blocking)
                 run: composer update --no-progress --no-interaction
             -   name: The Oracle extension is there
