@@ -173,8 +173,13 @@ ibexa:
 Lesen Sie jede Migration, bevor Sie sie ausführen. Ein `DROP TABLE` oder `ALTER TABLE` für eine Tabelle, deren Name mit
 `ibexa_` oder `ez` beginnt, gehört nicht in eine Migration des Projekts.
 
-Auf `doctrine:schema:drop` wirkt die Einstellung nicht. **Führen Sie diesen Befehl nie auf der Datenbank der Plattform
-aus:** Er löscht auch die Tabellen mit den Inhalten.
+`doctrine:schema:drop` löscht die Tabellen Ihrer Entitäten, in Versionen nach 6.0.0.8 mit und ohne die Einstellung. **Bis
+6.0.0.8 löscht der Befehl auch die Tabellen der Plattform, mit allen Inhalten.**
+
+- **Er löscht auch `ibexa_messenger_messages`, die Tabelle der Warteschlange.** Symfony fügt sie den Tabellen der
+  Entitäten hinzu. Darin können Aufträge stehen, die noch warten. Lassen Sie diese zuerst abarbeiten.
+- **Sollen absichtlich alle Tabellen weg,** führen Sie `php bin/console doctrine:schema:drop --full-database --force`
+  aus. Hat der Entity Manager keine Entitäten, löscht Doctrine auch mit dieser Option nichts.
 
 ## Die Adresse der Datenbank
 
