@@ -23,6 +23,10 @@ changes are listed in the `ibexa/core` release notes.
   `php bin/console doctrine:schema:drop --full-database --force`.
 - Fixed: On Oracle, `exponential:database:check` no longer warns about long texts
   that are defined as in a new installation.
+- Fixed: `ibexa:doctrine:migrations:diff` and `ibexa:doctrine:schema:dump-sql
+  --compare` compare only the tables of the platform. They proposed to drop the
+  tables of the project and those that record the migrations,
+  `doctrine_migration_versions` and `ibexa_doctrine_migration_versions`.
 - Fixed: On MySQL and MariaDB, the tables `exponential:database:adopt` adds, and
   those for more than 62 languages, get the collation of the content table. With
   another one, the database can refuse to compare their texts ("Illegal mix of
