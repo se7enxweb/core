@@ -24,6 +24,12 @@ final readonly class MongoDbCheck implements DatabaseCheck
     private const string OLDEST_VERSION = '5.0';
     private const string CONTENT_COLLECTION = 'ezcontentobject';
 
+    /** Installed when Exponential is a part of the project */
+    private const string LEGACY_BRIDGE = 'eZ\\Bundle\\EzPublishLegacyBundle\\EzPublishLegacyBundle';
+
+    /** Exponential connects with it, the platform with the PHP extension alone */
+    private const string LIBRARY_OF_EXPONENTIAL = 'MongoDB\\Client';
+
     /** What the platform does, as MongoDB names it in the rights of a user */
     private const array ACTIONS = [
         'find',
@@ -36,11 +42,17 @@ final readonly class MongoDbCheck implements DatabaseCheck
         'listIndexes',
     ];
 
+    private bool $lacksLibraryOfExponential;
+
     public function __construct(
         private DoctrineConnection $connection,
         private ConnectionProvider $connections,
-        private CollectionDefinitions $definitions
-    ) {}
+        private CollectionDefinitions $definitions,
+        ?bool $lacksLibraryOfExponential = null
+    ) {
+        $this->lacksLibraryOfExponential = $lacksLibraryOfExponential
+            ?? (class_exists(self::LEGACY_BRIDGE) && !class_exists(self::LIBRARY_OF_EXPONENTIAL));
+    }
 
     public function supports(): bool
     {
@@ -73,6 +85,13 @@ final readonly class MongoDbCheck implements DatabaseCheck
             'php extension',
             sprintf('PHP %s has mongodb %s.', PHP_VERSION, (string)phpversion('mongodb'))
         );
+        if ($this->lacksLibraryOfExponential) {
+            yield CheckResult::warning(
+                'exponential library',
+                'Exponential needs the PHP library mongodb/mongodb to use this database. The platform works without it.',
+                'Install it with: composer require mongodb/mongodb'
+            );
+        }
 
         try {
             $connection = $this->getConnection();
