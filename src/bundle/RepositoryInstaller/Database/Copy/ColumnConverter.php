@@ -26,7 +26,8 @@ use JsonException;
  * value in any column. What the new column cannot hold is an error here, before the database changes it silently.
  *
  * Oracle stores an empty text as NULL. Both are the same in a comparison with Oracle, and {@see getEmptyTexts()} counts
- * them. From Oracle, NULL stays NULL in a column that takes it, and becomes an empty text only in one that does not.
+ * them, as it counts empty binary values. From Oracle, NULL stays NULL in a column that takes it, and becomes an empty
+ * text only in one that does not.
  *
  * @internal
  */
@@ -59,6 +60,19 @@ final class ColumnConverter
 
     private const array DATES_WITH_ZONE = [Types::DATETIMETZ_MUTABLE, Types::DATETIMETZ_IMMUTABLE];
 
+    private const array TIMES = [Types::TIME_MUTABLE, Types::TIME_IMMUTABLE];
+
+    /** Oracle has no type for a time without a date. Doctrine gives it this one. */
+    private const string DAY_OF_TIMES = '1900-01-01';
+
+    /** The numbers of Oracle do not reach as far as a float */
+    private const float ORACLE_SMALLEST_FLOAT = 1.0e-130;
+
+    private const float ORACLE_LARGEST_FLOAT = 1.0e126;
+
+    /** Oracle counts characters, and stores no more bytes than this */
+    private const int ORACLE_TEXT_BYTES = 4000;
+
     private readonly string $type;
 
     private readonly bool $isSourceEmptyNull;
@@ -74,11 +88,13 @@ final class ColumnConverter
 
     /**
      * @param Column $column as it is in the new database
+     * @param bool $isKey whether it is part of the primary key
      */
     public function __construct(
         private readonly Column $column,
         DatabaseCapabilitiesInterface $source,
-        DatabaseCapabilitiesInterface $target
+        DatabaseCapabilitiesInterface $target,
+        private readonly bool $isKey = false
     ) {
         $this->type = $column->getTypeName();
         $this->isSourceEmptyNull = $source->isEmptyStringNull();
@@ -91,6 +107,10 @@ final class ColumnConverter
 
     public function getParameterType(): ParameterType
     {
+        if ($this->type === Types::BINARY && $this->target === DatabasePlatformName::Oracle) {
+            return ParameterType::BINARY;
+        }
+
         return in_array($this->type, self::BINARIES, true) ? ParameterType::LARGE_OBJECT : ParameterType::STRING;
     }
 
@@ -121,7 +141,10 @@ final class ColumnConverter
 
             return null;
         }
-        if ($value === '' && $this->isTargetEmptyNull && $this->isText()) {
+        if ($value === '' && $this->isTargetEmptyNull && ($this->isText() || $this->isBinary())) {
+            if ($this->isKey || ($this->isBinary() && $this->column->getNotnull())) {
+                throw new UnfitValueException('is empty, which Oracle takes for no value (NULL), and the column needs one');
+            }
             ++$this->emptyTexts;
 
             return $value;
@@ -129,6 +152,13 @@ final class ColumnConverter
 
         $canonical = $this->toCanonical($value);
         $this->checkRange($value, $canonical);
+        if ($this->target === DatabasePlatformName::Oracle && in_array($this->type, self::TIMES, true)) {
+            return self::DAY_OF_TIMES . ' ' . $canonical;
+        }
+        if ($this->target === DatabasePlatformName::Oracle && in_array($this->type, self::DATES_WITH_ZONE, true)) {
+            // It reads only the form the driver has set
+            return substr($canonical, 0, (int)strpos($canonical, '.')) . ' +00:00';
+        }
 
         // The canonical form of these is only for the comparison
         return $this->isText() || in_array($this->type, [...self::BINARIES, ...self::JSONS, ...self::DATES_WITH_ZONE], true)
@@ -146,6 +176,10 @@ final class ColumnConverter
         $value = $this->read($value);
         if ($value === null || ($value === '' && $this->isText() && ($this->isSourceEmptyNull || $this->isTargetEmptyNull))) {
             // Where the column takes no NULL, one from Oracle is written as an empty text
+            return null;
+        }
+        if ($value === '' && $this->isTargetEmptyNull && ($this->isBinary() || in_array($this->type, self::JSONS, true))) {
+            // The driver for Oracle returns an empty text for NULL in a column for JSON too
             return null;
         }
 
@@ -170,9 +204,16 @@ final class ColumnConverter
             );
     }
 
+    private function isBinary(): bool
+    {
+        return in_array($this->type, self::BINARIES, true);
+    }
+
     private function read(mixed $value): ?string
     {
         return match (true) {
+            // The driver for Oracle returns an empty text for every NULL in a column for texts
+            $value === '' && $this->isSourceEmptyNull && !$this->isBinary() => null,
             $value === null => null,
             is_string($value) => $this->isFractionCut
                 ? (string)preg_replace('/(:\d\d:\d\d)\.\d+/', '$1', $value)
@@ -295,6 +336,13 @@ final class ColumnConverter
         }
         $date = $matches[1] ?? '';
         $time = $matches[2] ?? '';
+        if (
+            $date === self::DAY_OF_TIMES
+            && $this->target === DatabasePlatformName::Oracle
+            && in_array($this->type, self::TIMES, true)
+        ) {
+            $date = '';
+        }
         if ($time !== '') {
             $time .= ($matches[3] ?? '') === '' ? ':00' : $matches[3];
             $time .= rtrim(rtrim($matches[4] ?? '', '0'), '.');
@@ -306,7 +354,12 @@ final class ColumnConverter
             default => $date !== '',
         };
         if (!$isExpected) {
-            throw new UnfitValueException('is not a date or time in the usual form');
+            throw new UnfitValueException(
+                // A DATE of Oracle has both
+                $this->isSourceEmptyNull && $date !== '' && in_array($this->type, [Types::DATE_MUTABLE, Types::DATE_IMMUTABLE], true)
+                    ? 'has a time, and the column is only for the day'
+                    : 'is not a date or time in the usual form'
+            );
         }
 
         return match ($this->type) {
@@ -353,6 +406,9 @@ final class ColumnConverter
         ) {
             throw new UnfitValueException('is neither yes nor no');
         }
+        if ($this->target === DatabasePlatformName::Oracle) {
+            $this->checkRangeOfOracle($canonical);
+        }
         if (in_array($this->type, self::DECIMALS, true) && strlen((string)strstr($canonical, '.')) - 1 > $this->column->getScale()) {
             throw new UnfitValueException('has more digits after the point than the column holds');
         }
@@ -363,6 +419,20 @@ final class ColumnConverter
             if ($this->target !== DatabasePlatformName::MySQL && preg_match('/^\d{4}-00|^\d{4}-\d\d-00/', $canonical) === 1) {
                 throw new UnfitValueException('is a date with a month or day of 0, which only MySQL and MariaDB know');
             }
+        }
+    }
+
+    private function checkRangeOfOracle(string $canonical): void
+    {
+        if (in_array($this->type, self::FLOATS, true) && $canonical !== '0') {
+            $size = abs((float)$canonical);
+            // Also what is no number at all
+            if (!($size >= self::ORACLE_SMALLEST_FLOAT && $size < self::ORACLE_LARGEST_FLOAT)) {
+                throw new UnfitValueException('is a larger or smaller number than Oracle stores');
+            }
+        }
+        if (in_array($this->type, self::DATES_WITH_ZONE, true) && !str_ends_with($canonical, '.000000')) {
+            throw new UnfitValueException('has a fraction of a second, which the column does not hold');
         }
     }
 
@@ -384,9 +454,17 @@ final class ColumnConverter
         ) {
             throw new UnfitValueException(sprintf('is longer than the %d characters of the column', $length));
         }
-        // Only MySQL and MariaDB have long texts of several sizes, counted in bytes
         if (
-            $this->target === DatabasePlatformName::MySQL
+            $this->target === DatabasePlatformName::Oracle
+            && $this->type !== Types::TEXT
+            && $this->isText()
+            && strlen($value) > self::ORACLE_TEXT_BYTES
+        ) {
+            throw new UnfitValueException(sprintf('is longer than the %d bytes of the column', self::ORACLE_TEXT_BYTES));
+        }
+        // Counted in bytes: the long texts of several sizes of MySQL and MariaDB, and an indexed one of Oracle
+        if (
+            in_array($this->target, [DatabasePlatformName::MySQL, DatabasePlatformName::Oracle], true)
             && $length !== null
             && $this->type === Types::TEXT
             && strlen($value) > $length

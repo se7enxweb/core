@@ -40,6 +40,20 @@ final class MongoDb implements SiteData
         return isset($row['value']) ? (string)$row['value'] : null;
     }
 
+    public function setValue(
+        string $name,
+        string $value
+    ): void {
+        if ($this->getValue($name) === null) {
+            $this->storage->delete(self::TABLE, ['name' => $name]);
+            $this->storage->insert(self::TABLE, ['name' => $name, 'value' => $value]);
+
+            return;
+        }
+
+        $this->storage->update(self::TABLE, ['name' => $name], ['value' => $value]);
+    }
+
     public function getDatabaseId(): string
     {
         // User, password and options are left out; everything before the last "@" is user and password

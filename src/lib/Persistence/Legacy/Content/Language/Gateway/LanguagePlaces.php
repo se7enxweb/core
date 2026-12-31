@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
 
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
-use RuntimeException;
 
 /**
  * Chooses the place (bit) of a new language, by the same rule on every database.
@@ -31,7 +30,7 @@ final class LanguagePlaces
      *
      * @return int the lowest place no language has and no row uses
      *
-     * @throws RuntimeException if there is no such place
+     * @throws NoFreePlaceException if there is no such place
      */
     public static function findFree(
         array $languageIds,
@@ -53,7 +52,7 @@ final class LanguagePlaces
             }
         }
         if ($freeIds === []) {
-            throw new RuntimeException('Maximum number of languages reached.');
+            throw new NoFreePlaceException('Maximum number of languages reached.');
         }
 
         $leftovers = self::countLeftovers($freeIds, $countRows);
@@ -63,7 +62,7 @@ final class LanguagePlaces
             }
         }
 
-        throw new RuntimeException(sprintf(
+        throw new NoFreePlaceException(sprintf(
             'There is no place for another language: %d languages exist, and content of removed languages is left in the '
             . 'other places (%d). Tables and rows: %s.%s',
             count($languageIds),

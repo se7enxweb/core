@@ -66,6 +66,8 @@ final class SchemaAdopter
 
     private const int SQL_SERVER_INDEXED_TEXT_LENGTH = 840;
 
+    private const int ORACLE_INDEXED_TEXT_LENGTH = 3000;
+
     public function __construct(
         private readonly Connection $connection,
         private readonly SchemaBuilderInterface $schemaBuilder,
@@ -429,7 +431,7 @@ final class SchemaAdopter
         } elseif (
             $existingType === Types::STRING
             && !$this->isSqlite()
-            && !$this->isLongTextOfSqlServer($type, $existingColumn)
+            && !$this->isLongText($type, $existingColumn)
         ) {
             $length = $type === Types::STRING ? $this->getLength($column) : null;
             if ($length === null || $this->getLength($existingColumn) < $length) {
@@ -453,18 +455,20 @@ final class SchemaAdopter
 
     /**
      * Doctrine gives NVARCHAR(MAX) the length -1. An indexed text has a length in a new installation too, see
-     * SqlServerDbPlatform.
+     * SqlServerDbPlatform and OracleDbPlatform.
      */
-    private function isLongTextOfSqlServer(
+    private function isLongText(
         string $type,
         Column $existingColumn
     ): bool {
-        if ($this->getDatabaseName() !== DatabasePlatformName::SQLServer) {
-            return false;
-        }
+        $length = $existingColumn->getLength();
 
-        return $existingColumn->getLength() === -1
-            || ($type !== Types::STRING && $existingColumn->getLength() === self::SQL_SERVER_INDEXED_TEXT_LENGTH);
+        return match ($this->getDatabaseName()) {
+            DatabasePlatformName::SQLServer => $length === -1
+                || ($type !== Types::STRING && $length === self::SQL_SERVER_INDEXED_TEXT_LENGTH),
+            DatabasePlatformName::Oracle => $type !== Types::STRING && $length === self::ORACLE_INDEXED_TEXT_LENGTH,
+            default => false,
+        };
     }
 
     private function getFamily(string $type): string

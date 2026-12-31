@@ -22,6 +22,7 @@ use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInte
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use LogicException;
 use Psr\Cache\CacheItemPoolInterface;
 use ReflectionClass;
@@ -79,7 +80,8 @@ final class InstallPlatformCommand extends Command
         RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
         ?DatabaseContentInspector $databaseContentInspector = null,
         private readonly bool $isUsedByExponential = false,
-        private readonly ?DatabaseReadiness $databaseReadiness = null
+        private readonly ?DatabaseReadiness $databaseReadiness = null,
+        private readonly ?ExtraLanguagesSupport $extraLanguagesSupport = null
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -194,6 +196,7 @@ final class InstallPlatformCommand extends Command
         $installer->importSchema();
         $installer->importData();
         $installer->importBinaries();
+        $this->extraLanguagesSupport?->register();
 
         if ($input->isInteractive() && !$keepsContent) {
             $io->warning(

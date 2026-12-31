@@ -105,11 +105,11 @@ one:
 Check constraints and the descending order of indexes are not copied. The tables of the platform have none; tables of
 your own project may. Versions newer than 6.0.0.7 name the check constraints in the output.
 
-MySQL, MariaDB and SQL Server usually take "a" and "A" for the same, PostgreSQL and SQLite do not. If a unique index of
+MySQL, MariaDB and SQL Server usually take "a" and "A" for the same, PostgreSQL, SQLite and Oracle do not. If a unique index of
 the old database holds both, the copy stops and names the table. The new database is not used then. Correct the values
 in the old one and run the command again with `--resume`.
 
-The command refuses Oracle and MongoDB. Lines 5 and 4.6 do not have it.
+The command refuses MongoDB. Lines 5 and 4.6 do not have it.
 
 ### To and from SQL Server
 
@@ -134,6 +134,32 @@ the command refuses it.
   command names them.
 - **Not with Exponential:** the command refuses to copy a database shared with Exponential to or from SQL Server.
 
+### To and from Oracle
+
+Versions newer than 6.0.0.8 also copy to and from Oracle, as a test version. Not for a public site. Up to 6.0.0.8 the
+command refuses it. It needs `se7enxweb/doctrine-schema` newer than 6.0.0.5, the PHP extension `oci8`, and an address that
+starts with `oci8://`. A database is a user with its tables there.
+
+- **To Oracle:** an administrator creates the user first, in a database with the character set `AL32UTF8`:
+
+  ```sql
+  CREATE USER site IDENTIFIED BY "..." DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
+  GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE TO site;
+  ```
+
+- **Empty texts:** Oracle takes an empty text for no value (`NULL`). The command says how many there are. It names an
+  empty value in a primary key and does not copy it. In a unique index on several columns, two rows that are the same
+  apart from a missing value are too many for Oracle.
+- **Lengths:** a long text that is part of an index holds 3000 bytes there, and any other text with a length 4000. The
+  dry run names longer ones.
+- **From Oracle:** the counters for new ids go on up to 20 higher, because Oracle hands ids out in portions. No id is used
+  twice. Fractions of a second, views, sequences of your own and indexes on a calculation are not copied. The command
+  names them.
+- **Long copies from Oracle:** Oracle keeps the old values of changed rows for a limited time only. If other users of the
+  same database save much meanwhile, the copy stops with the error ORA-01555. Run it again with `--resume` when less is
+  saved, or have an administrator raise `UNDO_RETENTION` and the size of the undo tablespace.
+- **Not with Exponential:** the command refuses to copy a database shared with Exponential to or from Oracle.
+
 ## Tables of your own project
 
 Your project can have entities of its own, with tables next to those of the platform. Three commands of Doctrine compare
@@ -151,8 +177,8 @@ ibexa:
 
 - **Without the setting** the commands work as before. They write a warning to the error output when tables of the
   platform are compared. The result and the exit status stay the same.
-- **All other commands** see every table, with or without the setting: those of the platform, its installer and its
-  migrations.
+- **All other commands** see every table, with or without the setting. The two that compare the tables of the platform are
+  the exception, see below.
 - **The table of the queue,** `ibexa_messenger_messages`, is left out like the others. Symfony keeps waiting jobs there.
 - **A table of the platform that an entity of your project describes** stays in the comparison.
 - **A table of your project without an entity** is treated as before: Doctrine drops it, or writes a migration that does.
@@ -163,6 +189,16 @@ ibexa:
 
 Read every migration before you run it. A `DROP TABLE` or `ALTER TABLE` for a table with `ibexa_` or `ez` at the
 beginning of its name does not belong into a migration of your project.
+
+Two commands of the platform compare its own tables with the database: `ibexa:doctrine:migrations:diff` and
+`ibexa:doctrine:schema:dump-sql --compare`. In versions newer than 6.0.0.8 they leave out all other tables, with or without
+the setting. **Up to 6.0.0.8 their result can contain `DROP TABLE` for the tables of your project and for
+`doctrine_migration_versions` and `ibexa_doctrine_migration_versions`, which record the migrations: remove these lines
+before you run it.** The option `--filter-expression` of `ibexa:doctrine:migrations:diff` replaces this too. If the
+expression matches other tables, a warning says so.
+
+A table that only an older version of the platform had is left out too, so these commands do not propose to remove it. That
+is up to the migrations of the platform. So far they rename tables and remove none.
 
 `doctrine:schema:drop` removes the tables of your entities, in versions newer than 6.0.0.8 with or without the setting.
 **Up to 6.0.0.8 it removes the tables of the platform too, with all content.**

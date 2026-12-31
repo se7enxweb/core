@@ -639,6 +639,15 @@ final class DoctrineDatabase extends Gateway
     private function insertObjectStateTranslations(ObjectState $objectState): void
     {
         foreach ($objectState->languageCodes as $languageCode) {
+            $languageId = $this->maskGenerator->generateLanguageIndicator(
+                $languageCode,
+                $languageCode === $objectState->defaultLanguage
+            );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
             $query = $this->connection->createQueryBuilder();
             $query
                 ->insert(self::OBJECT_STATE_LANGUAGE_TABLE)
@@ -657,10 +666,7 @@ final class DoctrineDatabase extends Gateway
                             ParameterType::STRING
                         ),
                         'language_id' => $query->createPositionalParameter(
-                            $this->maskGenerator->generateLanguageIndicator(
-                                $languageCode,
-                                $languageCode === $objectState->defaultLanguage
-                            ),
+                            $languageId,
                             ParameterType::INTEGER
                         ),
                     ]
@@ -715,6 +721,11 @@ final class DoctrineDatabase extends Gateway
                 $languageCode,
                 $languageCode === $objectStateGroup->defaultLanguage
             );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
             $query
                 ->setParameter('contentobject_state_group_id', $objectStateGroup->id, ParameterType::INTEGER)
                 ->setParameter('description', $objectStateGroup->description[$languageCode], ParameterType::STRING)

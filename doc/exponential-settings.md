@@ -279,7 +279,12 @@ that calls the address does the same.
 
 A draft made in Exponential holds only the language that is edited. When the platform publishes such a draft, for example
 through REST or GraphQL, it adds the other languages of the published version, as Exponential itself does. A language
-that was removed on purpose from a draft made in the platform stays removed.
+that was removed on purpose from a draft made in the platform stays removed. A field that is not translatable gets the
+value of the published version when the draft is for a translation, in all languages. If that value is empty and the field
+is required, it gets the default value of the content type, or the value in the draft.
+
+Up to 6.0.0.8, the platform cannot publish a draft for a translation when the content type has a field that is not
+translatable, as the folder has. It stops with an error, and nothing is stored. Publish such a draft in Exponential.
 
 The platform recognizes the draft by the locations Exponential stores with it. Content without a location has none, so
 publish a draft of such content in Exponential, or name the languages when the platform publishes it.

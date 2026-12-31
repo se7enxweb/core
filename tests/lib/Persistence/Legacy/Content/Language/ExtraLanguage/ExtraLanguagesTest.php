@@ -9,18 +9,23 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\Content\Language\ExtraLanguage;
 
 use Ibexa\Contracts\Core\Persistence\Content\Language;
+use Ibexa\Contracts\Core\Persistence\Content\Language\CreateStruct;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway as LanguageGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway\NoFreePlaceException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Handler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Mapper;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 #[CoversClass(ExtraLanguages::class)]
 #[CoversClass(Handler::class)]
@@ -43,6 +48,17 @@ final class ExtraLanguagesTest extends TestCase
         self::assertSame([], $extraLanguages->loadContentTranslations([7]));
         self::assertSame([], $extraLanguages->loadContentTypeNames([7]));
         self::assertSame([], $extraLanguages->loadObjectStateTranslations(Gateway::OBJECT_STATE, [7]));
+        $extraLanguages->requireMainLanguage('mainLanguageCode', 'content type', 'gsw-CH');
+        self::assertFalse($extraLanguages->isExtraLanguage('gsw-CH'));
+        $extraLanguages->saveContentTranslations(7, 1, ['eng-GB'], 'eng-GB');
+        $extraLanguages->deleteContentTranslations(7);
+        self::assertFalse($extraLanguages->deleteContentTranslation(7, 'gsw-CH'));
+        $extraLanguages->saveContentTypeNames(7, 0, ['eng-GB' => 'Folder']);
+        $extraLanguages->deleteContentTypeNames(7, 0);
+        $extraLanguages->publishContentTypeNames(7, 1, 0);
+        $extraLanguages->deleteNamesWithoutContentType();
+        $extraLanguages->saveObjectStateTranslations(Gateway::OBJECT_STATE, 7, ['eng-GB' => 'Open'], []);
+        $extraLanguages->deleteObjectStateTranslations(Gateway::OBJECT_STATE, 7);
 
         $handler = new Handler($this->createLanguageGateway(), new Mapper(), $extraLanguages);
         self::assertSame(['eng-GB'], $this->getCodes($handler->loadAll()));
@@ -106,12 +122,134 @@ final class ExtraLanguagesTest extends TestCase
         self::assertSame(3, $generator->generateLanguageIndicator('eng-GB', true));
     }
 
-    private function createGuard(?string $state): ExtraLanguagesGuard
+    public function testOnlyExtraLanguagesAreSavedHere(): void
     {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('loadLanguages')->willReturn([
+            ['id' => self::GSW, 'locale' => 'gsw-CH', 'name' => 'Schwiizerdütsch', 'disabled' => 0],
+            ['id' => self::NDS, 'locale' => 'nds-DE', 'name' => 'Plattdeutsch', 'disabled' => 0],
+        ]);
+        $gateway->expects($this->once())->method('replaceContentTranslations')
+            ->with(9, 2, [self::GSW => false, self::NDS => true]);
+        $gateway->expects($this->once())->method('deleteContentTranslations')->with(9, null, self::GSW);
+        $gateway->expects($this->once())->method('replaceContentTypeTranslations')
+            ->with(7, 1, [self::GSW => 'Ordner']);
+        $gateway->expects($this->once())->method('replaceObjectStateTranslations')
+            ->with(Gateway::OBJECT_STATE, 8, [
+                self::GSW => ['name' => 'Offe', 'description' => 'Text'],
+                self::NDS => ['name' => 'Apen', 'description' => ''],
+            ]);
+        $extraLanguages = new ExtraLanguages($this->createGuard('enabled', true), $gateway);
+
+        $extraLanguages->saveContentTranslations(9, 2, ['eng-GB', 'gsw-CH'], 'nds-DE');
+        self::assertFalse($extraLanguages->deleteContentTranslation(9, 'eng-GB'));
+        self::assertTrue($extraLanguages->deleteContentTranslation(9, 'gsw-CH'));
+        $extraLanguages->saveContentTypeNames(
+            7,
+            1,
+            ['always-available' => 'eng-GB', 'eng-GB' => 'Folder', 'gsw-CH' => 'Ordner']
+        );
+        $extraLanguages->saveObjectStateTranslations(
+            Gateway::OBJECT_STATE,
+            8,
+            ['eng-GB' => 'Open', 'gsw-CH' => 'Offe', 'nds-DE' => 'Apen'],
+            ['eng-GB' => 'Text', 'gsw-CH' => 'Text']
+        );
+    }
+
+    public function testSavingIsRefusedAsLongAsItIsNotComplete(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->expects($this->never())->method(self::anything());
+        $extraLanguages = new ExtraLanguages($this->createGuard('enabled'), $gateway);
+        $language = new Language(['id' => self::GSW, 'languageCode' => 'gsw-CH', 'name' => '', 'isEnabled' => true]);
+
+        foreach ([
+            static fn () => $extraLanguages->createLanguage($language),
+            static fn () => $extraLanguages->updateLanguage($language),
+            static fn () => $extraLanguages->deleteLanguage(self::GSW),
+            static fn () => $extraLanguages->saveContentTranslations(7, 1, [], 'eng-GB'),
+            static fn () => $extraLanguages->deleteContentTranslations(7),
+            static fn () => $extraLanguages->deleteContentTranslation(7, 'gsw-CH'),
+            static fn () => $extraLanguages->saveContentTypeNames(7, 0, []),
+            static fn () => $extraLanguages->deleteContentTypeNames(7, 0),
+            static fn () => $extraLanguages->publishContentTypeNames(7, 1, 0),
+            static fn () => $extraLanguages->deleteNamesWithoutContentType(),
+            static fn () => $extraLanguages->saveObjectStateTranslations(Gateway::OBJECT_STATE, 7, [], []),
+            static fn () => $extraLanguages->deleteObjectStateTranslations(Gateway::OBJECT_STATE, 7),
+        ] as $number => $save) {
+            try {
+                $save();
+                self::fail('Not refused: ' . $number);
+            } catch (RuntimeException $e) {
+                self::assertSame(ExtraLanguagesGuard::MESSAGE, $e->getMessage());
+            }
+        }
+    }
+
+    #[TestWith(['gsw-CH'])]
+    #[TestWith([self::GSW])]
+    public function testAnExtraLanguageIsNotTheMainOne(int | string $language): void
+    {
+        $gateway = self::createStub(Gateway::class);
+        $gateway->method('loadLanguages')->willReturn([
+            ['id' => self::GSW, 'locale' => 'gsw-CH', 'name' => 'Schwiizerdütsch', 'disabled' => 0],
+        ]);
+        $extraLanguages = new ExtraLanguages($this->createGuard('enabled'), $gateway);
+        $extraLanguages->requireMainLanguage('mainLanguageCode', 'content type', 'eng-GB');
+        $extraLanguages->requireMainLanguage('mainLanguageCode', 'content type', 2);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('gsw-CH cannot be the main language of the content type');
+        $extraLanguages->requireMainLanguage('mainLanguageCode', 'content type', $language);
+    }
+
+    public function testANewLanguageIsAnExtraOneWhenNoPlaceIsFree(): void
+    {
+        $languageGateway = self::createStub(LanguageGateway::class);
+        $languageGateway->method('insertLanguage')->willThrowException(new NoFreePlaceException('Full'));
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->expects($this->once())->method('insertLanguage')->willReturn(self::GSW);
+        $struct = new CreateStruct(['languageCode' => 'gsw-CH', 'name' => 'Schwiizerdütsch', 'isEnabled' => true]);
+
+        $extraLanguages = new ExtraLanguages($this->createGuard('enabled', true), $gateway);
+        self::assertSame(self::GSW, (new Handler($languageGateway, new Mapper(), $extraLanguages))->create($struct)->id);
+
+        // Without the state it stays as it was
+        $extraLanguages = new ExtraLanguages($this->createGuard(null, true), $gateway);
+        $this->expectExceptionObject(new NoFreePlaceException('Full'));
+        (new Handler($languageGateway, new Mapper(), $extraLanguages))->create($struct);
+    }
+
+    public function testAnExtraLanguageIsChangedInItsOwnTable(): void
+    {
+        $languageGateway = $this->createMock(LanguageGateway::class);
+        $languageGateway->expects($this->never())->method(self::anything());
+        $language = new Language(['id' => self::GSW, 'languageCode' => 'gsw-CH', 'name' => '', 'isEnabled' => true]);
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->expects($this->once())->method('updateLanguage')->with($language);
+        $gateway->expects($this->exactly(2))->method('isLanguageUsed')->with(self::GSW)->willReturn(false, true);
+        $gateway->expects($this->once())->method('deleteLanguage')->with(self::GSW);
+        $handler = new Handler(
+            $languageGateway,
+            new Mapper(),
+            new ExtraLanguages($this->createGuard('enabled', true), $gateway)
+        );
+
+        $handler->update($language);
+        $handler->delete(self::GSW);
+        $this->expectException(LogicException::class);
+        $handler->delete(self::GSW);
+    }
+
+    private function createGuard(
+        ?string $state,
+        bool $isSavingSupported = false
+    ): ExtraLanguagesGuard {
         $siteData = self::createStub(SiteData::class);
         $siteData->method('getValue')->willReturn($state);
 
-        return new ExtraLanguagesGuard($siteData);
+        return new ExtraLanguagesGuard($siteData, null, null, $isSavingSupported);
     }
 
     private function createHandler(): Handler
