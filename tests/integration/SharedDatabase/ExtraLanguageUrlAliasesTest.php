@@ -43,14 +43,9 @@ final class ExtraLanguageUrlAliasesTest extends KernelTestCase
         }
 
         self::bootKernel();
-        (new ExponentialDatabase($this->getConnection(), $directory))->create();
-        /** @var array<string, list<array<string, int|float|string|null>>> $tables */
-        $tables = require __DIR__ . '/_fixtures/extra_languages.php';
-        foreach ($tables as $table => $rows) {
-            foreach ($rows as $row) {
-                $this->getConnection()->insert($table, $row);
-            }
-        }
+        $database = new ExponentialDatabase($this->getConnection(), $directory);
+        $database->create();
+        $database->insert(require __DIR__ . '/_fixtures/extra_languages.php');
         self::assertNotNull(self::$kernel);
         $command = new CommandTester((new Application(self::$kernel))->find('exponential:database:adopt'));
         $command->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
