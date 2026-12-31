@@ -15,6 +15,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler as CachingContentTypeHandler;
 use Ibexa\Core\Persistence\TransactionState;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
+use Throwable;
 
 /**
  * @internal
@@ -29,6 +30,9 @@ final class TransactionHandler implements TransactionHandlerInterface, Transacti
 
     /** @var CachingHandler|null */
     private $languageHandler;
+
+    /** A commit that the database refuses ends the transaction, and whoever asked for it still rolls it back */
+    private bool $isEndedByRefusedCommit = false;
 
     public function __construct(
         Connection $connection,
@@ -47,20 +51,28 @@ final class TransactionHandler implements TransactionHandlerInterface, Transacti
 
     public function beginTransaction(): void
     {
+        $this->isEndedByRefusedCommit = false;
         $this->connection->beginTransaction();
     }
 
     public function commit(): void
     {
-        $this->connection->commit();
+        $wasActive = $this->connection->isTransactionActive();
+        try {
+            $this->connection->commit();
+        } catch (Throwable $e) {
+            $this->isEndedByRefusedCommit = $wasActive && !$this->connection->isTransactionActive();
+
+            throw $e;
+        }
     }
 
     public function rollback(): void
     {
-        // A commit that was refused has ended the transaction already
-        if ($this->connection->isTransactionActive()) {
+        if (!$this->isEndedByRefusedCommit || $this->connection->isTransactionActive()) {
             $this->connection->rollBack();
         }
+        $this->isEndedByRefusedCommit = false;
 
         if ($this->contentTypeHandler !== null) {
             $this->contentTypeHandler->clearCache();
