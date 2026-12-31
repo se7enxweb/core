@@ -141,6 +141,41 @@ Bis 6.0.0.7 lehnt der Befehl SQL Server ab.
 - **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von SQL
   Server.
 
+## Tabellen des eigenen Projekts
+
+Ein Projekt kann eigene Entitäten haben, mit Tabellen neben denen der Plattform. Drei Befehle von Doctrine vergleichen die
+ganze Datenbank mit diesen Entitäten: `doctrine:migrations:diff`, `doctrine:schema:update` und `doctrine:schema:validate`.
+Die Tabellen der Plattform beschreibt keine Entität. Deshalb können sie im Ergebnis stehen, bis hin zu `DROP TABLE`.
+
+In Versionen nach 6.0.0.8 lässt diese Einstellung sie weg. Für neue Projekte empfehlen wir sie:
+
+```yaml
+# config/packages/ibexa.yaml
+ibexa:
+    orm:
+        hide_platform_tables: true
+```
+
+- **Ohne die Einstellung** arbeiten die Befehle wie bisher. Werden Tabellen der Plattform verglichen, steht eine Warnung in
+  der Fehlerausgabe. Ergebnis und Rückgabewert bleiben gleich.
+- **Alle anderen Befehle** sehen jede Tabelle, mit und ohne die Einstellung: die der Plattform, ihre Installation und ihre
+  Migrationen.
+- **Die Tabelle der Warteschlange,** `ibexa_messenger_messages`, fehlt wie die anderen im Vergleich. Darin stehen Aufträge,
+  die noch warten.
+- **Eine Tabelle der Plattform, die eine Entität des Projekts beschreibt,** bleibt im Vergleich.
+- **Eine Tabelle des Projekts ohne Entität** wird behandelt wie bisher: Doctrine löscht sie oder schreibt eine Migration,
+  die das tut. Geben Sie ihr eine Entität, oder nehmen Sie sie mit `schema_filter` in den Einstellungen von Doctrine aus.
+- **`--filter-expression`** von `doctrine:migrations:diff` ersetzt die Einstellung. Passt der Ausdruck auf Tabellen der
+  Plattform, sagt das eine Warnung.
+- **Auf einer Datenbank, die Exponential mitbenutzt,** laufen `doctrine:migrations:diff` und `doctrine:schema:update` gar
+  nicht.
+
+Lesen Sie jede Migration, bevor Sie sie ausführen. Ein `DROP TABLE` oder `ALTER TABLE` für eine Tabelle, deren Name mit
+`ibexa_` oder `ez` beginnt, gehört nicht in eine Migration des Projekts.
+
+Auf `doctrine:schema:drop` wirkt die Einstellung nicht. **Führen Sie diesen Befehl nie auf der Datenbank der Plattform
+aus:** Er löscht auch die Tabellen mit den Inhalten.
+
 ## Die Adresse der Datenbank
 
 Alle Anleitungen setzen die Adresse in `DATABASE_URL`, in der Datei `.env.local` des Projekts:

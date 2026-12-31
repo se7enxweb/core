@@ -5,6 +5,14 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `ibexa.orm.hide_platform_tables: true` keeps the tables of the platform
+  out of `doctrine:migrations:diff`, `doctrine:schema:update` and
+  `doctrine:schema:validate`, which would drop or rebuild them. It is off by
+  default. Without it, the commands warn on the error output when tables of the
+  platform are compared; their result stays the same. See `doc/databases.md`.
+
+## 6.0.0.8
+
 - Added: `exponential:database:switch` copies to and from SQL Server (test
   version). A database that Exponential uses as well is not copied to or from it.
 - Added: `exponential:database:check` looks at the rights and the locking of SQL
