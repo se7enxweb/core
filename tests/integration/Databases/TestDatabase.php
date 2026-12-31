@@ -69,6 +69,7 @@ final readonly class TestDatabase
                 $connection->executeStatement("ALTER DATABASE $database->name SET ALLOW_SNAPSHOT_ISOLATION ON");
             }
             $connection->close();
+            $database->checkName();
         }
 
         return $database;
@@ -89,6 +90,23 @@ final readonly class TestDatabase
         [$address, $query] = explode('?', $server, 2) + ['', ''];
 
         return new self($engine, $name, rtrim($address, '/') . "/$name" . ($query === '' ? '' : '?' . $query));
+    }
+
+    /**
+     * What the server itself answers: a test in another database than its own would prove nothing.
+     */
+    private function checkName(): void
+    {
+        $connection = $this->connect();
+        $name = $connection->fetchOne(match (self::getScheme($this->engine)) {
+            'sqlsrv' => 'SELECT DB_NAME()',
+            'pgsql' => 'SELECT current_database()',
+            default => 'SELECT DATABASE()',
+        });
+        $connection->close();
+        if ($name !== $this->name) {
+            throw new RuntimeException("The connection leads to another database than $this->name.");
+        }
     }
 
     public function drop(): void

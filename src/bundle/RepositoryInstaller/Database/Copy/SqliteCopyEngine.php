@@ -80,13 +80,20 @@ final class SqliteCopyEngine implements CopyEngine
      */
     public function findUncopied(Connection $connection): array
     {
-        return array_values(array_map('strval', $connection->fetchFirstColumn(
+        $checks = [];
+        foreach ($connection->fetchAllKeyValue("SELECT name, sql FROM sqlite_master WHERE type = 'table'") as $table => $sql) {
+            if (preg_match('/\bCHECK\s*\(/i', (string)$sql) === 1) {
+                $checks[] = 'checks of the table ' . $table;
+            }
+        }
+
+        return array_values(array_map('strval', [...$checks, ...$connection->fetchFirstColumn(
             "SELECT CASE type WHEN 'table' THEN 'full-text index' ELSE type END || ' ' || name FROM sqlite_master"
             . " WHERE type IN ('view', 'trigger') OR (type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%')"
             // Doctrine does not see a UNIQUE inside of CREATE TABLE
             . " UNION ALL SELECT DISTINCT 'unique columns of the table ' || t.name FROM sqlite_master t"
             . " JOIN pragma_index_list(t.name) i WHERE t.type = 'table' AND i.origin = 'u'"
-        )));
+        )]));
     }
 
     public function describeSnapshotLimits(Connection $connection): ?string

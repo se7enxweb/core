@@ -134,7 +134,7 @@ jobs:
                     wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
                     wait_for sqlserver /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022 -Q 'SELECT 1'
             -   name: Commands on SQL Server
-                run: composer run-script test-integration-databases
+                run: composer run-script test-integration-databases -- --testdox
                 env:
                     TESTED_DATABASE: SQL_Server-2022
                     TEST_DATABASES: |

@@ -120,6 +120,18 @@ final class SqlServerCopyEngine implements CopyEngine
             . " WHERE schema_id = SCHEMA_ID() AND is_ms_shipped = 0 AND type IN ('V', 'TR', 'P', 'SO', 'FN', 'IF', 'TF')"
             . " UNION ALL SELECT 'calculation of the column ' + OBJECT_NAME(c.object_id) + '.' + c.name"
             . ' FROM sys.computed_columns c JOIN sys.tables t ON t.object_id = c.object_id WHERE t.schema_id = SCHEMA_ID()'
+            . " UNION ALL SELECT 'check ' + name FROM sys.check_constraints WHERE schema_id = SCHEMA_ID()"
+            // Doctrine reads all columns of an index as its key, in ascending order
+            . " UNION ALL SELECT DISTINCT 'order or added columns of the index ' + t.name + '.' + i.name"
+            . ' FROM sys.index_columns c JOIN sys.indexes i ON i.object_id = c.object_id AND i.index_id = c.index_id'
+            . ' JOIN sys.tables t ON t.object_id = c.object_id'
+            . ' WHERE t.schema_id = SCHEMA_ID() AND (c.is_included_column = 1 OR c.is_descending_key = 1)'
+            // It makes unique indexes with IS NOT NULL for each column, as they work on other databases
+            . " UNION ALL SELECT 'condition of the index ' + t.name + '.' + i.name"
+            . ' FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id'
+            . ' WHERE t.schema_id = SCHEMA_ID() AND i.has_filter = 1'
+            . " AND (i.is_unique = 0 OR i.filter_definition LIKE '%[=<>]%' OR i.filter_definition LIKE '% IN (%'"
+            . " OR i.filter_definition LIKE '% IS NULL%')"
         )));
     }
 

@@ -111,6 +111,8 @@ final class PostgreSqlCopyEngine implements CopyEngine
             . " UNION ALL SELECT 'function ' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
             . ' WHERE n.nspname = current_schema()'
             . " AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')"
+            . " UNION ALL SELECT 'check ' || c.conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace"
+            . " WHERE n.nspname = current_schema() AND c.contype = 'c'"
             // Doctrine does not see those of an expression
             . " UNION ALL SELECT 'index ' || c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid"
             . ' JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND i.indexprs IS NOT NULL'

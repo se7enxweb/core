@@ -166,6 +166,34 @@ final class SwitchDatabaseTest extends TestCase
     }
 
     #[DataProvider('provideEngines')]
+    public function testNamesWhatIsNotCopied(string $engine): void
+    {
+        $source = $this->createDatabase($engine, 'source');
+        $target = $this->createDatabase('SQLite', 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+        $_ENV[self::TARGET] = $target->url;
+        self::assertStringNotContainsString('Not copied:', $this->switchDatabase(['--dry-run' => true])[1]);
+
+        $this->execute(
+            $source,
+            'CREATE TABLE of_the_project (id INTEGER NOT NULL PRIMARY KEY, amount INTEGER, CONSTRAINT positive CHECK (amount > 0))'
+        );
+        $expected = ['Not copied: check'];
+        if ($source->isSqlServer()) {
+            $this->execute($source, 'CREATE UNIQUE INDEX by_amount ON of_the_project (amount) INCLUDE (id) WHERE amount > 5');
+            $expected[] = 'Not copied: order or added columns of the index of_the_project.by_amount.';
+            $expected[] = 'Not copied: condition of the index of_the_project.by_amount.';
+        }
+
+        [$status, $display] = $this->switchDatabase(['--dry-run' => true]);
+        self::assertSame(0, $status, $display);
+        foreach ($expected as $message) {
+            self::assertStringContainsString($message, $display);
+        }
+    }
+
+    #[DataProvider('provideEngines')]
     public function testRefusesADatabaseThatIsNotEmpty(string $engine): void
     {
         $source = $this->createDatabase('SQLite', 'source');
