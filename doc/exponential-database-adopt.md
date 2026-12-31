@@ -40,6 +40,16 @@ php bin/console exponential:database:adopt --apply
 
 The user of the database needs the right to create and alter tables for `--apply`.
 
+The platform always needs the right to read the table `ezsite_data`. It says whether the website has more than 62 content
+languages. While the platform cannot read it, nothing is saved, because translations could get lost. The message says so.
+
+On MySQL and MariaDB, a user who has rights only on single tables may get this message although the table does not exist:
+the server answers both cases in the same way. Give the user the right to read the whole database:
+
+```sql
+GRANT SELECT ON `database`.* TO 'user'@'host';
+```
+
 Running the command again is safe, it only adds what is still missing. MySQL and MariaDB save each statement on its own:
 if a run stops half way, run it again to complete it. PostgreSQL and SQLite undo the whole run.
 
