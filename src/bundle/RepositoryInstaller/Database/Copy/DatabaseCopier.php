@@ -19,6 +19,7 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
+use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Tools\DsnParser;
 use Ibexa\Bundle\DoctrineSchema\Doctrine\SqliteSchemaManagerFactory;
@@ -36,6 +37,7 @@ use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
+use Ibexa\DoctrineSchema\Database\Oracle\OracleMiddleware;
 use Ibexa\DoctrineSchema\Database\SqlServer\SqlServerMiddleware;
 use SensitiveParameter;
 
@@ -52,7 +54,11 @@ final class DatabaseCopier
         DatabasePlatformName::PostgreSQL->value => PostgreSqlCopyEngine::class,
         DatabasePlatformName::SQLite->value => SqliteCopyEngine::class,
         DatabasePlatformName::SQLServer->value => SqlServerCopyEngine::class,
+        DatabasePlatformName::Oracle->value => OracleCopyEngine::class,
     ];
+
+    /** The tests cannot build a database of Exponential on them yet */
+    private const array ENGINES_WITHOUT_EXPONENTIAL = [SqlServerCopyEngine::class, OracleCopyEngine::class];
 
     /** Rows between two commits */
     private const int COMMITTED_ROWS = 20000;
@@ -98,9 +104,9 @@ final class DatabaseCopier
         $source = $this->connect($sourceParams);
         $sourceEngine = $this->getEngine($source);
         $targetEngine = $this->getEngine($target);
-        if ($isShared && ($sourceEngine instanceof SqlServerCopyEngine || $targetEngine instanceof SqlServerCopyEngine)) {
+        if ($isShared && array_intersect([$sourceEngine::class, $targetEngine::class], self::ENGINES_WITHOUT_EXPONENTIAL) !== []) {
             throw new CopyRefusedException(
-                'A database that an Exponential installation uses too cannot be copied to or from SQL Server yet.'
+                'A database that an Exponential installation uses too cannot be copied to or from SQL Server and Oracle yet.'
             );
         }
         $rowSource = $this->connectReader($sourceEngine, $sourceParams);
@@ -280,6 +286,8 @@ final class DatabaseCopier
             $params['charset'] = 'utf8';
         } elseif (str_contains($driver, 'sqlsrv')) {
             $params['charset'] = 'UTF-8';
+        } elseif (str_contains($driver, 'oci')) {
+            $params['charset'] = 'utf8';
         }
 
         return $params;
@@ -298,6 +306,8 @@ final class DatabaseCopier
         if (($params['driver'] ?? '') === 'sqlsrv') {
             // Makes the tables as the platform does, and writes given ids
             $configuration->setMiddlewares([new SqlServerMiddleware()]);
+        } elseif (($params['driver'] ?? '') === 'oci8') {
+            $configuration->setMiddlewares([new OracleMiddleware()]);
         }
 
         return DriverManager::getConnection($params, $configuration);
@@ -305,7 +315,7 @@ final class DatabaseCopier
 
     /**
      * A connection that only reads rows, with the driver of Doctrine itself: the one of the platform for SQL Server
-     * holds every row of a result in memory.
+     * holds every row of a result in memory. The one for Oracle does not, and knows how dates and long texts are read.
      *
      * @param array<string, mixed> $params
      */
@@ -313,7 +323,9 @@ final class DatabaseCopier
         CopyEngine $engine,
         array $params
     ): Connection {
-        return DriverManager::getConnection($engine->getSourceParams($params));
+        $params = $engine->getSourceParams($params);
+
+        return $engine instanceof OracleCopyEngine ? $this->connect($params) : DriverManager::getConnection($params);
     }
 
     /**
@@ -372,7 +384,7 @@ final class DatabaseCopier
     {
         $name = DatabaseCapabilitiesResolver::find($connection->getDatabasePlatform())?->getName();
         $class = ($name === null ? null : self::ENGINES[$name->value] ?? null) ?? throw new CopyRefusedException(
-            'This command copies between MySQL, MariaDB, PostgreSQL, SQLite and SQL Server. It does not know one of the two databases yet.'
+            'This command copies between MySQL, MariaDB, PostgreSQL, SQLite, SQL Server and Oracle. It does not know one of the two databases.'
         );
 
         return new $class();
@@ -384,15 +396,21 @@ final class DatabaseCopier
     }
 
     /**
-     * Tells one database from another, without user and password.
+     * Tells one database from another, as a number that does not show the address.
      *
      * @param array<string, mixed> $params
      */
     private function getId(array $params): string
     {
+        $names = ['driver', 'host', 'port', 'unix_socket', 'dbname', 'path'];
+        if (($params['driver'] ?? '') === 'oci8') {
+            // Every user has tables of its own there
+            array_push($names, 'servicename', 'sid', 'user');
+        }
+
         return hash('xxh128', implode('|', array_map(
             static fn (string $name): string => (string)($params[$name] ?? ''),
-            ['driver', 'host', 'port', 'unix_socket', 'dbname', 'path']
+            $names
         )));
     }
 
@@ -562,9 +580,19 @@ final class DatabaseCopier
         $sourceCapabilities = $this->getCapabilities($source);
         $targetCapabilities = $this->getCapabilities($target);
 
+        $keys = array_map(
+            static fn (UnqualifiedName $name): string => $name->getIdentifier()->getValue(),
+            $table->table->getPrimaryKeyConstraint()?->getColumnNames() ?? []
+        );
+
         /** @var non-empty-list<ColumnConverter> */
         return array_map(
-            static fn (Column $column): ColumnConverter => new ColumnConverter($column, $sourceCapabilities, $targetCapabilities),
+            static fn (Column $column): ColumnConverter => new ColumnConverter(
+                $column,
+                $sourceCapabilities,
+                $targetCapabilities,
+                in_array($column->getObjectName()->getIdentifier()->getValue(), $keys, true)
+            ),
             array_values($table->table->getColumns())
         );
     }
@@ -688,8 +716,10 @@ final class DatabaseCopier
             // The message of the server has the value
             throw new CopyRefusedException(sprintf(
                 'The new database takes two rows of the table %s for the same, and one of its unique indexes does not allow '
-                . 'that. The rows may differ only in upper and lower case, in accents or in blanks at the end.',
-                $table->name
+                . 'that. The rows may differ only in upper and lower case, in accents or in blanks at the end%s.',
+                $table->name,
+                // It takes ('a', NULL) twice for the same, which others do not
+                $targetEngine instanceof OracleCopyEngine ? ', or have no value in one of the columns' : ''
             ), 0, $e);
         } catch (Exception\DriverException $e) {
             throw new CopyRefusedException(sprintf(

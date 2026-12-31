@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Database\Copy;
 
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
@@ -50,13 +51,23 @@ final class CopiedTableFactory
     private const int MYSQL_INDEXED_CHARACTERS = 768;
 
     /**
-     * A row of MySQL and MariaDB has at most 65535 bytes, apart from its long texts. SQL Server has no longer texts with
-     * a length.
+     * A row of MySQL and MariaDB has at most 65535 bytes, apart from its long texts. SQL Server and Oracle have no longer
+     * texts with a length.
      */
     private const int MAXIMUM_CHARACTERS = 4000;
 
     /** SQL Server indexes no text without a length. The platform gives it this one, see SqlServerDbPlatform */
     private const int SQL_SERVER_INDEXED_CHARACTERS = 840;
+
+    /** Oracle indexes no long text either. The platform gives it this type, see OracleDbPlatform */
+    private const string ORACLE_INDEXED_TEXT = 'VARCHAR2(3000 BYTE)';
+
+    private const int ORACLE_INDEXED_BYTES = 3000;
+
+    private const int ORACLE_BINARY_BYTES = 2000;
+
+    /** The digits of an exact number on SQL Server and Oracle */
+    private const int MAXIMUM_PRECISION = 38;
 
     /** The part of a longer text that is indexed there */
     private const int MYSQL_INDEXED_PART = 191;
@@ -133,6 +144,11 @@ final class CopiedTableFactory
                 $indexes[] = $index;
             }
         }
+        if ($this->target instanceof OraclePlatform) {
+            $indexes = $this->removeRepeatedIndexes($indexes, $source, $primaryKeyColumns);
+        } elseif ($this->source instanceof OraclePlatform && $known !== null) {
+            array_push($indexes, ...$this->restoreRepeatedIndexes($source, $known, $columnsByName, $primaryKeyColumns));
+        }
 
         $foreignKeys = [];
         foreach ($source->getForeignKeys() as $foreignKey) {
@@ -182,6 +198,13 @@ final class CopiedTableFactory
             $type = Types::STRING;
             $length = self::SQL_SERVER_INDEXED_CHARACTERS;
         }
+        $isIndexedTextOfOracle = $type === Types::TEXT
+            && $this->target instanceof OraclePlatform
+            && in_array($name, $indexedColumns, true);
+        if ($type === Types::TEXT && $this->target instanceof OraclePlatform) {
+            // The others have no limit there
+            $length = $isIndexedTextOfOracle ? self::ORACLE_INDEXED_BYTES : null;
+        }
         $isNumbered = $knownColumn === null
             ? GeneratedColumn::isGenerated($source)
             : $knownColumn->getAutoincrement();
@@ -197,7 +220,7 @@ final class CopiedTableFactory
             ->setQuotedName($name)
             ->setTypeName($type)
             ->setLength($length)
-            ->setPrecision($model->getPrecision())
+            ->setPrecision($this->getPrecision($model))
             ->setScale($model->getScale())
             ->setFixed($model->getFixed())
             ->setValues($model->getValues())
@@ -205,6 +228,9 @@ final class CopiedTableFactory
             ->setAutoincrement($isNumbered);
         if (!$isNumbered) {
             $editor->setDefaultValue($this->getDefault($table, $name, $type, $model));
+        }
+        if ($isIndexedTextOfOracle) {
+            $editor->setColumnDefinition(self::ORACLE_INDEXED_TEXT);
         }
         if ($knownColumn !== null || $this->target instanceof AbstractMySQLPlatform) {
             $editor->setUnsigned($model->getUnsigned());
@@ -255,7 +281,15 @@ final class CopiedTableFactory
             $length = $source->getLength();
             $isTooLong = $length === null || (
                 $length > self::MAXIMUM_CHARACTERS
-                && ($this->target instanceof AbstractMySQLPlatform || $this->target instanceof SQLServerPlatform)
+                && (
+                    $this->target instanceof AbstractMySQLPlatform
+                    || $this->target instanceof SQLServerPlatform
+                    || $this->target instanceof OraclePlatform
+                )
+            ) || (
+                $sourceType === Types::BINARY
+                && $length > self::ORACLE_BINARY_BYTES
+                && $this->target instanceof OraclePlatform
             );
 
             // SQLite and PostgreSQL need no length
@@ -265,12 +299,34 @@ final class CopiedTableFactory
                 default => Types::BLOB,
             };
         }
+        if ($sourceType === Types::INTEGER && $this->source instanceof OraclePlatform && !$this->isSmallNumber($source)) {
+            return Types::BIGINT;
+        }
         if ($source->getUnsigned() && !$this->target instanceof AbstractMySQLPlatform) {
             // The numbers go up to twice as high
             return [Types::SMALLINT => Types::INTEGER, Types::INTEGER => Types::BIGINT][$sourceType] ?? $sourceType;
         }
 
         return $sourceType;
+    }
+
+    /**
+     * To Doctrine, every whole number of Oracle is an integer that is not one of its own types. INTEGER has 38 digits.
+     */
+    private function isSmallNumber(Column $source): bool
+    {
+        $precision = $source->getPrecision();
+
+        return $precision !== null && $precision <= 10;
+    }
+
+    private function getPrecision(Column $model): ?int
+    {
+        $precision = $model->getPrecision();
+
+        return $precision !== null && ($this->target instanceof SQLServerPlatform || $this->target instanceof OraclePlatform)
+            ? min($precision, self::MAXIMUM_PRECISION)
+            : $precision;
     }
 
     private function getLength(
@@ -356,6 +412,12 @@ final class CopiedTableFactory
             return null;
         }
 
+        if (array_diff($names, array_keys($columns)) !== []) {
+            $this->notes[] = sprintf('The index %s of the table %s is on a calculation, and is not copied.', $name, $table);
+
+            return null;
+        }
+
         $editor = Index::editor()->setQuotedName($this->getFreeIndexName($table, $name))->setType($source->getType());
         $lengths = $this->target instanceof AbstractMySQLPlatform
             ? $this->getIndexLengths($source, $names, $columns, $known)
@@ -368,6 +430,88 @@ final class CopiedTableFactory
         }
 
         return $editor->create();
+    }
+
+    /**
+     * Oracle refuses a second index on the same columns. The first does its work.
+     *
+     * @param list<Index> $indexes
+     * @param list<string> $primaryKeyColumns
+     *
+     * @return list<Index>
+     */
+    private function removeRepeatedIndexes(
+        array $indexes,
+        Table $source,
+        array $primaryKeyColumns
+    ): array {
+        $known = [$primaryKeyColumns];
+        foreach ($source->getIndexes() as $index) {
+            if ($index->getType() === IndexType::UNIQUE) {
+                $known[] = $this->getIndexedNames($index);
+            }
+        }
+
+        $result = [];
+        foreach ($indexes as $index) {
+            $names = $this->getIndexedNames($index);
+            if (!in_array($names, $known, true)) {
+                $known[] = $names;
+                $result[] = $index;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * The indexes a new installation has on other databases, and not on Oracle because it refuses a second one on the same
+     * columns. An index that is missing for another reason stays away.
+     *
+     * @param array<string, Column> $columns
+     * @param list<non-empty-string> $primaryKeyColumns
+     *
+     * @return list<Index>
+     */
+    private function restoreRepeatedIndexes(
+        Table $source,
+        Table $known,
+        array $columns,
+        array $primaryKeyColumns
+    ): array {
+        $table = $source->getObjectName()->getUnqualifiedName()->getValue();
+        $indexed = [array_map('strtolower', $primaryKeyColumns)];
+        $existing = [];
+        foreach ($source->getIndexes() as $index) {
+            $indexed[] = array_map('strtolower', $this->getIndexedNames($index));
+            $existing[strtolower($index->getObjectName()->getIdentifier()->getValue())] = true;
+        }
+
+        $result = [];
+        foreach ($known->getIndexes() as $index) {
+            $name = $index->getObjectName()->getIdentifier()->getValue();
+            $names = array_map(
+                fn (string $column): string => $this->getStoredColumn($known, $column),
+                $this->getIndexedNames($index)
+            );
+            if (
+                $index->getType() !== IndexType::REGULAR
+                || isset($existing[strtolower($name)])
+                || !in_array($names, $indexed, true)
+            ) {
+                continue;
+            }
+            $editor = Index::editor()->setQuotedName($name);
+            foreach ($names as $column) {
+                $editor->addQuotedColumnName($column);
+            }
+            $index = $this->createIndex($table, $editor->create(), $columns, $known, $primaryKeyColumns);
+            if ($index !== null) {
+                $result[] = $index;
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -466,7 +610,7 @@ final class CopiedTableFactory
     ): ForeignKeyConstraint {
         if (
             $known === null
-            && $this->target instanceof SQLServerPlatform
+            && ($this->target instanceof SQLServerPlatform || $this->target instanceof OraclePlatform)
             && !in_array($source->getOnUpdateAction(), [ReferentialAction::NO_ACTION, ReferentialAction::RESTRICT], true)
         ) {
             $this->notes[] = sprintf(
@@ -491,13 +635,13 @@ final class CopiedTableFactory
     }
 
     /**
-     * The tables of the platform have no rule for an update on SQL Server, see SqlServerDbPlatform.
+     * The tables of the platform have no rule for an update on SQL Server, see SqlServerDbPlatform. Oracle knows none.
      */
     private function getUpdateAction(
         ForeignKeyConstraint $source,
         ?Table $known
     ): ReferentialAction {
-        if ($known === null || !$this->source instanceof SQLServerPlatform) {
+        if ($known === null || !($this->source instanceof SQLServerPlatform || $this->source instanceof OraclePlatform)) {
             return $source->getOnUpdateAction();
         }
 

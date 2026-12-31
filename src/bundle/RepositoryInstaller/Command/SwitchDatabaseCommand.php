@@ -76,8 +76,8 @@ final class SwitchDatabaseCommand extends Command
             ->setHelp(
                 <<<EOT
 The command <info>%command.name%</info> copies every table of the database of the site into an empty one, and compares
-tables, rows and the counters for new ids. It copies between MySQL, MariaDB, PostgreSQL, SQLite and SQL
-Server in every direction.
+tables, rows and the counters for new ids. It copies between MySQL, MariaDB, PostgreSQL, SQLite, SQL Server
+and Oracle in every direction.
 
 The old database is only read. No setting is changed: at the end the command says what to set.
 
