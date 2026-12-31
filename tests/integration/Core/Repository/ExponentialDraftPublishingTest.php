@@ -61,7 +61,7 @@ final class ExponentialDraftPublishingTest extends BaseContentServiceTestCase
 
         $content = $this->publish($draft);
 
-        self::assertSame(['eng-GB'], array_values([...$content->getVersionInfo()->languageCodes]));
+        self::assertSame(['eng-GB'], [...$content->getVersionInfo()->languageCodes]);
     }
 
     private function createDraftWithoutLanguage(Content $published): Content
