@@ -94,7 +94,7 @@ final class InstallSchemaSqliteTest extends TestCase
     }
 
     /**
-     * @return array<string, list<array<string, mixed>>> the columns of every table
+     * @return array<array<int, array<string, mixed>>> the columns of every table, by its name
      */
     private static function getColumns(Connection $connection): array
     {

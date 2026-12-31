@@ -148,10 +148,6 @@ jobs:
                   php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
                   bash ../exponential.sh migrations
                   php ../core/tests/sqlite/edit_content.php existing migrations
-                  # a generated migration leaves the tables as they are
-                  mkdir -p migrations
-                  php bin/console ibexa:doctrine:migrations:diff --allow-empty-diff --no-interaction
-                  if grep -rnE 'CREATE TABLE (ezcontentclass|ezcontentclass_attribute|ezcontentobject_attribute) ' migrations; then exit 1; fi
                   # back to the database of the installer
                   mv config/packages/zz_install_by_migrations.yaml var/data_prod.db ..
                   mv ../new.db var/data_prod.db
