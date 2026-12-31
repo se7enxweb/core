@@ -240,6 +240,8 @@ jobs:
                 run: |
                     VERSION=$(jq -r '.extra | ."branch-alias" | ."dev-main"' < composer.json)
                     composer require --no-update "ibexa/solr:$VERSION"
+                    # ibexa/solr requires this line of the core. In a pull request Composer would guess another version
+                    echo "COMPOSER_ROOT_VERSION=$VERSION" >> "$GITHUB_ENV"
 
             -   name: Install Composer dependencies
                 uses: ./.github/actions/composer-install
