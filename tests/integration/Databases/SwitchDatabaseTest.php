@@ -13,6 +13,7 @@ use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
 use Ibexa\Bundle\RepositoryInstaller\Database\Copy\CopyRefusedException;
 use Ibexa\Bundle\RepositoryInstaller\Database\Copy\OracleCopyEngine;
 use Ibexa\Contracts\Core\Repository\ContentService;
@@ -267,7 +268,13 @@ final class SwitchDatabaseTest extends TestCase
         $administrator->executeStatement("GRANT CREATE TRIGGER TO $source->name");
         $administrator->close();
         $withoutNumber = 'gets no number of its own';
-        $getDifferences = fn (): string => $this->executeCommand('exponential:database:adopt')->getDisplay();
+        // The command itself refuses a database that has the names of the platform
+        $getDifferences = static function (): string {
+            $adopter = self::getContainer()->get(SchemaAdopter::class);
+            self::assertInstanceOf(SchemaAdopter::class, $adopter);
+
+            return json_encode($adopter->plan()->getDifferences(), JSON_THROW_ON_ERROR);
+        };
         self::assertStringNotContainsString($withoutNumber, $getDifferences());
         $this->execute($source, 'ALTER TABLE ibexa_section MODIFY (id DROP IDENTITY)');
         self::assertStringContainsString($withoutNumber, $getDifferences());
