@@ -1618,7 +1618,7 @@ class ContentService implements ContentServiceInterface
                 ? $field->getValue()
                 : $publishedContentFieldsInMainLanguage[$field->fieldDefIdentifier]->getValue();
             // The field became required later, or Exponential published it: an empty value would stop the publication
-            if ($fieldDefinition?->isRequired && $fieldType->isEmptyValue($newValue)) {
+            if ($fieldDefinition !== null && $fieldDefinition->isRequired && $fieldType->isEmptyValue($newValue)) {
                 $newValue = $field->getValue();
             }
             $fieldValues[$fieldDefinition->identifier][$field->languageCode] = $newValue;
