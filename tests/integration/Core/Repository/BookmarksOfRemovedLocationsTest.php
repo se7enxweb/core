@@ -60,22 +60,34 @@ final class BookmarksOfRemovedLocationsTest extends BaseTest
     public function provideRemovals(): iterable
     {
         yield 'location with its subtree' => [
-            static function (Repository $repository, Location $location): void {
+            static function (
+                Repository $repository,
+                Location $location
+            ): void {
                 $repository->getLocationService()->deleteLocation($location);
             },
         ];
         yield 'content' => [
-            static function (Repository $repository, Location $location): void {
+            static function (
+                Repository $repository,
+                Location $location
+            ): void {
                 $repository->getContentService()->deleteContent($location->getContentInfo());
             },
         ];
         yield 'trash' => [
-            static function (Repository $repository, Location $location): void {
+            static function (
+                Repository $repository,
+                Location $location
+            ): void {
                 $repository->getTrashService()->trash($location);
             },
         ];
         yield 'trash, last location of its content' => [
-            static function (Repository $repository, Location $location): void {
+            static function (
+                Repository $repository,
+                Location $location
+            ): void {
                 $locationService = $repository->getLocationService();
                 $locationService->deleteLocation(
                     $locationService->loadLocation((int)$location->getContentInfo()->mainLocationId)
