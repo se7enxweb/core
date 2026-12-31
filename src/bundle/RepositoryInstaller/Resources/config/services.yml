@@ -161,6 +161,7 @@ services:
             $connection: '@ibexa.persistence.connection'
             $contentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
             $schemaAdopter: '@Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter'
+            $collationCheck: '@Ibexa\Contracts\DoctrineSchema\Database\Collation\CollationCheckInterface'
         tags:
             - { name: ibexa.database.check }
 

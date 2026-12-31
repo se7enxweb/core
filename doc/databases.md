@@ -134,6 +134,39 @@ the command refuses it.
   command names them.
 - **Not with Exponential:** the command refuses to copy a database shared with Exponential to or from SQL Server.
 
+## Tables of your own project
+
+Your project can have entities of its own, with tables next to those of the platform. Three commands of Doctrine compare
+the whole database with these entities: `doctrine:migrations:diff`, `doctrine:schema:update` and `doctrine:schema:validate`.
+No entity describes the tables of the platform. So these can be in the result, up to `DROP TABLE`.
+
+In versions newer than 6.0.0.8, this setting leaves them out. We recommend it for new projects:
+
+```yaml
+# config/packages/ibexa.yaml
+ibexa:
+    orm:
+        hide_platform_tables: true
+```
+
+- **Without the setting** the commands work as before. They write a warning to the error output when tables of the
+  platform are compared. The result and the exit status stay the same.
+- **All other commands** see every table, with or without the setting: those of the platform, its installer and its
+  migrations.
+- **The table of the queue,** `ibexa_messenger_messages`, is left out like the others. Symfony keeps waiting jobs there.
+- **A table of the platform that an entity of your project describes** stays in the comparison.
+- **A table of your project without an entity** is treated as before: Doctrine drops it, or writes a migration that does.
+  Give it an entity, or leave it out with `schema_filter` in the settings of Doctrine.
+- **`--filter-expression`** of `doctrine:migrations:diff` replaces the setting. If the expression matches tables of the
+  platform, a warning says so.
+- **On a database shared with Exponential**, `doctrine:migrations:diff` and `doctrine:schema:update` do not run at all.
+
+Read every migration before you run it. A `DROP TABLE` or `ALTER TABLE` for a table with `ibexa_` or `ez` at the
+beginning of its name does not belong into a migration of your project.
+
+The setting does not change `doctrine:schema:drop`. **Never run this command on the database of the platform:** it removes
+the tables with the content too.
+
 ## The address of the database
 
 All guides set the address in `DATABASE_URL`, in the file `.env.local` of the project:

@@ -47,6 +47,7 @@ jobs:
                 run: |
                     docker run -d --name mysql -p 33306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test mysql:8.4
                     docker run -d --name mariadb -p 33307:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test mariadb:11.4
+                    docker run -d --name mariadb118 -p 33308:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test mariadb:11.8
                     docker run -d --name postgresql -p 35432:5432 -e POSTGRES_PASSWORD=test postgres:18 -c lock_timeout=60000
                     wait_for() {
                         for i in $(seq 60); do docker exec "$@" > /dev/null 2>&1 && return; sleep 2; done
@@ -55,6 +56,7 @@ jobs:
                     # Over the network: the server that prepares the data does not listen there
                     wait_for mysql mysqladmin ping -h 127.0.0.1 -uroot -ptest
                     wait_for mariadb healthcheck.sh --connect --innodb_initialized
+                    wait_for mariadb118 healthcheck.sh --connect --innodb_initialized
                     wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
             -   name: Unit tests
                 run: vendor/bin/phpunit -c phpunit.xml --testsuite bundle_installer
@@ -73,6 +75,14 @@ jobs:
                         MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
                         MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
                         PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
+            # Its default collation is another one than that of the versions before
+            -   name: New tables of a site on MariaDB 11.8
+                if: ${{ !cancelled() }}
+                run: composer run-script test-integration-databases -- --filter SiteCollationTest --testdox --fail-on-skipped
+                env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+                    TEST_DATABASES: |
+                        MariaDB-11.8 mysql://root:test@127.0.0.1:33308/?serverVersion=11.8.0-MariaDB
             # The databases of the suite are made on one server, copied to another, and the suite runs on the copy
             -   name: Integration suite on a copy
                 if: ${{ !cancelled() }}

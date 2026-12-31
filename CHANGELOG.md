@@ -5,6 +5,20 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `ibexa.orm.hide_platform_tables: true` keeps the tables of the platform
+  out of `doctrine:migrations:diff`, `doctrine:schema:update` and
+  `doctrine:schema:validate`, which would drop or rebuild them. It is off by
+  default. Without it, the commands warn on the error output when tables of the
+  platform are compared; their result stays the same. See `doc/databases.md`.
+- Added: `exponential:database:check` warns about tables on MySQL and MariaDB
+  that have another collation than the content table.
+- Fixed: On MySQL and MariaDB, the tables `exponential:database:adopt` adds, and
+  those for more than 62 languages, get the collation of the content table. With
+  another one, the database can refuse to compare their texts ("Illegal mix of
+  collations"). Both say so when the options for new tables name another one.
+
+## 6.0.0.8
+
 - Added: `exponential:database:switch` copies to and from SQL Server (test
   version). A database that Exponential uses as well is not copied to or from it.
 - Added: `exponential:database:check` looks at the rights and the locking of SQL

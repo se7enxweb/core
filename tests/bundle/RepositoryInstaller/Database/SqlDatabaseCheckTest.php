@@ -22,6 +22,7 @@ use Ibexa\Bundle\RepositoryInstaller\Database\SqlDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Database\SqliteCheck;
 use Ibexa\Bundle\RepositoryInstaller\Database\SupportLevel;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
+use Ibexa\Contracts\DoctrineSchema\Database\Collation\CollationCheckInterface;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -155,13 +156,41 @@ final class SqlDatabaseCheckTest extends TestCase
         self::assertNull($report->database);
     }
 
+    public function testTablesWithAnotherCollationAreNamed(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER PRIMARY KEY, name VARCHAR(10))');
+        $collationCheck = $this->createMock(CollationCheckInterface::class);
+        $collationCheck->expects($this->once())
+            ->method('findDifferences')
+            ->with($this->connection, ['ibexa_content'])
+            ->willReturn([
+                'ibexa_content' => ['utf8mb3_general_ci', 'utf8mb4_general_ci', 'utf8mb4_unicode_ci'],
+                // The database can compare these texts
+                'ibexa_section' => ['utf8mb3_general_ci'],
+            ]);
+
+        $report = (new DatabaseReadiness([$this->createCheck($this->connection, $collationCheck)]))
+            ->check(CheckPurpose::Use);
+
+        $warnings = array_values(array_filter(
+            $report->results,
+            static fn (CheckResult $result): bool => $result->name === 'collation'
+        ));
+        self::assertCount(1, $warnings);
+        self::assertSame(CheckStatus::Warning, $warnings[0]->status);
+        self::assertSame(['ibexa_content: utf8mb4_general_ci, utf8mb4_unicode_ci'], $warnings[0]->details);
+        self::assertTrue($report->isReady());
+    }
+
     private function check(CheckPurpose $purpose): ReadinessReport
     {
         return (new DatabaseReadiness([$this->createCheck($this->connection)]))->check($purpose);
     }
 
-    private function createCheck(Connection $connection): SqlDatabaseCheck
-    {
+    private function createCheck(
+        Connection $connection,
+        ?CollationCheckInterface $collationCheck = null
+    ): SqlDatabaseCheck {
         $schema = new Schema();
         $content = $schema->createTable('ibexa_content');
         $content->addColumn('id', 'integer');
@@ -173,7 +202,8 @@ final class SqlDatabaseCheckTest extends TestCase
         return new SqlDatabaseCheck(
             $connection,
             new DatabaseContentInspector($connection),
-            new SchemaAdopter($connection, $builder)
+            new SchemaAdopter($connection, $builder),
+            $collationCheck
         );
     }
 

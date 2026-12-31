@@ -147,6 +147,10 @@ EOT
         }
 
         $this->showPlan($io, $plan);
+        $collationNotice = $this->schemaAdopter->getCollationNotice($plan);
+        if ($collationNotice !== null) {
+            $io->getErrorStyle()->note($collationNotice);
+        }
         if ($input->getOption('dump-sql')) {
             $io->section('SQL');
             foreach ($this->schemaAdopter->getSql($plan) as $statement) {

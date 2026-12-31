@@ -150,6 +150,10 @@ Linie 6 hat den Befehl dafür nur in Versionen, die neuer als 6.0.0.6 sind, sieh
 - Getestet sind MariaDB 11.4 und PostgreSQL 18.
 - MySQL und MariaDB speichern jeden Schritt von `exponential:database:adopt --apply` für sich. Bricht ein Lauf auf halbem
   Weg ab, führen Sie ihn noch einmal aus. PostgreSQL nimmt den ganzen Lauf zurück.
+- Auf MySQL und MariaDB bekommen die neuen Tabellen in Versionen, die neuer als 6.0.0.8 sind, die Kollation der
+  Inhaltstabelle (`ezcontentobject`), wenn diese `utf8mb4` verwendet. Der Befehl sagt es, wenn die Optionen für neue
+  Tabellen eine andere nennen. Vorhandene Tabellen behalten ihre; `exponential:database:check` listet die mit einer
+  anderen Kollation auf.
 - Die Einstellungen oben gelten nur für die Plattform. Exponential hat eigene Einstellungen.
 
 ## Sicherung
