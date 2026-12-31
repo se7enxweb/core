@@ -11,6 +11,7 @@ on:
         paths:
             - '.github/**solr**'
             - 'phpunit-integration-legacy-solr.xml'
+            - 'phpunit-integration-solr-search.xml'
             - 'src/**/Search/**'
             - 'src/**/MongoDb/**'
             - 'src/**/MongoDb.php'
@@ -60,7 +61,7 @@ jobs:
                 if: always()
                 env:
                     DATABASE_URL: sqlite://i@i/var/test-solr.db
-                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped tests/integration/SolrSearch
+                run: vendor/bin/phpunit -c phpunit-integration-solr-search.xml --colors=never --fail-on-skipped
 
             -   uses: actions/upload-artifact@v4
                 if: always()
@@ -128,7 +129,7 @@ jobs:
                 if: always() && matrix.part == 1
                 env:
                     DATABASE_URL: mongodb://127.0.0.1:27017/reindex
-                run: vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --fail-on-skipped tests/integration/SolrSearch
+                run: vendor/bin/phpunit -c phpunit-integration-solr-search.xml --colors=never --fail-on-skipped
 
             # They depend on tests of another class, so alone they are skipped
             -   name: Run the tests of roles that depend on tests of users

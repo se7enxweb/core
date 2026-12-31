@@ -17,6 +17,10 @@ ibexa:
             search:
                 engine: '%env(SEARCH_ENGINE)%'
                 connection: default
+    system:
+        default:
+            # The images of the test data are in this folder
+            var_dir: var/ibexa_demo_site
     url_alias:
         slug_converter:
             transformation: urlalias

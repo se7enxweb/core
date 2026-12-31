@@ -25,7 +25,7 @@ use Symfony\Component\Process\Process;
 
 /**
  * Fills the index of a search server with the command. Needs Solr and the configuration
- * phpunit-integration-legacy-solr.xml, which names the kernel.
+ * phpunit-integration-solr-search.xml, which names the kernel.
  */
 final class ReindexCommandTest extends IbexaKernelTestCase
 {
@@ -66,7 +66,7 @@ final class ReindexCommandTest extends IbexaKernelTestCase
     public function testSeveralProcesses(): void
     {
         // On a site the container is built before; here two processes would build it at the same moment
-        (new Process([PHP_BINARY, self::PROJECT_DIR . '/bin/console', 'list', '--env=test']))->mustRun();
+        (new Process([PHP_BINARY, self::PROJECT_DIR . '/bin/console', 'ibexa:reindex', '--help', '--env=test']))->mustRun();
 
         $output = $this->reindex(['--processes' => '2', '--iteration-count' => '5']);
 
