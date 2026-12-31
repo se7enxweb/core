@@ -5,6 +5,60 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `ibexa.orm.hide_platform_tables: true` keeps the tables of the platform
+  out of `doctrine:migrations:diff`, `doctrine:schema:update` and
+  `doctrine:schema:validate`, which would drop or rebuild them. It is off by
+  default. Without it, the commands warn on the error output when tables of the
+  platform are compared; their result stays the same. See `doc/databases.md`.
+- Added: `exponential:database:check` warns about tables on MySQL and MariaDB
+  that have another collation than the content table.
+- Fixed: On MySQL and MariaDB, the tables `exponential:database:adopt` adds, and
+  those for more than 62 languages, get the collation of the content table. With
+  another one, the database can refuse to compare their texts ("Illegal mix of
+  collations"). Both say so when the options for new tables name another one.
+
+## 6.0.0.8
+
+- Added: `exponential:database:switch` copies to and from SQL Server (test
+  version). A database that Exponential uses as well is not copied to or from it.
+- Added: `exponential:database:check` looks at the rights and the locking of SQL
+  Server too.
+- Added: `exponential:database:switch` names the check constraints it does not
+  copy, and on SQL Server also the conditions, the descending order and the added
+  columns of indexes.
+- Fixed: On SQL Server, `exponential:database:check` no longer warns about long
+  texts that are defined as in a new installation.
+- Fixed: Content loads on MySQL and MariaDB with more than 62 languages switched
+  on, also if the tables of the site do not have the collation
+  `utf8mb4_unicode_520_ci`. Loading stopped with "Illegal mix of collations".
+
+## 6.x, up to 6.0.0.7
+
+- Fixed: `cache:clear` works without debug mode on MongoDB (test version). It
+  stopped when Doctrine prepared its entities, which needs an SQL database.
+- Added: `exponential:database:check` tells whether the platform can work with
+  the configured database: PHP extension, connection, product and version,
+  character set, rights of the user, missing tables and columns, and whether an
+  Exponential shares it. It only reads, has an exit code for scripts and
+  `--format=json`, and names what to do about each fault. On MongoDB it looks at
+  the replica set, the rights, the collections and the indexes, and names the PHP
+  library `mongodb/mongodb` if Exponential needs it in the project and it is missing.
+- Added: `exponential:database:switch` copies the database of a site into another,
+  empty one, in every direction between MySQL, MariaDB, PostgreSQL and SQLite,
+  and compares rows, values and the counters for new ids. It only reads the old
+  database, changes no setting and says at the end what to set. `--dry-run`
+  names the values that would not fit, `--resume` goes on after an interruption.
+- Updated: `exponential:install` runs the same check first. It stops with the
+  exit code 10 before it writes anything when an installation cannot work, for
+  example without the right to create tables.
+- Added: On MongoDB (test version), the commands for tables and migrations say that
+  there are none, and what to use instead. Those that only look end with 0, those
+  that would change the database do not.
+- Fixed: `exponential:reindex` says how many content items could not be indexed
+  and names them. It ends with the exit status 3 when only some are missing, and
+  with 1 when nothing could be indexed. Before, it reported success. A faulty
+  item no longer keeps the others of its portion out of the index.
+  `exponential:install` shows a missing item as a warning and completes.
 - Added: `ibexa.shared_database.used_by_exponential: true` says that an
   Exponential outside the project uses the database. The migrations that change
   its tables and Doctrine's commands that remove them then stop also when the

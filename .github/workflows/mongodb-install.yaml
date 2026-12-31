@@ -1,0 +1,96 @@
+name: New installation on MongoDB
+
+# An empty database becomes a site with one command, a database with content keeps it.
+
+on:
+    push:
+        branches:
+            - '6.x'
+    pull_request:
+        paths:
+            - '.github/workflows/mongodb-install.yaml'
+            - 'src/bundle/RepositoryInstaller/**'
+            - 'src/bundle/Core/Cache/Warmer/**'
+            - 'src/bundle/Core/Command/ReindexCommand.php'
+            - 'src/bundle/Core/DependencyInjection/Compiler/SqlCacheWarmerPass.php'
+            - 'src/bundle/Core/IbexaCoreBundle.php'
+            - 'src/bundle/Core/EventListener/*CommandListener.php'
+            - 'src/lib/Persistence/Legacy/MongoDb/**'
+            - 'src/lib/Resources/settings/**'
+            - 'tests/integration/RepositoryInstaller/**'
+            - 'tests/lib/Persistence/Legacy/MongoDb/*Install*'
+            - 'data/**'
+    workflow_dispatch: ~
+
+concurrency:
+    group: mongodb-install-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    install:
+        name: Installation on MongoDB ${{ matrix.mongodb }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                mongodb: ['5.0', '8.0']
+        env:
+            COMPOSER_ROOT_VERSION: 6.0.x-dev
+            DOCTRINE_SCHEMA_VERSION: 6.x-dev
+            DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
+        steps:
+            -   uses: actions/checkout@v4
+
+            -   name: Start a replica set with one member, and a server without one
+                run: |
+                    shell='$(command -v mongosh || command -v mongo) --quiet --eval'
+                    docker run -d --name single -p 27018:27017 mongo:${{ matrix.mongodb }}
+                    docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
+                    for server in single replica; do
+                        for try in $(seq 1 60); do
+                            docker exec "$server" sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
+                            sleep 1
+                        done
+                    done
+                    docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
+                    for try in $(seq 1 60); do
+                        [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
+                        sleep 1
+                    done
+                    echo "::error::The replica set has no primary"
+                    exit 1
+
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: mongodb, pdo_sqlite, gd
+
+            -   name: Tests of the installer
+                env:
+                    MONGODB_URL: mongodb://127.0.0.1:27017/testdb
+                run: >-
+                    vendor/bin/phpunit -c phpunit.xml --testdox --fail-on-skipped --fail-on-empty-test-suite
+                    --filter 'MongoDb.(InstallerTest|MediaInstallerTest|InstallCommandTest)' tests/lib/Persistence/Legacy/MongoDb
+
+            -   name: Install, sign in, publish and read; then install on the same database again
+                if: ${{ !cancelled() }}
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/installation
+                    MONGODB_STANDALONE_URL: mongodb://127.0.0.1:27018/testdb
+                run: >-
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --testdox --fail-on-skipped
+                    --fail-on-empty-test-suite tests/integration/RepositoryInstaller/MongoDb
+
+            -   name: The other tests of the installer
+                if: ${{ !cancelled() }}
+                run: |
+                    vendor/bin/phpunit -c phpunit.xml tests/bundle/RepositoryInstaller
+                    vendor/bin/phpunit -c phpunit.xml --filter ReindexCommand tests/bundle/Core/Command
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --testsuite integration_repository_installer

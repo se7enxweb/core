@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\Core\Command;
 
+use Doctrine\Bundle\DoctrineBundle\ConnectionFactory;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Ibexa\Bundle\Core\Command\Indexer\ContentIdListGeneratorStrategyInterface;
@@ -17,6 +18,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Location\Handler;
 use Ibexa\Contracts\Core\Search\Content\IndexerGateway;
 use Ibexa\Core\Search\Common\Indexer;
 use Ibexa\Core\Search\Legacy\Content\Indexer as LegacySearchIndexer;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbConnectionFactory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
@@ -43,6 +45,23 @@ final class ReindexCommandProcessCountTest extends TestCase
         self::assertSame(1, $this->getAutoProcessCount($command));
     }
 
+    public function testLegacySearchOnMongoDbUsesOneProcess(): void
+    {
+        $command = $this->createCommand(
+            $this->createMock(LegacySearchIndexer::class),
+            $this->createMongoDbConnection()
+        );
+
+        self::assertSame(1, $this->getAutoProcessCount($command));
+    }
+
+    public function testOtherSearchEnginesOnMongoDbKeepTheParallelChildProcesses(): void
+    {
+        $command = $this->createCommand($this->createMock(Indexer::class), $this->createMongoDbConnection());
+
+        self::assertSame($this->getCpuBasedCount($command), $this->getAutoProcessCount($command));
+    }
+
     public function testOtherSearchEnginesOnSqliteKeepTheParallelChildProcesses(): void
     {
         $command = $this->createCommand(
@@ -58,6 +77,15 @@ final class ReindexCommandProcessCountTest extends TestCase
         $command = $this->createCommand($this->createMock(LegacySearchIndexer::class), null);
 
         self::assertSame($this->getCpuBasedCount($command), $this->getAutoProcessCount($command));
+    }
+
+    /**
+     * No server is asked.
+     */
+    private function createMongoDbConnection(): Connection
+    {
+        return (new MongoDbConnectionFactory(new ConnectionFactory()))
+            ->createConnection(['url' => 'mongodb://127.0.0.1:1/site']);
     }
 
     private function createCommand(

@@ -51,31 +51,12 @@ trait LegacySchemaImportTrait
      */
     private function importLegacySchema(): void
     {
-        $legacyDirectory = $this->projectDir . '/ezpublish_legacy';
-        if (!is_dir($legacyDirectory)) {
+        $schemaFile = $this->getLegacySchemaFile();
+        if ($schemaFile === null) {
             return;
         }
 
-        $platform = $this->db->getDatabasePlatform();
-        $platformName = DatabaseCapabilitiesResolver::resolve($platform)->getName();
-        $schemaDirectory = $legacyDirectory . '/kernel/sql/';
-        $schemaFile = $schemaDirectory . match ($platformName) {
-            DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
-            DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
-            DatabasePlatformName::SQLite => 'sqlite/schema.sql',
-            default => throw new RuntimeException(sprintf(
-                'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
-                $platformName->value,
-                $schemaDirectory . $platformName->value . '/kernel_schema.sql'
-            )),
-        };
-
-        if (!is_readable($schemaFile)) {
-            return;
-        }
-
-        $schemaFile = realpath($schemaFile) ?: $schemaFile;
-
+        $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
         $sql = (string) preg_replace(
             '/\bCREATE (VIRTUAL )?TABLE (?!IF NOT EXISTS )/i',
             'CREATE $1TABLE IF NOT EXISTS ',
@@ -118,6 +99,39 @@ trait LegacySchemaImportTrait
         }
 
         $this->importLegacyExtensionSchema();
+    }
+
+    /**
+     * The schema of the legacy kernel for the database, null when the project has none. Has to be asked before the
+     * first change of the database.
+     *
+     * @throws RuntimeException when the project has the kernel, and there is no schema for the database
+     */
+    private function getLegacySchemaFile(): ?string
+    {
+        $legacyDirectory = $this->projectDir . '/ezpublish_legacy';
+        if (!is_dir($legacyDirectory)) {
+            return null;
+        }
+
+        $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
+        $schemaDirectory = $legacyDirectory . '/kernel/sql/';
+        $schemaFile = $schemaDirectory . match ($platformName) {
+            DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
+            DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
+            DatabasePlatformName::SQLite => 'sqlite/schema.sql',
+            default => throw new RuntimeException(sprintf(
+                'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
+                $platformName->value,
+                $schemaDirectory . $platformName->value . '/kernel_schema.sql'
+            )),
+        };
+
+        if (!is_readable($schemaFile)) {
+            return null;
+        }
+
+        return realpath($schemaFile) ?: $schemaFile;
     }
 
     /**

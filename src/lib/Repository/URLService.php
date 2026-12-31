@@ -19,6 +19,7 @@ use Ibexa\Contracts\Core\Repository\Repository as RepositoryInterface;
 use Ibexa\Contracts\Core\Repository\URLService as URLServiceInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion as ContentCriterion;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\ContentId as ContentIdSortClause;
 use Ibexa\Contracts\Core\Repository\Values\URL\SearchResult;
 use Ibexa\Contracts\Core\Repository\Values\URL\URL;
 use Ibexa\Contracts\Core\Repository\Values\URL\URLQuery;
@@ -168,6 +169,7 @@ class URLService implements URLServiceInterface
             new ContentCriterion\Visibility(ContentCriterion\Visibility::VISIBLE),
         ]);
 
+        $query->sortClauses = [new ContentIdSortClause()];
         $query->offset = $offset;
         if ($limit > -1) {
             $query->limit = $limit;

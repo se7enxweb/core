@@ -25,6 +25,9 @@ class ExponentialOssInstaller extends CoreInstaller
 
     public function importSchema(): void
     {
+        // stops here if the kernel has no schema for this database
+        $this->getLegacySchemaFile();
+
         parent::importSchema();
 
         $this->importLegacySchema();

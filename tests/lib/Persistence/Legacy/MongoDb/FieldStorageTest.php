@@ -433,6 +433,9 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
     /**
      * The logins differ in upper and lower case, so the unique index does not refuse the second one.
      *
+     * The second transaction has written nothing yet. So it waits for the first one, and once that has ended, it sees
+     * the user. While the first one goes on, the second one gives up in the end.
+     *
      * @param bool $isFirstStored whether the first transaction ends before the second one stores its user
      */
     #[TestWith([false])]
@@ -458,7 +461,7 @@ final class FieldStorageTest extends BaseGatewayComparisonTestCase
             $first->commit();
         }
         self::assertInstanceOf(
-            TransactionConflictException::class,
+            $isFirstStored ? ForbiddenException::class : TransactionConflictException::class,
             self::catchException(static fn (): bool => $store($other, 11, 'editor'))
         );
         $second->rollBack();

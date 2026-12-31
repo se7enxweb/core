@@ -1,5 +1,7 @@
 # Used when the address of the database is one of MongoDB. Nothing here is created on an SQL database.
 parameters:
+    # A subtree with more locations is removed in parts of this size, each in a transaction of its own
+    ibexa.mongodb.locations_removed_at_once: 500
     # The most ids a transaction takes from a counter at once; ids that are left over are not used
     ibexa.mongodb.ids_reserved_at_once: 100
 
@@ -132,6 +134,7 @@ services:
             - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
             - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
             - '@Ibexa\Core\Persistence\Legacy\MongoDb\Search\Finder'
+            - '%ibexa.mongodb.locations_removed_at_once%'
         tags:
             - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase.inner' }
 

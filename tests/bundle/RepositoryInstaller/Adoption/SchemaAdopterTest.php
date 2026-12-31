@@ -10,10 +10,14 @@ namespace Ibexa\Tests\Bundle\RepositoryInstaller\Adoption;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
+use Ibexa\Contracts\DoctrineSchema\Database\Collation\SiteCollationReaderInterface;
+use Ibexa\Contracts\DoctrineSchema\Database\Collation\TableCollation;
+use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -135,5 +139,61 @@ final class SchemaAdopterTest extends TestCase
 
         self::assertTrue($plan->isEmpty());
         self::assertSame([], $this->adopter->getSql($plan));
+    }
+
+    public function testNewTablesFollowTheCollationOfTheContent(): void
+    {
+        $schema = new Schema();
+        $table = $schema->createTable('ibexa_content_name');
+        $table->addColumn('name', 'string', ['length' => 10]);
+        foreach (DefaultTableOptions::AS_ARRAY as $option => $value) {
+            $table->addOption($option, $value);
+        }
+        $plan = new AdoptionPlan();
+        $plan->addTable($table);
+
+        $adopter = $this->createMySqlAdopter(new TableCollation('utf8mb4', 'utf8mb4_general_ci'));
+        self::assertStringContainsString('utf8mb4_general_ci', $adopter->getSql($plan)[0]);
+        self::assertStringNotContainsString('utf8mb4_unicode_520_ci', $adopter->getSql($plan)[0]);
+        self::assertStringContainsString('utf8mb4_unicode_520_ci', (string)$adopter->getCollationNotice($plan));
+
+        $adopter = $this->createMySqlAdopter(null);
+        self::assertStringContainsString('utf8mb4_unicode_520_ci', $adopter->getSql($plan)[0]);
+        self::assertNull($adopter->getCollationNotice($plan));
+    }
+
+    /**
+     * Projects write the option as "collation" or, as in older versions of Doctrine, as "collate".
+     */
+    public function testNewTablesNameOnlyTheCollationOfTheContent(): void
+    {
+        $table = (new Schema())->createTable('ibexa_content_name');
+        $table->addColumn('name', 'string', ['length' => 10]);
+        $table->addOption('charset', 'utf8mb4');
+        $table->addOption('collate', 'utf8mb4_unicode_ci');
+        $plan = new AdoptionPlan();
+        $plan->addTable($table);
+
+        $adopter = $this->createMySqlAdopter(new TableCollation('utf8mb4', 'utf8mb4_general_ci'));
+        $statement = $adopter->getSql($plan)[0];
+
+        self::assertSame(1, preg_match_all('/utf8mb4_\w+/', $statement, $collations));
+        self::assertSame([['utf8mb4_general_ci']], $collations);
+        self::assertStringContainsString('utf8mb4_unicode_ci', (string)$adopter->getCollationNotice($plan));
+    }
+
+    private function createMySqlAdopter(?TableCollation $siteCollation): SchemaAdopter
+    {
+        $connection = self::createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
+        $reader = self::createStub(SiteCollationReaderInterface::class);
+        $reader->method('read')->willReturn($siteCollation);
+
+        return new SchemaAdopter(
+            $connection,
+            self::createStub(SchemaBuilderInterface::class),
+            new ExponentialNames(),
+            $reader
+        );
     }
 }
