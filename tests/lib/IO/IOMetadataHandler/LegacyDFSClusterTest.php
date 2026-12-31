@@ -12,6 +12,7 @@ use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Statement;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use Ibexa\Contracts\Core\IO\BinaryFile as SPIBinaryFile;
@@ -42,6 +43,7 @@ class LegacyDFSClusterTest extends TestCase
             ->getMock();
 
         $this->dbalMock->method('createQueryBuilder')->willReturn($this->qbMock);
+        $this->dbalMock->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
         $this->urlDecoratorMock = $this->createMock(UrlDecorator::class);
 
         $this->handler = new LegacyDFSCluster(
