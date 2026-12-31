@@ -38,7 +38,7 @@ final class SqlDatabaseCheck implements DatabaseCheck
         'pgsql' => ['PostgreSQL', PostgreSqlCheck::class, SupportLevel::Supported],
         'pdo_sqlite' => ['SQLite', SqliteCheck::class, SupportLevel::Supported],
         'sqlite3' => ['SQLite', SqliteCheck::class, SupportLevel::Supported],
-        'oci8' => ['Oracle', null, SupportLevel::TestVersion],
+        'oci8' => ['Oracle', OracleCheck::class, SupportLevel::TestVersion],
         'sqlsrv' => ['SQL Server', SqlServerCheck::class, SupportLevel::TestVersion],
     ];
 
@@ -168,6 +168,7 @@ final class SqlDatabaseCheck implements DatabaseCheck
                 'connection',
                 sprintf('No connection to %s: %s', $this->getAddress(), $this->clean($e->getMessage())),
                 'Check DATABASE_URL, and that the server runs and accepts connections from here.'
+                    . ($this->getDriver()[1] === OracleCheck::class ? ' An administrator has to create the user first.' : '')
             );
         }
 

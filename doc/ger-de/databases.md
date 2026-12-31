@@ -111,11 +111,11 @@ Prüfregeln (Check Constraints) und die absteigende Reihenfolge von Indizes werd
 Plattform haben keine, Tabellen Ihres eigenen Projekts vielleicht schon. Neuere Versionen als 6.0.0.7 nennen die
 Prüfregeln in der Ausgabe.
 
-Für MySQL, MariaDB und SQL Server sind „a“ und „A“ normalerweise dasselbe, für PostgreSQL und SQLite nicht. Enthält ein
-eindeutiger Index der alten Datenbank beide, hält das Kopieren an und nennt die Tabelle. Die neue Datenbank wird dann
+Für MySQL, MariaDB und SQL Server sind „a“ und „A“ normalerweise dasselbe, für PostgreSQL, SQLite und Oracle nicht.
+Enthält ein eindeutiger Index der alten Datenbank beide, hält das Kopieren an und nennt die Tabelle. Die neue Datenbank wird dann
 nicht verwendet. Berichtigen Sie die Werte in der alten und führen Sie den Befehl mit `--resume` noch einmal aus.
 
-Oracle und MongoDB lehnt der Befehl ab. In den Linien 5 und 4.6 gibt es ihn nicht.
+MongoDB lehnt der Befehl ab. In den Linien 5 und 4.6 gibt es ihn nicht.
 
 ### Von und nach SQL Server
 
@@ -140,6 +140,34 @@ Bis 6.0.0.7 lehnt der Befehl SQL Server ab.
   nicht kopiert. Der Befehl nennt sie.
 - **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von SQL
   Server.
+
+### Von und nach Oracle
+
+Neuere Versionen als 6.0.0.8 kopieren auch von und nach Oracle, als Testversion. Nicht für eine öffentliche Website. Bis
+6.0.0.8 lehnt der Befehl Oracle ab. Er braucht `se7enxweb/doctrine-schema` neuer als 6.0.0.5, die PHP-Erweiterung `oci8`
+und eine Adresse, die mit `oci8://` beginnt. Eine Datenbank ist dort ein Benutzer mit seinen Tabellen.
+
+- **Nach Oracle:** Zuerst legt ein Administrator den Benutzer an, in einer Datenbank mit dem Zeichensatz `AL32UTF8`:
+
+  ```sql
+  CREATE USER site IDENTIFIED BY "..." DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
+  GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE TO site;
+  ```
+
+- **Leere Texte:** Ein leerer Text ist für Oracle dasselbe wie kein Wert (`NULL`). Der Befehl sagt, wie viele es gibt.
+  Einen leeren Wert in einem Primärschlüssel nennt er und kopiert ihn nicht. In einem eindeutigen Index über mehrere
+  Spalten lehnt Oracle auch zwei Zeilen ab, die bis auf einen fehlenden Wert gleich sind.
+- **Längen:** Ein langer Text, der zu einem Index gehört, fasst dort 3000 Bytes, jeder andere Text mit einer Länge 4000.
+  Der Probelauf nennt längere.
+- **Von Oracle:** Die Zähler für neue IDs gehen bis zu 20 höher weiter, weil Oracle IDs in Portionen vergibt. Keine ID
+  wird zweimal verwendet. Bruchteile von Sekunden, Sichten (Views), eigene Sequenzen und Indizes auf eine Berechnung
+  werden nicht kopiert. Der Befehl nennt sie.
+- **Lange Kopien von Oracle:** Oracle bewahrt die alten Werte geänderter Zeilen nur eine begrenzte Zeit auf. Speichern
+  andere Benutzer derselben Datenbank währenddessen viel, hält das Kopieren mit dem Fehler ORA-01555 an. Führen Sie den
+  Befehl mit `--resume` noch einmal aus, wenn weniger gespeichert wird, oder lassen Sie einen Administrator
+  `UNDO_RETENTION` und die Größe des Undo-Tablespace erhöhen.
+- **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von
+  Oracle.
 
 ## Tabellen des eigenen Projekts
 
