@@ -17,6 +17,10 @@ changes are listed in the `ibexa/core` release notes.
 - Fixed: Content loads on MySQL and MariaDB with more than 62 languages switched
   on, also if the tables of the site do not have the collation
   `utf8mb4_unicode_520_ci`. Loading stopped with "Illegal mix of collations".
+- Fixed: The platform removes the bookmarks of a location itself, and a migration
+  drops the foreign key from the bookmarks to the locations. With this key,
+  Exponential could not bookmark the pages of its administration on a database
+  both use. In SQLite the key stays in existing databases.
 
 ## 6.x, up to 6.0.0.7
 
