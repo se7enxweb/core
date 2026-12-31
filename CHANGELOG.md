@@ -10,7 +10,8 @@ changes are listed in the `ibexa/core` release notes.
   character set, rights of the user, missing tables and columns, and whether an
   Exponential shares it. It only reads, has an exit code for scripts and
   `--format=json`, and names what to do about each fault. On MongoDB it looks at
-  the replica set, the rights, the collections and the indexes.
+  the replica set, the rights, the collections and the indexes, and names the PHP
+  library `mongodb/mongodb` if Exponential needs it in the project and it is missing.
 - Updated: `exponential:install` runs the same check first. It stops with the
   exit code 10 before it writes anything when an installation cannot work, for
   example without the right to create tables.
