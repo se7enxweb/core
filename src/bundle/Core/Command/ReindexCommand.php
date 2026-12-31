@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Location\Handler;
 use Ibexa\Contracts\Core\Search\Content\IndexerGateway;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use Ibexa\Core\Search\Common\IncrementalIndexer;
 use Ibexa\Core\Search\Common\Indexer;
 use Ibexa\Core\Search\Legacy\Content\Indexer as LegacySearchIndexer;
@@ -617,12 +618,17 @@ class ReindexCommand extends Command
      * children spend their time waiting for each other's write lock (the media demo's 290 items
      * took over two minutes with three children, and more than the installer's 300 second limit
      * in a larger project, against seconds in one process). An explicit --processes is kept.
+     *
+     * One process on MongoDB, too: there the children would wait for each other at the documents of the words.
      */
     private function getAutoProcessCount(): int
     {
         if ($this->connection !== null
             && $this->searchIndexer instanceof LegacySearchIndexer
-            && !DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsParallelWriters()
+            && (
+                ConnectionProvider::isMongoDb($this->connection)
+                || !DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsParallelWriters()
+            )
         ) {
             return 1;
         }
