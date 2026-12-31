@@ -30,6 +30,7 @@ use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesRes
 use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\GeneratedColumn;
+use LogicException;
 
 /**
  * Describes the tables of a database for another product.
@@ -179,13 +180,15 @@ final class CopiedTableFactory
     ): Table {
         $renamed = DatabaseCapabilitiesResolver::find($this->source)?->getExponentialColumnNames()[strtolower($name)] ?? [];
         foreach ($source->getColumns() as $column) {
-            $stored = $column->getObjectName()->getIdentifier()->getValue();
-            $common = array_search(strtolower($stored), $renamed, true);
-            if ($common !== false) {
-                $source = $source->edit()
-                    ->renameColumn(UnqualifiedName::quoted($stored), UnqualifiedName::quoted($common))
-                    ->create();
+            $stored = $column->getObjectName();
+            $common = array_search(strtolower($stored->getIdentifier()->getValue()), $renamed, true);
+            if ($common === false) {
+                continue;
             }
+            if ($common === '') {
+                throw new LogicException(sprintf('The common name of the column %s.%s is empty.', $name, $stored->toString()));
+            }
+            $source = $source->edit()->renameColumn($stored, UnqualifiedName::quoted($common))->create();
         }
 
         return $source;
