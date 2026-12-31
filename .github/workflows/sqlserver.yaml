@@ -18,8 +18,6 @@ concurrency:
 
 env:
     COMPOSER_ROOT_VERSION: 5.1.x-dev
-    DOCTRINE_SCHEMA_VERSION: 5.0.x-dev
-    DOCTRINE_MIGRATIONS_VERSION: 5.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1
     COMPOSER_NO_AUDIT: 1
@@ -68,11 +66,6 @@ jobs:
                     extensions: sqlsrv, pdo_sqlite, gd
                     ini-values: memory_limit=-1
                     tools: composer:v2
-            -   name: Use the doctrine packages of this line
-                run: >-
-                    composer require --no-update --no-interaction
-                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
-                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
             -   name: Composer update (default security blocking)
                 run: composer update --no-progress --no-interaction
             -   name: Install the ODBC driver of Microsoft
