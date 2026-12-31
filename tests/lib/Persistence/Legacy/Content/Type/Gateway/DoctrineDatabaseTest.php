@@ -538,6 +538,61 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         return $type;
     }
 
+    /**
+     * The texts and numbers are those of a class that was created in Exponential, then translated there.
+     */
+    public function testMainLanguageIsAlwaysAvailableInTypes(): void
+    {
+        $type = $this->getTypeFixture();
+        $type->name = ['eng-US' => 'Folder', 'eng-GB' => 'Folder (GB)'];
+        $type->description = ['eng-US' => 'For pages', 'eng-GB' => ''];
+        $gateway = $this->getGateway();
+        $names = 'a:3:{s:6:"eng-US";s:6:"Folder";s:16:"always-available";s:6:"eng-US";s:6:"eng-GB";s:11:"Folder (GB)";}';
+        $descriptions = 'a:3:{s:6:"eng-US";s:9:"For pages";s:16:"always-available";s:6:"eng-US";s:6:"eng-GB";s:0:"";}';
+
+        $typeId = $gateway->insertType($type);
+        for ($save = 0; $save < 2; ++$save) {
+            $this->assertQueryResult(
+                [[$names, $descriptions, 7]],
+                $this->getDatabaseConnection()->createQueryBuilder()
+                    ->select('serialized_name_list', 'serialized_description_list', 'language_mask')
+                    ->from(Gateway::CONTENT_TYPE_TABLE)
+            );
+            $this->assertQueryResult(
+                [[3, 'eng-US', 'Folder'], [4, 'eng-GB', 'Folder (GB)']],
+                $this->getDatabaseConnection()->createQueryBuilder()
+                    ->select('language_id', 'language_locale', 'name')
+                    ->from(Gateway::CONTENT_TYPE_NAME_TABLE)
+                    ->orderBy('language_id')
+            );
+            $gateway->updateType($typeId, 0, $type);
+        }
+        self::assertArrayNotHasKey('always-available', $type->name);
+    }
+
+    public function testMainLanguageIsAlwaysAvailableInFieldDefinitions(): void
+    {
+        $field = $this->getFieldDefinitionFixture();
+        $field->name = ['eng-GB' => 'Text', 'eng-US' => 'Description'];
+        $field->description = [];
+        $field->mainLanguageCode = 'eng-US';
+        $gateway = $this->getGateway();
+
+        $field->id = $gateway->insertFieldDefinition(23, 1, $field, $this->getStorageFieldDefinitionFixture());
+        for ($save = 0; $save < 2; ++$save) {
+            $this->assertQueryResult(
+                [[
+                    'a:3:{s:6:"eng-GB";s:4:"Text";s:6:"eng-US";s:11:"Description";s:16:"always-available";s:6:"eng-US";}',
+                    'a:1:{s:16:"always-available";s:6:"eng-US";}',
+                ]],
+                $this->getDatabaseConnection()->createQueryBuilder()
+                    ->select('serialized_name_list', 'serialized_description_list')
+                    ->from(Gateway::FIELD_DEFINITION_TABLE)
+            );
+            $gateway->updateFieldDefinition(23, 1, $field, $this->getStorageFieldDefinitionFixture());
+        }
+    }
+
     public function testInsertFieldDefinition()
     {
         $gateway = $this->getGateway();
