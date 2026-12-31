@@ -47,9 +47,8 @@ final class SchemaAdopter
     /** The migrations of version 5.0 rename these indexes, so one that does the same job is not enough */
     private const REQUIRED_INDEXES = ['ezcontentobject_attribute_co_id_ver'];
 
-    /** Why a foreign key is not added. Exponential deletes the bookmarks of a location or a user itself */
+    /** Why a foreign key is not added */
     private const FOREIGN_KEY_REASONS = [
-        'ezcontentbrowsebookmark_location_fk' => 'Exponential bookmarks its system pages without a location',
         'ezcontentbrowsebookmark_user_fk' => 'Exponential deletes the bookmarks of a user itself',
     ];
 

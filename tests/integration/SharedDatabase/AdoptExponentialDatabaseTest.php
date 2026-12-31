@@ -86,9 +86,8 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         $tester = $this->runCommand('exponential:database:adopt', []);
         $display = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
 
-        self::assertStringContainsString('ezcontentbrowsebookmark_location_fk', $display);
-        self::assertStringContainsString('Exponential bookmarks its system pages without a location', $display);
         self::assertStringContainsString('ezcontentbrowsebookmark_user_fk', $display);
+        self::assertStringContainsString('Exponential deletes the bookmarks of a user itself', $display);
     }
 
     public function testApplyAsksForABackup(): void
