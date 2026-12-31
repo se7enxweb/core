@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core;
 
+use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Migration\SchemaBuilderEventSchemaProvider;
@@ -98,6 +101,46 @@ final class GeneratedMigrationTest extends RepositoryTestCase
         self::assertSame(['DROP SEQUENCE extra_seq CASCADE'], $this->generateMigration($database));
     }
 
+    /**
+     * The tables are where "search_path" of the user or the database says.
+     */
+    public function testNothingIsChangedIfTheTablesAreNotInTheSchemaPublic(): void
+    {
+        $connection = $this->getRawDatabaseConnection();
+        if (!$connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            self::markTestSkipped('Only PostgreSQL has a search path.');
+        }
+
+        // PostgreSQL creates no database in the transaction that the suite puts around each test, so these connections are new
+        $databaseName = (string)$connection->getDatabase();
+        $keepStaticConnections = StaticDriver::isKeepStaticConnections();
+        StaticDriver::setKeepStaticConnections(false);
+        $serverConnection = $this->connectTo($databaseName, $connection);
+        try {
+            $serverConnection->executeStatement('CREATE DATABASE generated_migration');
+            $otherConnection = $this->connectTo('generated_migration', $connection);
+            $otherConnection->executeStatement('CREATE SCHEMA site');
+            $otherConnection->executeStatement('ALTER DATABASE generated_migration SET search_path TO site');
+            // the search path is that of new connections
+            $otherConnection->close();
+            $schemaBuilder = $this->getIbexaTestCore()->getServiceByClassName(SchemaBuilderInterface::class);
+            foreach ($schemaBuilder->buildSchema()->toSql($connection->getDatabasePlatform()) as $sql) {
+                $otherConnection->executeStatement($sql);
+            }
+
+            $database = $otherConnection->createSchemaManager()->introspectSchema();
+
+            self::assertSame([], $this->generateMigration($database, $otherConnection));
+        } finally {
+            if (isset($otherConnection)) {
+                $otherConnection->close();
+            }
+            $serverConnection->executeStatement('DROP DATABASE IF EXISTS generated_migration');
+            $serverConnection->close();
+            StaticDriver::setKeepStaticConnections($keepStaticConnections);
+        }
+    }
+
     public function testNewContentStillGetsItsNumbersAfterAGeneratedMigration(): void
     {
         foreach ($this->generateMigration($this->readDatabase()) as $sql) {
@@ -127,6 +170,17 @@ final class GeneratedMigrationTest extends RepositoryTestCase
         self::assertGreaterThan(0, $field->id);
     }
 
+    private function connectTo(
+        string $databaseName,
+        Connection $connection
+    ): Connection {
+        $params = $connection->getParams();
+        unset($params['url']);
+        $params['dbname'] = $databaseName;
+
+        return DriverManager::getConnection($params, $connection->getConfiguration(), $connection->getEventManager());
+    }
+
     private function readDatabase(): Schema
     {
         $database = $this->getRawDatabaseConnection()->createSchemaManager()->introspectSchema();
@@ -142,9 +196,11 @@ final class GeneratedMigrationTest extends RepositoryTestCase
     /**
      * @return list<string>
      */
-    private function generateMigration(Schema $database): array
-    {
-        $connection = $this->getRawDatabaseConnection();
+    private function generateMigration(
+        Schema $database,
+        ?Connection $connection = null
+    ): array {
+        $connection ??= $this->getRawDatabaseConnection();
         $provider = new SchemaBuilderEventSchemaProvider(
             $this->getIbexaTestCore()->getServiceByClassName(SchemaBuilderInterface::class),
             $connection
