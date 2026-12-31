@@ -41,9 +41,12 @@ jobs:
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+                    "se7enxweb/expcomponents-base:^1.9"
             -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
+                    # The kernel of Exponential has drivers of its own
+                    php-extensions: 'pdo_sqlite, gd, sqlite3, mysqli, pgsql'
             -   name: Start MariaDB
                 if: matrix.name == 'MariaDB 11.4'
                 run: |
