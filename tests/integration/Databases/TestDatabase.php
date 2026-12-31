@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Databases;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
+use Ibexa\DoctrineSchema\Database\SqlServer\SqlServerMiddleware;
 use RuntimeException;
 
 /**
@@ -21,7 +23,7 @@ use RuntimeException;
  */
 final readonly class TestDatabase
 {
-    private const array DRIVERS = ['mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql', 'sqlite' => 'pdo_sqlite'];
+    private const array DRIVERS = ['mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql', 'sqlite' => 'pdo_sqlite', 'sqlsrv' => 'sqlsrv'];
 
     private function __construct(
         public string $engine,
@@ -37,6 +39,18 @@ final readonly class TestDatabase
         return array_keys(self::getServers());
     }
 
+    /**
+     * The databases to test, when the others are only there to copy from and to.
+     *
+     * @return list<string>
+     */
+    public static function getTestedEngines(): array
+    {
+        $engine = (string)getenv('TESTED_DATABASE');
+
+        return $engine === '' ? self::getEngines() : [$engine];
+    }
+
     public static function create(
         string $engine,
         string $purpose
@@ -47,9 +61,15 @@ final readonly class TestDatabase
             $connection = self::connectToServer($engine);
             $connection->executeStatement(match (self::getScheme($engine)) {
                 'mysql' => "CREATE DATABASE $database->name CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci",
+                'sqlsrv' => "CREATE DATABASE $database->name",
                 default => "CREATE DATABASE $database->name ENCODING 'UTF8' TEMPLATE template0",
             });
+            if ($database->isSqlServer()) {
+                $connection->executeStatement("ALTER DATABASE $database->name SET READ_COMMITTED_SNAPSHOT ON");
+                $connection->executeStatement("ALTER DATABASE $database->name SET ALLOW_SNAPSHOT_ISOLATION ON");
+            }
             $connection->close();
+            $database->checkName();
         }
 
         return $database;
@@ -72,6 +92,23 @@ final readonly class TestDatabase
         return new self($engine, $name, rtrim($address, '/') . "/$name" . ($query === '' ? '' : '?' . $query));
     }
 
+    /**
+     * What the server itself answers: a test in another database than its own would prove nothing.
+     */
+    private function checkName(): void
+    {
+        $connection = $this->connect();
+        $name = $connection->fetchOne(match (self::getScheme($this->engine)) {
+            'sqlsrv' => 'SELECT DB_NAME()',
+            'pgsql' => 'SELECT current_database()',
+            default => 'SELECT DATABASE()',
+        });
+        $connection->close();
+        if ($name !== $this->name) {
+            throw new RuntimeException("The connection leads to another database than $this->name.");
+        }
+    }
+
     public function drop(): void
     {
         if ($this->isSqlite()) {
@@ -85,6 +122,11 @@ final readonly class TestDatabase
         }
 
         $connection = self::connectToServer($this->engine);
+        if ($this->isSqlServer()) {
+            $connection->executeStatement(
+                "IF DB_ID('$this->name') IS NOT NULL ALTER DATABASE $this->name SET SINGLE_USER WITH ROLLBACK IMMEDIATE"
+            );
+        }
         $connection->executeStatement(
             "DROP DATABASE IF EXISTS $this->name" . (self::getScheme($this->engine) === 'pgsql' ? ' WITH (FORCE)' : '')
         );
@@ -93,7 +135,7 @@ final readonly class TestDatabase
 
     public function connect(): Connection
     {
-        return DriverManager::getConnection((new DsnParser(self::DRIVERS))->parse($this->url));
+        return self::open((new DsnParser(self::DRIVERS))->parse($this->url));
     }
 
     public function connectAsAdministrator(): Connection
@@ -113,9 +155,22 @@ final readonly class TestDatabase
         return self::getScheme($this->engine) === 'sqlite';
     }
 
+    /**
+     * Whether "a" and "A" are the same for a unique index, with the collation of {@see create()}.
+     */
+    public function ignoresCase(): bool
+    {
+        return !$this->isSqlite() && !$this->isPostgreSql();
+    }
+
     public function isPostgreSql(): bool
     {
         return self::getScheme($this->engine) === 'pgsql';
+    }
+
+    public function isSqlServer(): bool
+    {
+        return self::getScheme($this->engine) === 'sqlsrv';
     }
 
     public function getFile(): string
@@ -129,9 +184,25 @@ final readonly class TestDatabase
         if (self::getScheme($engine) === 'pgsql') {
             // PostgreSQL has no connection without a database
             $params['dbname'] = 'postgres';
+        } elseif (self::getScheme($engine) === 'sqlsrv') {
+            // The address gives an empty name, which SQL Server looks for
+            $params['dbname'] = 'master';
         }
 
-        return DriverManager::getConnection($params);
+        return self::open($params);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private static function open(array $params): Connection
+    {
+        $configuration = new Configuration();
+        if ($params['driver'] === 'sqlsrv') {
+            $configuration->setMiddlewares([new SqlServerMiddleware()]);
+        }
+
+        return DriverManager::getConnection($params, $configuration);
     }
 
     private static function getScheme(string $engine): string

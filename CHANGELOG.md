@@ -3,6 +3,18 @@
 Changes specific to the Exponential 6.x line of this repository. Upstream
 changes are listed in the `ibexa/core` release notes.
 
+## 6.x (unreleased)
+
+- Added: `exponential:database:switch` copies to and from SQL Server (test
+  version). A database that Exponential uses as well is not copied to or from it.
+- Added: `exponential:database:check` looks at the rights and the locking of SQL
+  Server too.
+- Added: `exponential:database:switch` names the check constraints it does not
+  copy, and on SQL Server also the conditions, the descending order and the added
+  columns of indexes.
+- Fixed: On SQL Server, `exponential:database:check` no longer warns about long
+  texts that are defined as in a new installation.
+
 ## 6.x, up to 6.0.0.7
 
 - Fixed: `cache:clear` works without debug mode on MongoDB (test version). It

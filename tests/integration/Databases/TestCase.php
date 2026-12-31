@@ -34,7 +34,7 @@ abstract class TestCase extends KernelTestCase
      */
     public static function provideEngines(): iterable
     {
-        foreach (TestDatabase::getEngines() as $engine) {
+        foreach (TestDatabase::getTestedEngines() as $engine) {
             yield $engine => [$engine];
         }
     }

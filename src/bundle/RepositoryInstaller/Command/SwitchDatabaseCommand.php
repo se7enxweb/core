@@ -76,7 +76,8 @@ final class SwitchDatabaseCommand extends Command
             ->setHelp(
                 <<<EOT
 The command <info>%command.name%</info> copies every table of the database of the site into an empty one, and compares
-tables, rows and the counters for new ids. It copies between MySQL, MariaDB, PostgreSQL and SQLite in every direction.
+tables, rows and the counters for new ids. It copies between MySQL, MariaDB, PostgreSQL, SQLite and SQL
+Server in every direction.
 
 The old database is only read. No setting is changed: at the end the command says what to set.
 
@@ -200,7 +201,10 @@ EOT
         }
 
         $io->success([$summary, 'Every value fits. Nothing was written.']);
-        $io->text('Two values that differ only in upper and lower case can still be one for a unique index of the new database.');
+        $io->text([
+            'Two values that differ only in upper and lower case, in accents or in blanks at the end can still be one for a',
+            'unique index of the new database. The copy then stops, and names the table.',
+        ]);
 
         return self::SUCCESS;
     }

@@ -12,8 +12,10 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MySQL84Platform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
@@ -84,6 +86,42 @@ final class CopiedTableFactoryTest extends TestCase
             self::assertSame($expected, $this->getColumn($table, 1)->getLength());
             self::assertNull($this->getColumn($table, 2)->getLength());
         }
+    }
+
+    public function testLargestTypesOfSqlServerHaveNoLength(): void
+    {
+        $source = $this->createTable('of_the_project', [
+            $this->createColumn('id', Types::INTEGER),
+            $this->createColumn('body', Types::STRING, -1),
+            $this->createColumn('data', Types::BINARY, -1),
+        ]);
+
+        $table = $this->create($source, new SQLServerPlatform(), new PostgreSQLPlatform());
+
+        self::assertSame([Types::INTEGER, Types::TEXT, Types::BLOB], $this->getTypes($table));
+        self::assertNull($this->getColumn($table, 1)->getLength());
+    }
+
+    /**
+     * With the length of a new installation, so that a longer text is noticed before the server refuses it.
+     */
+    public function testSqlServerIndexesATextWithALength(): void
+    {
+        $source = Table::editor()
+            ->setUnquotedName('ibexa_url_alias_ml')
+            ->setColumns(
+                $this->createColumn('id', Types::INTEGER),
+                $this->createColumn('text', Types::TEXT),
+                $this->createColumn('note', Types::TEXT)
+            )
+            ->addIndex(Index::editor()->setUnquotedName('text_id')->setUnquotedColumnNames('text', 'id')->create())
+            ->create();
+
+        $table = $this->create($source, new SQLitePlatform(), new SQLServerPlatform());
+
+        self::assertSame([Types::INTEGER, Types::STRING, Types::TEXT], $this->getTypes($table));
+        self::assertSame(840, $this->getColumn($table, 1)->getLength());
+        self::assertSame(Types::TEXT, $this->create($source, new SQLitePlatform(), new PostgreSQLPlatform())->table->getColumn('text')->getTypeName());
     }
 
     /**
@@ -227,6 +265,46 @@ final class CopiedTableFactoryTest extends TestCase
 
         self::assertCount(1, $table->foreignKeys);
         self::assertCount(1, $table->indexes);
+    }
+
+    /**
+     * The platform makes its tables without the rule for an update on SQL Server, which allows it for some keys only.
+     */
+    public function testRuleForAnUpdateComesBackFromSqlServer(): void
+    {
+        $known = $this->createChildTable(ReferentialAction::CASCADE);
+        $source = $this->createChildTable(ReferentialAction::NO_ACTION);
+
+        $table = $this->create($source, new SQLServerPlatform(), new PostgreSQLPlatform(), $known);
+        self::assertSame(ReferentialAction::CASCADE, $table->foreignKeys[0]->getOnUpdateAction());
+
+        // Another database would have the rule if it was not removed on purpose
+        $table = $this->create($source, new MySQL84Platform(), new PostgreSQLPlatform(), $known);
+        self::assertSame(ReferentialAction::NO_ACTION, $table->foreignKeys[0]->getOnUpdateAction());
+
+        // A table of the project
+        $factory = $this->createFactory(new PostgreSQLPlatform(), new SQLServerPlatform());
+        $factory->create($known);
+        self::assertSame(
+            ['The foreign key from child to project has no rule for changed ids in the new database.'],
+            $factory->getNotes()
+        );
+    }
+
+    private function createChildTable(ReferentialAction $onUpdate): Table
+    {
+        return $this->createTable(
+            'child',
+            [$this->createColumn('id', Types::INTEGER), $this->createColumn('parent_id', Types::INTEGER)]
+        )->edit()->setForeignKeyConstraints(
+            ForeignKeyConstraint::editor()
+                ->setUnquotedName('child_parent')
+                ->setUnquotedReferencingColumnNames('parent_id')
+                ->setUnquotedReferencedTableName('project')
+                ->setUnquotedReferencedColumnNames('id')
+                ->setOnUpdateAction($onUpdate)
+                ->create()
+        )->create();
     }
 
     private function create(

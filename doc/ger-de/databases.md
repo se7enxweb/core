@@ -68,11 +68,11 @@ gehört.
 
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
-| SQL Server | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4. Seine eigenen Tests laufen auf SQL Server 2022. Die Änderungen am Kern sind im Branch `6.x`, dessen Tests auch auf SQL Server 2022 laufen | Eine veröffentlichte Version: Bis 6.0.0.6 enthält keine die Änderungen am Kern. Eine vollständige Website ist nicht getestet |
+| SQL Server | Eine Testversion: der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4, und die Änderungen am Kern. Sie braucht eine neuere Version als 6.0.0.6. Die Tests laufen auf SQL Server 2022 | Eine vollständige Website ist nicht getestet |
 | Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns mit Oracle, die im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163) stehen. Keine veröffentlichte Version der Plattform enthält sie |
 | [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation. Sie braucht eine neuere Version als 6.0.0.6. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank, und [es gibt Grenzen](mongodb.md#grenzen) |
 
-`exponential:install` funktioniert bis Version 6.0.0.6 auf SQL Server und Oracle nicht. Im Branch `6.x` macht ein Test eine
+`exponential:install` funktioniert bis Version 6.0.0.6 auf SQL Server und Oracle nicht. In neueren Versionen macht ein Test eine
 neue Installation auf SQL Server über die Migrationen und besteht. Der Befehl selbst ist dort nicht von Anfang bis Ende
 getestet. Für Oracle gibt es noch keinen solchen Test.
 
@@ -108,8 +108,38 @@ und SQLite um. Er kopiert die Datenbank in eine andere, leere, vergleicht beide 
    Einstellungen, die zu ändern sind.
 
 Prüfregeln (Check Constraints) und die absteigende Reihenfolge von Indizes werden nicht kopiert. Die Tabellen der
-Plattform haben keine, Tabellen Ihres eigenen Projekts vielleicht schon. SQL Server, Oracle und MongoDB lehnt der Befehl
-ab. In den Linien 5 und 4.6 gibt es ihn nicht.
+Plattform haben keine, Tabellen Ihres eigenen Projekts vielleicht schon. Neuere Versionen als 6.0.0.7 nennen die
+Prüfregeln in der Ausgabe.
+
+Für MySQL, MariaDB und SQL Server sind „a“ und „A“ normalerweise dasselbe, für PostgreSQL und SQLite nicht. Enthält ein
+eindeutiger Index der alten Datenbank beide, hält das Kopieren an und nennt die Tabelle. Die neue Datenbank wird dann
+nicht verwendet. Berichtigen Sie die Werte in der alten und führen Sie den Befehl mit `--resume` noch einmal aus.
+
+Oracle und MongoDB lehnt der Befehl ab. In den Linien 5 und 4.6 gibt es ihn nicht.
+
+### Von und nach SQL Server
+
+Neuere Versionen als 6.0.0.7 kopieren auch von und nach SQL Server, als Testversion. Nicht für eine öffentliche Website.
+Bis 6.0.0.7 lehnt der Befehl SQL Server ab.
+
+- **Nach SQL Server:** Schalten Sie in der neuen Datenbank `READ_COMMITTED_SNAPSHOT` ein. Sonst wartet jeder, der eine
+  Seite liest, während jemand speichert:
+
+  ```sql
+  CREATE DATABASE site;
+  ALTER DATABASE site SET READ_COMMITTED_SNAPSHOT ON;
+  ```
+
+  Ein langer Text, der zu einem Index gehört, fasst dort 840 Zeichen. Der Probelauf (`--dry-run`) nennt längere.
+- **Von SQL Server:** Erlauben Sie zuerst Momentaufnahmen, mit `ALTER DATABASE site SET ALLOW_SNAPSHOT_ISOLATION ON`. Der
+  Befehl liest dann alle Tabellen so, wie sie zu einem Zeitpunkt waren. Sonst weist er darauf hin, dass eine Änderung
+  während des Kopierens nur zur Hälfte enthalten sein kann.
+- **Von SQL Server in eine andere Datenbank:** Bruchteile von Sekunden in Datumswerten werden abgeschnitten, weil die
+  Plattform sie nur auf SQL Server speichert.
+- **Indizes:** Die Bedingung eines Index, seine absteigende Reihenfolge und mit `INCLUDE` hinzugefügte Spalten werden
+  nicht kopiert. Der Befehl nennt sie.
+- **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von SQL
+  Server.
 
 ## Die Adresse der Datenbank
 
