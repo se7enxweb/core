@@ -52,18 +52,19 @@ class Collection extends Handler
             case Criterion\Operator::CONTAINS:
                 $expr = $subQuery->expr();
                 $value = $this->lowerCase($criterion->value);
-                $separator = LikePattern::escape($this->separator);
+                $platform = $this->connection->getDatabasePlatform();
+                $separator = LikePattern::escape($this->separator, $platform);
 
                 if ($criterion->operator === Criterion\Operator::LIKE) {
                     // Allow usage of * as wildcards in ::LIKE
-                    $pattern = LikePattern::fromWildcards($value);
+                    $pattern = LikePattern::fromWildcards($value, $platform);
                     $isSingleValue = $expr->like(
                         $column,
                         $outerQuery->createNamedParameter($pattern, ParameterType::STRING),
                         LikePattern::ESCAPE
                     );
                 } else {
-                    $pattern = LikePattern::escape($value);
+                    $pattern = LikePattern::escape($value, $platform);
                     // Compared with the value itself: "=" knows no escape character
                     $isSingleValue = $expr->eq(
                         $column,

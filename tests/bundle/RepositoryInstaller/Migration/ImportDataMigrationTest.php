@@ -10,11 +10,16 @@ namespace Ibexa\Tests\Bundle\RepositoryInstaller\Migration;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
+use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\MigrationRunContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -69,6 +74,45 @@ final class ImportDataMigrationTest extends TestCase
         $schema->createTable('ibexa_content')->addColumn('id', 'integer');
 
         self::assertSame([], $this->getQueuedSql($schema));
+    }
+
+    /**
+     * Oracle keeps the data when the counters fail. On SQL Server, a repeated reset could give out deleted ids again.
+     */
+    #[TestWith([new OraclePlatform(), true])]
+    #[TestWith([new SQLServerPlatform(), false])]
+    public function testRepeatedRunSetsTheIdCountersOnOracle(
+        AbstractPlatform $platform,
+        bool $isReset
+    ): void {
+        $schemaManager = self::createStub(AbstractSchemaManager::class);
+        $schemaManager->method('tablesExist')->willReturn(true);
+        $statements = [];
+        $connection = self::createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($platform);
+        $connection->method('createSchemaManager')->willReturn($schemaManager);
+        $connection->method('fetchOne')->willReturn(57);
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql) use (&$statements): int {
+                $statements[] = $sql;
+
+                return 0;
+            }
+        );
+        $connection->method('fetchAllAssociative')->willReturnCallback(
+            static function (string $sql) use (&$statements): array {
+                $statements[] = $sql;
+
+                return [];
+            }
+        );
+
+        $migration = new ImportDataMigration($connection, new NullLogger(), new MigrationRunContext());
+        $migration->up(new Schema());
+        $migration->postUp(new Schema());
+
+        self::assertSame([], $migration->getSql());
+        self::assertSame($isReset, $statements !== []);
     }
 
     private function createContentTable(): Schema

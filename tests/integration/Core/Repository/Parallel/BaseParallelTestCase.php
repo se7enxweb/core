@@ -92,6 +92,7 @@ abstract class BaseParallelTestCase extends BaseTestCase
         }
 
         foreach ($list as $process) {
+            self::assertFalse($process->ifSignal(), 'A parallel process was ended by a signal');
             self::assertSame(0, $process->errno(), 'A parallel process failed, its error was printed above');
         }
     }
