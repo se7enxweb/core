@@ -434,26 +434,38 @@ final class SwitchDatabaseTest extends TestCase
         $tester = $this->executeCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         $folderId = $this->createFolder('Shared');
+        $draftNumber = $this->saveDraft($folderId, 'Shared, a draft');
+        // Exponential has another name for the column there
+        $getSizeColumn = static fn (TestDatabase $database): string => $database->isSqlServer() ? 'filesize' : 'size';
+        $this->execute($source, sprintf(
+            "INSERT INTO ezdfsfile (name_hash, name, name_trunk, datatype, scope, %s, mtime, expired, status) "
+            . "VALUES ('0123', 'var/a.png', 'var/a.png', 'image/png', 'image', 5000000000, 1, 0, 0)",
+            $getSizeColumn($source)
+        ));
 
         $_ENV[self::TARGET] = $target->url;
         [$status, $display] = $this->switchDatabase();
         self::assertSame(1, $status);
         self::assertStringContainsString('--with-exponential', $display);
-        $output = $this->switchDatabase(['--with-exponential' => true, '-vvv' => true]);
-        if ($output[0] !== 0 && $target->isSqlServer()) {
-            $connection = $target->connect();
-            $output[1] = substr($output[1], (int)strpos($output[1], 'ExceptionConverter.php')) . "\nCOLUMNS: " . json_encode($connection->fetchAllAssociative(
-                "SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME LIKE '%dfs%'"
-            ));
-        }
-        $this->assertSucceeds($output, 'settings/override/site.ini.append.php');
+        $this->assertSucceeds($this->switchDatabase(['--with-exponential' => true]), 'settings/override/site.ini.append.php');
         self::assertSame($this->countRows($source), $this->countRows($target));
+        self::assertSame(5000000000, (int)$this->fetchOne($target, sprintf('SELECT %s FROM ezdfsfile', $getSizeColumn($target))));
         $nextId = $this->createFolder('Next');
 
         $this->useDatabase($target->url);
         $this->assertIsReady();
         self::assertSame('Shared', $this->getService(ContentService::class)->loadContent($folderId)->getName());
+        self::assertSame(
+            'Shared, a draft',
+            $this->getService(ContentService::class)->loadContent($folderId, null, $draftNumber)->getName()
+        );
         self::assertSame($nextId, $this->createFolder('Next'));
+        $draftNumber = $this->saveDraft($nextId, 'Next, a draft');
+        self::assertSame(
+            'Next, a draft',
+            $this->getService(ContentService::class)->loadContent($nextId, null, $draftNumber)->getName()
+        );
+        self::assertSame('Next', $this->getService(ContentService::class)->loadContent($nextId)->getName());
     }
 
     /**
@@ -626,6 +638,18 @@ final class SwitchDatabaseTest extends TestCase
         $draft = $contentService->createContent($folder, [$this->getService(LocationService::class)->newLocationCreateStruct(2)]);
 
         return $contentService->publishVersion($draft->getVersionInfo())->id;
+    }
+
+    private function saveDraft(
+        int $contentId,
+        string $name
+    ): int {
+        $contentService = $this->getService(ContentService::class);
+        $draft = $contentService->createContentDraft($contentService->loadContentInfo($contentId));
+        $changes = $contentService->newContentUpdateStruct();
+        $changes->setField('name', $name);
+
+        return $contentService->updateContent($draft->getVersionInfo(), $changes)->getVersionInfo()->versionNo;
     }
 
     /**

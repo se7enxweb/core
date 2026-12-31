@@ -64,6 +64,10 @@ jobs:
                     repository: se7enxweb/exponential
                     ref: main
                     path: exponential
+            -   name: Unit tests of the copy
+                if: always()
+                run: vendor/bin/phpunit -c phpunit.xml --testdox tests/bundle/RepositoryInstaller/Database/Copy
+
             -   name: Copies with Exponential
                 run: composer run-script test-integration-databases -- --testdox --filter Exponential
                 env:

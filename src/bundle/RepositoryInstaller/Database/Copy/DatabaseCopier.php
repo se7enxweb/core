@@ -597,13 +597,21 @@ final class DatabaseCopier
         );
     }
 
+    /**
+     * Rows are read without the middleware that knows the column names of Exponential on SQL Server.
+     */
     private function getSelect(
         Connection $connection,
         CopiedTable $table
     ): string {
+        $renamed = $this->getCapabilities($connection)->getExponentialColumnNames()[strtolower($table->name)] ?? [];
+
         return sprintf(
             'SELECT %s FROM %s',
-            implode(', ', array_map($connection->quoteSingleIdentifier(...), $table->getColumnNames())),
+            implode(', ', array_map(
+                static fn (string $name): string => $connection->quoteSingleIdentifier($renamed[strtolower($name)] ?? $name),
+                $table->getColumnNames()
+            )),
             $connection->quoteSingleIdentifier($table->name)
         );
     }
