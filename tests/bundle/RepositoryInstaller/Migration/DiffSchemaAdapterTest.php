@@ -92,6 +92,33 @@ final class DiffSchemaAdapterTest extends TestCase
         }
 
         self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));
+
+        // the table is rebuilt for another change
+        $schema = self::getDeclaredSchema();
+        $schema->getTable('ezcontentclass')->getColumn('identifier')->setLength(100);
+        $statements = $this->generateMigration($schema);
+        self::assertNotSame([], $statements);
+        foreach ($statements as $sql) {
+            $this->connection->executeStatement($sql);
+        }
+
+        $this->assertARowCanBeNumberedAfterTheInsert();
+    }
+
+    /**
+     * @dataProvider providePlatforms
+     */
+    public function testATableThatIsAddedAcceptsRowsWithoutId(SqlitePlatform $platform): void
+    {
+        $this->install($platform);
+        $this->connection->executeStatement('DROP TABLE ezcontentclass');
+
+        foreach ($this->generateMigration(self::getDeclaredSchema()) as $sql) {
+            $this->connection->executeStatement($sql);
+        }
+
+        $this->assertARowCanBeNumberedAfterTheInsert();
+        self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));
     }
 
     /**
@@ -161,6 +188,14 @@ final class DiffSchemaAdapterTest extends TestCase
         int $version
     ): void {
         $this->connection->insert('ezcontentclass', ['id' => $id, 'version' => $version, 'identifier' => 'folder']);
+    }
+
+    private function assertARowCanBeNumberedAfterTheInsert(): void
+    {
+        $this->connection->insert('ezcontentclass', ['version' => 0, 'identifier' => 'folder']);
+        $this->connection->executeStatement('UPDATE ezcontentclass SET id = 1 WHERE id IS NULL');
+
+        self::assertSame(1, (int)$this->connection->fetchOne('SELECT id FROM ezcontentclass'));
     }
 
     private static function getDeclaredSchema(): Schema

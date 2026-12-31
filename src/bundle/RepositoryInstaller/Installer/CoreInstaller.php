@@ -22,6 +22,7 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\Exception\MigrationFailedExceptio
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner;
+use Ibexa\Bundle\RepositoryInstaller\Sqlite\OptionalIds;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaOnlyDependencyFactory;
@@ -130,7 +131,9 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             $databasePlatform = new SqliteDbPlatform();
         }
         if ($databasePlatform instanceof SqlitePlatform) {
-            $this->allowRowsWithoutId($schema);
+            foreach ($schema->getTables() as $table) {
+                OptionalIds::allowRowsWithoutId($table);
+            }
         }
 
         $sqls = array_merge(
@@ -143,26 +146,6 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             $sqls,
             []
         );
-    }
-
-    /**
-     * Exponential up to 6.0.14 inserts a row without its id and numbers it right after that, in the same transaction.
-     * SQLite numbers rows itself only if the id is the whole key, so in the other tables the id must not be mandatory,
-     * as in Exponential's own schema.
-     */
-    private function allowRowsWithoutId(Schema $schema): void
-    {
-        foreach ($schema->getTables() as $table) {
-            $primaryKey = $table->hasPrimaryKey() ? $table->getPrimaryKey() : null;
-            if ($primaryKey === null || count($primaryKey->getColumns()) < 2) {
-                continue;
-            }
-            foreach ($table->getColumns() as $column) {
-                if ($column->getAutoincrement()) {
-                    $column->setNotnull(false);
-                }
-            }
-        }
     }
 
     /**
