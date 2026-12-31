@@ -54,12 +54,8 @@ final class HidePlatformTablesPassTest extends TestCase
     {
         $connections = ['doctrine.connections' => ['default' => 'service_1', 'second' => 'service_2']];
 
-        yield 'on' => [
-            ['ibexa.orm.hide_platform_tables' => true] + $connections,
-            ['default', 'second'],
-        ];
-        yield 'off' => [['ibexa.orm.hide_platform_tables' => false] + $connections, []];
-        yield 'unknown' => [$connections, []];
+        yield 'on' => [['ibexa.orm.hide_platform_tables' => true] + $connections, ['default', 'second']];
+        yield 'off' => [['ibexa.orm.hide_platform_tables' => false] + $connections, ['default', 'second']];
         yield 'without Doctrine' => [['ibexa.orm.hide_platform_tables' => true], []];
     }
 }

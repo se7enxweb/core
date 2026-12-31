@@ -186,8 +186,8 @@ ibexa:
 
 - **Ohne die Einstellung** arbeiten die Befehle wie bisher. Werden Tabellen der Plattform verglichen, steht eine Warnung in
   der Fehlerausgabe. Ergebnis und Rückgabewert bleiben gleich.
-- **Alle anderen Befehle** sehen jede Tabelle, mit und ohne die Einstellung: die der Plattform, ihre Installation und ihre
-  Migrationen.
+- **Alle anderen Befehle** sehen jede Tabelle, mit und ohne die Einstellung. Ausgenommen sind die beiden, die die Tabellen
+  der Plattform vergleichen, siehe unten.
 - **Die Tabelle der Warteschlange,** `ibexa_messenger_messages`, fehlt wie die anderen im Vergleich. Darin stehen Aufträge,
   die noch warten.
 - **Eine Tabelle der Plattform, die eine Entität des Projekts beschreibt,** bleibt im Vergleich.
@@ -200,6 +200,16 @@ ibexa:
 
 Lesen Sie jede Migration, bevor Sie sie ausführen. Ein `DROP TABLE` oder `ALTER TABLE` für eine Tabelle, deren Name mit
 `ibexa_` oder `ez` beginnt, gehört nicht in eine Migration des Projekts.
+
+Zwei Befehle der Plattform vergleichen deren eigene Tabellen mit der Datenbank: `ibexa:doctrine:migrations:diff` und
+`ibexa:doctrine:schema:dump-sql --compare`. In Versionen nach 6.0.0.8 lassen sie alle anderen Tabellen weg, mit und ohne
+die Einstellung. **Bis 6.0.0.8 kann ihr Ergebnis `DROP TABLE` für die Tabellen Ihres Projekts enthalten und für
+`doctrine_migration_versions` und `ibexa_doctrine_migration_versions`, in denen die Migrationen verzeichnet sind:
+Entfernen Sie diese Zeilen, bevor Sie es ausführen.** Auch hier ersetzt die Option `--filter-expression` von
+`ibexa:doctrine:migrations:diff` diese Auswahl. Passt der Ausdruck auf andere Tabellen, sagt das eine Warnung.
+
+Auch eine Tabelle, die nur eine ältere Version der Plattform hatte, fehlt im Vergleich. Diese Befehle schlagen also nicht
+vor, sie zu löschen. Darum kümmern sich die Migrationen der Plattform. Bisher benennen sie Tabellen um und löschen keine.
 
 `doctrine:schema:drop` löscht die Tabellen Ihrer Entitäten, in Versionen nach 6.0.0.8 mit und ohne die Einstellung. **Bis
 6.0.0.8 löscht der Befehl auch die Tabellen der Plattform, mit allen Inhalten.**
