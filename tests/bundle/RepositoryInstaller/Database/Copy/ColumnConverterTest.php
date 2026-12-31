@@ -225,6 +225,37 @@ final class ColumnConverterTest extends TestCase
         $converter->toTarget(null);
     }
 
+    public function testSqlServerCountsAnEmojiAsTwoCharacters(): void
+    {
+        $text = str_repeat("\u{1F600}", 11);
+        self::assertSame($text, $this->createConverter(Types::STRING, target: DatabasePlatformName::MySQL)->toTarget($text));
+
+        $converter = $this->createConverter(Types::STRING, target: DatabasePlatformName::SQLServer);
+        self::assertSame(str_repeat('ä', 20), $converter->toTarget(str_repeat('ä', 20)));
+        $this->expectException(UnfitValueException::class);
+        $converter->toTarget($text);
+    }
+
+    public function testFractionsOfASecondStayOnSqlServerOnly(): void
+    {
+        $value = '2020-01-01 10:20:30.987654';
+        foreach ([Types::DATETIME_MUTABLE => '', Types::DATETIMETZ_MUTABLE => ' +02:00'] as $type => $zone) {
+            $converter = $this->createConverter($type, DatabasePlatformName::SQLServer, DatabasePlatformName::PostgreSQL);
+            self::assertSame('2020-01-01 10:20:30' . $zone, $converter->toTarget($value . $zone));
+            self::assertSame(
+                $converter->toComparable('2020-01-01 10:20:30' . $zone),
+                $converter->toComparable($value . $zone)
+            );
+        }
+
+        $converter = $this->createConverter(Types::DATETIME_MUTABLE, DatabasePlatformName::MySQL, DatabasePlatformName::SQLServer);
+        self::assertSame($value, $converter->toTarget($value));
+
+        $converter = $this->createConverter(Types::DATETIME_MUTABLE, DatabasePlatformName::MySQL, DatabasePlatformName::PostgreSQL);
+        $this->expectException(UnfitValueException::class);
+        $converter->toTarget($value);
+    }
+
     private function createConverter(
         string $type,
         DatabasePlatformName $source = DatabasePlatformName::SQLite,

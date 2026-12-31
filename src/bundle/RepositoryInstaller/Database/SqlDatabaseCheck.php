@@ -35,11 +35,14 @@ final class SqlDatabaseCheck implements DatabaseCheck
         'pdo_sqlite' => ['SQLite', SqliteCheck::class, SupportLevel::Supported],
         'sqlite3' => ['SQLite', SqliteCheck::class, SupportLevel::Supported],
         'oci8' => ['Oracle', null, SupportLevel::TestVersion],
-        'sqlsrv' => ['SQL Server', null, SupportLevel::TestVersion],
+        'sqlsrv' => ['SQL Server', SqlServerCheck::class, SupportLevel::TestVersion],
     ];
 
     /** The error of MySQL and MariaDB for a database that does not exist */
     private const int MYSQL_UNKNOWN_DATABASE = 1049;
+
+    /** The error of SQL Server for one that does not exist, or that the user must not open */
+    private const int SQL_SERVER_CANNOT_OPEN_DATABASE = 4060;
 
     public function __construct(
         private readonly Connection $connection,
@@ -433,6 +436,7 @@ final class SqlDatabaseCheck implements DatabaseCheck
             MySqlCheck::class => $e->getCode() === self::MYSQL_UNKNOWN_DATABASE,
             // PostgreSQL has a code for it, which PHP does not pass on when a connection fails
             PostgreSqlCheck::class => preg_match('/database "[^"]*" does not exist/', $e->getMessage()) === 1,
+            SqlServerCheck::class => $e->getCode() === self::SQL_SERVER_CANNOT_OPEN_DATABASE,
             default => false,
         };
     }

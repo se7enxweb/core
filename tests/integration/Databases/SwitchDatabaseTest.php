@@ -64,7 +64,10 @@ final class SwitchDatabaseTest extends TestCase
     {
         foreach (TestDatabase::getEngines() as $source) {
             foreach (TestDatabase::getEngines() as $target) {
-                if ($source !== $target || count(TestDatabase::getEngines()) === 1) {
+                if (
+                    ($source !== $target || count(TestDatabase::getEngines()) === 1)
+                    && array_intersect([$source, $target], TestDatabase::getTestedEngines()) !== []
+                ) {
                     yield "$source to $target" => [$source, $target];
                 }
             }
@@ -163,6 +166,34 @@ final class SwitchDatabaseTest extends TestCase
     }
 
     #[DataProvider('provideEngines')]
+    public function testNamesWhatIsNotCopied(string $engine): void
+    {
+        $source = $this->createDatabase($engine, 'source');
+        $target = $this->createDatabase('SQLite', 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+        $_ENV[self::TARGET] = $target->url;
+        self::assertStringNotContainsString('Not copied:', $this->switchDatabase(['--dry-run' => true])[1]);
+
+        $this->execute(
+            $source,
+            'CREATE TABLE of_the_project (id INTEGER NOT NULL PRIMARY KEY, amount INTEGER, CONSTRAINT positive CHECK (amount > 0))'
+        );
+        $expected = ['Not copied: check'];
+        if ($source->isSqlServer()) {
+            $this->execute($source, 'CREATE UNIQUE INDEX by_amount ON of_the_project (amount) INCLUDE (id) WHERE amount > 5');
+            $expected[] = 'Not copied: order or added columns of the index of_the_project.by_amount.';
+            $expected[] = 'Not copied: condition of the index of_the_project.by_amount.';
+        }
+
+        [$status, $display] = $this->switchDatabase(['--dry-run' => true]);
+        self::assertSame(0, $status, $display);
+        foreach ($expected as $message) {
+            self::assertStringContainsString($message, $display);
+        }
+    }
+
+    #[DataProvider('provideEngines')]
     public function testRefusesADatabaseThatIsNotEmpty(string $engine): void
     {
         $source = $this->createDatabase('SQLite', 'source');
@@ -177,6 +208,67 @@ final class SwitchDatabaseTest extends TestCase
             self::assertSame(1, $status);
             self::assertStringContainsString('is not empty: it has 1 tables', $display);
         }
+    }
+
+    #[DataProvider('provideEngines')]
+    public function testRefusesADatabaseWithExponentialOnSqlServer(string $engine): void
+    {
+        $target = $this->createDatabase($engine, 'target');
+        if (!$target->isSqlServer()) {
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+
+        $source = $this->createDatabase('SQLite', 'source');
+        $this->useDatabase($source->url);
+        $this->install();
+        $this->execute($source, 'CREATE TABLE ezcontentobject (id INTEGER PRIMARY KEY)');
+        $_ENV[self::TARGET] = $target->url;
+
+        [$status, $display] = $this->switchDatabase(['--with-exponential' => true]);
+        self::assertSame(1, $status);
+        self::assertStringContainsString('cannot be copied to or from SQL Server yet', $display);
+    }
+
+    /**
+     * The dry run cannot find them: only the new database knows which values are the same to it.
+     */
+    #[DataProvider('provideEngines')]
+    public function testNamesTheTableWithValuesThatAreTheSameInTheNewDatabase(string $engine): void
+    {
+        $source = $this->createDatabase('SQLite', 'source');
+        $target = $this->createDatabase($engine, 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+        $this->execute($source, 'CREATE TABLE z_codes (id INTEGER NOT NULL PRIMARY KEY, code VARCHAR(20) NOT NULL)');
+        $this->execute($source, 'CREATE UNIQUE INDEX z_codes_code ON z_codes (code)');
+        $this->execute($source, "INSERT INTO z_codes (id, code) VALUES (1, 'secret'), (2, 'SECRET')");
+        $_ENV[self::TARGET] = $target->url;
+
+        $this->assertSucceeds($this->switchDatabase(['--dry-run' => true]), 'The copy then stops, and names the table');
+        $output = $this->switchDatabase();
+        if (!$target->ignoresCase()) {
+            $this->assertSucceeds($output, 'are the same in both');
+
+            return;
+        }
+
+        self::assertSame(1, $output[0], $output[1]);
+        self::assertStringContainsString('takes two rows of the table z_codes for the same', $output[1]);
+        self::assertStringNotContainsString('secret', strtolower($output[1]));
+
+        // The new database is refused until the copy is complete
+        $this->useDatabase($target->url);
+        $tester = $this->executeCommand('exponential:database:check');
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertStringContainsString('did not finish', $tester->getDisplay());
+
+        $this->useDatabase($source->url);
+        $this->execute($source, "UPDATE z_codes SET code = 'other' WHERE id = 2");
+        $this->assertSucceeds($this->switchDatabase(['--resume' => true]), 'copied before, equal');
+        $this->useDatabase($target->url);
+        $this->assertIsReady();
     }
 
     public function testCopiesNothingWithoutConfirmationOrAddress(): void
@@ -204,6 +296,9 @@ final class SwitchDatabaseTest extends TestCase
 
         $source = $this->createDatabase($sourceEngine, 'source');
         $target = $this->createDatabase($targetEngine, 'target');
+        if ($source->isSqlServer() || $target->isSqlServer()) {
+            self::markTestSkipped('The command refuses this, see testRefusesADatabaseWithExponentialOnSqlServer().');
+        }
         putenv('EXPECTED_DATABASE=' . str_replace('-', ' ', $sourceEngine));
         $connection = $source->connect();
         (new ExponentialDatabase($connection, $directory))->create();
@@ -261,8 +356,8 @@ final class SwitchDatabaseTest extends TestCase
         $names = array_column(array_filter($report['checks'], static fn (array $check): bool => $check['status'] !== 'ok'), 'name');
         self::assertNotContains('indexes', $names, $tester->getDisplay());
         if ($isLikeNew) {
-            // No column or index is defined in another way than after an installation
-            self::assertSame([], $names, $tester->getDisplay());
+            // No column or index is defined in another way than after an installation. SQL Server is a test version.
+            self::assertSame([], array_values(array_diff($names, ['level'])), $tester->getDisplay());
         }
     }
 

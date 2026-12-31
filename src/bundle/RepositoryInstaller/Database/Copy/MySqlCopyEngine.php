@@ -102,6 +102,13 @@ final class MySqlCopyEngine implements CopyEngine
 
     public function findUncopied(Connection $connection): array
     {
+        // MySQL has them since 8.0.16. MariaDB adds one to each column with JSON
+        $isMariaDb = $connection->getDatabasePlatform() instanceof MariaDBPlatform;
+        $checks = $isMariaDb || version_compare((string)$connection->fetchOne('SELECT VERSION()'), '8.0.16', '>=')
+            ? " UNION ALL SELECT CONCAT('check ', constraint_name) FROM information_schema.check_constraints"
+                . " WHERE constraint_schema = DATABASE() AND check_clause NOT LIKE 'json_valid(%'"
+            : '';
+
         return array_values(array_map('strval', $connection->fetchFirstColumn(
             "SELECT CONCAT('view ', table_name) FROM information_schema.views WHERE table_schema = DATABASE()"
             . " UNION ALL SELECT CONCAT('trigger ', trigger_name) FROM information_schema.triggers"
@@ -110,14 +117,20 @@ final class MySqlCopyEngine implements CopyEngine
             . ' WHERE routine_schema = DATABASE()'
             . " UNION ALL SELECT CONCAT('calculation of the column ', table_name, '.', column_name)"
             . " FROM information_schema.columns WHERE table_schema = DATABASE() AND generation_expression <> ''"
+            . $checks
         )));
     }
 
-    public function findTablesOutsideSnapshot(Connection $connection): array
+    public function describeSnapshotLimits(Connection $connection): ?string
     {
-        return array_values(array_map('strval', $connection->fetchFirstColumn(
+        $tables = array_map('strval', $connection->fetchFirstColumn(
             'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()'
             . " AND table_type = 'BASE TABLE' AND engine <> 'InnoDB' ORDER BY table_name"
-        )));
+        ));
+
+        return $tables === [] ? null : sprintf(
+            'These tables do not use InnoDB, so that a change during the copy can be in it by half: %s.',
+            implode(', ', $tables)
+        );
     }
 }

@@ -36,6 +36,7 @@ use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
+use Ibexa\DoctrineSchema\Database\SqlServer\SqlServerMiddleware;
 use SensitiveParameter;
 
 /**
@@ -50,6 +51,7 @@ final class DatabaseCopier
         DatabasePlatformName::MySQL->value => MySqlCopyEngine::class,
         DatabasePlatformName::PostgreSQL->value => PostgreSqlCopyEngine::class,
         DatabasePlatformName::SQLite->value => SqliteCopyEngine::class,
+        DatabasePlatformName::SQLServer->value => SqlServerCopyEngine::class,
     ];
 
     /** Rows between two commits */
@@ -96,7 +98,12 @@ final class DatabaseCopier
         $source = $this->connect($sourceParams);
         $sourceEngine = $this->getEngine($source);
         $targetEngine = $this->getEngine($target);
-        $rowSource = $this->connect($sourceEngine->getSourceParams($sourceParams));
+        if ($isShared && ($sourceEngine instanceof SqlServerCopyEngine || $targetEngine instanceof SqlServerCopyEngine)) {
+            throw new CopyRefusedException(
+                'A database that an Exponential installation uses too cannot be copied to or from SQL Server yet.'
+            );
+        }
+        $rowSource = $this->connectReader($sourceEngine, $sourceParams);
         // Refuses a driver that cannot read the new tables for the comparison
         $targetEngine->getSourceParams($targetParams);
 
@@ -110,6 +117,9 @@ final class DatabaseCopier
             $factory = $this->createTableFactory($source, $target);
             $tables = $this->describeTables($source, $factory, $notes);
             array_push($notes, ...$factory->getNotes(), ...$this->describeUncopied($sourceEngine, $source));
+            if ($sourceEngine instanceof SqlServerCopyEngine && !$targetEngine instanceof SqlServerCopyEngine) {
+                $notes[] = 'Dates have fractions of a second on SQL Server only. They are cut off.';
+            }
 
             if ($options->isDryRun) {
                 $progress->startStep('Reading every row, writing nothing');
@@ -137,7 +147,7 @@ final class DatabaseCopier
             $progress->startStep('Copying and comparing the rows');
             $rows = [];
             $emptyTexts = 0;
-            $targetReader = $this->connect($targetEngine->getSourceParams($targetParams));
+            $targetReader = $this->connectReader($targetEngine, $targetParams);
             foreach ($tables as $table) {
                 $rows[$table->name] = $this->copyTable(
                     $table,
@@ -268,6 +278,8 @@ final class DatabaseCopier
             $params['charset'] = 'utf8mb4';
         } elseif (str_contains($driver, 'pgsql')) {
             $params['charset'] = 'utf8';
+        } elseif (str_contains($driver, 'sqlsrv')) {
+            $params['charset'] = 'UTF-8';
         }
 
         return $params;
@@ -283,8 +295,25 @@ final class DatabaseCopier
     {
         $configuration = new Configuration();
         $configuration->setSchemaManagerFactory(new SqliteSchemaManagerFactory(new DefaultSchemaManagerFactory()));
+        if (($params['driver'] ?? '') === 'sqlsrv') {
+            // Makes the tables as the platform does, and writes given ids
+            $configuration->setMiddlewares([new SqlServerMiddleware()]);
+        }
 
         return DriverManager::getConnection($params, $configuration);
+    }
+
+    /**
+     * A connection that only reads rows, with the driver of Doctrine itself: the one of the platform for SQL Server
+     * holds every row of a result in memory.
+     *
+     * @param array<string, mixed> $params
+     */
+    private function connectReader(
+        CopyEngine $engine,
+        array $params
+    ): Connection {
+        return DriverManager::getConnection($engine->getSourceParams($params));
     }
 
     /**
@@ -331,7 +360,7 @@ final class DatabaseCopier
         if ($report->isDatabaseMissing() && !isset($params['path'])) {
             throw new CopyRefusedException(
                 'The new database does not exist. Create it first, on MySQL and MariaDB with CHARACTER SET utf8mb4 COLLATE '
-                . 'utf8mb4_unicode_520_ci, on PostgreSQL with ENCODING \'UTF8\'.'
+                . 'utf8mb4_unicode_520_ci, on PostgreSQL with ENCODING \'UTF8\', on SQL Server with READ_COMMITTED_SNAPSHOT ON.'
             );
         }
         array_push($notes, ...array_map($describe, $report->getWarnings()));
@@ -343,7 +372,7 @@ final class DatabaseCopier
     {
         $name = DatabaseCapabilitiesResolver::find($connection->getDatabasePlatform())?->getName();
         $class = ($name === null ? null : self::ENGINES[$name->value] ?? null) ?? throw new CopyRefusedException(
-            'This command copies between MySQL, MariaDB, PostgreSQL and SQLite. It does not know one of the two databases yet.'
+            'This command copies between MySQL, MariaDB, PostgreSQL, SQLite and SQL Server. It does not know one of the two databases yet.'
         );
 
         return new $class();
@@ -454,15 +483,9 @@ final class DatabaseCopier
         Connection $source
     ): array {
         $notes = array_map(static fn (string $name): string => "Not copied: $name.", $engine->findUncopied($source));
-        $tables = $engine->findTablesOutsideSnapshot($source);
-        if ($tables !== []) {
-            $notes[] = sprintf(
-                'These tables do not use InnoDB, so that a change during the copy can be in it by half: %s.',
-                implode(', ', $tables)
-            );
-        }
+        $limits = $engine->describeSnapshotLimits($source);
 
-        return $notes;
+        return $limits === null ? $notes : [...$notes, $limits];
     }
 
     /**
@@ -897,11 +920,13 @@ final class DatabaseCopier
 
         $counters = array_change_key_case($targetEngine->readCounters($target));
         foreach ($wanted as $table => $next) {
-            if (($counters[$table] ?? 0) !== $next) {
+            $counter = $counters[$table] ?? 0;
+            // SQL Server may leave out one id, see SqlServerCopyEngine::setCounter()
+            if ($counter !== $next && !($targetEngine instanceof SqlServerCopyEngine && $counter === $next + 1)) {
                 throw new CopyRefusedException(sprintf(
                     'The next id of the table %s is %d in the new database, and has to be %d. The new database must not be used.',
                     $table,
-                    $counters[$table] ?? 0,
+                    $counter,
                     $next
                 ));
             }

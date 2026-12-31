@@ -34,9 +34,9 @@ final class CheckDatabaseTest extends TestCase
 
         $this->install();
         $report = $this->check(false);
-        self::assertSame([], $this->getProblems($report), $this->describe($report));
-        self::assertSame(strstr($engine . '-', '-', true), $report['database']['product']);
-        self::assertSame('supported', $report['database']['level']);
+        self::assertSame($database->isSqlServer() ? ['level'] : [], $this->getProblems($report), $this->describe($report));
+        self::assertSame(str_replace('_', ' ', (string)strstr($engine . '-', '-', true)), $report['database']['product']);
+        self::assertSame($database->isSqlServer() ? 'test version' : 'supported', $report['database']['level']);
 
         $connection = $database->connect();
         $connection->executeStatement('DROP TABLE ibexa_user_preference');
@@ -61,18 +61,31 @@ final class CheckDatabaseTest extends TestCase
         $this->install();
         $administrator = $database->connectAsAdministrator();
         $connection = $database->connect();
-        $user = $database->isPostgreSql() ? self::USER : self::USER . '@' . $administrator->quote('%');
+        $user = $database->isPostgreSql() || $database->isSqlServer()
+            ? self::USER
+            : self::USER . '@' . $administrator->quote('%');
         try {
             if ($database->isPostgreSql()) {
                 $administrator->executeStatement('CREATE USER ' . $user . ' PASSWORD ' . $administrator->quote(self::PASSWORD));
                 $connection->executeStatement('GRANT SELECT ON ALL TABLES IN SCHEMA public TO ' . $user);
+            } elseif ($database->isSqlServer()) {
+                $administrator->executeStatement(sprintf(
+                    'CREATE LOGIN %s WITH PASSWORD = %s, CHECK_POLICY = OFF',
+                    $user,
+                    $administrator->quote(self::PASSWORD)
+                ));
+                $connection->executeStatement("CREATE USER $user FOR LOGIN $user");
+                $connection->executeStatement("ALTER ROLE db_datareader ADD MEMBER $user");
             } else {
                 $administrator->executeStatement("CREATE USER $user IDENTIFIED BY " . $administrator->quote(self::PASSWORD));
                 $administrator->executeStatement("GRANT SELECT ON `$database->name`.* TO $user");
             }
 
             $this->useDatabase($database->withUser(self::USER, self::PASSWORD));
-            $this->assertProblem($database->isPostgreSql() ? 'rights on tables' : 'rights', $this->check(false));
+            $this->assertProblem(
+                $database->isPostgreSql() || $database->isSqlServer() ? 'rights on tables' : 'rights',
+                $this->check(false)
+            );
             $this->assertProblem('rights', $this->check(true));
 
             $this->useDatabase($database->withUser(self::USER, 'wrong' . self::PASSWORD));
@@ -85,7 +98,16 @@ final class CheckDatabaseTest extends TestCase
                 $connection->executeStatement('DROP OWNED BY ' . $user);
             }
             $connection->close();
-            $administrator->executeStatement('DROP USER ' . $user);
+            if ($database->isSqlServer()) {
+                // It keeps a login that is still connected
+                foreach ($administrator->fetchFirstColumn(
+                    'SELECT session_id FROM sys.dm_exec_sessions WHERE login_name = ?',
+                    [self::USER]
+                ) as $session) {
+                    $administrator->executeStatement('KILL ' . (int)$session);
+                }
+            }
+            $administrator->executeStatement(($database->isSqlServer() ? 'DROP LOGIN ' : 'DROP USER ') . $user);
             $administrator->close();
         }
     }
@@ -94,7 +116,7 @@ final class CheckDatabaseTest extends TestCase
     public function testOldCharacterSet(string $engine): void
     {
         $database = $this->createDatabase($engine, 'check');
-        if ($database->isSqlite() || $database->isPostgreSql()) {
+        if ($database->isSqlite() || $database->isPostgreSql() || $database->isSqlServer()) {
             $this->expectNotToPerformAssertions();
 
             return;

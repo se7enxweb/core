@@ -12,6 +12,7 @@ use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -57,7 +58,7 @@ final class FourByteCharactersTest extends RepositoryTestCase
     public function testTheLongestNameIsKeptOrRefusedAsAWhole(): void
     {
         $name = str_repeat("\u{1F600}", 150);
-        if (!$this->getRawDatabaseConnection()->getDatabasePlatform() instanceof SQLServerPlatform) {
+        if (!$this->isSqlServer()) {
             $this->testAContentItemKeepsItsName($name);
 
             return;
@@ -73,6 +74,15 @@ final class FourByteCharactersTest extends RepositoryTestCase
         self::assertInstanceOf(DatabaseException::class, $refusal, 'The name is refused by the database');
         self::assertStringContainsString('would be truncated', (string)$refusal->getPrevious()?->getMessage());
         self::assertSame($before, $this->readContentTables(), 'Nothing is left of the refused content item');
+    }
+
+    private function isSqlServer(): bool
+    {
+        $connection = $this->getRawDatabaseConnection();
+
+        // On MongoDB there is no SQL platform to ask for
+        return MongoDbDriver::getUrl($connection) === null
+            && $connection->getDatabasePlatform() instanceof SQLServerPlatform;
     }
 
     /**

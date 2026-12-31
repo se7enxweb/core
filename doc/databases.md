@@ -65,11 +65,11 @@ A live site cannot use these databases yet, with any release. The table shows wh
 
 | Database | What is there | What is missing |
 | --- | --- | --- |
-| SQL Server | The driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on. Its own tests run on SQL Server 2022. The changes to the core are in the branch `6.x`, whose tests also run on SQL Server 2022 | A release: no version up to 6.0.0.6 contains the changes to the core. A complete site is not tested |
+| SQL Server | A test version: the driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on, and the changes to the core. It needs a version newer than 6.0.0.6. The tests run on SQL Server 2022 | A complete site is not tested |
 | Oracle | The driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on. Its own tests run on Oracle 18c XE and 23ai Free | The tests of the core on Oracle, which are in the open pull request [#163](https://github.com/se7enxweb/core/pull/163). No release of the platform contains them |
 | [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. Tested on MongoDB 5.0 and 8.0 | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
 
-`exponential:install` does not work on SQL Server and Oracle in versions up to 6.0.0.6. In the branch `6.x`, a test makes a new
+`exponential:install` does not work on SQL Server and Oracle in versions up to 6.0.0.6. In newer versions, a test makes a new
 installation on SQL Server through the migrations and passes. The command itself is not tested there from start to end. For
 Oracle there is no such test yet.
 
@@ -103,7 +103,36 @@ one:
 4. Put the site into maintenance and run the command without `--dry-run`. At the end it says which settings to change.
 
 Check constraints and the descending order of indexes are not copied. The tables of the platform have none; tables of
-your own project may. The command refuses SQL Server, Oracle and MongoDB. Lines 5 and 4.6 do not have it.
+your own project may. Versions newer than 6.0.0.7 name the check constraints in the output.
+
+MySQL, MariaDB and SQL Server usually take "a" and "A" for the same, PostgreSQL and SQLite do not. If a unique index of
+the old database holds both, the copy stops and names the table. The new database is not used then. Correct the values
+in the old one and run the command again with `--resume`.
+
+The command refuses Oracle and MongoDB. Lines 5 and 4.6 do not have it.
+
+### To and from SQL Server
+
+Versions newer than 6.0.0.7 also copy to and from SQL Server, as a test version. Not for a public site. Up to 6.0.0.7
+the command refuses it.
+
+- **To SQL Server:** create the new database with `READ_COMMITTED_SNAPSHOT` on. Without it, whoever reads a page waits
+  while somebody saves:
+
+  ```sql
+  CREATE DATABASE site;
+  ALTER DATABASE site SET READ_COMMITTED_SNAPSHOT ON;
+  ```
+
+  A long text that is part of an index holds 840 characters there. The dry run names longer ones.
+- **From SQL Server:** allow snapshots first, with `ALTER DATABASE site SET ALLOW_SNAPSHOT_ISOLATION ON`. The command
+  then reads all tables as they were at one moment. Without it, the command says that a change during the copy can be in
+  it by half.
+- **From SQL Server to another database:** fractions of a second in dates are cut off, because the platform stores them on
+  SQL Server only.
+- **Indexes:** the condition of an index, its descending order and columns added with `INCLUDE` are not copied. The
+  command names them.
+- **Not with Exponential:** the command refuses to copy a database shared with Exponential to or from SQL Server.
 
 ## The address of the database
 
