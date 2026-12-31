@@ -80,8 +80,9 @@ final class DatabaseCopier
         CopyOptions $options,
         CopyProgress $progress
     ): CopyResult {
-        $isShared = $this->checkSource($options);
+        // First: a database without SQL cannot answer what checkSource() asks
         $sourceParams = $this->getSourceParams();
+        $isShared = $this->checkSource($options);
         $targetParams = $this->parseAddress($address);
 
         $progress->startStep('Looking at the new database');
