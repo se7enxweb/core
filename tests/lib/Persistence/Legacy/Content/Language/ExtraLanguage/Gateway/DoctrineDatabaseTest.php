@@ -8,11 +8,22 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MariaDBPlatform;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
+use Doctrine\DBAL\Query\QueryBuilder;
+use Doctrine\DBAL\Result;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(DoctrineDatabase::class)]
 final class DoctrineDatabaseTest extends TestCase
@@ -74,6 +85,50 @@ final class DoctrineDatabaseTest extends TestCase
         );
         self::assertSame([], $this->gateway->loadContentTranslations([9]));
         self::assertSame([], $this->gateway->loadContentTranslations([]));
+    }
+
+    /**
+     * MySQL and MariaDB refuse to compare texts of tables with different collations. The other databases do not know
+     * this collation.
+     */
+    #[DataProvider('providePlatforms')]
+    public function testCollationIsOnlyNamedOnMySql(
+        AbstractPlatform $platform,
+        string $locale
+    ): void {
+        $connection = self::createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($platform);
+        $connection->method('createQueryBuilder')->willReturnCallback(
+            static fn (): QueryBuilder => new QueryBuilder($connection)
+        );
+        $statements = [];
+        $connection->method('executeQuery')->willReturnCallback(
+            static function (string $sql) use (&$statements): Result {
+                $statements[] = $sql;
+
+                return self::createStub(Result::class);
+            }
+        );
+
+        self::assertSame([], (new DoctrineDatabase($connection))->loadContentTranslations([7]));
+
+        self::assertCount(1, $statements);
+        self::assertStringContainsString(sprintf('AND n.content_translation = %s WHERE ', $locale), $statements[0]);
+    }
+
+    /**
+     * @return iterable<string, array{AbstractPlatform, string}>
+     */
+    public static function providePlatforms(): iterable
+    {
+        $withCollation = 'CONVERT(l.locale USING utf8mb4) COLLATE utf8mb4_general_ci';
+
+        yield 'MySQL' => [new MySQLPlatform(), $withCollation];
+        yield 'MariaDB' => [new MariaDBPlatform(), $withCollation];
+        yield 'PostgreSQL' => [new PostgreSQLPlatform(), 'l.locale'];
+        yield 'SQLite' => [new SQLitePlatform(), 'l.locale'];
+        yield 'Oracle' => [new OraclePlatform(), 'l.locale'];
+        yield 'SQL Server' => [new SQLServerPlatform(), 'l.locale'];
     }
 
     public function testLoadContentTypeTranslations(): void

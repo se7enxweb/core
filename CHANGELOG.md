@@ -14,6 +14,9 @@ changes are listed in the `ibexa/core` release notes.
   columns of indexes.
 - Fixed: On SQL Server, `exponential:database:check` no longer warns about long
   texts that are defined as in a new installation.
+- Fixed: Content loads on MySQL and MariaDB with more than 62 languages switched
+  on, also if the tables of the site do not have the collation
+  `utf8mb4_unicode_520_ci`. Loading stopped with "Illegal mix of collations".
 
 ## 6.x, up to 6.0.0.7
 

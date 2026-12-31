@@ -35,7 +35,8 @@ const PARTS = [
 const SKIPPED = [
     'phpunit-integration-legacy.xml' => 5262,
     'phpunit-integration-new-installation.xml' => 0,
-    'phpunit-integration.xml' => 26,
+    // One of them needs MySQL or MariaDB: only these refuse to compare texts with different collations
+    'phpunit-integration.xml' => 27,
 ];
 
 function checkSkipped(string $suite, int $skipped): void
