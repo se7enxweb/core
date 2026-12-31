@@ -8,10 +8,12 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Installer;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
+use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
@@ -157,7 +159,13 @@ final class DatabaseWithoutLegacySchemaTest extends TestCase
 
     private function createConnection(AbstractPlatform $platform): Connection
     {
+        // an empty database: the installer looks for tables of an Exponential in it first
+        $schemaManager = $this->createMock(AbstractSchemaManager::class);
+        $schemaManager->method('tablesExist')->willReturn(false);
+
         $connection = $this->createMock(Connection::class);
+        $connection->method('getConfiguration')->willReturn(new Configuration());
+        $connection->method('createSchemaManager')->willReturn($schemaManager);
         $connection->method('getDatabasePlatform')->willReturn($platform);
         $connection->expects(self::never())->method('executeStatement');
 
