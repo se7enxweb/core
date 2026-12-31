@@ -2,19 +2,31 @@
 
 English: [Content on MongoDB](../mongodb.md)
 
-Die Plattform bekommt eine Speicherung für Inhalte auf MongoDB. **Verwenden Sie sie noch nicht für eine Website.** Ihre
-Teile kommen nacheinander dazu. Eine Website, deren `DATABASE_URL` mit `mongodb://` beginnt, verwendet sie für Inhalte,
-Benutzer, URLs, Sprachen und die Suche. `exponential:install` funktioniert auf MongoDB aber nicht. Ein Teil, der noch eine
+Die Plattform kann ihre Inhalte in MongoDB speichern. **Das ist eine Testversion. Verwenden Sie sie noch nicht für eine
+Website im Betrieb.** Sie brauchen dafür eine neuere Version als 6.0.0.6 oder den Branch `6.x`.
+
+Eine Website, deren `DATABASE_URL` mit `mongodb://` beginnt, speichert Inhalte, Benutzer, URLs und Sprachen in MongoDB und
+sucht dort. `exponential:install exponential-oss` richtet in einer leeren Datenbank eine neue Website ein. Hat die
+Datenbank schon Inhalte, behält das Installationsprogramm sie, legt nur fehlende Collections und Indizes an und ändert
+weder das Passwort noch den Suchindex.
+
+`exponential:install exponential-media` richtet die Demo der Media-Site mit ihren Layouts ein. Das braucht eine leere
+Datenbank und die PHP-Erweiterung `pdo_sqlite`, weil die Demo aus einer SQLite-Datei gelesen wird. Hat die Datenbank
+Inhalte, bricht der Befehl ab und ändert nichts.
+
+Layouts und Schlagwörter brauchen Versionen ihrer Pakete, die MongoDB verwenden können. Ein Teil, der noch eine
 SQL-Datenbank braucht, bricht mit dieser Meldung ab: „This site stores its content in MongoDB, there is no SQL database to
 ask.“
 
-Diese Seite ist für Entwickler, die die Arbeit verfolgen, und für die Planung. Sie beschreibt, wie sich die Speicherung in
-ihren Tests verhält. Datenbanken, die eine Website verwenden kann, finden Sie unter [Datenbanken](databases.md).
+Diese Seite ist für alle, die die Testversion ausprobieren oder mit ihr planen. Datenbanken, die eine Website im Betrieb
+verwenden kann, finden Sie unter [Datenbanken](databases.md).
 
 ## Voraussetzungen
 
 - MongoDB als Replica Set, siehe den nächsten Abschnitt. Die Tests laufen mit MongoDB 5.0 und 8.0.
 - Die PHP-Erweiterung `mongodb`.
+- Wenn Exponential dieselbe Datenbank verwendet: die PHP-Bibliothek `mongodb/mongodb`. Sie installieren sie mit
+  `composer require mongodb/mongodb`. Ohne sie schlagen die Seiten von Exponential fehl; die der Plattform funktionieren.
 - `se7enxweb/doctrine-schema` ab Version 6.0.0.3. Ältere Versionen haben keinen Treiber für MongoDB, und die Website
   bricht mit der Meldung „The given driver "mongodb" is unknown“ ab, sobald sie die Datenbank öffnet. So aktualisieren
   Sie das Paket:
@@ -43,8 +55,12 @@ Ein einzelnes Mitglied schützt nicht vor dem Ausfall des Servers; dafür brauch
 
 ## Grenzen
 
-Diese Seite beschreibt drei Grenzen: wie groß eine Kopie sein darf, wie viele Inhalte eine Suche durchgehen kann und was
-eigene Kriterien und Sortierungen brauchen.
+Diese Seite beschreibt vier Grenzen: wie groß eine Kopie sein darf, wie viele Inhalte eine Suche durchgehen kann, was
+eigene Kriterien und Sortierungen brauchen und dass sich eigene Doctrine-Entitäten nicht speichern lassen.
+
+Die Tests vollständiger Websites laufen mit MongoDB 5.0.33 und 8.0. Sie öffnen die Seiten der Website und der
+Administration mit `APP_ENV=dev`. Mit `APP_ENV=prod` sind nur die Installation und das Leeren des Caches getestet, nicht
+die Seiten.
 
 ## Große Teilbäume kopieren
 
@@ -122,6 +138,14 @@ Die Meldung rät zu engeren Kriterien oder zu einer Suchmaschine wie Solr oder E
 
 PHP kann seine eigene Grenze früher erreichen: Eine solche Liste braucht beim Lesen je 100.000 Inhalte einige Dutzend
 Megabyte. Bricht PHP bei einer Suche mit „Allowed memory size exhausted“ ab, sind die Auswege dieselben.
+
+## Eigene Doctrine-Entitäten
+
+Eigene Doctrine-Entitäten eines Projekts, zum Beispiel die in `src/Entity`, lassen sich nicht in MongoDB speichern.
+Doctrine ORM arbeitet nur mit SQL-Datenbanken. Die Website selbst läuft, aber Code, der eine solche Entität liest oder
+speichert, bricht mit einem Fehler ab.
+
+Braucht Ihr Projekt eigene Entitäten, verwenden Sie für die Website eine SQL-Datenbank.
 
 ## Eigene Kriterien und Sortierungen
 
