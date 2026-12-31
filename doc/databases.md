@@ -93,7 +93,17 @@ differ, the guide has a section "Lines 5 and 4.6".
 - **A site next to an existing Exponential installation:** the database Exponential already uses, if it is in the first
   table. See [Using the database of an Exponential installation](exponential-database-adopt.md).
 
-There is no command that moves a site from one database to another.
+To move an existing site of line 6 between MySQL, MariaDB, PostgreSQL and SQLite, use the command
+`exponential:database:switch`. It copies the database into another, empty one, compares both, and only reads the old
+one:
+
+1. Back up the database and create an empty new one.
+2. Put its address into the environment variable `TARGET_DATABASE_URL`, written like `DATABASE_URL`.
+3. Run `php bin/console exponential:database:switch --dry-run`. It writes nothing and names values that would not fit.
+4. Put the site into maintenance and run the command without `--dry-run`. At the end it says which settings to change.
+
+Check constraints and the descending order of indexes are not copied. The tables of the platform have none; tables of
+your own project may. The command refuses SQL Server, Oracle and MongoDB. Lines 5 and 4.6 do not have it.
 
 ## The address of the database
 

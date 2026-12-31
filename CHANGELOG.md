@@ -3,7 +3,7 @@
 Changes specific to the Exponential 6.x line of this repository. Upstream
 changes are listed in the `ibexa/core` release notes.
 
-## 6.x (unreleased)
+## 6.x, up to 6.0.0.7
 
 - Fixed: `cache:clear` works without debug mode on MongoDB (test version). It
   stopped when Doctrine prepared its entities, which needs an SQL database.

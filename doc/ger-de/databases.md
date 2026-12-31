@@ -97,7 +97,19 @@ anderen Linien abweichen, hat die Anleitung einen Abschnitt „Linien 5 und 4.6�
   sie in der ersten Tabelle steht. Siehe
   [Die Datenbank einer Exponential-Installation verwenden](exponential-database-adopt.md).
 
-Einen Befehl, der eine Website von einer Datenbank auf eine andere umzieht, gibt es nicht.
+Eine vorhandene Website der Linie 6 zieht der Befehl `exponential:database:switch` zwischen MySQL, MariaDB, PostgreSQL
+und SQLite um. Er kopiert die Datenbank in eine andere, leere, vergleicht beide und liest die alte nur:
+
+1. Sichern Sie die Datenbank und legen Sie eine leere neue an.
+2. Schreiben Sie deren Adresse in die Umgebungsvariable `TARGET_DATABASE_URL`, in derselben Form wie `DATABASE_URL`.
+3. Führen Sie `php bin/console exponential:database:switch --dry-run` aus. Dabei wird nichts geschrieben. Der Befehl
+   nennt Werte, die nicht passen würden.
+4. Schalten Sie die Website in die Wartung und führen Sie den Befehl ohne `--dry-run` aus. Am Ende nennt er die
+   Einstellungen, die zu ändern sind.
+
+Prüfregeln (Check Constraints) und die absteigende Reihenfolge von Indizes werden nicht kopiert. Die Tabellen der
+Plattform haben keine, Tabellen Ihres eigenen Projekts vielleicht schon. SQL Server, Oracle und MongoDB lehnt der Befehl
+ab. In den Linien 5 und 4.6 gibt es ihn nicht.
 
 ## Die Adresse der Datenbank
 
