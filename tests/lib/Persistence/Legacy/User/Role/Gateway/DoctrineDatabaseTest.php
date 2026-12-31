@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Core\Persistence\Legacy\User\Role\Gateway;
 
 use Doctrine\DBAL\DBALException;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Contracts\Core\Persistence\User\Role;
 use Ibexa\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
@@ -191,6 +192,87 @@ class DoctrineDatabaseTest extends TestCase
             ],
             $gateway->loadRoleAssignmentsByRoleIdWithOffsetAndLimit(1, 0, 2)
         );
+    }
+
+    /**
+     * The rows are stored in reverse, and SQLite is told to reverse every result that has no order of its own.
+     * A query without a complete order therefore fails here every time, not only now and then.
+     */
+    public function testRolesPoliciesAndAssignmentsHaveFixedOrder(): void
+    {
+        $this->insertDatabaseFixture(__DIR__ . '/../../_fixtures/roles_in_reverse.php');
+
+        $connection = $this->getDatabaseConnection();
+        $isSqlite = $connection->getDatabasePlatform() instanceof SqlitePlatform;
+        if ($isSqlite) {
+            $connection->executeStatement('PRAGMA reverse_unordered_selects = ON');
+        }
+
+        try {
+            $this->assertFixedOrder($this->getDatabaseGateway());
+        } finally {
+            if ($isSqlite) {
+                $connection->executeStatement('PRAGMA reverse_unordered_selects = OFF');
+            }
+        }
+    }
+
+    private function assertFixedOrder(DoctrineDatabase $gateway): void
+    {
+        $role101 = [
+            [101, 201, 'Section', '2'],
+            [101, 201, 'Section', '1'],
+            [101, 201, 'Language', 'eng-US'],
+            [101, 202, null, null],
+        ];
+
+        self::assertSame(
+            [[103, 204, 'Section', '2'], [103, 204, 'Language', 'eng-US']],
+            $this->getPolicyRows($gateway->loadRoleDraftByRoleId(101))
+        );
+        self::assertSame(
+            [...$role101, [102, 203, null, null]],
+            $this->getPolicyRows($gateway->loadRolesForContentObjects([301, 302]))
+        );
+
+        $roleIds = array_column($this->getPolicyRows($gateway->loadRoles()), 0);
+        $sortedRoleIds = $roleIds;
+        sort($sortedRoleIds);
+        self::assertSame($sortedRoleIds, $roleIds);
+        self::assertContains(105, $roleIds);
+
+        self::assertSame([412, 413], $this->getIds($gateway->loadRoleAssignmentsByGroupId(303)));
+        self::assertSame([411, 412], $this->getIds($gateway->loadRoleAssignmentsByRoleId(104)));
+    }
+
+    /**
+     * Reduces rows to role ID, policy ID, limitation and value.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @return array<int, array{int, int|null, string|null, string|null}>
+     */
+    private function getPolicyRows(array $rows): array
+    {
+        return array_map(
+            static fn (array $row): array => [
+                (int)$row['ezrole_id'],
+                $row['ezpolicy_id'] === null ? null : (int)$row['ezpolicy_id'],
+                $row['ezpolicy_limitation_identifier'],
+                $row['ezpolicy_limitation_value_value'],
+            ],
+            $rows
+        );
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @return int[]
+     */
+    private function getIds(array $rows): array
+    {
+        return array_map('intval', array_column($rows, 'id'));
     }
 
     /**

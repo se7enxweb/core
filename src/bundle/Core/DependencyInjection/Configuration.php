@@ -534,7 +534,7 @@ EOT;
                             ->info(
                                 'Whether "doctrine:migrations:diff", "doctrine:schema:update" and "doctrine:schema:validate" leave ' .
                                 'out the tables of the platform. No entity describes these tables, so the commands would drop ' .
-                                'them. Every other command sees all tables. Recommended for new projects.'
+                                'them. Recommended for new projects.'
                             )
                             ->defaultFalse()
                         ->end()
