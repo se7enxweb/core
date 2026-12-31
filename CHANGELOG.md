@@ -5,6 +5,8 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: `cache:clear` works without debug mode on MongoDB (test version). It
+  stopped when Doctrine prepared its entities, which needs an SQL database.
 - Added: `exponential:database:check` tells whether the platform can work with
   the configured database: PHP extension, connection, product and version,
   character set, rights of the user, missing tables and columns, and whether an

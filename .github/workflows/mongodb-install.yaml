@@ -10,7 +10,10 @@ on:
         paths:
             - '.github/workflows/mongodb-install.yaml'
             - 'src/bundle/RepositoryInstaller/**'
+            - 'src/bundle/Core/Cache/Warmer/**'
             - 'src/bundle/Core/Command/ReindexCommand.php'
+            - 'src/bundle/Core/DependencyInjection/Compiler/SqlCacheWarmerPass.php'
+            - 'src/bundle/Core/IbexaCoreBundle.php'
             - 'src/lib/Persistence/Legacy/MongoDb/**'
             - 'src/lib/Resources/settings/**'
             - 'tests/integration/RepositoryInstaller/**'
