@@ -18,11 +18,15 @@ use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Ibexa\Bundle\RepositoryInstaller\Migration\DropBookmarkLocationForeignKeyMigration;
+use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\MigrationRunContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Component\Config\FileLocator;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 
 #[CoversClass(DropBookmarkLocationForeignKeyMigration::class)]
 final class DropBookmarkLocationForeignKeyMigrationTest extends TestCase
@@ -70,6 +74,17 @@ final class DropBookmarkLocationForeignKeyMigrationTest extends TestCase
             yield "PostgreSQL, $table, key absent" => [new PostgreSQLPlatform(), $table, false, []];
             yield "SQLite, $table" => [new SQLitePlatform(), $table, true, []];
         }
+    }
+
+    public function testIsRegisteredAsMigration(): void
+    {
+        $container = new ContainerBuilder();
+        $loader = new PhpFileLoader($container, new FileLocator(__DIR__ . '/../../../../src/bundle/Core/Resources/config'));
+        $loader->load('doctrine_migrations.php');
+
+        self::assertTrue(
+            $container->getDefinition(DropBookmarkLocationForeignKeyMigration::class)->hasTag(IbexaMigrationTag::TAG)
+        );
     }
 
     public function testDoesNothingWithoutTheTable(): void
