@@ -13,6 +13,8 @@ use Ibexa\Contracts\Core\Persistence\Content\Location\UpdateStruct;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Core\Persistence\PartialSubtreeRemoval;
+use Ibexa\Core\Persistence\PartialTrashRemoval;
 
 /**
  * Base class for location gateways.
@@ -131,6 +133,36 @@ abstract class Gateway
      * @return array<int>
      */
     abstract public function getSubtreeChildrenDraftContentIds(int $sourceId): array;
+
+    /**
+     * @see PartialSubtreeRemoval
+     *
+     * @return int[] SQL removes every subtree in one step
+     */
+    public function findLocationsToRemoveFirst(int $nodeId): array
+    {
+        return [];
+    }
+
+    /**
+     * @see PartialSubtreeRemoval
+     *
+     * @return int[]
+     */
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array
+    {
+        return [];
+    }
+
+    /**
+     * @see PartialTrashRemoval
+     *
+     * @return int[] SQL empties the trash in one step
+     */
+    public function findTrashItemsToDeleteFirst(): array
+    {
+        return [];
+    }
 
     abstract public function getSubtreeSize(
         string $path,

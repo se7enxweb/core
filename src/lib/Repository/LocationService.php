@@ -45,6 +45,7 @@ use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
+use Ibexa\Core\Repository\Helper\PartialRemover;
 use Ibexa\Core\Repository\Mapper\ContentDomainMapper;
 use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionTooLongException;
 use Psr\Log\LoggerInterface;
@@ -832,6 +833,8 @@ class LocationService implements LocationServiceInterface
                 throw new UnauthorizedException('content', 'remove');
             }
         }
+
+        (new PartialRemover($this->repository, $this->persistenceHandler))->removeBelowLocation($location->id);
 
         $this->repository->beginTransaction();
         try {
