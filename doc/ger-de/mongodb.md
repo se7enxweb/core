@@ -58,9 +58,9 @@ Ein einzelnes Mitglied schützt nicht vor dem Ausfall des Servers; dafür brauch
 Diese Seite beschreibt vier Grenzen: wie groß eine Kopie sein darf, wie viele Inhalte eine Suche durchgehen kann, was
 eigene Kriterien und Sortierungen brauchen und dass sich eigene Doctrine-Entitäten nicht speichern lassen.
 
-Die Tests vollständiger Websites laufen mit MongoDB 5.0.33 und 8.0. Sie öffnen die Seiten der Website und der
-Administration mit `APP_ENV=dev`. Mit `APP_ENV=prod` sind nur die Installation und das Leeren des Caches getestet, nicht
-die Seiten.
+Die Tests vollständiger Websites öffnen die Seiten der Website und der Administration. Sie liefen mit `APP_ENV=dev` auf
+MongoDB 5.0.33 und 8.0 und mit `APP_ENV=prod` auf MongoDB 8.0. Auf 5.0.33 sind mit `APP_ENV=prod` nur die Installation und
+das Leeren des Caches getestet, nicht die Seiten.
 
 ## Große Teilbäume kopieren
 
