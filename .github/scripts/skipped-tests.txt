@@ -1,7 +1,11 @@
 # Tests of the integration suites that may be skipped on Oracle and SQL Server, and how often (once per data set).
-# They depend on the search engine or the field type, never on the database: the legacy search engine has no aggregations,
+# Nearly all of them depend on the search engine or the field type, not on the database: the legacy search engine has no aggregations,
 # no scores, no custom fields and so on, and SearchBaseIntegrationTestCase asks each field type what it can do.
+# Three depend on the database. The legacy kernel has no schema for Oracle and SQL Server, so nothing of it can be
+# imported twice; RepeatedLegacySchemaImportTest checks instead that the installer refuses before any change. And
+# GeneratedMigrationTest has one test for the sequences of PostgreSQL.
 # long-suite.php fails for every other skipped test, and for more of these.
+1 Core/GeneratedMigrationTest.php::testASequenceThatNumbersNoColumnIsFound
 1 Core/Repository/FieldType/BaseIntegrationTestCase.php::testCreatedEmptyFieldValue
 1 Core/Repository/FieldType/BaseIntegrationTestCase.php::testIsEmptyValue
 1 Core/Repository/FieldType/BaseIntegrationTestCase.php::testLoadEmptyFieldValue
@@ -104,3 +108,5 @@
 1 Core/Repository/SearchServiceTest.php::testSortModifiedField
 1 Core/Repository/SearchServiceTest.php::testSpellcheckWithCorrectQuery
 1 Core/Repository/SearchServiceTest.php::testSpellcheckWithIncorrectQuery
+1 RepositoryInstaller/Installer/RepeatedLegacySchemaImportTest.php::testATableRemovedInBetweenIsCreatedAgainWithItsIndexes
+1 RepositoryInstaller/Installer/RepeatedLegacySchemaImportTest.php::testTheTablesOfExponentialAreKeptWithTheirRows
