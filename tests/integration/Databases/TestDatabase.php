@@ -158,6 +158,9 @@ final readonly class TestDatabase
         if (self::getScheme($engine) === 'pgsql') {
             // PostgreSQL has no connection without a database
             $params['dbname'] = 'postgres';
+        } elseif (self::getScheme($engine) === 'sqlsrv') {
+            // The address gives an empty name, which SQL Server looks for
+            $params['dbname'] = 'master';
         }
 
         return self::open($params);

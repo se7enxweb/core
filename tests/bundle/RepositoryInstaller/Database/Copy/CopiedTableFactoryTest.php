@@ -15,6 +15,7 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
@@ -250,6 +251,46 @@ final class CopiedTableFactoryTest extends TestCase
 
         self::assertCount(1, $table->foreignKeys);
         self::assertCount(1, $table->indexes);
+    }
+
+    /**
+     * The platform makes its tables without the rule for an update on SQL Server, which allows it for some keys only.
+     */
+    public function testRuleForAnUpdateComesBackFromSqlServer(): void
+    {
+        $known = $this->createChildTable(ReferentialAction::CASCADE);
+        $source = $this->createChildTable(ReferentialAction::NO_ACTION);
+
+        $table = $this->create($source, new SQLServerPlatform(), new PostgreSQLPlatform(), $known);
+        self::assertSame(ReferentialAction::CASCADE, $table->foreignKeys[0]->getOnUpdateAction());
+
+        // Another database would have the rule if it was not removed on purpose
+        $table = $this->create($source, new MySQL84Platform(), new PostgreSQLPlatform(), $known);
+        self::assertSame(ReferentialAction::NO_ACTION, $table->foreignKeys[0]->getOnUpdateAction());
+
+        // A table of the project
+        $factory = $this->createFactory(new PostgreSQLPlatform(), new SQLServerPlatform());
+        $factory->create($known);
+        self::assertSame(
+            ['The foreign key from child to project has no rule for changed ids in the new database.'],
+            $factory->getNotes()
+        );
+    }
+
+    private function createChildTable(ReferentialAction $onUpdate): Table
+    {
+        return $this->createTable(
+            'child',
+            [$this->createColumn('id', Types::INTEGER), $this->createColumn('parent_id', Types::INTEGER)]
+        )->edit()->setForeignKeyConstraints(
+            ForeignKeyConstraint::editor()
+                ->setUnquotedName('child_parent')
+                ->setUnquotedReferencingColumnNames('parent_id')
+                ->setUnquotedReferencedTableName('project')
+                ->setUnquotedReferencedColumnNames('id')
+                ->setOnUpdateAction($onUpdate)
+                ->create()
+        )->create();
     }
 
     private function create(

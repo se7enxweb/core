@@ -16,6 +16,7 @@ use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\DefaultExpression;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Index\IndexedColumn;
 use Doctrine\DBAL\Schema\Index\IndexType;
@@ -135,7 +136,7 @@ final class CopiedTableFactory
 
         $foreignKeys = [];
         foreach ($source->getForeignKeys() as $foreignKey) {
-            $foreignKeys[] = $this->createForeignKey($foreignKey);
+            $foreignKeys[] = $this->createForeignKey($name, $foreignKey, $known);
         }
         if ($foreignKeys !== [] && $this->target instanceof SQLitePlatform) {
             // They can only be made together with the table there. Doctrine adds an index for each that has none.
@@ -451,13 +452,28 @@ final class CopiedTableFactory
         );
     }
 
-    private function createForeignKey(ForeignKeyConstraint $source): ForeignKeyConstraint
-    {
+    private function createForeignKey(
+        string $table,
+        ForeignKeyConstraint $source,
+        ?Table $known
+    ): ForeignKeyConstraint {
+        if (
+            $known === null
+            && $this->target instanceof SQLServerPlatform
+            && !in_array($source->getOnUpdateAction(), [ReferentialAction::NO_ACTION, ReferentialAction::RESTRICT], true)
+        ) {
+            $this->notes[] = sprintf(
+                'The foreign key from %s to %s has no rule for changed ids in the new database.',
+                $table,
+                $source->getReferencedTableName()->getUnqualifiedName()->getValue()
+            );
+        }
+
         $editor = ForeignKeyConstraint::editor()
             ->setQuotedReferencingColumnNames(...$this->getNames($source->getReferencingColumnNames()))
             ->setQuotedReferencedTableName($source->getReferencedTableName()->getUnqualifiedName()->getValue())
             ->setQuotedReferencedColumnNames(...$this->getNames($source->getReferencedColumnNames()))
-            ->setOnUpdateAction($source->getOnUpdateAction())
+            ->setOnUpdateAction($this->getUpdateAction($source, $known))
             ->setOnDeleteAction($source->getOnDeleteAction());
         $name = $source->getObjectName()?->getIdentifier()->getValue();
         if ($name !== null) {
@@ -465,6 +481,31 @@ final class CopiedTableFactory
         }
 
         return $editor->create();
+    }
+
+    /**
+     * The tables of the platform have no rule for an update on SQL Server, see SqlServerDbPlatform.
+     */
+    private function getUpdateAction(
+        ForeignKeyConstraint $source,
+        ?Table $known
+    ): ReferentialAction {
+        if ($known === null || !$this->source instanceof SQLServerPlatform) {
+            return $source->getOnUpdateAction();
+        }
+
+        $columns = array_map('strtolower', $this->getNames($source->getReferencingColumnNames()));
+        foreach ($known->getForeignKeys() as $foreignKey) {
+            $knownColumns = array_map(
+                fn (string $name): string => $this->getStoredColumn($known, $name),
+                $this->getNames($foreignKey->getReferencingColumnNames())
+            );
+            if ($knownColumns === $columns) {
+                return $foreignKey->getOnUpdateAction();
+            }
+        }
+
+        return $source->getOnUpdateAction();
     }
 
     private function findKnownColumn(
