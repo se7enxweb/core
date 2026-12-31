@@ -554,10 +554,12 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         // The legacy cleandata uses MySQL backslash-escape conventions inside single-quoted
         // string literals: \" means literal double-quote, \' means literal single-quote.
         // MySQL strips the backslash at import time; SQLite stores it verbatim, corrupting
-        // PHP serialized values and splitting strings prematurely on \'.
-        // Unescape both sequences to SQLite-compatible forms before executing.
+        // PHP serialized values, splitting strings prematurely on \' and leaving XML with the two
+        // characters \n after its declaration, which no parser reads.
+        // Unescape all three sequences to SQLite-compatible forms before executing.
         $sql = \str_replace('\\"', '"', $sql);    // \" → "
         $sql = \str_replace("\\'", "''", $sql);   // \' → '' (SQLite single-quote escape)
+        $sql = \str_replace('\\n', "\n", $sql);   // \n → line break
         // Skip rows that conflict with seed data already inserted by our cleandata.sql
         $sql = $this->replacePattern('/\bINSERT INTO\b/', 'INSERT OR IGNORE INTO', $sql);
         $queries = $this->splitSqlStatements($sql);

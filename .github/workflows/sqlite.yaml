@@ -130,6 +130,8 @@ jobs:
                   # another database under the same name: Exponential keeps its languages in a cache of its own
                   php bin/console --siteaccess=legacy_admin ezpublish:legacy:script bin/php/ezcache.php --clear-all
                   php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
+                  # status 0: every content item is in the index, also those of Exponential's own data
+                  php bin/console exponential:reindex
                   bash ../exponential.sh new
                   sqlite3 var/data_prod.db "SELECT id, locale FROM ezcontent_language" | tee /dev/stderr | grep -q 'ger-DE'
                   php ../core/tests/sqlite/edit_content.php existing new
@@ -146,6 +148,8 @@ jobs:
                   grep -qxF 'Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration' ../versions.txt
                   php bin/console --siteaccess=legacy_admin ezpublish:legacy:script bin/php/ezcache.php --clear-all
                   php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
+                  # status 0: every content item is in the index, also those of Exponential's own data
+                  php bin/console exponential:reindex
                   bash ../exponential.sh migrations
                   php ../core/tests/sqlite/edit_content.php existing migrations
                   # back to the database of the installer
