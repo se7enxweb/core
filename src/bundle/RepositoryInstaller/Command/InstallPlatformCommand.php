@@ -8,13 +8,18 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
+use Ibexa\Bundle\Core\Command\ReindexCommand;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
+use Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness;
+use Ibexa\Bundle\RepositoryInstaller\Database\ReadinessReport;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Bundle\RepositoryInstaller\Installer\KeepsExistingContent;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use LogicException;
 use Psr\Cache\CacheItemPoolInterface;
 use ReflectionClass;
@@ -44,6 +49,7 @@ final class InstallPlatformCommand extends Command
     public const int EXIT_MISSING_PERMISSIONS = 7;
     public const int EXIT_DATABASE_HAS_CONTENT = 8;
     public const int EXIT_DATABASE_USED_BY_EXPONENTIAL = 9;
+    public const int EXIT_DATABASE_NOT_READY = 10;
 
     private Connection $connection;
 
@@ -70,7 +76,8 @@ final class InstallPlatformCommand extends Command
         string $environment,
         RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
         ?DatabaseContentInspector $databaseContentInspector = null,
-        private readonly bool $isUsedByExponential = false
+        private readonly bool $isUsedByExponential = false,
+        private readonly ?DatabaseReadiness $databaseReadiness = null
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -110,12 +117,38 @@ final class InstallPlatformCommand extends Command
     ): int {
         $this->output = $output;
         $this->checkPermissions();
+
+        $report = $this->databaseReadiness?->check(CheckPurpose::Installation);
+        if ($report !== null && !$this->isReady(new SymfonyStyle($input, $output), $report)) {
+            return self::EXIT_DATABASE_NOT_READY;
+        }
+
         $this->checkCreateDatabase($output);
+        if ($report?->isDatabaseMissing()) {
+            // Most of it can only be asked now that the database exists
+            $report = $this->databaseReadiness->check(CheckPurpose::Installation);
+            if (!$this->isReady(new SymfonyStyle($input, $output), $report)) {
+                return self::EXIT_DATABASE_NOT_READY;
+            }
+        }
 
         $io = new SymfonyStyle($input, $output);
         $type = $input->getArgument('type');
-        $reason = ExponentialDatabaseCheck::getReasonToStop($this->connection, $this->isUsedByExponential);
-        if (!$input->getOption('delete-existing-content')) {
+        $isMongoDb = ConnectionProvider::isMongoDb($this->connection);
+        // On MongoDB the installer deletes nothing, so a database Exponential uses as well is no reason to stop
+        $reason = $isMongoDb
+            ? null
+            : ExponentialDatabaseCheck::getReasonToStop($this->connection, $this->isUsedByExponential);
+        $keepsContent = false;
+        if ($isMongoDb) {
+            if ($input->getOption('delete-existing-content')) {
+                $io->error('On MongoDB, the installer deletes nothing. Use an empty database for a new installation.');
+
+                return self::INVALID;
+            }
+            // The content belongs to a site that is in use, for example one of Exponential
+            $keepsContent = $this->databaseContentInspector->countContentItems() > 0;
+        } elseif (!$input->getOption('delete-existing-content')) {
             $contentItems = $this->databaseContentInspector->countContentItems();
             if ($contentItems > 0) {
                 $io->error(array_filter([
@@ -142,7 +175,7 @@ final class InstallPlatformCommand extends Command
         }
 
         // By name only: Doctrine cannot read a column without a type, which Exponential databases on SQLite have
-        if (!$this->databaseContentInspector->isEmpty()) {
+        if (!$isMongoDb && !$this->databaseContentInspector->isEmpty()) {
             $question = $this->keepsExistingContent($type)
                 ? 'The database is not empty. This command runs the open migrations on it, adds missing tables and deletes no content. Continue?'
                 : 'The database is not empty. This command deletes the content in the tables of the platform. Continue?';
@@ -160,7 +193,7 @@ final class InstallPlatformCommand extends Command
         $installer->importData();
         $installer->importBinaries();
 
-        if ($input->isInteractive()) {
+        if ($input->isInteractive() && !$keepsContent) {
             $io->warning(
                 'For security reasons, you\'re required to change the default admin password. Remember to follow currently set password validation rules.'
             );
@@ -172,11 +205,40 @@ final class InstallPlatformCommand extends Command
 
         $this->cacheClear();
 
-        if (!$input->getOption('skip-indexing')) {
+        if ($keepsContent) {
+            // The built-in search of Exponential uses the same collections
+            $io->note('The search index was not changed. Run exponential:reindex to build it for the platform.');
+        } elseif (!$input->getOption('skip-indexing')) {
             $this->indexData($output, $siteaccess);
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Shows the warnings, and the errors that make an installation impossible.
+     */
+    private function isReady(
+        SymfonyStyle $io,
+        ReadinessReport $report
+    ): bool {
+        foreach ($report->getWarnings() as $warning) {
+            $io->note(array_filter([$warning->message, $warning->remedy]));
+        }
+        if ($report->isReady()) {
+            return true;
+        }
+
+        $messages = [];
+        foreach ($report->getErrors() as $error) {
+            array_push($messages, ...array_filter([$error->message, $error->remedy]));
+        }
+        $io->error([
+            ...$messages,
+            'Nothing was installed. See everything with exponential:database:check --for-installation.',
+        ]);
+
+        return false;
     }
 
     private function keepsExistingContent(string $type): bool
@@ -211,6 +273,12 @@ final class InstallPlatformCommand extends Command
 
     private function checkCreateDatabase(OutputInterface $output): void
     {
+        if (ConnectionProvider::isMongoDb($this->connection)) {
+            $output->writeln('MongoDB creates the database with the first collection.');
+
+            return;
+        }
+
         // SQLite creates the database file on the first connection; it has no
         // CREATE DATABASE, so doctrine:database:create cannot be used for it.
         if (!DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsCreateDatabase()) {
@@ -273,7 +341,10 @@ final class InstallPlatformCommand extends Command
             $command .= sprintf(' --siteaccess=%s', $siteaccess);
         }
 
-        $this->executeCommand($output, $command);
+        $exitCode = $this->executeCommand($output, $command, 300, [ReindexCommand::EXIT_CONTENT_NOT_INDEXED]);
+        if ($exitCode === ReindexCommand::EXIT_CONTENT_NOT_INDEXED) {
+            $output->writeln('<comment>The installation is complete, but the search index lacks the content items named above.</comment>');
+        }
     }
 
     /**
@@ -305,12 +376,14 @@ final class InstallPlatformCommand extends Command
      * @param string $cmd Ibexa command to execute, like 'ezplatform:solr_create_index'
      *               Escape any user provided arguments, like: 'assets:install '.escapeshellarg($webDir)
      * @param int $timeout
+     * @param int[] $acceptedExitCodes apart from 0
      */
     private function executeCommand(
         OutputInterface $output,
         $cmd,
-        $timeout = 300
-    ): void {
+        $timeout = 300,
+        array $acceptedExitCodes = []
+    ): int {
         $phpFinder = new PhpExecutableFinder();
         if (!$phpPath = $phpFinder->find(false)) {
             throw new \RuntimeException('The php executable could not be found. Add it to your PATH environment variable and try again');
@@ -357,9 +430,11 @@ final class InstallPlatformCommand extends Command
             $output->write($buffer, false);
         });
         $exitCode = $process->getExitCode() ?? 0;
-        if ($exitCode !== self::SUCCESS) {
+        if ($exitCode !== self::SUCCESS && !in_array($exitCode, $acceptedExitCodes, true)) {
             throw new \RuntimeException(sprintf('An error occurred when executing the "%s" command.', escapeshellarg($cmd)));
         }
+
+        return $exitCode;
     }
 
     private function changeDefaultAdminPassword(InputInterface $input): int
