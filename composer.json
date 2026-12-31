@@ -40,7 +40,7 @@
         "oneup/flysystem-bundle": "^4.4.2",
         "pagerfanta/pagerfanta": "^3.6.2",
         "psr/event-dispatcher": "^1.0",
-        "se7enxweb/doctrine-migrations": "^5.0.11.1",
+        "se7enxweb/doctrine-migrations": "^5.0.11.2",
         "se7enxweb/doctrine-schema": "^5.0.11.1",
         "se7enxweb/jms-translation-bundle": "^2.6.2.1",
         "se7enxweb/synergy": "~7.4.29",
