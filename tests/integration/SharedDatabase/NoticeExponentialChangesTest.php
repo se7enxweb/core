@@ -384,29 +384,40 @@ final class NoticeExponentialChangesTest extends KernelTestCase
     }
 
     /**
-     * @return array<string, array<int, array<string, mixed>>>
+     * @return array<string, list<array<string, mixed>>>
      */
     private function getStoredClassTexts(string $identifier): array
     {
-        $connection = self::getConnection();
-        $id = $connection->fetchOne('SELECT id FROM ezcontentclass WHERE version = 0 AND identifier = ?', [$identifier]);
+        $rows = $this->getRows();
+        $classes = $rows->find('ibexa_content_type', ['identifier' => $identifier, 'status' => 0]);
+        self::assertCount(1, $classes);
+        $id = $classes[0]['id'];
+        $names = $rows->find('ibexa_content_type_name', ['content_type_id' => $id, 'content_type_status' => 0]);
+        $fields = $rows->find('ibexa_content_type_field_definition', ['content_type_id' => $id, 'status' => 0]);
+        array_multisort(array_column($names, 'language_id'), $names);
+        array_multisort(array_column($fields, 'id'), $fields);
 
         return [
-            'class' => $connection->fetchAllAssociative(
-                'SELECT serialized_name_list, language_mask, initial_language_id FROM ezcontentclass WHERE version = 0 AND id = ?',
-                [$id]
-            ),
-            'names' => $connection->fetchAllAssociative(
-                'SELECT language_id, language_locale, name FROM ezcontentclass_name ' .
-                'WHERE contentclass_version = 0 AND contentclass_id = ? ORDER BY language_id',
-                [$id]
-            ),
-            'fields' => $connection->fetchAllAssociative(
-                'SELECT id, serialized_name_list FROM ezcontentclass_attribute ' .
-                'WHERE version = 0 AND contentclass_id = ? ORDER BY id',
-                [$id]
-            ),
+            'class' => self::getColumns($classes, ['serialized_name_list', 'language_mask', 'initial_language_id']),
+            'names' => self::getColumns($names, ['language_id', 'language_locale', 'name']),
+            'fields' => self::getColumns($fields, ['id', 'serialized_name_list']),
         ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $columns
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function getColumns(
+        array $rows,
+        array $columns
+    ): array {
+        return array_map(
+            static fn (array $row): array => array_map(static fn (string $column): mixed => $row[$column], array_combine($columns, $columns)),
+            $rows
+        );
     }
 
     public function testNewPasswordCounts(): void
