@@ -32,7 +32,7 @@ jobs:
     databases:
         name: MySQL, MariaDB, PostgreSQL and SQLite
         runs-on: ubuntu-24.04
-        timeout-minutes: 60
+        timeout-minutes: 90
         steps:
             -   uses: actions/checkout@v4
             -   name: Use the doctrine packages of the Exponential Platform
@@ -58,11 +58,38 @@ jobs:
                     wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
             -   name: Unit tests
                 run: vendor/bin/phpunit -c phpunit.xml --testsuite bundle_installer
+            -   name: Get Exponential 6
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: main
+                    path: exponential
             -   name: Commands on every database
                 run: composer run-script test-integration-databases
                 env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
                     TEST_DATABASES: |
                         SQLite sqlite:
                         MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
                         MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
                         PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
+            # The databases of the suite are made on one server, copied to another, and the suite runs on the copy
+            -   name: Integration suite on a copy
+                if: ${{ !cancelled() }}
+                run: |
+                    set -e
+                    docker exec mysql mysql -uroot -ptest -e 'CREATE DATABASE suite CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci'
+                    docker exec postgresql psql -U postgres -c "CREATE DATABASE suite ENCODING 'UTF8' TEMPLATE template0"
+                    SQLITE="sqlite:///$RUNNER_TEMP/suite.db"
+                    MYSQL='mysql://root:test@127.0.0.1:33306/suite?serverVersion=8.4.0'
+                    POSTGRESQL='pgsql://postgres:test@127.0.0.1:35432/suite?serverVersion=18'
+                    copy_and_test() {
+                        EXPONENTIAL_TEST_DATABASE="$1" TARGET_DATABASE_URL="$2" php tests/integration/Databases/switch.php
+                        DATABASE_URL="$2" IBEXA_TEST_KEEP_DATABASE=1 vendor/bin/phpunit -c phpunit-integration.xml
+                    }
+                    # Fills the first one
+                    DATABASE_URL="$MYSQL" vendor/bin/phpunit -c phpunit-integration.xml --filter BasicKernelTest
+                    copy_and_test "$MYSQL" "$POSTGRESQL"
+                    copy_and_test "$POSTGRESQL" "$SQLITE"
+                    docker exec mysql mysql -uroot -ptest -e 'DROP DATABASE suite; CREATE DATABASE suite CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci'
+                    copy_and_test "$SQLITE" "$MYSQL"

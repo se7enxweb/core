@@ -14,6 +14,7 @@ use Doctrine\DBAL\Platforms\MariaDBPlatform;
 use Doctrine\DBAL\Schema\Table;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
+use Ibexa\Bundle\RepositoryInstaller\Database\Copy\CopyMarker;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 
@@ -22,6 +23,9 @@ use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
  */
 final class SqlDatabaseCheck implements DatabaseCheck
 {
+    /** Name of the result for a database exponential:database:switch did not finish */
+    public const string UNFINISHED_COPY = 'unfinished copy';
+
     /** Product, class with its questions and public level, by driver of Doctrine */
     private const array DRIVERS = [
         'pdo_mysql' => ['MySQL', MySqlCheck::class, SupportLevel::Supported],
@@ -93,6 +97,13 @@ final class SqlDatabaseCheck implements DatabaseCheck
             yield from $this->guard('rights', fn (): iterable => $engine->checkRights($this->connection, $purpose));
         }
 
+        $unfinishedCopy = [...$this->guard(self::UNFINISHED_COPY, $this->checkIsFinished(...))];
+        if ($unfinishedCopy !== []) {
+            // The indexes that are missing come with the rest of the copy
+            yield from $unfinishedCopy;
+
+            return;
+        }
         if ($purpose === CheckPurpose::Use) {
             yield from $this->guard('schema', $this->checkContent(...));
         }
@@ -219,6 +230,22 @@ final class SqlDatabaseCheck implements DatabaseCheck
                     (string)$database->version,
                     $database->product === 'MariaDB' ? '-MariaDB' : ''
                 )
+            );
+        }
+    }
+
+    /**
+     * @return iterable<CheckResult>
+     *
+     * @throws Exception
+     */
+    private function checkIsFinished(): iterable
+    {
+        if (CopyMarker::isIn($this->connection)) {
+            yield CheckResult::error(
+                self::UNFINISHED_COPY,
+                'exponential:database:switch began to copy a site into this database, and did not finish.',
+                'Set DATABASE_URL to the old database, and run the command again with --resume.'
             );
         }
     }
