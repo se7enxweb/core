@@ -345,14 +345,20 @@ final class MongoDb extends Gateway
     {
         $rows = [];
         foreach ($objectState->languageCodes as $languageCode) {
+            $languageId = $this->maskGenerator->generateLanguageIndicator(
+                $languageCode,
+                $languageCode === $objectState->defaultLanguage
+            );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
             $rows[] = [
                 'contentobject_state_id' => $objectState->id,
                 'description' => $objectState->description[$languageCode],
                 'name' => $objectState->name[$languageCode],
-                'language_id' => $this->maskGenerator->generateLanguageIndicator(
-                    $languageCode,
-                    $languageCode === $objectState->defaultLanguage
-                ),
+                'language_id' => $languageId,
             ];
         }
         $this->storage->insertAll(self::OBJECT_STATE_LANGUAGE_TABLE, $rows);
@@ -366,6 +372,11 @@ final class MongoDb extends Gateway
                 $languageCode,
                 $languageCode === $group->defaultLanguage
             );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
             $rows[] = [
                 'contentobject_state_group_id' => $group->id,
                 'description' => $group->description[$languageCode],

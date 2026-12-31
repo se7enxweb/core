@@ -111,11 +111,11 @@ Prüfregeln (Check Constraints) und die absteigende Reihenfolge von Indizes werd
 Plattform haben keine, Tabellen Ihres eigenen Projekts vielleicht schon. Neuere Versionen als 6.0.0.7 nennen die
 Prüfregeln in der Ausgabe.
 
-Für MySQL, MariaDB und SQL Server sind „a“ und „A“ normalerweise dasselbe, für PostgreSQL und SQLite nicht. Enthält ein
-eindeutiger Index der alten Datenbank beide, hält das Kopieren an und nennt die Tabelle. Die neue Datenbank wird dann
+Für MySQL, MariaDB und SQL Server sind „a“ und „A“ normalerweise dasselbe, für PostgreSQL, SQLite und Oracle nicht.
+Enthält ein eindeutiger Index der alten Datenbank beide, hält das Kopieren an und nennt die Tabelle. Die neue Datenbank wird dann
 nicht verwendet. Berichtigen Sie die Werte in der alten und führen Sie den Befehl mit `--resume` noch einmal aus.
 
-Oracle und MongoDB lehnt der Befehl ab. In den Linien 5 und 4.6 gibt es ihn nicht.
+MongoDB lehnt der Befehl ab. In den Linien 5 und 4.6 gibt es ihn nicht.
 
 ### Von und nach SQL Server
 
@@ -141,6 +141,34 @@ Bis 6.0.0.7 lehnt der Befehl SQL Server ab.
 - **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von SQL
   Server.
 
+### Von und nach Oracle
+
+Neuere Versionen als 6.0.0.8 kopieren auch von und nach Oracle, als Testversion. Nicht für eine öffentliche Website. Bis
+6.0.0.8 lehnt der Befehl Oracle ab. Er braucht `se7enxweb/doctrine-schema` neuer als 6.0.0.5, die PHP-Erweiterung `oci8`
+und eine Adresse, die mit `oci8://` beginnt. Eine Datenbank ist dort ein Benutzer mit seinen Tabellen.
+
+- **Nach Oracle:** Zuerst legt ein Administrator den Benutzer an, in einer Datenbank mit dem Zeichensatz `AL32UTF8`:
+
+  ```sql
+  CREATE USER site IDENTIFIED BY "..." DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
+  GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE TO site;
+  ```
+
+- **Leere Texte:** Ein leerer Text ist für Oracle dasselbe wie kein Wert (`NULL`). Der Befehl sagt, wie viele es gibt.
+  Einen leeren Wert in einem Primärschlüssel nennt er und kopiert ihn nicht. In einem eindeutigen Index über mehrere
+  Spalten lehnt Oracle auch zwei Zeilen ab, die bis auf einen fehlenden Wert gleich sind.
+- **Längen:** Ein langer Text, der zu einem Index gehört, fasst dort 3000 Bytes, jeder andere Text mit einer Länge 4000.
+  Der Probelauf nennt längere.
+- **Von Oracle:** Die Zähler für neue IDs gehen bis zu 20 höher weiter, weil Oracle IDs in Portionen vergibt. Keine ID
+  wird zweimal verwendet. Bruchteile von Sekunden, Sichten (Views), eigene Sequenzen und Indizes auf eine Berechnung
+  werden nicht kopiert. Der Befehl nennt sie.
+- **Lange Kopien von Oracle:** Oracle bewahrt die alten Werte geänderter Zeilen nur eine begrenzte Zeit auf. Speichern
+  andere Benutzer derselben Datenbank währenddessen viel, hält das Kopieren mit dem Fehler ORA-01555 an. Führen Sie den
+  Befehl mit `--resume` noch einmal aus, wenn weniger gespeichert wird, oder lassen Sie einen Administrator
+  `UNDO_RETENTION` und die Größe des Undo-Tablespace erhöhen.
+- **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von
+  Oracle.
+
 ## Tabellen des eigenen Projekts
 
 Ein Projekt kann eigene Entitäten haben, mit Tabellen neben denen der Plattform. Drei Befehle von Doctrine vergleichen die
@@ -158,8 +186,8 @@ ibexa:
 
 - **Ohne die Einstellung** arbeiten die Befehle wie bisher. Werden Tabellen der Plattform verglichen, steht eine Warnung in
   der Fehlerausgabe. Ergebnis und Rückgabewert bleiben gleich.
-- **Alle anderen Befehle** sehen jede Tabelle, mit und ohne die Einstellung: die der Plattform, ihre Installation und ihre
-  Migrationen.
+- **Alle anderen Befehle** sehen jede Tabelle, mit und ohne die Einstellung. Ausgenommen sind die beiden, die die Tabellen
+  der Plattform vergleichen, siehe unten.
 - **Die Tabelle der Warteschlange,** `ibexa_messenger_messages`, fehlt wie die anderen im Vergleich. Darin stehen Aufträge,
   die noch warten.
 - **Eine Tabelle der Plattform, die eine Entität des Projekts beschreibt,** bleibt im Vergleich.
@@ -172,6 +200,16 @@ ibexa:
 
 Lesen Sie jede Migration, bevor Sie sie ausführen. Ein `DROP TABLE` oder `ALTER TABLE` für eine Tabelle, deren Name mit
 `ibexa_` oder `ez` beginnt, gehört nicht in eine Migration des Projekts.
+
+Zwei Befehle der Plattform vergleichen deren eigene Tabellen mit der Datenbank: `ibexa:doctrine:migrations:diff` und
+`ibexa:doctrine:schema:dump-sql --compare`. In Versionen nach 6.0.0.8 lassen sie alle anderen Tabellen weg, mit und ohne
+die Einstellung. **Bis 6.0.0.8 kann ihr Ergebnis `DROP TABLE` für die Tabellen Ihres Projekts enthalten und für
+`doctrine_migration_versions` und `ibexa_doctrine_migration_versions`, in denen die Migrationen verzeichnet sind:
+Entfernen Sie diese Zeilen, bevor Sie es ausführen.** Auch hier ersetzt die Option `--filter-expression` von
+`ibexa:doctrine:migrations:diff` diese Auswahl. Passt der Ausdruck auf andere Tabellen, sagt das eine Warnung.
+
+Auch eine Tabelle, die nur eine ältere Version der Plattform hatte, fehlt im Vergleich. Diese Befehle schlagen also nicht
+vor, sie zu löschen. Darum kümmern sich die Migrationen der Plattform. Bisher benennen sie Tabellen um und löschen keine.
 
 `doctrine:schema:drop` löscht die Tabellen Ihrer Entitäten, in Versionen nach 6.0.0.8 mit und ohne die Einstellung. **Bis
 6.0.0.8 löscht der Befehl auch die Tabellen der Plattform, mit allen Inhalten.**

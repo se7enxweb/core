@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `exponential:database:switch` copies to and from Oracle (test version).
+  A database that Exponential uses as well is not copied to or from it.
+- Added: `exponential:database:check` looks at the character set, the rights and
+  the space of the user on Oracle.
 - Added: `ibexa.orm.hide_platform_tables: true` keeps the tables of the platform
   out of `doctrine:migrations:diff`, `doctrine:schema:update` and
   `doctrine:schema:validate`, which would drop or rebuild them. It is off by
@@ -17,15 +21,42 @@ changes are listed in the `ibexa/core` release notes.
   It still removes `ibexa_messenger_messages`, the table of the queue, which can
   hold waiting jobs: Symfony adds it. To remove every table on purpose, run
   `php bin/console doctrine:schema:drop --full-database --force`.
+- Fixed: On Oracle, `exponential:database:check` no longer warns about long texts
+  that are defined as in a new installation.
+- Fixed: `ibexa:doctrine:migrations:diff` and `ibexa:doctrine:schema:dump-sql
+  --compare` compare only the tables of the platform. They proposed to drop the
+  tables of the project and those that record the migrations,
+  `doctrine_migration_versions` and `ibexa_doctrine_migration_versions`.
 - Fixed: On MySQL and MariaDB, the tables `exponential:database:adopt` adds, and
   those for more than 62 languages, get the collation of the content table. With
   another one, the database can refuse to compare their texts ("Illegal mix of
   collations"). Both say so when the options for new tables name another one.
+- Fixed: The platform publishes a draft that Exponential made for a translation
+  also when the content type has a field that is not translatable, as the folder
+  has. It stopped with an error, and nothing was stored. The field keeps the
+  value of the published version, in all languages.
 - Fixed: Saving a content type keeps the "always available" entry in its names,
   descriptions and language mask, and in those of its fields. Without it,
   Exponential on the same database showed the class without a name, and left it
   out of its list, on a siteaccess that has none of the languages of the class.
   A type that was saved before gets the entry back when it is saved once more.
+- Added: The platform saves on a website with more than 62 content languages:
+  content with its versions, URL aliases, content types, object states and the
+  languages. Up to 6.0.0.8 it refuses. `exponential:database:adopt --apply` and a
+  migration note in the database that it can, which Exponential needs before it
+  switches these languages on. Such a language is never the main one, and a
+  selection field uses the options of the main language in it; options of its
+  own are refused before anything is saved. Tags need a TagsBundle after 7.0.0.
+  See `doc/content-languages.md`.
+- Changed: Nothing is saved while the platform cannot read in the database
+  whether the website has more than 62 languages. It went on before, and could
+  remove translations. The database user needs the right to read the table
+  `ibexa_site_data` (`ezsite_data` on a database of Exponential), as the one of
+  an ordinary installation has; `exponential:database:check` reports it when it
+  is missing. See `doc/content-languages.md`.
+- Fixed: The path above a custom URL alias, such as `/team` for `/team/people`,
+  can be looked up when it has no destination of its own: a visitor gets the
+  start page and not an error. `URLAlias::$destination` is null then.
 
 ## 6.0.0.8
 

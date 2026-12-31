@@ -24,14 +24,12 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\MongoDb;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use MongoDB\Driver\Monitoring\CommandFailedEvent;
 use MongoDB\Driver\Monitoring\CommandStartedEvent;
 use MongoDB\Driver\Monitoring\CommandSubscriber;
 use MongoDB\Driver\Monitoring\CommandSucceededEvent;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RuntimeException;
 
 use function MongoDB\Driver\Monitoring\addSubscriber;
 use function MongoDB\Driver\Monitoring\removeSubscriber;
@@ -199,55 +197,50 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
     }
 
     /**
-     * Its id is not a bit: it would change the bits of other languages.
+     * Its id is not a bit: rows in such a language have 0, and the bits of other languages stay.
      *
-     * @param callable(Gateway): void $save
+     * @param callable(Gateway): mixed $call
      */
-    #[DataProvider('provideTranslationCalls')]
-    public function testNothingIsSavedForALanguageWithoutABit(callable $save): void
+    #[DataProvider('provideCallsWithALanguageWithoutABit')]
+    public function testSameAsSqlForALanguageWithoutABit(callable $call): void
     {
+        $others = $this->getLanguageHandler();
         $languageHandler = self::createStub(LanguageHandler::class);
-        $languageHandler->method('loadByLanguageCode')->willReturn(
-            new Language(['id' => 1000000001, 'languageCode' => 'gsw-CH'])
+        $languageHandler->method('loadByLanguageCode')->willReturnCallback(
+            static fn (string $code): Language => $code === 'gsw-CH'
+                ? new Language(['id' => 1000000001, 'languageCode' => $code])
+                : $others->loadByLanguageCode($code)
         );
         $this->languageHandler = $languageHandler;
-        $gateway = $this->createGateway();
-        $before = $this->loadTranslationRows();
 
-        try {
-            $save($gateway);
-            self::fail('Saved for a language without a bit');
-        } catch (RuntimeException $e) {
-            self::assertSame(ExtraLanguagesGuard::MESSAGE, $e->getMessage());
-        }
-        self::assertSame($before, $this->loadTranslationRows());
-    }
-
-    /**
-     * @return iterable<string, array{callable(Gateway): void}>
-     */
-    public static function provideTranslationCalls(): iterable
-    {
-        yield 'set a name' => [static function (Gateway $g): void {
+        $this->testSameAsSql(static function (Gateway $g) use ($call): void {
+            $field = self::getField();
+            $field->languageCode = 'gsw-CH';
+            $g->insertNewField(self::getContent(), $field, self::getValue());
             $g->setName(10, 2, 'Name', 'gsw-CH');
-        }];
-        yield 'delete a translation' => [static function (Gateway $g): void {
-            $g->deleteTranslationFromContent(10, 'gsw-CH');
-        }];
-        yield 'delete a translation of a version' => [static function (Gateway $g): void {
-            $g->deleteTranslationFromVersion(10, 2, 'gsw-CH');
-        }];
+            $call($g);
+        });
+        foreach ([
+            [Gateway::CONTENT_NAME_TABLE, 'content_translation'],
+            [Gateway::CONTENT_FIELD_TABLE, 'language_code'],
+        ] as [$table, $column]) {
+            foreach ($this->storage->find($table, [$column => 'gsw-CH']) as $row) {
+                self::assertSame(0, $row['language_id']);
+            }
+        }
     }
 
     /**
-     * @return array<int, array<int, array<string, mixed>>>
+     * @return iterable<string, array{callable(Gateway): mixed}>
      */
-    private function loadTranslationRows(): array
+    public static function provideCallsWithALanguageWithoutABit(): iterable
     {
-        return [
-            $this->storage->find(Gateway::CONTENT_ITEM_TABLE, ['id' => 10]),
-            $this->storage->find(Gateway::CONTENT_VERSION_TABLE, ['contentobject_id' => 10], ['id' => 1]),
-            $this->storage->find(Gateway::CONTENT_NAME_TABLE, ['contentobject_id' => 10], ['content_version' => 1]),
+        yield 'set a name again' => [static fn (Gateway $g) => $g->setName(10, 2, 'Another name', 'gsw-CH')];
+        yield 'always available' => [static fn (Gateway $g) => $g->updateAlwaysAvailableFlag(10, true)];
+        yield 'not always available' => [static fn (Gateway $g) => $g->updateAlwaysAvailableFlag(10, false)];
+        yield 'delete the translation' => [static fn (Gateway $g) => $g->deleteTranslationFromContent(10, 'gsw-CH')];
+        yield 'delete the translation of a version' => [
+            static fn (Gateway $g) => $g->deleteTranslationFromVersion(10, 2, 'gsw-CH'),
         ];
     }
 

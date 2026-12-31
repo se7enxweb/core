@@ -171,6 +171,12 @@ services:
         tags:
             - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase' }
 
+    Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\Gateway\MongoDb:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\Gateway\DoctrineDatabase' }
+
     Ibexa\Core\Persistence\Legacy\Content\Section\Gateway\MongoDb:
         arguments:
             - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'

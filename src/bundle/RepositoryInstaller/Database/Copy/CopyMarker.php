@@ -109,7 +109,8 @@ final readonly class CopyMarker
      */
     public function drop(): void
     {
-        $this->connection->executeStatement('DROP TABLE ' . self::TABLE);
+        // Oracle would keep it in its recycle bin otherwise
+        $this->connection->executeStatement($this->connection->getDatabasePlatform()->getDropTableSQL(self::TABLE));
     }
 
     /**

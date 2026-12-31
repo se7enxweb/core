@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\MongoDb;
 
+use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
@@ -25,6 +26,8 @@ final class ExtraLanguageGatewayTest extends BaseGatewayComparisonTestCase
     private const int GSW = 1000000001;
     private const int NDS = 1000000003;
     private const int UNKNOWN = 1000000005;
+
+    private const string SITE_DATA_TABLE = 'ibexa_site_data';
 
     protected function insertFixtures(): void
     {
@@ -109,6 +112,116 @@ final class ExtraLanguageGatewayTest extends BaseGatewayComparisonTestCase
             static fn (Gateway $g): array => $g->loadObjectStateTranslations(Gateway::OBJECT_STATE, []),
             0,
         ];
+    }
+
+    /**
+     * @param callable(Gateway): mixed $write
+     */
+    #[DataProvider('provideWrites')]
+    public function testWritesTheSameAsSql(
+        callable $write,
+        ?string $state = ExtraLanguagesGuard::STATE_ENABLED
+    ): void {
+        if ($state !== null) {
+            $row = ['name' => ExtraLanguagesGuard::STATE_NAME, 'value' => $state];
+            $this->getDatabaseConnection()->insert(self::SITE_DATA_TABLE, $row);
+            $this->storage->insert(self::SITE_DATA_TABLE, $row);
+        }
+
+        $this->assertSameBehavior(
+            fn (): mixed => $write(new DoctrineDatabase($this->getDatabaseConnection())),
+            fn (): mixed => $write(new MongoDb($this->storage)),
+            [
+                self::SITE_DATA_TABLE,
+                Gateway::LANGUAGE_TABLE,
+                Gateway::CONTENT_TABLE,
+                Gateway::CONTENT_TYPE_TABLE,
+                Gateway::OBJECT_STATE_TABLE,
+            ]
+        );
+    }
+
+    /**
+     * @return iterable<string, array{0: callable(Gateway): mixed, 1?: string|null}>
+     */
+    public static function provideWrites(): iterable
+    {
+        $language = static fn (string $code, int $id = 0): Language => new Language(
+            ['id' => $id, 'languageCode' => $code, 'name' => 'Name of ' . $code, 'isEnabled' => false]
+        );
+        $add = static fn (Gateway $g): int => $g->insertLanguage($language('bar-AT'));
+
+        yield 'a new language' => [$add];
+        yield 'a new language after a removed one' => [static function (Gateway $g) use ($add): array {
+            $first = $add($g);
+            $g->deleteLanguage($first);
+
+            return [[$first, $add($g)]];
+        }];
+        yield 'a language that exists' => [static fn (Gateway $g): int => $g->insertLanguage($language('gsw-CH'))];
+        yield 'a new language while they are switched on' => [$add, ExtraLanguagesGuard::STATE_PENDING];
+        yield 'a new language without the others' => [$add, null];
+        yield 'another name' => [static fn (Gateway $g) => $g->updateLanguage($language('gsw-CH', self::GSW))];
+        yield 'languages of a version' => [
+            static fn (Gateway $g) => $g->replaceContentTranslations(4711, 2, [self::GSW => true]),
+        ];
+        yield 'no languages of a version' => [static fn (Gateway $g) => $g->deleteContentTranslations(4711, 2)];
+        yield 'no languages of a content item' => [static fn (Gateway $g) => $g->deleteContentTranslations(4711)];
+        yield 'a content item without one language' => [
+            static fn (Gateway $g) => $g->deleteContentTranslations(4711, null, self::GSW),
+        ];
+        yield 'names of a content type' => [
+            static fn (Gateway $g) => $g->replaceContentTypeTranslations(1, 0, [self::NDS => 'Anners']),
+        ];
+        yield 'no names of a content type' => [
+            static fn (Gateway $g) => $g->replaceContentTypeTranslations(1, 0, []),
+        ];
+        yield 'names of a published draft' => [static fn (Gateway $g) => $g->moveContentTypeTranslations(1, 1, 0)];
+        yield 'names without a content type' => [
+            static fn (Gateway $g) => $g->deleteTranslationsWithoutContentType(),
+        ];
+        yield 'names of a state' => [
+            static fn (Gateway $g) => $g->replaceObjectStateTranslations(Gateway::OBJECT_STATE, 1, [
+                self::GSW => ['name' => 'Zue', 'description' => 'Text'],
+            ]),
+        ];
+        yield 'no names of a group' => [
+            static fn (Gateway $g) => $g->replaceObjectStateTranslations(Gateway::OBJECT_STATE_GROUP, 1, []),
+        ];
+    }
+
+    public function testIsLanguageUsed(): void
+    {
+        $sql = new DoctrineDatabase($this->getDatabaseConnection());
+        $mongoDb = new MongoDb($this->storage);
+        foreach ([self::GSW, self::NDS, self::UNKNOWN] as $id) {
+            self::assertTrue($sql->isLanguageUsed($id));
+            self::assertTrue($mongoDb->isLanguageUsed($id));
+        }
+        self::assertFalse($sql->isLanguageUsed(self::UNKNOWN + 2));
+        self::assertFalse($mongoDb->isLanguageUsed(self::UNKNOWN + 2));
+    }
+
+    /**
+     * Tags have the code of the language and the id 0.
+     */
+    public function testALanguageOfATagIsUsed(): void
+    {
+        $gateway = new MongoDb($this->storage);
+        $this->storage->insert(
+            Gateway::LANGUAGE_TABLE,
+            ['id' => self::UNKNOWN + 2, 'locale' => 'bar-AT', 'name' => 'Boarisch', 'disabled' => 0]
+        );
+        $connection = $this->storage->getConnection();
+        $connection->insert('eztags_keyword', ['keyword_id' => 1, 'locale' => 'eng-GB', 'language_id' => 2]);
+        self::assertFalse($gateway->isLanguageUsed(self::UNKNOWN + 2));
+
+        $connection->insert('eztags_keyword', ['keyword_id' => 1, 'locale' => 'bar-AT', 'language_id' => 0]);
+        try {
+            self::assertTrue($gateway->isLanguageUsed(self::UNKNOWN + 2));
+        } finally {
+            $connection->delete('eztags_keyword', []);
+        }
     }
 
     /**

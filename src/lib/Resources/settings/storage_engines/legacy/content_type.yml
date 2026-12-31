@@ -70,6 +70,7 @@ services:
             - '@ibexa.persistence.legacy.content_type.update_handler'
             - '@Ibexa\Core\Persistence\Legacy\Content\Type\StorageDispatcherInterface'
             - '@Ibexa\Core\FieldType\FieldTypeAliasResolverInterface'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
 
     Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler:
         class: Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler

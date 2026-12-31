@@ -17,6 +17,7 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\FixLegacyIdentifiersMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RecreateMariaDbBookmarkForeignKeysMigration;
+use Ibexa\Bundle\RepositoryInstaller\Migration\RegisterExtraLanguagesSupportMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RenamePostgreSqlPrimaryKeysMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RenameSchemaTo5_0Migration;
@@ -88,6 +89,11 @@ return static function (ContainerConfigurator $configurator): void {
         ->tag(IbexaMigrationTag::TAG);
 
     $services->set(AddExtraLanguageTablesMigration::class)
+        ->arg('$connection', service('ibexa.persistence.connection'))
+        ->call('setUsedByExponential', ['%ibexa.shared_database.used_by_exponential%'])
+        ->tag(IbexaMigrationTag::TAG);
+
+    $services->set(RegisterExtraLanguagesSupportMigration::class)
         ->arg('$connection', service('ibexa.persistence.connection'))
         ->call('setUsedByExponential', ['%ibexa.shared_database.used_by_exponential%'])
         ->tag(IbexaMigrationTag::TAG);

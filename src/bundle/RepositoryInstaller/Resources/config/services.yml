@@ -126,6 +126,7 @@ services:
             $databaseContentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
             $isUsedByExponential: '%ibexa.shared_database.used_by_exponential%'
             $databaseReadiness: '@Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness'
+            $extraLanguagesSupport: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport'
         tags:
             - { name: console.command }
 
@@ -138,6 +139,7 @@ services:
             $migrationRecorder: '@?Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder'
             $exponentialNames: '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames'
             $exponentialSettings: '%ibexa.shared_database.exponential_settings%'
+            $extraLanguagesSupport: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport'
         tags:
             - { name: console.command }
 

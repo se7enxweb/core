@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Bundle\RepositoryInstaller\Database\Copy;
 
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MySQL84Platform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
@@ -122,6 +123,122 @@ final class CopiedTableFactoryTest extends TestCase
         self::assertSame([Types::INTEGER, Types::STRING, Types::TEXT], $this->getTypes($table));
         self::assertSame(840, $this->getColumn($table, 1)->getLength());
         self::assertSame(Types::TEXT, $this->create($source, new SQLitePlatform(), new PostgreSQLPlatform())->table->getColumn('text')->getTypeName());
+    }
+
+    /**
+     * With the type of a new installation. Oracle indexes no CLOB.
+     */
+    public function testOracleIndexesATextWithALength(): void
+    {
+        $source = $this->createTable('ibexa_url_alias_ml', [
+            $this->createColumn('id', Types::INTEGER),
+            $this->createColumn('text', Types::TEXT, 65535),
+            $this->createColumn('note', Types::TEXT, 65535),
+        ], [Index::editor()->setUnquotedName('text_id')->setUnquotedColumnNames('text', 'id')->create()]);
+
+        $table = $this->create($source, new MySQL84Platform(), new OraclePlatform());
+
+        self::assertSame([Types::INTEGER, Types::TEXT, Types::TEXT], $this->getTypes($table));
+        self::assertSame('VARCHAR2(3000 BYTE)', $this->getColumn($table, 1)->getColumnDefinition());
+        self::assertSame(3000, $this->getColumn($table, 1)->getLength());
+        self::assertNull($this->getColumn($table, 2)->getColumnDefinition());
+        self::assertNull($this->getColumn($table, 2)->getLength());
+    }
+
+    public function testOracleHasShorterTextsAndNumbers(): void
+    {
+        $source = $this->createTable('of_the_project', [
+            $this->createColumn('id', Types::INTEGER),
+            $this->createColumn('name', Types::STRING, 4000),
+            $this->createColumn('body', Types::STRING, 4001),
+            $this->createColumn('hash', Types::BINARY, 2000),
+            $this->createColumn('data', Types::BINARY, 2001),
+            Column::editor()->setUnquotedName('price')->setTypeName(Types::DECIMAL)->setPrecision(65)->setScale(10)->create(),
+        ]);
+
+        $table = $this->create($source, new MySQL84Platform(), new OraclePlatform());
+
+        self::assertSame(
+            [Types::INTEGER, Types::STRING, Types::TEXT, Types::BINARY, Types::BLOB, Types::DECIMAL],
+            $this->getTypes($table)
+        );
+        self::assertSame(38, $this->getColumn($table, 5)->getPrecision());
+        self::assertSame(
+            65,
+            $this->getColumn($this->create($source, new MySQL84Platform(), new MySQL84Platform()), 5)->getPrecision()
+        );
+    }
+
+    public function testOracleGetsNoSecondIndexOnTheSameColumns(): void
+    {
+        $source = $this->createTable('of_the_project', [
+            $this->createColumn('id', Types::INTEGER),
+            $this->createColumn('a', Types::INTEGER),
+            $this->createColumn('b', Types::INTEGER),
+        ], [
+            Index::editor()->setUnquotedName('of_key')->setUnquotedColumnNames('id')->create(),
+            Index::editor()->setUnquotedName('of_a')->setUnquotedColumnNames('a')->create(),
+            Index::editor()->setUnquotedName('of_a_again')->setUnquotedColumnNames('a')->create(),
+            Index::editor()->setUnquotedName('of_b')->setUnquotedColumnNames('b')->create(),
+            Index::editor()->setUnquotedName('of_unique_b')->setUnquotedColumnNames('b')->setType(IndexType::UNIQUE)->create(),
+            Index::editor()->setUnquotedName('of_b_a')->setUnquotedColumnNames('b', 'a')->create(),
+        ]);
+        $getNames = static fn (CopiedTable $table): array => array_map(
+            static fn (Index $index): string => $index->getObjectName()->getIdentifier()->getValue(),
+            $table->indexes
+        );
+
+        self::assertSame(['of_a', 'of_b_a'], $getNames($this->create($source, new SQLitePlatform(), new OraclePlatform())));
+        self::assertCount(5, $getNames($this->create($source, new SQLitePlatform(), new PostgreSQLPlatform())));
+    }
+
+    /**
+     * As in a new installation, so that a generated migration does not add it.
+     */
+    public function testARepeatedIndexComesBackFromOracle(): void
+    {
+        $columns = [$this->createColumn('id', Types::INTEGER), $this->createColumn('size', Types::INTEGER)];
+        $known = $this->createTable('ibexa_setting', $columns, [
+            Index::editor()->setUnquotedName('ibexa_setting_id')->setUnquotedColumnNames('id')->create(),
+            Index::editor()->setUnquotedName('ibexa_setting_size')->setUnquotedColumnNames('size')->create(),
+        ]);
+        $source = $this->createTable('ibexa_setting', $columns);
+
+        $indexes = $this->create($source, new OraclePlatform(), new PostgreSQLPlatform(), $known)->indexes;
+        self::assertCount(1, $indexes);
+        self::assertSame('ibexa_setting_id', $indexes[0]->getObjectName()->getIdentifier()->getValue());
+
+        self::assertSame([], $this->create($source, new OraclePlatform(), new OraclePlatform(), $known)->indexes);
+        self::assertSame([], $this->create($source, new SQLitePlatform(), new PostgreSQLPlatform(), $known)->indexes);
+    }
+
+    public function testWholeNumbersOfOracleCanBeLarge(): void
+    {
+        $source = $this->createTable('of_the_project', [
+            Column::editor()->setUnquotedName('id')->setTypeName(Types::INTEGER)->setPrecision(10)->create(),
+            $this->createColumn('size', Types::INTEGER),
+        ]);
+
+        self::assertSame(
+            [Types::INTEGER, Types::BIGINT],
+            $this->getTypes($this->create($source, new OraclePlatform(), new PostgreSQLPlatform()))
+        );
+    }
+
+    public function testNamesAnIndexOnACalculation(): void
+    {
+        $source = $this->createTable(
+            'of_the_project',
+            [$this->createColumn('id', Types::INTEGER)],
+            [Index::editor()->setUnquotedName('by_size')->setQuotedColumnNames('SYS_NC00004$')->create()]
+        );
+        $factory = $this->createFactory(new OraclePlatform(), new PostgreSQLPlatform());
+
+        self::assertSame([], $factory->create($source)->indexes);
+        self::assertSame(
+            ['The index by_size of the table of_the_project is on a calculation, and is not copied.'],
+            $factory->getNotes()
+        );
     }
 
     /**
@@ -269,26 +386,31 @@ final class CopiedTableFactoryTest extends TestCase
 
     /**
      * The platform makes its tables without the rule for an update on SQL Server, which allows it for some keys only.
+     * Oracle knows none.
      */
-    public function testRuleForAnUpdateComesBackFromSqlServer(): void
+    public function testRuleForAnUpdateComesBackFromSqlServerAndOracle(): void
     {
         $known = $this->createChildTable(ReferentialAction::CASCADE);
         $source = $this->createChildTable(ReferentialAction::NO_ACTION);
 
-        $table = $this->create($source, new SQLServerPlatform(), new PostgreSQLPlatform(), $known);
-        self::assertSame(ReferentialAction::CASCADE, $table->foreignKeys[0]->getOnUpdateAction());
+        foreach ([new SQLServerPlatform(), new OraclePlatform()] as $platform) {
+            $table = $this->create($source, $platform, new PostgreSQLPlatform(), $known);
+            self::assertSame(ReferentialAction::CASCADE, $table->foreignKeys[0]->getOnUpdateAction());
+        }
 
         // Another database would have the rule if it was not removed on purpose
         $table = $this->create($source, new MySQL84Platform(), new PostgreSQLPlatform(), $known);
         self::assertSame(ReferentialAction::NO_ACTION, $table->foreignKeys[0]->getOnUpdateAction());
 
         // A table of the project
-        $factory = $this->createFactory(new PostgreSQLPlatform(), new SQLServerPlatform());
-        $factory->create($known);
-        self::assertSame(
-            ['The foreign key from child to project has no rule for changed ids in the new database.'],
-            $factory->getNotes()
-        );
+        foreach ([new SQLServerPlatform(), new OraclePlatform()] as $platform) {
+            $factory = $this->createFactory(new PostgreSQLPlatform(), $platform);
+            $factory->create($known);
+            self::assertSame(
+                ['The foreign key from child to project has no rule for changed ids in the new database.'],
+                $factory->getNotes()
+            );
+        }
     }
 
     private function createChildTable(ReferentialAction $onUpdate): Table

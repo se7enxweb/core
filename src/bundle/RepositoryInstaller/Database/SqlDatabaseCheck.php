@@ -17,6 +17,9 @@ use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
 use Ibexa\Bundle\RepositoryInstaller\Database\Copy\CopyMarker;
 use Ibexa\Contracts\DoctrineSchema\Database\Collation\CollationCheckInterface;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\MissingRightException;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase as SiteData;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 
 /**
@@ -35,7 +38,7 @@ final class SqlDatabaseCheck implements DatabaseCheck
         'pgsql' => ['PostgreSQL', PostgreSqlCheck::class, SupportLevel::Supported],
         'pdo_sqlite' => ['SQLite', SqliteCheck::class, SupportLevel::Supported],
         'sqlite3' => ['SQLite', SqliteCheck::class, SupportLevel::Supported],
-        'oci8' => ['Oracle', null, SupportLevel::TestVersion],
+        'oci8' => ['Oracle', OracleCheck::class, SupportLevel::TestVersion],
         'sqlsrv' => ['SQL Server', SqlServerCheck::class, SupportLevel::TestVersion],
     ];
 
@@ -165,6 +168,7 @@ final class SqlDatabaseCheck implements DatabaseCheck
                 'connection',
                 sprintf('No connection to %s: %s', $this->getAddress(), $this->clean($e->getMessage())),
                 'Check DATABASE_URL, and that the server runs and accepts connections from here.'
+                    . ($this->getDriver()[1] === OracleCheck::class ? ' An administrator has to create the user first.' : '')
             );
         }
 
@@ -300,8 +304,29 @@ final class SqlDatabaseCheck implements DatabaseCheck
             ? 'The database belongs to an Exponential installation, which shares it with the platform.'
             : 'The database belongs to the platform alone.');
 
+        yield from $this->checkSiteData();
         yield from $this->checkSchema($usesExponentialNames);
         yield from $this->checkCollations();
+    }
+
+    /**
+     * Without this right the platform stops, because it cannot know whether the website has more than 62 languages.
+     *
+     * @return iterable<CheckResult>
+     *
+     * @throws Exception
+     */
+    private function checkSiteData(): iterable
+    {
+        try {
+            (new SiteData($this->connection))->getValue(ExtraLanguagesGuard::STATE_NAME);
+        } catch (MissingRightException) {
+            yield CheckResult::error(
+                'right to read ibexa_site_data',
+                'The database user must not read the table ibexa_site_data (ezsite_data on a database of Exponential).',
+                'Give the user the right to read it. Without it the platform does not save anything.'
+            );
+        }
     }
 
     /**

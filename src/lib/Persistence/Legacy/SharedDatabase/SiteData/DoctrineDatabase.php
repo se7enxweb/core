@@ -9,6 +9,12 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\MissingRightException;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use RuntimeException;
 
@@ -19,21 +25,86 @@ final class DoctrineDatabase implements SiteData
 {
     private const TABLES = ['ezsite_data', 'ibexa_site_data'];
 
+    /** The state of PostgreSQL for a missing right */
+    private const string SQL_STATE_NO_RIGHT = '42501';
+
+    /** The errors of the others: MySQL and MariaDB for a table and a column, SQL Server for both, Oracle */
+    private const array ERRORS_NO_RIGHT = [1142, 1143, 229, 230, 1031];
+
     public function __construct(private readonly Connection $connection) {}
 
     public function getValue(string $name): ?string
     {
+        $missingRight = null;
+        foreach (self::TABLES as $table) {
+            if (!$this->canExist($table)) {
+                continue;
+            }
+
+            try {
+                $value = $this->connection->fetchOne('SELECT value FROM ' . $table . ' WHERE name = ?', [$name]);
+            } catch (TableNotFoundException) {
+                continue;
+            } catch (DriverException $e) {
+                if (!$this->isMissingRight($e)) {
+                    throw $e;
+                }
+                // MySQL says the same of a table that does not exist when the user has rights on single tables only
+                $missingRight = new MissingRightException($e->getMessage(), 0, $e);
+                continue;
+            }
+
+            return $value === false || $value === null ? null : (string)$value;
+        }
+
+        if ($missingRight !== null) {
+            throw $missingRight;
+        }
+
+        return null;
+    }
+
+    /**
+     * MySQL, SQL Server and PostgreSQL leave a table out of their lists that the user must not read.
+     */
+    private function canExist(string $table): bool
+    {
+        $platform = $this->connection->getDatabasePlatform();
+        if ($platform instanceof AbstractMySQLPlatform || $platform instanceof SQLServerPlatform) {
+            // The query itself tells: when it fails, it does no harm there
+            return true;
+        }
+        if ($platform instanceof PostgreSQLPlatform) {
+            // A failed query would end the transaction. This function finds the table without a right to it.
+            return $this->connection->fetchOne('SELECT to_regclass(?)', [$table]) !== null;
+        }
+
+        return $this->connection->createSchemaManager()->tablesExist([$table]);
+    }
+
+    public function setValue(
+        string $name,
+        string $value
+    ): void {
         $schemaManager = $this->connection->createSchemaManager();
         foreach (self::TABLES as $table) {
-            // A failed query would end the transaction on PostgreSQL
             if ($schemaManager->tablesExist([$table])) {
-                $value = $this->connection->fetchOne('SELECT value FROM ' . $table . ' WHERE name = ?', [$name]);
+                $this->connection->transactional(static function (Connection $connection) use ($table, $name, $value): void {
+                    $connection->delete($table, ['name' => $name]);
+                    $connection->insert($table, ['name' => $name, 'value' => $value]);
+                });
 
-                return $value === false || $value === null ? null : (string)$value;
+                return;
             }
         }
 
         throw new RuntimeException('The database has none of the tables ' . implode(', ', self::TABLES));
+    }
+
+    private function isMissingRight(DriverException $e): bool
+    {
+        return $e->getSQLState() === self::SQL_STATE_NO_RIGHT
+            || in_array($e->getCode(), self::ERRORS_NO_RIGHT, true);
     }
 
     public function getDatabaseId(): string
