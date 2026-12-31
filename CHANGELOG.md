@@ -21,6 +21,11 @@ changes are listed in the `ibexa/core` release notes.
   those for more than 62 languages, get the collation of the content table. With
   another one, the database can refuse to compare their texts ("Illegal mix of
   collations"). Both say so when the options for new tables name another one.
+- Fixed: Saving a content type keeps the "always available" entry in its names,
+  descriptions and language mask, and in those of its fields. Without it,
+  Exponential on the same database showed the class without a name, and left it
+  out of its list, on a siteaccess that has none of the languages of the class.
+  A type that was saved before gets the entry back when it is saved once more.
 
 ## 6.0.0.8
 
