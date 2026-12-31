@@ -68,4 +68,11 @@ class MetadataUpdateStruct extends ValueObject
      * @var bool
      */
     public $isHidden;
+
+    /**
+     * For publishing only. If set, the publication is refused when another version is the current one by now.
+     *
+     * @internal
+     */
+    public ?int $expectedCurrentVersionNo = null;
 }

@@ -25,10 +25,12 @@ use Ibexa\Contracts\Core\Persistence\TransactionHandler;
 use Ibexa\Contracts\Core\Repository\Exceptions\BadStateException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
+use Ibexa\Core\Base\Exceptions\BadStateException as BadState;
 use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
+use LogicException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
@@ -299,6 +301,14 @@ class Handler implements BaseContentHandler
         VersionInfo $versionInfo,
         MetadataUpdateStruct $metaDataUpdateStruct
     ): void {
+        $expectedVersionNo = $metaDataUpdateStruct->expectedCurrentVersionNo;
+        if ($expectedVersionNo !== null && $versionInfo->contentInfo->currentVersionNo != $expectedVersionNo) {
+            throw new BadState(
+                '$contentId',
+                "Someone just published another version of Content item {$contentId}"
+            );
+        }
+
         // Archive currently published version
         if ($versionInfo->contentInfo->currentVersionNo != $versionNo) {
             $this->setStatus(
@@ -703,6 +713,10 @@ class Handler implements BaseContentHandler
         $contentId,
         MetadataUpdateStruct $content
     ) {
+        if ($content->expectedCurrentVersionNo !== null) {
+            throw new LogicException('Only a publication can expect a current version');
+        }
+
         $this->contentGateway->updateContent($contentId, $content);
         $this->updatePathIdentificationString($contentId, $content);
 
