@@ -59923,12 +59923,6 @@ parameters:
 			path: tests/lib/Persistence/Cache/TrashHandlerTest.php
 
 		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Cache\\TrashHandlerTest\:\:testEmptyTrash\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Persistence/Cache/TrashHandlerTest.php
-
-		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Cache\\TrashHandlerTest\:\:testRecover\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
