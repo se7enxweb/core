@@ -183,7 +183,6 @@ final class GeneratedMigrationTest extends RepositoryTestCase
         Connection $connection
     ): Connection {
         $params = $connection->getParams();
-        unset($params['url']);
         $params['dbname'] = $databaseName;
 
         return DriverManager::getConnection($params, $connection->getConfiguration());
