@@ -7,6 +7,15 @@ changes are listed in the `ibexa/core` release notes.
 
 - Added: `exponential:database:switch` copies to and from Oracle (test version).
   A database that Exponential uses as well is not copied to or from it.
+- Added: `exponential:database:switch` copies a database shared with Exponential
+  to and from SQL Server too (test version).
+- Fixed: `exponential:database:adopt` stopped on SQL Server in a database of
+  Exponential that has content: it added required columns without their default.
+- Fixed: On SQL Server and Oracle, `exponential:database:check` and
+  `exponential:database:adopt` took the column `size` of Exponential's table
+  `ezdfsfile` for missing. It is called `filesize` there.
+- Fixed: `exponential:database:switch` made the default `N'...'` of a table of a
+  project on SQL Server a text with the quotes. MySQL and MariaDB refused it.
 - Added: `exponential:database:check` looks at the character set, the rights and
   the space of the user on Oracle.
 - Added: `ibexa.orm.hide_platform_tables: true` keeps the tables of the platform

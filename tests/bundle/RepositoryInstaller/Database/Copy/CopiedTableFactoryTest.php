@@ -267,6 +267,52 @@ final class CopiedTableFactoryTest extends TestCase
         }
     }
 
+    /**
+     * Exponential calls the column "filesize" on SQL Server and Oracle. The platform and the other databases do not.
+     */
+    public function testColumnOfExponentialGetsItsCommonName(): void
+    {
+        $known = $this->createTable('ibexa_dfs_file', [
+            $this->createColumn('id', Types::INTEGER),
+            $this->createColumn('size', Types::BIGINT),
+        ]);
+        foreach ([new SQLServerPlatform(), new OraclePlatform()] as $platform) {
+            $columns = [
+                $this->createColumn('id', Types::INTEGER),
+                $this->createColumn('filesize', Types::INTEGER),
+            ];
+            $table = $this->create($this->createTable('ezdfsfile', $columns), $platform, new SQLitePlatform(), $known, new ExponentialNames());
+
+            self::assertSame(['id', 'size'], $table->getColumnNames());
+            self::assertSame([Types::INTEGER, Types::BIGINT], $this->getTypes($table));
+            self::assertSame(
+                ['id', 'filesize'],
+                $this->create($this->createTable('project', $columns), $platform, new SQLitePlatform())->getColumnNames()
+            );
+        }
+    }
+
+    public function testDefaultTextOfSqlServerHasNoQuotes(): void
+    {
+        $columns = [$this->createColumn('id', Types::INTEGER)];
+        // What Doctrine returns for DEFAULT N'' and DEFAULT N'it''s'
+        foreach (['country' => "N''", 'note' => "N'it''s'", 'plain' => 'None'] as $name => $default) {
+            $columns[] = Column::editor()
+                ->setUnquotedName($name)
+                ->setTypeName(Types::STRING)
+                ->setLength(20)
+                ->setDefaultValue($default)
+                ->create();
+        }
+
+        $table = $this->create($this->createTable('ezextension', $columns), new SQLServerPlatform(), new MySQL84Platform());
+
+        self::assertSame(
+            [null, '', "it's", 'None'],
+            array_map(static fn (Column $column): mixed => $column->getDefault(), array_values($table->table->getColumns()))
+        );
+    }
+
     public function testSequenceOfExponentialBecomesACounter(): void
     {
         $source = $this->createTable('ezextension', [

@@ -138,8 +138,9 @@ Bis 6.0.0.7 lehnt der Befehl SQL Server ab.
   Plattform sie nur auf SQL Server speichert.
 - **Indizes:** Die Bedingung eines Index, seine absteigende Reihenfolge und mit `INCLUDE` hinzugefügte Spalten werden
   nicht kopiert. Der Befehl nennt sie.
-- **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von SQL
-  Server.
+- **Mit Exponential:** Neuere Versionen als 6.0.0.8 kopieren auch eine gemeinsam mit Exponential genutzte Datenbank, mit
+  der Option `--with-exponential`. Die Tests benutzen auf der Kopie die Plattform, nicht Exponential selbst: Probieren Sie
+  Exponential auf der Kopie aus, bevor Sie wechseln. Bis 6.0.0.8 lehnt der Befehl eine solche Datenbank ab.
 
 ### Von und nach Oracle
 

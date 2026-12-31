@@ -145,9 +145,16 @@ jobs:
                     wait_for mariadb healthcheck.sh --connect --innodb_initialized
                     wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
                     wait_for sqlserver /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022 -Q 'SELECT 1'
+            -   name: Get Exponential 6
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: main
+                    path: exponential
             -   name: Commands on SQL Server
                 run: composer run-script test-integration-databases -- --testdox
                 env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
                     TESTED_DATABASE: SQL_Server-2022
                     TEST_DATABASES: |
                         SQLite sqlite:
