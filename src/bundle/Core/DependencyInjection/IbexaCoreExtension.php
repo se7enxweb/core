@@ -19,6 +19,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Configuration\Suggestion\Collector\Sug
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Suggestion\Formatter\YamlSuggestionFormatter;
 use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\PoliciesConfigBuilder;
 use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\PolicyProviderInterface;
+use Ibexa\Bundle\Core\EventListener\PlatformTablesCommandListener;
 use Ibexa\Bundle\Core\SiteAccess\SiteAccessConfigurationFilter;
 use Ibexa\Contracts\Core\MVC\EventSubscriber\ConfigScopeChangeSubscriber;
 use Ibexa\Contracts\Core\Repository\Values\Filter\CriterionQueryBuilder as FilteringCriterionQueryBuilder;
@@ -312,6 +313,10 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
         array $config,
         ContainerBuilder $container
     ): void {
+        if ($config['orm']['hide_platform_tables'] ?? false) {
+            $container->setParameter(PlatformTablesCommandListener::PARAMETER, true);
+        }
+
         if (!isset($config['orm']['entity_mappings'])) {
             return;
         }

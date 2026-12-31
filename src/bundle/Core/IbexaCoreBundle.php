@@ -15,6 +15,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\ConsoleCacheWarmupPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\EntityManagerFactoryServiceLocatorPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\FieldTypeParameterProviderRegistryPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\FragmentPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\HidePlatformTablesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ImaginePass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\InjectEntityManagerMappingsPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\LazyDoctrineRepositoriesPass;
@@ -84,6 +85,8 @@ final class IbexaCoreBundle extends Bundle
         $container->addCompilerPass(new LazyDoctrineRepositoriesPass(), PassConfig::TYPE_BEFORE_REMOVING);
         $container->addCompilerPass(new EntityManagerFactoryServiceLocatorPass());
         $container->addCompilerPass(new InjectEntityManagerMappingsPass());
+        // Before the passes for filters and event listeners (priority 0), which collect the tags this pass adds
+        $container->addCompilerPass(new HidePlatformTablesPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 1);
         $container->addCompilerPass(new SessionConfigurationPass());
 
         // Storage passes

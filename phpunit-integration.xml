@@ -25,6 +25,7 @@
             <file>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</file>
             <file>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</file>
             <file>tests/integration/Core/IO/ClusterTableTest.php</file>
+            <file>tests/integration/Core/Persistence/Cache/DeleteContentTest.php</file>
             <file>tests/integration/Core/Persistence/Cache/EmptyTrashTest.php</file>
             <file>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</file>
             <file>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</file>
@@ -49,6 +50,7 @@
             <file>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</file>
             <directory>tests/integration/Core/Repository/UserService</directory>
             <file>tests/integration/Core/SchemaAlignmentTest.php</file>
+            <file>tests/integration/Core/Doctrine/PlatformTablesCommandsTest.php</file>
             <file>tests/integration/Core/Repository/Permission/PermissionResolverResetTest.php</file>
             <file>tests/integration/Core/MVC/Symfony/SiteAccess/RouterResetTest.php</file>
             <file>tests/integration/Core/MVC/Symfony/SiteAccess/SiteAccessServiceResetTest.php</file>
