@@ -432,7 +432,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             );
         }
 
-        $tablesBeforeImport = \array_map('strtolower', $this->db->createSchemaManager()->listTableNames());
+        $tablesBeforeImport = $this->listAllTableNames();
 
         foreach ($queries as $query) {
             if ($this->addsWhatExists($query)) {
@@ -554,7 +554,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $platform = $this->db->getDatabasePlatform();
         $schemaManager = $this->db->createSchemaManager();
         $probe = self::LEGACY_COLUMN_PROBE_TABLE;
-        if ($schemaManager->tablesExist([$probe])) {
+        if (\in_array($probe, $this->listAllTableNames(), true)) {
             $schemaManager->dropTable($probe);
         }
 

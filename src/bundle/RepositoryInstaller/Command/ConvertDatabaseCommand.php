@@ -85,19 +85,9 @@ final class ConvertDatabaseCommand extends Command
 
             return self::FAILURE;
         }
-        $systemPages = SchemaRenaming::countSystemPageBookmarks($this->connection, array_keys($additions));
-        if ($systemPages > 0) {
-            $io->error(sprintf(
-                'Nothing was changed. The database has %d bookmark(s) of system pages of Exponential. They are valid, but '
-                . 'the platform cannot keep them yet, so it cannot take over this database.',
-                $systemPages
-            ));
-
-            return self::FAILURE;
-        }
         $obsolete = SchemaRenaming::getObsoleteBookmarks($this->connection, array_keys($additions));
         if ($obsolete !== []) {
-            $io->error('Nothing was changed. There are bookmarks of deleted locations or users. Delete them first:');
+            $io->error('Nothing was changed. There are bookmarks of deleted users. Delete them first:');
             foreach ($obsolete as $condition => $count) {
                 $io->writeln("DELETE FROM ezcontentbrowsebookmark WHERE $condition; -- $count");
             }
