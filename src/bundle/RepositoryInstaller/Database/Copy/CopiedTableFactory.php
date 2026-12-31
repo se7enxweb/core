@@ -250,10 +250,14 @@ final class CopiedTableFactory
         ?Column $known
     ): ?int {
         if (in_array($type, [Types::TEXT, Types::BLOB], true)) {
-            $length = $known?->getLength();
+            // Without a length, or with 0, it is the largest type there is
+            $length = (int)$known?->getLength();
+            $sourceLength = (int)$source->getLength();
+            $isSourceLargest = $this->source instanceof AbstractMySQLPlatform
+                && $sourceLength === 0
+                && in_array($source->getTypeName(), [Types::TEXT, Types::BLOB], true);
 
-            // Without a length it is the largest type there is
-            return $length === null ? null : max($length, $source->getLength() ?? 0);
+            return $length === 0 || $isSourceLargest ? null : max($length, $sourceLength);
         }
         if ($known === null) {
             return $source->getLength();

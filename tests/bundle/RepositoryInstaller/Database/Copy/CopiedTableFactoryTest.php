@@ -61,16 +61,25 @@ final class CopiedTableFactoryTest extends TestCase
         $known = $this->createTable('ibexa_content', [
             $this->createColumn('id', Types::INTEGER),
             $this->createColumn('description', Types::TEXT, 65535),
-            $this->createColumn('data', Types::TEXT),
+            // As in the schema of the platform
+            $this->createColumn('data', Types::TEXT, 0),
         ]);
-        foreach ([[null, 65535], [65535, 65535], [16777215, 16777215]] as [$length, $expected]) {
+        $sizes = [
+            // SQLite tells no length, and on MySQL none is the largest type
+            [new SQLitePlatform(), null, 65535],
+            [new PostgreSQLPlatform(), null, 65535],
+            [new MySQL84Platform(), null, null],
+            [new MySQL84Platform(), 65535, 65535],
+            [new MySQL84Platform(), 16777215, 16777215],
+        ];
+        foreach ($sizes as [$platform, $length, $expected]) {
             $source = $this->createTable('ibexa_content', [
                 $this->createColumn('id', Types::INTEGER),
                 $this->createColumn('description', Types::TEXT, $length),
                 $this->createColumn('data', Types::TEXT, $length),
             ]);
 
-            $table = $this->create($source, new SQLitePlatform(), new MySQL84Platform(), $known);
+            $table = $this->create($source, $platform, new MySQL84Platform(), $known);
 
             self::assertSame($expected, $this->getColumn($table, 1)->getLength());
             self::assertNull($this->getColumn($table, 2)->getLength());
