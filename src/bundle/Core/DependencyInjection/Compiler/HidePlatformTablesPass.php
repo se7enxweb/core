@@ -16,7 +16,8 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * Gives every connection the filter for the tables of the platform, if "ibexa.orm.hide_platform_tables" says so.
+ * Gives every connection the filter for the tables of the platform. It leaves out nothing until a command needs it, see
+ * {@see PlatformTablesCommandListener}.
  *
  * A repository can have a connection of its own, and a filter without the name of one is for the default connection only.
  *
@@ -26,11 +27,7 @@ final class HidePlatformTablesPass implements CompilerPassInterface
 {
     public function process(ContainerBuilder $container): void
     {
-        if (
-            !$container->hasParameter(PlatformTablesCommandListener::PARAMETER)
-            || $container->getParameter(PlatformTablesCommandListener::PARAMETER) !== true
-            || !$container->hasParameter('doctrine.connections')
-        ) {
+        if (!$container->hasParameter('doctrine.connections')) {
             return;
         }
 
