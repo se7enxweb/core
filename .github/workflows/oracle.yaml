@@ -22,7 +22,6 @@ env:
     TEST_CORE_VERSION: 5.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1
-    COMPOSER_NO_AUDIT: 1
 
 jobs:
     integration-tests-oracle:
