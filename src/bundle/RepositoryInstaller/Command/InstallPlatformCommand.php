@@ -19,6 +19,7 @@ use Ibexa\Bundle\RepositoryInstaller\Installer\KeepsExistingContent;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use LogicException;
 use Psr\Cache\CacheItemPoolInterface;
 use ReflectionClass;
@@ -133,8 +134,21 @@ final class InstallPlatformCommand extends Command
 
         $io = new SymfonyStyle($input, $output);
         $type = $input->getArgument('type');
-        $reason = ExponentialDatabaseCheck::getReasonToStop($this->connection, $this->isUsedByExponential);
-        if (!$input->getOption('delete-existing-content')) {
+        $isMongoDb = ConnectionProvider::isMongoDb($this->connection);
+        // On MongoDB the installer deletes nothing, so a database Exponential uses as well is no reason to stop
+        $reason = $isMongoDb
+            ? null
+            : ExponentialDatabaseCheck::getReasonToStop($this->connection, $this->isUsedByExponential);
+        $keepsContent = false;
+        if ($isMongoDb) {
+            if ($input->getOption('delete-existing-content')) {
+                $io->error('On MongoDB, the installer deletes nothing. Use an empty database for a new installation.');
+
+                return self::INVALID;
+            }
+            // The content belongs to a site that is in use, for example one of Exponential
+            $keepsContent = $this->databaseContentInspector->countContentItems() > 0;
+        } elseif (!$input->getOption('delete-existing-content')) {
             $contentItems = $this->databaseContentInspector->countContentItems();
             if ($contentItems > 0) {
                 $io->error(array_filter([
@@ -161,7 +175,7 @@ final class InstallPlatformCommand extends Command
         }
 
         // By name only: Doctrine cannot read a column without a type, which Exponential databases on SQLite have
-        if (!$this->databaseContentInspector->isEmpty()) {
+        if (!$isMongoDb && !$this->databaseContentInspector->isEmpty()) {
             $question = $this->keepsExistingContent($type)
                 ? 'The database is not empty. This command runs the open migrations on it, adds missing tables and deletes no content. Continue?'
                 : 'The database is not empty. This command deletes the content in the tables of the platform. Continue?';
@@ -179,7 +193,7 @@ final class InstallPlatformCommand extends Command
         $installer->importData();
         $installer->importBinaries();
 
-        if ($input->isInteractive()) {
+        if ($input->isInteractive() && !$keepsContent) {
             $io->warning(
                 'For security reasons, you\'re required to change the default admin password. Remember to follow currently set password validation rules.'
             );
@@ -191,7 +205,10 @@ final class InstallPlatformCommand extends Command
 
         $this->cacheClear();
 
-        if (!$input->getOption('skip-indexing')) {
+        if ($keepsContent) {
+            // The built-in search of Exponential uses the same collections
+            $io->note('The search index was not changed. Run exponential:reindex to build it for the platform.');
+        } elseif (!$input->getOption('skip-indexing')) {
             $this->indexData($output, $siteaccess);
         }
 
@@ -256,6 +273,12 @@ final class InstallPlatformCommand extends Command
 
     private function checkCreateDatabase(OutputInterface $output): void
     {
+        if (ConnectionProvider::isMongoDb($this->connection)) {
+            $output->writeln('MongoDB creates the database with the first collection.');
+
+            return;
+        }
+
         // SQLite creates the database file on the first connection; it has no
         // CREATE DATABASE, so doctrine:database:create cannot be used for it.
         if (!DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsCreateDatabase()) {
