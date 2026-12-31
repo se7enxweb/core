@@ -16,6 +16,7 @@ use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\MissingRightException;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
+use RuntimeException;
 
 /**
  * @internal
@@ -79,6 +80,25 @@ final class DoctrineDatabase implements SiteData
         }
 
         return $this->connection->createSchemaManager()->tablesExist([$table]);
+    }
+
+    public function setValue(
+        string $name,
+        string $value
+    ): void {
+        $schemaManager = $this->connection->createSchemaManager();
+        foreach (self::TABLES as $table) {
+            if ($schemaManager->tablesExist([$table])) {
+                $this->connection->transactional(static function (Connection $connection) use ($table, $name, $value): void {
+                    $connection->delete($table, ['name' => $name]);
+                    $connection->insert($table, ['name' => $name, 'value' => $value]);
+                });
+
+                return;
+            }
+        }
+
+        throw new RuntimeException('The database has none of the tables ' . implode(', ', self::TABLES));
     }
 
     private function isMissingRight(DriverException $e): bool

@@ -17,6 +17,7 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RenameSchemaTo5_0Migration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\AbstractSqlMigration;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Tests\Bundle\Core\DependencyInjection\Exponential\ExponentialInstallation;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -197,6 +198,8 @@ final class MigrateExponentialDatabaseTest extends TestCase
         $tester = $this->runCommand('exponential', 'ibexa:doctrine:migrations:migrate');
 
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        // The note for Exponential that the platform can save in more than 62 languages
+        self::assertSame(1, $this->connection->delete('ezsite_data', ['name' => ExtraLanguagesGuard::PLATFORM_NAME]));
         $after = $this->getContents();
         self::assertSame($before, array_intersect_key($after, $before));
         self::assertSame([], preg_grep('/^(ez|ibexa_(content|user|url|object))/', array_keys(array_diff_key($after, $before))));

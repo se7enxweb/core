@@ -18,6 +18,7 @@ use Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -46,7 +47,8 @@ final class AdoptDatabaseCommand extends Command
         private readonly CacheItemPoolInterface $cachePool,
         private readonly ?MigrationRecorder $migrationRecorder = null,
         private readonly ?ExponentialNames $exponentialNames = null,
-        private readonly ?array $exponentialSettings = null
+        private readonly ?array $exponentialSettings = null,
+        private readonly ?ExtraLanguagesSupport $extraLanguagesSupport = null
     ) {
         parent::__construct();
     }
@@ -179,6 +181,7 @@ EOT
         }
 
         $this->schemaAdopter->apply($plan);
+        $this->extraLanguagesSupport?->register();
         $this->recordMigrations($io);
         $this->cachePool->clear();
 
@@ -234,8 +237,9 @@ EOT
         SymfonyStyle $io,
         bool $apply
     ): int {
+        $isNoted = $this->extraLanguagesSupport?->isRegistered() ?? true;
         $recordable = $this->migrationRecorder === null ? [] : $this->migrationRecorder->getRecordable();
-        if ($recordable === []) {
+        if ($recordable === [] && $isNoted) {
             $io->success('Nothing to do: the database has every table, column and index the platform needs.');
 
             return self::SUCCESS;
@@ -243,14 +247,20 @@ EOT
 
         // Only rows of the platform's own migration table are added, so this needs no backup
         if ($apply) {
+            $this->extraLanguagesSupport?->register();
             $this->recordMigrations($io);
             $io->success('The database has every table, column and index the platform needs.');
 
             return self::SUCCESS;
         }
 
-        $io->section('Migrations with nothing left to do, to be recorded as executed');
-        $io->listing($recordable);
+        if ($recordable !== []) {
+            $io->section('Migrations with nothing left to do, to be recorded as executed');
+            $io->listing($recordable);
+        }
+        if (!$isNoted) {
+            $io->text('To be noted for Exponential: this version can save in more than 62 content languages.');
+        }
         $io->note('Nothing was changed. Run the command again with --apply.');
 
         return self::SUCCESS;

@@ -14,13 +14,14 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Refuses to save on a database in which Exponential keeps more than 62 languages.
+ * Knows whether Exponential keeps more than 62 languages in the database, and refuses to save where that is not safe.
  *
- * This version does not know the tables of the languages from the 63rd on. It would leave them out of every new
- * version of a content item, without an error. Reading is safe.
+ * Code that does not know the tables of the languages from the 63rd on would leave them out of every new version of a
+ * content item, without an error. This platform knows them, so it only refuses while the answer cannot be read.
  *
- * A platform that knows these tables says so in the entry PLATFORM_NAME, and Exponential then allows more than 62
- * languages next to it. This version only refuses to save, so it must never write that entry.
+ * It says so in the entry PLATFORM_NAME, and Exponential then allows more than 62 languages next to it.
+ *
+ * @see ExtraLanguagesSupport
  *
  * @internal
  */
@@ -32,7 +33,7 @@ class ExtraLanguagesGuard
     /** Being switched on: refused too, so that no "allowed" of this moment stays in a cache afterwards. */
     public const STATE_PENDING = 'pending';
 
-    /** Only for a version that knows the tables of the languages from the 63rd on. Never written here. */
+    /** Only for a version that knows the tables of the languages from the 63rd on, see ExtraLanguagesSupport */
     public const PLATFORM_NAME = 'exp-extra-languages-platform';
 
     public const MESSAGE = 'Nothing was saved. This website uses more than 62 languages, and this version of ' .
@@ -79,7 +80,7 @@ class ExtraLanguagesGuard
     private $validUntil = 0;
 
     /**
-     * @param bool $isSavingSupported only for the tests, as long as not everything can be saved in such languages
+     * @param bool $isSavingSupported true in the service of this platform; without it, saving in such languages is refused
      */
     public function __construct(
         SiteData $siteData,

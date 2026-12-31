@@ -12,6 +12,7 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
+use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Exception\AbortMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddContentVersionUniqueIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddExtraLanguageTablesMigration;
@@ -19,6 +20,7 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\AddUrlAliasMlLinkIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ExponentialDatabaseTrait;
 use Ibexa\Bundle\RepositoryInstaller\Migration\FixLegacyIdentifiersMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
+use Ibexa\Bundle\RepositoryInstaller\Migration\RegisterExtraLanguagesSupportMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RenameSchemaTo5_0Migration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\AbstractSqlMigration;
@@ -28,6 +30,8 @@ use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFactory;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,6 +53,7 @@ final class ExponentialDatabaseTest extends TestCase
      */
     #[DataProvider('provideChangingMigrations')]
     #[DataProvider('provideAddingMigrations')]
+    #[DataProvider('provideNotingMigrations')]
     public function testRefusesTheDatabaseOfExponential(string $migration): void
     {
         $connection = $this->createDatabase(['ezpublish-version', 'ezpublish-release']);
@@ -63,6 +68,7 @@ final class ExponentialDatabaseTest extends TestCase
      */
     #[DataProvider('provideChangingMigrations')]
     #[DataProvider('provideAddingMigrations')]
+    #[DataProvider('provideNotingMigrations')]
     public function testRefusesItWhenTheProjectHidesTheTables(string $migration): void
     {
         $connection = $this->createDatabase(['ezpublish-version']);
@@ -126,6 +132,30 @@ final class ExponentialDatabaseTest extends TestCase
         self::assertSame([], $this->getQueuedSql($connection, $migration));
     }
 
+    public function testNotesTheFurtherLanguagesOnce(): void
+    {
+        $renamed = $this->createDatabase(['ibexa-release']);
+        $renamed->executeStatement('ALTER TABLE ezsite_data RENAME TO ibexa_site_data');
+        foreach ([
+            'ibexa_site_data' => $renamed,
+            'ezsite_data' => $this->createSharedDatabase(),
+        ] as $table => $connection) {
+            // The entry of another line does not count
+            $connection->insert($table, ['name' => ExtraLanguagesGuard::PLATFORM_NAME, 'value' => '5.x 5.0.99.1']);
+            $migration = new RegisterExtraLanguagesSupportMigration($connection, new NullLogger(), new MigrationRunContext());
+            $migration->up(new Schema());
+            foreach ($migration->getSql() as $query) {
+                $connection->executeStatement($query->getStatement(), $query->getParameters());
+            }
+
+            self::assertSame([ExtraLanguagesSupport::getEntry()], $connection->fetchFirstColumn(
+                "SELECT value FROM $table WHERE name = ?",
+                [ExtraLanguagesGuard::PLATFORM_NAME]
+            ));
+            self::assertSame([], $this->getQueuedSql($connection, RegisterExtraLanguagesSupportMigration::class));
+        }
+    }
+
     /**
      * The installer of version 4.6 does not record the migrations.
      */
@@ -168,6 +198,14 @@ final class ExponentialDatabaseTest extends TestCase
     public static function provideAddingMigrations(): iterable
     {
         yield 'tables of further languages' => [AddExtraLanguageTablesMigration::class, Gateway::TABLES];
+    }
+
+    /**
+     * @return iterable<string, array{class-string<AbstractSqlMigration>}>
+     */
+    public static function provideNotingMigrations(): iterable
+    {
+        yield 'support of further languages' => [RegisterExtraLanguagesSupportMigration::class];
     }
 
     /**

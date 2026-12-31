@@ -5,11 +5,22 @@ English: [More than 62 content languages](../content-languages.md)
 Eine Sprache für Inhalte hat einen von 62 Plätzen in den Sprachmasken der Datenbank. Auf einer Datenbank, die mit
 Exponential geteilt wird, kann eine Website mehr Sprachen haben. Eingeschaltet werden sie in Exponential.
 
-## Was die Plattform heute damit macht
+## Was die Plattform damit macht
 
-- Sie liest Inhalte, Namen, URL-Aliase, Inhaltstypen, Objektzustände und die Liste der Sprachen in allen Sprachen.
-- Sie speichert auf einer solchen Website noch nichts. Das steht dann in der Meldung, und nichts wird geändert. Machen
-  Sie die Änderung in Exponential.
+Sie liest und speichert Inhalte, Namen, URL-Aliase, Inhaltstypen, Objektzustände und die Liste der Sprachen in allen
+Sprachen. Die Nummern der Sprachen ohne Platz beginnen bei 1000000001. Die Plattform und Exponential speichern sie gleich.
+
+Versionen bis 6.0.0.8 speichern auf einer solchen Website nichts. Das steht dann in der Meldung, und nichts wird geändert.
+
+## Einschalten
+
+1. Bringen Sie jede Plattform auf dieser Datenbank auf eine Version nach 6.0.0.8 und das TagsBundle, wo es verwendet
+   wird, auf eine Version nach 7.0.0. Eine zweite Plattform auf der Datenbank kann Exponential nicht erkennen.
+2. Führen Sie auf einer Datenbank von Exponential `php bin/console exponential:database:adopt --apply` aus, auf einer
+   Datenbank der Plattform die Migrationen. Damit steht für Exponential in der Datenbank, dass die Plattform in diesen
+   Sprachen speichern kann.
+3. Schalten Sie die Sprachen in Exponential mit `./console exp:language:extra enable` ein. Der Befehl sagt, was fehlt und
+   wann Sie ihn ein zweites Mal ausführen.
 
 ## Das Recht, ibexa_site_data zu lesen
 
@@ -28,7 +39,7 @@ dieses Wissen könnten Übersetzungen verloren gehen.
 
 ## Grenzen der Sprachen ohne Platz
 
-Diese Grenzen bleiben, wenn das Speichern möglich ist. In Exponential gelten sie auch.
+Diese Grenzen gelten auch in Exponential.
 
 - **Hauptsprache:** Inhalte, Inhaltstypen, Objektzustände und ihre Gruppen brauchen eine Hauptsprache mit einem Platz.
   Die anderen Sprachen sind Übersetzungen.

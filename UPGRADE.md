@@ -17,7 +17,8 @@ What 6.x therefore keeps:
   `lang_mask` on URL aliases, and `initial_language_id`, in `schema.yaml` and
   the install SQL;
 - bit `1` of a mask as the "always available" flag;
-- language ids that are powers of two (2, 4, 8, ...), never renumbered;
+- language ids that are powers of two (2, 4, 8, ...), never renumbered. Languages
+  beyond the 62 of a mask have ids from 1000000001 on and tables of their own;
 - `MaskGenerator` and the gateways and search criteria handlers built on it.
 
 What 6.x does not have:
@@ -35,6 +36,24 @@ it from a backup taken before those migrations, or install from 5.x data.
 When upstream changes are synchronised into 6.x, the IBX-13142 series and
 anything built on it stay reverted; each revert is its own commit, so the
 series can be re-applied cleanly if this decision ever changes.
+
+## More than 62 content languages
+
+This applies to the first release after 6.0.0.8. It can save on a website with
+more than 62 content languages; up to 6.0.0.8 the platform refuses. A migration
+notes this in the database. On a database that Exponential uses as well, run
+`php bin/console exponential:database:adopt --apply` instead. Websites with up to
+62 languages keep their data and work as before.
+
+With tags, update both packages in one command. Composer does not install
+TagsBundle 7.0.0 or older next to this release, and an update of this package
+alone changes nothing then:
+
+    composer update se7enxweb/exponential-platform-dxp-core se7enxweb/tagsbundle
+
+If more than one platform works on the database, update all of them before you
+switch the languages on in Exponential: it cannot see the others. See
+`doc/content-languages.md`.
 
 ## The database user must be able to read `ibexa_site_data`
 

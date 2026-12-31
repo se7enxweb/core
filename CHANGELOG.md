@@ -40,13 +40,14 @@ changes are listed in the `ibexa/core` release notes.
   Exponential on the same database showed the class without a name, and left it
   out of its list, on a siteaccess that has none of the languages of the class.
   A type that was saved before gets the entry back when it is saved once more.
-- Added: The parts that save content with its versions, URL aliases, content
-  types, object states and languages know the content languages beyond the 62 of
-  a language mask. Nothing changes for a website yet: saving stays refused where
-  such languages are switched on, until a later version allows it.
-  Such a language is never the main one,
-  and a selection field uses the options of the main language in it; options of
-  its own are refused before anything is saved. See `doc/content-languages.md`.
+- Added: The platform saves on a website with more than 62 content languages:
+  content with its versions, URL aliases, content types, object states and the
+  languages. Up to 6.0.0.8 it refuses. `exponential:database:adopt --apply` and a
+  migration note in the database that it can, which Exponential needs before it
+  switches these languages on. Such a language is never the main one, and a
+  selection field uses the options of the main language in it; options of its
+  own are refused before anything is saved. Tags need a TagsBundle after 7.0.0.
+  See `doc/content-languages.md`.
 - Changed: Nothing is saved while the platform cannot read in the database
   whether the website has more than 62 languages. It went on before, and could
   remove translations. The database user needs the right to read the table

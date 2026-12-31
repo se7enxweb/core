@@ -23,6 +23,14 @@ interface SiteData
     public function getValue(string $name): ?string;
 
     /**
+     * Adds the entry, or gives it another value.
+     */
+    public function setValue(
+        string $name,
+        string $value
+    ): void;
+
+    /**
      * Tells databases apart, without anything secret.
      */
     public function getDatabaseId(): string;

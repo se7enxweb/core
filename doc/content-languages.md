@@ -5,11 +5,21 @@ Deutsch: [Mehr als 62 Sprachen für Inhalte](ger-de/content-languages.md)
 A content language has one of 62 places in the language masks of the database. On a database shared with Exponential,
 a website can have more languages than that. They are switched on in Exponential.
 
-## What the platform does with them today
+## What the platform does with them
 
-- It reads content, names, URL aliases, content types, object states and the list of languages in all languages.
-- It does not save anything on such a website yet. It says so in the message, and nothing is changed. Make the change in
-  Exponential.
+It reads and saves content, names, URL aliases, content types, object states and the list of languages in all languages.
+The number of a language without a place starts at 1000000001. The platform and Exponential store them in the same way.
+
+Versions up to 6.0.0.8 do not save anything on such a website. They say so in the message, and nothing is changed.
+
+## Switching them on
+
+1. Bring every platform on this database to a version after 6.0.0.8, and the TagsBundle to a version after 7.0.0 where it
+   is used. Exponential cannot see a second platform on the database.
+2. Run `php bin/console exponential:database:adopt --apply` on a database of Exponential, or the migrations on a database
+   of the platform. This notes in the database, for Exponential, that the platform can save in these languages.
+3. Switch them on in Exponential with `./console exp:language:extra enable`. The command says what is missing, and when
+   to run it a second time.
 
 ## The right to read ibexa_site_data
 
@@ -26,7 +36,7 @@ could lose translations.
 
 ## Limits of the languages without a place
 
-These limits stay when saving is possible. Exponential has them too.
+Exponential has these limits too.
 
 - **Main language:** content, content types, object states and their groups need a main language with a place. The others
   are translations.

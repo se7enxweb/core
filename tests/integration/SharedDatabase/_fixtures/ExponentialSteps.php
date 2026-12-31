@@ -14,6 +14,17 @@ final class ExponentialSteps
 {
     private const int FOLDER = 1;
 
+    public function enable(bool $confirmed): string
+    {
+        return expExtraLanguageSwitch::enable(false, $confirmed);
+    }
+
+    /** The first step of switching on was so many seconds ago */
+    public function pendingSince(int $seconds): void
+    {
+        expExtraLanguageState::setValue(expExtraLanguageSwitch::PENDING_SINCE, (string)(expExtraLanguageState::databaseTime() - $seconds));
+    }
+
     /** @param list<string> $codes */
     public function addLanguages(array $codes): array
     {
@@ -22,6 +33,22 @@ final class ExponentialSteps
             $language = eZContentLanguage::addLanguage($code, $code);
             $ids[$code] = $language ? (int)$language->attribute('id') : eZContentLanguage::addLanguageError();
         }
+
+        return $ids;
+    }
+
+    public function removeLanguage(string $code): bool
+    {
+        return (bool)eZContentLanguage::removeLanguage($this->languageId($code));
+    }
+
+    public function languages(): array
+    {
+        $ids = [];
+        foreach (eZContentLanguage::fetchList(true) as $language) {
+            $ids[$language->attribute('locale')] = (int)$language->attribute('id');
+        }
+        ksort($ids);
 
         return $ids;
     }
@@ -84,6 +111,13 @@ final class ExponentialSteps
         }
     }
 
+    public function removeTranslation(
+        int $id,
+        string $code
+    ): bool {
+        return (bool)$this->object($id)->removeTranslation($this->languageId($code));
+    }
+
     /** @return array<string, array<string, string>> name, field and address by language */
     public function read(int $id): array
     {
@@ -108,9 +142,61 @@ final class ExponentialSteps
         return $out;
     }
 
+    /** @param array<string, string> $names */
+    public function nameClass(array $names): void
+    {
+        $class = eZContentClass::fetch(self::FOLDER);
+        foreach ($names as $code => $name) {
+            $class->setName($name, $code);
+        }
+        $class->store();
+    }
+
+    public function classNames(): array
+    {
+        $names = eZContentClass::fetch(self::FOLDER)->nameList();
+        unset($names['always-available']);
+        ksort($names);
+
+        return $names;
+    }
+
+    /** @param array<string, string> $names */
+    public function nameState(
+        string $identifier,
+        array $names
+    ): void {
+        $state = $this->state($identifier);
+        foreach ($state->allTranslations() as $translation) {
+            $code = $translation->attribute('language')->attribute('locale');
+            if (isset($names[$code])) {
+                $translation->setAttribute('name', $names[$code]);
+            }
+        }
+        $state->store();
+    }
+
+    public function stateNames(string $identifier): array
+    {
+        $names = [];
+        foreach ($this->state($identifier)->allTranslations() as $translation) {
+            if ((string)$translation->attribute('name') !== '') {
+                $names[$translation->attribute('language')->attribute('locale')] = $translation->attribute('name');
+            }
+        }
+        ksort($names);
+
+        return $names;
+    }
+
+    public function state(string $identifier): eZContentObjectState
+    {
+        return eZContentObjectState::fetchByIdentifier($identifier, (int)eZContentObjectStateGroup::fetchByIdentifier('ez_lock')->attribute('id'));
+    }
+
     public function site(array $codes = []): void
     {
-        eZContentLanguage::setPrioritizedLanguages($codes ?: ['eng-US', 'ger-DE', 'ita-IT']);
+        eZContentLanguage::setPrioritizedLanguages($codes ?: ['gsw-CH', 'eng-US', 'ger-DE', 'ita-IT']);
         unset($GLOBALS['eZContentObjectDefaultLanguage']);
         $this->newRequest();
     }
@@ -136,6 +222,11 @@ final class ExponentialSteps
                 $attribute->store();
             }
         }
+    }
+
+    private function languageId(string $code): int
+    {
+        return (int)eZContentLanguage::fetchByLocale($code)->attribute('id');
     }
 
     private function newRequest(): void
@@ -166,7 +257,9 @@ try {
     $steps = new ExponentialSteps();
     $answers = [];
     foreach ($input['steps'] as $step) {
-        $steps->site();
+        if ($step[0] !== 'enable' && $step[0] !== 'pendingSince') {
+            $steps->site();
+        }
         $answers[] = $steps->{array_shift($step)}(...$step);
     }
     eZContentLanguage::expireCache();
