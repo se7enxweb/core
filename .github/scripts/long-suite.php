@@ -14,7 +14,8 @@ declare(strict_types=1);
  *       unless one of the patterns below takes it.
  *   php .github/scripts/long-suite.php check <list> <junit.xml>...
  *       compares the results of all parts with the output of
- *       "phpunit -c phpunit-integration-legacy.xml --list-tests"
+ *       "phpunit -c phpunit-integration-legacy.xml --list-tests", and the number of skipped tests with SKIPPED
+ *   long-suite.php skipped <suite> <junit.xml>   compares the number of skipped tests of another suite with SKIPPED
  */
 
 const SUITE = 'phpunit-integration-legacy';
@@ -26,6 +27,25 @@ const PARTS = [
     '~^Core/Repository/(FieldType/[A-I]|Regression/)~',
     '~^Core/Repository/FieldType/~',
 ];
+
+/**
+ * So many tests do not apply, most of them searches a field type cannot do. If a number grows, look at the new ones
+ * before you change it: a skipped test proves nothing.
+ */
+const SKIPPED = [
+    'phpunit-integration-legacy.xml' => 5262,
+    'phpunit-integration-new-installation.xml' => 0,
+    'phpunit-integration.xml' => 26,
+];
+
+function checkSkipped(string $suite, int $skipped): void
+{
+    $known = SKIPPED[$suite] ?? fail("No number of skipped tests is known for $suite");
+    echo "$skipped tests were skipped. Known are $known.", PHP_EOL;
+    if ($skipped > $known) {
+        fail('More tests were skipped than are known');
+    }
+}
 
 function fail(string $message): never
 {
@@ -147,6 +167,7 @@ function check(string $list, array $reports): void
 
     $expected = preg_match_all('~^ - ~m', (string)file_get_contents($list));
     $total = 0;
+    $skipped = 0;
     $partByClass = [];
     foreach ($reports as $report) {
         $document = new DOMDocument();
@@ -161,6 +182,7 @@ function check(string $list, array $reports): void
             }
         }
         $total += $tests->length;
+        $skipped += $document->getElementsByTagName('skipped')->length;
         echo "$report: $tests->length tests", PHP_EOL;
     }
 
@@ -168,10 +190,23 @@ function check(string $list, array $reports): void
     if ($total === 0 || $total !== $expected) {
         fail('The parts are not the whole suite');
     }
+
+    checkSkipped('phpunit-integration-legacy.xml', $skipped);
+}
+
+function countSkipped(string $report): int
+{
+    $document = new DOMDocument();
+    if (!$document->load($report)) {
+        fail("Cannot read $report");
+    }
+
+    return $document->getElementsByTagName('skipped')->length;
 }
 
 match ($argv[1] ?? '') {
     'split' => splitSuite(),
     'check' => check($argv[2] ?? '', array_slice($argv, 3)),
-    default => fail('Usage: long-suite.php split | check <list> <junit.xml>...'),
+    'skipped' => checkSkipped($argv[2] ?? '', countSkipped($argv[3] ?? '')),
+    default => fail('Usage: long-suite.php split | check <list> <junit.xml>... | skipped <suite> <junit.xml>'),
 };

@@ -1,0 +1,391 @@
+{
+    "__version": 2,
+    "rules": [
+        {
+            "__type": "rule",
+            "id": "6106c759-d6c0-571b-a052-1ed8e4b56fa8",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "df2a8cde-6296-58cc-80f2-fe59cefa77e9",
+            "is_enabled": true,
+            "priority": 210,
+            "description": "",
+            "targets": [
+                {
+                    "id": "a245561f-c7bd-473b-95d7-5acc08421e5e",
+                    "type": "ibexa_location",
+                    "value": "abc522bd83edd9753a2de5d5c3ca84bd"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "c8f09704-da94-5cf8-bf51-3415beffaf46",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "599cec3f-a51b-5cd1-b3a8-64f5b39c9d07",
+            "is_enabled": true,
+            "priority": 200,
+            "description": "",
+            "targets": [
+                {
+                    "id": "b01f0484-59ea-4f8a-9021-8db7df9efd98",
+                    "type": "ibexa_location",
+                    "value": "1dfa83a75f62dbbd7865352194a3b942"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "e3fbf48a-9cab-51c2-a5c2-8a3d36325157",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "42e00950-eb86-570a-99fc-03dcc545d5d0",
+            "is_enabled": true,
+            "priority": 190,
+            "description": "",
+            "targets": [
+                {
+                    "id": "381d7fa4-42d1-4f61-8927-08b17cc81b12",
+                    "type": "ibexa_location",
+                    "value": "03f1d22c10a062d6679c1d4c191cc5a2"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "a15cc3fb-8945-5fef-ae7c-c023634e0aec",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "e10535d4-414f-5fc7-8178-505dc730ba47",
+            "is_enabled": true,
+            "priority": 180,
+            "description": "",
+            "targets": [
+                {
+                    "id": "d44ad29b-c224-40a4-86d6-04eaed7d011e",
+                    "type": "ibexa_location",
+                    "value": "e629136448c977e30b275f605f40f384"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "0c126a19-8f46-5577-ba0c-11a0b1d171ee",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "91a4d984-203d-554d-b1c4-0bb00e5d55b7",
+            "is_enabled": true,
+            "priority": 170,
+            "description": "",
+            "targets": [
+                {
+                    "id": "ae340995-c877-4667-beca-292c18320e3b",
+                    "type": "ibexa_location",
+                    "value": "86dfd9ec781e38a1946fcc58481afef6"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "39100058-9fcb-52f9-b279-bc49450791d3",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "48a9d913-6249-5598-b2c3-e817ef2e4f14",
+            "is_enabled": true,
+            "priority": 160,
+            "description": "",
+            "targets": [
+                {
+                    "id": "7731901d-348b-4221-8b3d-0e67ff1e20aa",
+                    "type": "ibexa_subtree",
+                    "value": "abc522bd83edd9753a2de5d5c3ca84bd"
+                }
+            ],
+            "conditions": [
+                {
+                    "id": "e6bbfb46-48a1-4d19-a486-54f34d745873",
+                    "type": "ibexa_content_type",
+                    "value": [
+                        "ng_recipe"
+                    ]
+                }
+            ]
+        },
+        {
+            "__type": "rule",
+            "id": "70d0f013-d30c-5f4c-b916-3b8be80acae4",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "84f28edc-38d2-524d-a1e1-d720de5942ba",
+            "is_enabled": true,
+            "priority": 130,
+            "description": "",
+            "targets": [
+                {
+                    "id": "608079a0-3b0c-4aa4-b6b2-61663c156447",
+                    "type": "ibexa_subtree",
+                    "value": "abc522bd83edd9753a2de5d5c3ca84bd"
+                }
+            ],
+            "conditions": [
+                {
+                    "id": "59f0615c-7553-4e00-b8e0-d89ba3bd8a56",
+                    "type": "ibexa_content_type",
+                    "value": [
+                        "ng_article",
+                        "ng_blog_post",
+                        "ng_news"
+                    ]
+                }
+            ]
+        },
+        {
+            "__type": "rule",
+            "id": "48004a01-515c-5cee-844f-c6f7fe307971",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "235f16b6-32c1-5386-950e-e18f2f365c69",
+            "is_enabled": true,
+            "priority": 120,
+            "description": "",
+            "targets": [
+                {
+                    "id": "d7e3e9ac-ca54-4588-bd99-b272f0b2a5c5",
+                    "type": "ibexa_subtree",
+                    "value": "abc522bd83edd9753a2de5d5c3ca84bd"
+                }
+            ],
+            "conditions": [
+                {
+                    "id": "0d2f0570-c131-4fec-8796-fe94721c3d14",
+                    "type": "ibexa_content_type",
+                    "value": [
+                        "ng_topic"
+                    ]
+                }
+            ]
+        },
+        {
+            "__type": "rule",
+            "id": "ca9c35f6-a5a3-58b4-8aba-2727dbc9bae5",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "09840da9-3e47-595a-b2b2-b85ba52c49bd",
+            "is_enabled": true,
+            "priority": 110,
+            "description": "",
+            "targets": [
+                {
+                    "id": "1b21e137-eba4-4b78-a9cf-0691466965ad",
+                    "type": "ibexa_subtree",
+                    "value": "abc522bd83edd9753a2de5d5c3ca84bd"
+                },
+                {
+                    "id": "f4acd511-2966-4f1e-bc74-73993486656a",
+                    "type": "ibexa_subtree",
+                    "value": "e48bf469b0e43b1dbd72d57f0314ddec"
+                }
+            ],
+            "conditions": [
+                {
+                    "id": "f2fdab81-4e6c-4b85-944e-6a06f52edce0",
+                    "type": "ibexa_content_type",
+                    "value": [
+                        "ng_video"
+                    ]
+                }
+            ]
+        },
+        {
+            "__type": "rule",
+            "id": "e74cc54d-12d4-534e-8882-05a09e2c5871",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "47c3a460-a995-53a2-90e5-bd2f584a0737",
+            "is_enabled": true,
+            "priority": 100,
+            "description": "",
+            "targets": [
+                {
+                    "id": "a50e9fac-0929-4304-8fe0-316d3ab1ae05",
+                    "type": "ibexa_location",
+                    "value": "9164b835555d8c9d448a249acc74588f"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "ea05bd92-571b-5e32-ab3c-3855f42324e4",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "1d969451-6743-5ac1-85b8-6cc0f9ef7084",
+            "is_enabled": true,
+            "priority": 10,
+            "description": "",
+            "targets": [
+                {
+                    "id": "d734eaaf-58cc-4766-b3da-ff2d378f9718",
+                    "type": "path_info_prefix",
+                    "value": "\/"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "7d89745e-a0a1-41bf-abc0-f232d023c927",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "1e4911e8-9834-4557-a824-b6b4a6a56d73",
+            "is_enabled": true,
+            "priority": 90,
+            "description": "",
+            "targets": [
+                {
+                    "id": "76b19a66-7425-411e-af28-1576b9072cb7",
+                    "type": "ibexa_location",
+                    "value": "e48bf469b0e43b1dbd72d57f0314ddec"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "8503163c-653e-4d03-978e-03825427389a",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "de43a9ac-6096-40da-9aeb-fa7c011b8c0d",
+            "is_enabled": true,
+            "priority": 80,
+            "description": "",
+            "targets": [
+                {
+                    "id": "701c688d-8360-4f71-8f7e-bdc5035bb834",
+                    "type": "ibexa_location",
+                    "value": "11bad769299f6d9a79ba28f6757f36b7"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "efc5686d-9208-438a-bc9e-09bb9ab62eec",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "fb8adee8-59d4-4384-b12e-27cb9615bdf1",
+            "is_enabled": true,
+            "priority": 70,
+            "description": "",
+            "targets": [
+                {
+                    "id": "e69a8c03-3637-48cd-a872-426ddabfc288",
+                    "type": "ibexa_location",
+                    "value": "cb1d88a074d32fab67f4faae4302c7a4"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "4f639106-5853-45a0-9d1f-e658d555041c",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "eabac01c-d00a-493c-9bb5-4e0e9c0f7fec",
+            "is_enabled": true,
+            "priority": 60,
+            "description": "",
+            "targets": [
+                {
+                    "id": "dbf99d73-9ec8-4022-8398-5602708eb40d",
+                    "type": "ibexa_location",
+                    "value": "b93e5eac56a0e12afb71efc55e1ab6e6"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "3002740f-4ebb-42b7-a6c9-7c8c7f2b240f",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "586a9539-95a0-462f-bd23-9e12de9aa223",
+            "is_enabled": true,
+            "priority": 40,
+            "description": "",
+            "targets": [
+                {
+                    "id": "b2ac7c08-06c6-4c21-b926-bbecd54d9219",
+                    "type": "ibexa_location",
+                    "value": "84e9be9a3c4bf56af9e272f4cd690c5e"
+                }
+            ],
+            "conditions": []
+        },
+        {
+            "__type": "rule",
+            "id": "c3c2a9ba-3bca-44e5-8bb4-47c2083a2f83",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "2eff57e9-1177-4120-bd83-ab216770fe35",
+            "is_enabled": true,
+            "priority": 50,
+            "description": "",
+            "targets": [
+                {
+                    "id": "4c5e7d16-d6ec-42c8-9076-056629e4d6ec",
+                    "type": "ibexa_subtree",
+                    "value": "ceabbaf7083084cf5265e0b2e3502add"
+                }
+            ],
+            "conditions": [
+                {
+                    "id": "6080acfe-4954-46b6-98d4-e21c9f108392",
+                    "type": "ibexa_content_type",
+                    "value": [
+                        "ng_job_position"
+                    ]
+                }
+            ]
+        },
+        {
+            "__type": "rule",
+            "id": "f457429e-8c57-42a4-bf63-6ff1b722463c",
+            "status": "published",
+            "rule_group_id": "00000000-0000-0000-0000-000000000000",
+            "layout_id": "f1775089-48fc-4f9b-b053-0d6f7c50d657",
+            "is_enabled": true,
+            "priority": 150,
+            "description": "",
+            "targets": [
+                {
+                    "id": "f0c87f56-18ad-4597-8689-d3c4dfc35f96",
+                    "type": "ibexa_location",
+                    "value": "0a5a196014145c3bf7dc68b0f6757cbe"
+                },
+                {
+                    "id": "97d24960-f401-4b3a-b2ee-d5c5b7a4930e",
+                    "type": "ibexa_location",
+                    "value": "49bbcd2a042781a9e006c72dd2f34329"
+                }
+            ],
+            "conditions": [
+                {
+                    "id": "5924b5ea-e708-4863-895b-a6f41e0ef669",
+                    "type": "ibexa_content_type",
+                    "value": [
+                        "ng_article",
+                        "ng_blog_post",
+                        "ng_news"
+                    ]
+                }
+            ]
+        }
+    ]
+}

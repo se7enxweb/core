@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
@@ -141,9 +142,13 @@ final class DoctrineDatabase extends Gateway
         int $limit
     ): array {
         $query = $this->createObjectStateGroupFindQuery();
+        $query
+            ->orderBy('state_group.id')
+            ->addOrderBy('state_group_lang.real_language_id');
         if ($limit > 0) {
-            $query->setMaxResults($limit);
-            $query->setFirstResult($offset);
+            $query
+                ->where($query->expr()->in('state_group.id', ':group_ids'))
+                ->setParameter('group_ids', $this->loadGroupIds($offset, $limit), ArrayParameterType::INTEGER);
         }
 
         $statement = $query->executeQuery();
@@ -154,6 +159,35 @@ final class DoctrineDatabase extends Gateway
         }
 
         return array_values($rows);
+    }
+
+    /**
+     * Loads the ids of one page of the groups that have a translation.
+     *
+     * @return int[]
+     *
+     * @throws Exception
+     */
+    private function loadGroupIds(
+        int $offset,
+        int $limit
+    ): array {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('state_group.id')
+            ->from(self::OBJECT_STATE_GROUP_TABLE, 'state_group')
+            ->innerJoin(
+                'state_group',
+                self::OBJECT_STATE_GROUP_LANGUAGE_TABLE,
+                'state_group_lang',
+                'state_group.id = state_group_lang.contentobject_state_group_id'
+            )
+            ->groupBy('state_group.id')
+            ->orderBy('state_group.id')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit);
+
+        return array_map('intval', $query->executeQuery()->fetchFirstColumn());
     }
 
     /**

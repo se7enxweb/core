@@ -11,11 +11,13 @@ namespace Ibexa\Tests\Integration\Core\Command;
 use Ibexa\Bundle\Core\Command\UpdateTimestampsToUTCCommand;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Console\Helper\HelperSet;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Tester\CommandTester;
 
 #[CoversClass(UpdateTimestampsToUTCCommand::class)]
+#[Group('sql')]
 final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
 {
     // five hours behind UTC, without summer time on the dates used here
@@ -140,7 +142,7 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
     {
         $query = 'SELECT data_int, sort_key_int FROM ' . Gateway::CONTENT_FIELD_TABLE
             . ' WHERE data_int IS NOT NULL AND ' . $this->isDate() . ' ORDER BY id, version';
-        $rows = $this->fetchRows([$query])[$query];
+        $rows = self::getDoctrineConnection()->fetchAllAssociative($query);
         $dates = array_map('intval', array_column($rows, 'data_int'));
         self::assertSame($dates, array_map('intval', array_column($rows, 'sort_key_int')));
 

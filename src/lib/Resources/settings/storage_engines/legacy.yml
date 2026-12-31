@@ -22,6 +22,8 @@ imports:
     - {resource: storage_engines/legacy/setting.yml}
     - {resource: storage_engines/legacy/token.yml}
     - {resource: storage_engines/legacy/maintenance.yml}
+    - {resource: storage_engines/legacy/mongodb.yml}
+    - {resource: storage_engines/legacy/mongodb_changes.yml}
 
 services:
     Ibexa\Core\Persistence\Legacy\Handler:

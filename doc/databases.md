@@ -1,0 +1,118 @@
+# Databases
+
+Deutsch: [Datenbanken](ger-de/databases.md)
+
+This page says which database the platform runs on, how well that is tested, and what is missing. It describes line 6.
+The [other lines](#other-lines) have a table of their own.
+
+## Three levels
+
+| Level | Meaning |
+| --- | --- |
+| Supported | The tests of the platform run on this database for every change. |
+| Test version | You can try it. Tests exist, but something important is missing or not tested. Not for a public site. |
+| Untested | Nobody has tested it for the platform. It may work. |
+
+A database that a site cannot use yet has no level. It is listed under [In preparation](#in-preparation).
+
+## Line 6
+
+| Database | Versions in the tests | Level | One database with Exponential | Guide |
+| --- | --- | --- | --- | --- |
+| MySQL | 8.0, 8.4 | Supported | Works the same way as on MariaDB, but only MariaDB is tested | [MySQL, MariaDB and PostgreSQL](database-mysql-postgresql.md) |
+| MariaDB | 11.4 | Supported | Yes, tested on 11.4 | [MySQL, MariaDB and PostgreSQL](database-mysql-postgresql.md) |
+| PostgreSQL | 14, 18 | Supported | Yes, tested on 18 | [MySQL, MariaDB and PostgreSQL](database-mysql-postgresql.md) |
+| SQLite | the one that comes with PHP | Supported, for one server and one save at a time | Yes, tested | [SQLite](database-sqlite.md) |
+
+Other versions of these databases are untested. The same goes for databases that speak the language of MySQL or
+PostgreSQL, such as Percona Server, Amazon Aurora, TiDB, CockroachDB or YugabyteDB.
+
+What is missing:
+
+- **MySQL, MariaDB, PostgreSQL:** the platform does not set up reading from replicas.
+- **SQLite:** publishing the same content in two processes at once is not part of the tests of the platform. The driver
+  itself is tested with eight processes that save at the same time.
+
+### One database with Exponential: only with the right version
+
+| Line | Versions that can share a database with Exponential |
+| --- | --- |
+| 6 | newer than 6.0.0.6 |
+| 5 | none |
+| 4.6 | 4.6.33.5 and newer. Use 4.6.33.8 or newer, which also stops commands that would remove the tables of Exponential |
+
+This is about an Exponential installation of its own. The Exponential inside Platform Legacy 5 and 6 works with the table
+names of the platform.
+
+**Do not use any other version on a database of Exponential, not even to try it.** The migrations of line 5 up to 5.1.5, and
+of line 6 up to 6.0.0.5, can rename the tables of Exponential, which then stops working.
+
+Version 6.0.0.6 cannot share a database either, but it protects one. On a database of Exponential these stop with a message:
+the migrations, the commands of Doctrine that would remove tables, and `exponential:install` with every type. The message of
+the installation ends with `Nothing was changed.`, and its exit status is 9. If the database also has a release entry of the
+platform, this needs the setting `ibexa.shared_database.used_by_exponential: true`. From the version after 5.1.5 on, the
+migrations of line 5 stop on such a database as well.
+
+**Never run `exponential:install` there with line 5, or with line 6 up to 6.0.0.5.** The type `exponential-media` first
+removes tables that Exponential uses too, such as those of the tags and of the collected information.
+
+Line 4.6 refuses the installation from 4.6.33.5 on, because the database holds content. The option
+`--delete-existing-content` skips this check and deletes the content of Exponential. Never use it there.
+
+## In preparation
+
+A live site cannot use these databases yet, with any release. The table shows what is already part of line 6.
+
+| Database | What is there | What is missing |
+| --- | --- | --- |
+| SQL Server | The driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on. Its own tests run on SQL Server 2022. The changes to the core are in the branch `6.x`, whose tests also run on SQL Server 2022 | A release: no version up to 6.0.0.6 contains the changes to the core. A complete site is not tested |
+| Oracle | The driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on. Its own tests run on Oracle 18c XE and 23ai Free | The tests of the core on Oracle, which are in the open pull request [#163](https://github.com/se7enxweb/core/pull/163). No release of the platform contains them |
+| [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. Tested on MongoDB 5.0 and 8.0 | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
+
+`exponential:install` does not work on SQL Server and Oracle in versions up to 6.0.0.6. In the branch `6.x`, a test makes a new
+installation on SQL Server through the migrations and passes. The command itself is not tested there from start to end. For
+Oracle there is no such test yet.
+
+## Other lines
+
+| Database | Line 5: versions in the tests | Line 4.6: versions in the tests |
+| --- | --- | --- |
+| MySQL | 8.0, 8.4 | 8.0, 8.4 |
+| MariaDB | none | 11.4, only for a database shared with Exponential |
+| PostgreSQL | 14, 18 | 14 |
+| SQLite | the one that comes with PHP | the one that comes with PHP |
+| One database with Exponential | no | yes, tested on SQLite, MySQL 8.4, MariaDB 11.4 and PostgreSQL 14 |
+
+SQL Server, Oracle and MongoDB exist in line 6 only. The guides describe line 6. Where the other lines
+differ, the guide has a section "Lines 5 and 4.6".
+
+## Which one to choose
+
+- **A new site:** MySQL, MariaDB or PostgreSQL.
+- **A small site on one server, a demo or development:** SQLite. It needs no server.
+- **A site next to an existing Exponential installation:** the database Exponential already uses, if it is in the first
+  table. See [Using the database of an Exponential installation](exponential-database-adopt.md).
+
+To move an existing site of line 6 between MySQL, MariaDB, PostgreSQL and SQLite, use the command
+`exponential:database:switch`. It copies the database into another, empty one, compares both, and only reads the old
+one:
+
+1. Back up the database and create an empty new one.
+2. Put its address into the environment variable `TARGET_DATABASE_URL`, written like `DATABASE_URL`.
+3. Run `php bin/console exponential:database:switch --dry-run`. It writes nothing and names values that would not fit.
+4. Put the site into maintenance and run the command without `--dry-run`. At the end it says which settings to change.
+
+Check constraints and the descending order of indexes are not copied. The tables of the platform have none; tables of
+your own project may. The command refuses SQL Server, Oracle and MongoDB. Lines 5 and 4.6 do not have it.
+
+## The address of the database
+
+All guides set the address in `DATABASE_URL`, in the file `.env.local` of the project:
+
+```dotenv
+DATABASE_URL="mysql://user:password@127.0.0.1:3306/database?serverVersion=8.4.0&charset=utf8mb4"
+```
+
+Encode special characters in the user name and the password as in every URL: `@` is `%40`, `/` is `%2F`, `#` is `%23`.
+The projects of the platform read the address with `%env(resolve:DATABASE_URL)%`, where a percent sign has a meaning of
+its own. Write it twice there: `%%40` instead of `%40`.

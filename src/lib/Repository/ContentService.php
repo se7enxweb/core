@@ -64,7 +64,9 @@ use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\FieldType\FieldTypeRegistry;
 use Ibexa\Core\Repository\Collector\ContentCollector;
+use Ibexa\Core\Repository\Helper\PartialRemover;
 use Ibexa\Core\Repository\Helper\RelationProcessor;
+use Ibexa\Core\Repository\Helper\TransactionRepeater;
 use Ibexa\Core\Repository\Mapper\ContentDomainMapper;
 use Ibexa\Core\Repository\Mapper\ContentMapper;
 use Ibexa\Core\Repository\Validator\Constraint\LocationIsContainerContentType;
@@ -119,6 +121,9 @@ class ContentService implements ContentServiceInterface
     private ContentCollector $contentCollector;
 
     private ValidatorInterface $validator;
+
+    /** Set while a publication is repeated, see publishVersion() */
+    private ?int $expectedCurrentVersionNo = null;
 
     public function __construct(
         RepositoryInterface $repository,
@@ -1086,17 +1091,7 @@ class ContentService implements ContentServiceInterface
      */
     public function deleteContent(ContentInfo $contentInfo): array
     {
-        $contentInfo = $this->internalLoadContentInfoById($contentInfo->id);
-        $versionInfo = $this->persistenceHandler->contentHandler()->loadVersionInfo(
-            $contentInfo->id,
-            $contentInfo->currentVersionNo
-        );
-        $translations = $versionInfo->languageCodes;
-        $target = (new Target\Version())->deleteTranslations($translations);
-
-        if (!$this->permissionResolver->canUser('content', 'remove', $contentInfo, [$target])) {
-            throw new UnauthorizedException('content', 'remove', ['contentId' => $contentInfo->id]);
-        }
+        $contentInfo = $this->internalPrepareDeletion($contentInfo->id);
 
         $affectedLocations = [];
         $this->repository->beginTransaction();
@@ -1116,6 +1111,33 @@ class ContentService implements ContentServiceInterface
         }
 
         return $affectedLocations;
+    }
+
+    /**
+     * Checks that the content may be deleted. With a database that limits the time of a transaction, most of a large
+     * subtree is deleted here, so call this before a transaction is started.
+     *
+     * @internal
+     *
+     * @throws \Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException
+     */
+    public function internalPrepareDeletion(int $contentId): ContentInfo
+    {
+        $contentInfo = $this->internalLoadContentInfoById($contentId);
+        $versionInfo = $this->persistenceHandler->contentHandler()->loadVersionInfo(
+            $contentInfo->id,
+            $contentInfo->currentVersionNo
+        );
+        $translations = $versionInfo->languageCodes;
+        $target = (new Target\Version())->deleteTranslations($translations);
+
+        if (!$this->permissionResolver->canUser('content', 'remove', $contentInfo, [$target])) {
+            throw new UnauthorizedException('content', 'remove', ['contentId' => $contentInfo->id]);
+        }
+
+        (new PartialRemover($this->repository, $this->persistenceHandler))->removeBelowContent($contentInfo->id);
+
+        return $contentInfo;
     }
 
     public function createContentDraft(
@@ -1524,25 +1546,33 @@ class ContentService implements ContentServiceInterface
             );
         }
 
-        $this->repository->beginTransaction();
-        try {
-            $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
-            // The names are built from the draft as it is now, with the translations of the published version
-            $this->copyNonTranslatableFieldsFromPublishedVersion(
-                $this->internalLoadContentById(
+        return (new TransactionRepeater($this->repository))->run(
+            function (int $attempt) use (
+                $content,
+                $versionInfo,
+                $translations
+            ): APIContent {
+                $this->copyTranslationsFromPublishedVersion($content->versionInfo, $translations);
+                // The names are built from the draft as it is now, with the translations of the published version
+                $currentContent = $this->internalLoadContentById(
                     $versionInfo->contentInfo->id,
                     null,
                     $versionInfo->versionNo
-                )
-            );
-            $content = $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+                );
+                $this->copyNonTranslatableFieldsFromPublishedVersion($currentContent);
+                if ($attempt === 1) {
+                    return $this->internalPublishVersion($content->getVersionInfo(), null, $translations);
+                }
 
-        return $content;
+                // Another change has met this one. A publication refuses this one, as on SQL, any other change stays
+                $this->expectedCurrentVersionNo = $content->contentInfo->currentVersionNo;
+                try {
+                    return $this->internalPublishVersion($currentContent->getVersionInfo(), null, $translations);
+                } finally {
+                    $this->expectedCurrentVersionNo = null;
+                }
+            }
+        );
     }
 
     /**
@@ -1786,6 +1816,7 @@ class ContentService implements ContentServiceInterface
         $metadataUpdateStruct->publicationDate = $publicationDate;
         $metadataUpdateStruct->modificationDate = $currentTime;
         $metadataUpdateStruct->isHidden = $contentInfo->isHidden;
+        $metadataUpdateStruct->expectedCurrentVersionNo = $this->expectedCurrentVersionNo;
 
         $contentId = $contentInfo->id;
         $spiContent = $this->persistenceHandler->contentHandler()->publish(
@@ -1988,37 +2019,41 @@ class ContentService implements ContentServiceInterface
 
         $defaultObjectStates = $this->getDefaultObjectStates();
 
-        $this->repository->beginTransaction();
-        try {
-            $spiContent = $this->persistenceHandler->contentHandler()->copy(
-                $contentInfo->id,
-                $versionInfo ? $versionInfo->versionNo : null,
-                $this->permissionResolver->getCurrentUserReference()->getUserId()
-            );
-
-            $objectStateHandler = $this->persistenceHandler->objectStateHandler();
-            foreach ($defaultObjectStates as $objectStateGroupId => $objectState) {
-                $objectStateHandler->setContentState(
-                    $spiContent->versionInfo->contentInfo->id,
-                    $objectStateGroupId,
-                    $objectState->id
-                );
-            }
-
-            $content = $this->internalPublishVersion(
-                $this->contentDomainMapper->buildVersionInfoDomainObject($spiContent->versionInfo),
-                $spiContent->versionInfo->creationDate
-            );
-
-            $this->repository->getLocationService()->createLocation(
-                $content->getVersionInfo()->getContentInfo(),
+        $content = (new TransactionRepeater($this->repository))->run(
+            function () use (
+                $contentInfo,
+                $versionInfo,
+                $defaultObjectStates,
                 $destinationLocationCreateStruct
-            );
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+            ): APIContent {
+                $spiContent = $this->persistenceHandler->contentHandler()->copy(
+                    $contentInfo->id,
+                    $versionInfo ? $versionInfo->versionNo : null,
+                    $this->permissionResolver->getCurrentUserReference()->getUserId()
+                );
+
+                $objectStateHandler = $this->persistenceHandler->objectStateHandler();
+                foreach ($defaultObjectStates as $objectStateGroupId => $objectState) {
+                    $objectStateHandler->setContentState(
+                        $spiContent->versionInfo->contentInfo->id,
+                        $objectStateGroupId,
+                        $objectState->id
+                    );
+                }
+
+                $content = $this->internalPublishVersion(
+                    $this->contentDomainMapper->buildVersionInfoDomainObject($spiContent->versionInfo),
+                    $spiContent->versionInfo->creationDate
+                );
+
+                $this->repository->getLocationService()->createLocation(
+                    $content->getVersionInfo()->getContentInfo(),
+                    $destinationLocationCreateStruct
+                );
+
+                return $content;
+            }
+        );
 
         return $this->internalLoadContentById($content->id);
     }

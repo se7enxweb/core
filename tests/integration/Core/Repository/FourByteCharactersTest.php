@@ -27,15 +27,15 @@ final class FourByteCharactersTest extends RepositoryTestCase
         self::assertSame($name, (string)$content->getFieldValue('name', 'eng-GB'));
 
         // the values as the database returns them, without a cache in between
-        $connection = $this->getRawDatabaseConnection();
-        self::assertSame($name, $connection->fetchOne(
-            'SELECT name FROM ' . Gateway::CONTENT_NAME_TABLE . ' WHERE contentobject_id = ?',
-            [$contentId]
-        ));
-        self::assertContains($name, $connection->fetchFirstColumn(
-            'SELECT data_text FROM ' . Gateway::CONTENT_FIELD_TABLE . ' WHERE contentobject_id = ?',
-            [$contentId]
-        ));
+        $rows = $this->getStoredRows();
+        self::assertSame(
+            [$name],
+            array_column($rows->find(Gateway::CONTENT_NAME_TABLE, ['contentobject_id' => $contentId]), 'name')
+        );
+        self::assertContains(
+            $name,
+            array_column($rows->find(Gateway::CONTENT_FIELD_TABLE, ['contentobject_id' => $contentId]), 'data_text')
+        );
     }
 
     /**

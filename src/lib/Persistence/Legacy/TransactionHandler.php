@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\Handler;
 use Ibexa\Contracts\Core\Persistence\TransactionHandler as TransactionHandlerInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler as CachingLanguageHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler as CachingContentTypeHandler;
+use Ibexa\Core\Persistence\TransactionState;
 use RuntimeException;
 
 /**
@@ -20,7 +21,7 @@ use RuntimeException;
  *
  * @since 5.3
  */
-class TransactionHandler implements TransactionHandlerInterface
+class TransactionHandler implements TransactionHandlerInterface, TransactionState
 {
     /** @var Connection */
     protected $connection;
@@ -39,6 +40,11 @@ class TransactionHandler implements TransactionHandlerInterface
         $this->connection = $connection;
         $this->contentTypeHandler = $contentTypeHandler;
         $this->languageHandler = $languageHandler;
+    }
+
+    public function isTransactionActive(): bool
+    {
+        return $this->connection->isTransactionActive();
     }
 
     /**

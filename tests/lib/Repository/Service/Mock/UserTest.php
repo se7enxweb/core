@@ -17,11 +17,15 @@ use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\PasswordHashService;
 use Ibexa\Contracts\Core\Repository\Repository;
+use Ibexa\Contracts\Core\Repository\SearchService;
 use Ibexa\Contracts\Core\Repository\UserService as APIUserService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content as APIContent;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo as APIContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentList;
 use Ibexa\Contracts\Core\Repository\Values\Content\LocationList;
+use Ibexa\Contracts\Core\Repository\Values\Content\LocationQuery;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Location\Id as LocationIdSortClause;
+use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult;
 use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo as APIVersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Filter\Filter;
 use Ibexa\Contracts\Core\Repository\Values\User\User;
@@ -38,6 +42,44 @@ use PHPUnit\Framework\MockObject\MockObject;
 class UserTest extends BaseServiceMockTest
 {
     private const MOCKED_USER_ID = 42;
+
+    public function testGroupsOfAUserAreSorted(): void
+    {
+        $versionInfo = $this->createMock(APIVersionInfo::class);
+        $versionInfo->method('getContentInfo')->willReturn($this->createMock(APIContentInfo::class));
+        $user = $this->createMock(APIUser::class);
+        $user->method('getVersionInfo')->willReturn($versionInfo);
+
+        $this->getPermissionResolverMock()->method('canUser')->willReturn(true);
+        $locationService = $this->createMock(LocationService::class);
+        $locationService->method('loadLocations')->willReturn([new Location(['parentLocationId' => 13])]);
+        $searchService = $this->createMock(SearchService::class);
+        $searchService
+            ->expects($this->once())
+            ->method('findLocations')
+            ->with(self::callback(static function (LocationQuery $query): bool {
+                return $query->sortClauses == [new LocationIdSortClause()];
+            }))
+            ->willReturn(new SearchResult());
+        $repository = $this->getRepositoryMock();
+        $repository->method('getPermissionResolver')->willReturn($this->getPermissionResolverMock());
+        $repository->method('getLocationService')->willReturn($locationService);
+        $repository->method('getSearchService')->willReturn($searchService);
+        $configResolver = $this->createMock(ConfigResolverInterface::class);
+        $configResolver->method('getParameter')->willReturn(['user_group']);
+
+        $userService = new UserService(
+            $repository,
+            $this->getPermissionResolverMock(),
+            $this->getPersistenceMock()->userHandler(),
+            $this->getPersistenceMock()->locationHandler(),
+            $this->createMock(PasswordHashService::class),
+            $this->createMock(PasswordValidatorInterface::class),
+            $configResolver
+        );
+
+        self::assertSame([], $userService->loadUserGroupsOfUser($user));
+    }
 
     /**
      * @throws UnauthorizedException

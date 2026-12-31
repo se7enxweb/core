@@ -17,6 +17,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Core\FieldType\BinaryBase\BinaryBaseStorage;
 use Ibexa\Core\FieldType\BinaryBase\BinaryBaseStorage\Gateway;
 use Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage\Gateway\DoctrineStorage;
+use Ibexa\Core\FieldType\BinaryFile\BinaryFileStorage\Gateway\MongoDbStorage;
 use Ibexa\Core\FieldType\Media\MediaStorage;
 use Ibexa\Core\FieldType\Validator\FileExtensionBlackListValidator;
 use Ibexa\Core\IO\IOServiceInterface;
@@ -201,6 +202,10 @@ class BinaryBaseStorageTest extends BaseCoreFieldTypeIntegrationTestCase
 
     protected function getStorageGateway(): Gateway
     {
-        return new DoctrineStorage($this->getDatabaseConnection());
+        $storage = $this->getMongoDbStorage();
+
+        return $storage === null
+            ? new DoctrineStorage($this->getDatabaseConnection())
+            : new MongoDbStorage($storage);
     }
 }

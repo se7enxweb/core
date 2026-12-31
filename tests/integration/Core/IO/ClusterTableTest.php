@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
 use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -39,6 +40,9 @@ final class ClusterTableTest extends IbexaKernelTestCase
         parent::setUp();
 
         $this->connection = self::getServiceByClassName(Connection::class);
+        if (MongoDbDriver::getUrl($this->connection) !== null) {
+            self::markTestSkipped('The table is one of an SQL database');
+        }
         $platform = $this->connection->getDatabasePlatform();
         // On Oracle and SQL Server the table of the platform has a number already, and a temporary table cannot have the
         // same name

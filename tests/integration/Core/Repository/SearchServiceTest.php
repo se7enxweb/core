@@ -5255,6 +5255,6 @@ class SearchServiceTest extends BaseTestCase
 
     private function isRunningOnLegacySetup(): bool
     {
-        return get_class($this->getSetupFactory()) === Legacy::class;
+        return self::isLegacySearchEngineSetup();
     }
 }

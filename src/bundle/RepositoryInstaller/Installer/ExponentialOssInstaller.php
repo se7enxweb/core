@@ -18,12 +18,16 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
  * Usage:
  *   bin/console exponential:install exponential-oss
  */
+#[KeepsExistingContent]
 class ExponentialOssInstaller extends CoreInstaller
 {
     use LegacySchemaImportTrait;
 
     public function importSchema(): void
     {
+        // stops here if the kernel has no schema for this database
+        $this->getLegacySchemaFile();
+
         parent::importSchema();
 
         $this->importLegacySchema();

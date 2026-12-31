@@ -15,12 +15,14 @@ use Ibexa\Bundle\Core\Doctrine\SchemaBuilderTablesSchemaListener;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Verifies in a fully booted kernel (real compiler pass ordering, real listener registration)
  * that the legacy schema is part of the schema Doctrine ORM compares the database against.
  */
 #[CoversClass(SchemaBuilderTablesSchemaListener::class)]
+#[Group('sql')]
 final class SchemaBuilderTablesSchemaListenerTest extends IbexaKernelTestCase
 {
     private const MIGRATIONS_TABLES = ['doctrine_migration_versions', 'ibexa_doctrine_migration_versions'];

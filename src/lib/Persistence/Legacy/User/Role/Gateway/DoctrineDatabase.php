@@ -12,6 +12,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Persistence\User\Handler;
 use Ibexa\Contracts\Core\Persistence\User\Policy;
@@ -353,6 +354,7 @@ final class DoctrineDatabase extends Gateway
                 ],
                 $roleId
             )
+            ->orderBy('user_role.id')
             ->setFirstResult($offset);
 
         if ($limit !== null) {
@@ -762,8 +764,7 @@ final class DoctrineDatabase extends Gateway
         int $roleDraftId,
         ?int $originalRoleId
     ): void {
-        // Draft was created from an existing role, so published role must get the original ID.
-        if ($originalRoleId !== null) {
+        if ($originalRoleId !== null && $this->connection->getDatabasePlatform() instanceof SQLServerPlatform) {
             $this->replaceRole($roleDraftId, $originalRoleId);
 
             return;
@@ -775,57 +776,51 @@ final class DoctrineDatabase extends Gateway
             ->set(
                 'version',
                 $query->createPositionalParameter(Role::STATUS_DEFINED, ParameterType::INTEGER)
-            )
-            ->where(
-                $query->expr()->eq(
-                    'id',
-                    $query->createPositionalParameter($roleDraftId, ParameterType::INTEGER)
-                )
             );
+        // Draft was created from an existing role, so published role must get the original ID.
+        if ($originalRoleId !== null) {
+            $query->set(
+                'id',
+                $query->createPositionalParameter($originalRoleId, ParameterType::INTEGER)
+            );
+        }
+
+        $query->where(
+            $query->expr()->eq(
+                'id',
+                $query->createPositionalParameter($roleDraftId, ParameterType::INTEGER)
+            )
+        );
         $query->executeStatement();
     }
 
     /**
-     * A new row takes the place of the draft, because SQL Server never changes a generated ID.
-     *
-     * Belongs into one transaction. \Ibexa\Core\Repository\RoleService::publishRoleDraft() opens it, before the
-     * original role is deleted.
+     * SQL Server never changes a generated ID, so a new row takes the place of the draft, with all its columns.
      */
     private function replaceRole(
         int $roleDraftId,
         int $roleId
     ): void {
-        $query = $this->connection->createQueryBuilder();
-        $query
-            ->select('r.is_new AS is_new', 'r.name AS name', 'r.value AS value')
-            ->from(self::ROLE_TABLE, 'r')
-            ->where(
-                $query->expr()->eq(
-                    'r.id',
-                    $query->createPositionalParameter($roleDraftId, ParameterType::INTEGER)
-                )
+        $this->connection->transactional(static function (Connection $connection) use ($roleDraftId, $roleId): void {
+            $id = ['id' => $roleDraftId];
+            $types = ['id' => ParameterType::INTEGER];
+            $draft = $connection->fetchAssociative(
+                sprintf('SELECT * FROM %s WHERE id = :id', self::ROLE_TABLE),
+                $id,
+                $types
             );
-        $draft = $query->executeQuery()->fetchAssociative();
-        if ($draft === false) {
-            return;
-        }
+            if ($draft === false) {
+                return;
+            }
 
-        $this->connection->delete(self::ROLE_TABLE, ['id' => $roleDraftId], ['id' => ParameterType::INTEGER]);
-        $this->connection->insert(
-            self::ROLE_TABLE,
-            [
-                'id' => $roleId,
-                'is_new' => (int)$draft['is_new'],
-                'name' => $draft['name'],
-                'value' => $draft['value'],
-                'version' => Role::STATUS_DEFINED,
-            ],
-            [
-                'id' => ParameterType::INTEGER,
-                'is_new' => ParameterType::INTEGER,
-                'version' => ParameterType::INTEGER,
-            ]
-        );
+            $connection->delete(self::ROLE_TABLE, $id, $types);
+            $row = ['id' => $roleId, 'version' => Role::STATUS_DEFINED] + $draft;
+            $platform = $connection->getDatabasePlatform();
+            $connection->insert(
+                self::ROLE_TABLE,
+                array_combine(array_map($platform->quoteSingleIdentifier(...), array_keys($row)), $row)
+            );
+        });
     }
 
     private function publishRolePolicies(
