@@ -182,7 +182,7 @@ final class RepeatedChangesTest extends BaseParallelTestCase
         return null;
     }
 
-    private function getTransactions(string $startedOn): Repository|TransactionHandler|Connection
+    private function getTransactions(string $startedOn): Repository | TransactionHandler | Connection
     {
         $transactions = $startedOn === 'repository'
             ? $this->getRepository(false)
