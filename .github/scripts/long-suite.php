@@ -139,6 +139,46 @@ function splitSuite(): void
 }
 
 /**
+ * PHPUnit writes a test that depends on a skipped one without its class and its file, only the name has them.
+ */
+function getClass(DOMElement $test): string
+{
+    $class = $test->getAttribute('class') ?: (string)strstr($test->getAttribute('name'), '::', true);
+    if ($class === '') {
+        fail('A test has no class: ' . $test->getAttribute('name'));
+    }
+
+    return $class;
+}
+
+/**
+ * The file below tests/integration that declares the method. PHPUnit 9 names the one of the class that inherits it.
+ */
+function getDeclaringFile(
+    string $class,
+    string $method
+): string {
+    $namespace = 'Ibexa\\Tests\\Integration\\';
+    $parent = $class;
+    while (str_starts_with($parent, $namespace)) {
+        $file = strtr(substr($parent, strlen($namespace)), '\\', '/') . '.php';
+        $code = (string)file_get_contents('tests/integration/' . $file);
+        if (preg_match('~\bfunction ' . preg_quote($method, '~') . '\(~', $code) === 1) {
+            return $file;
+        }
+        if (preg_match('~^(?:abstract |final )*class \w+ extends (\w+)~m', $code, $matches) !== 1) {
+            break;
+        }
+        $name = $matches[1];
+        $parent = preg_match('~^use ([\w\\\\]+\\\\' . $name . '|[\w\\\\]+ as ' . $name . ');~m', $code, $matches) === 1
+            ? explode(' as ', $matches[1])[0]
+            : substr($parent, 0, (int)strrpos($parent, '\\') + 1) . $name;
+    }
+
+    return strtr(substr($class, strlen($namespace)), '\\', '/') . '.php';
+}
+
+/**
  * A skipped test looks like a passed one in the number of tests.
  *
  * @param list<string> $reports
@@ -164,8 +204,12 @@ function checkSkipped(array $reports): void
             if (!$test instanceof DOMElement) {
                 continue;
             }
-            $file = (string)preg_replace('~^.*/tests/integration/~', '', $test->getAttribute('file'));
-            $name = $file . '::' . explode(' with ', $test->getAttribute('name'))[0];
+            $class = getClass($test);
+            $method = explode(' with ', $test->getAttribute('name'))[0];
+            if (str_starts_with($method, $class . '::')) {
+                $method = substr($method, strlen($class) + 2);
+            }
+            $name = getDeclaringFile($class, $method) . '::' . $method;
             $skipped[$name] = ($skipped[$name] ?? 0) + 1;
         }
     }
@@ -204,7 +248,7 @@ function check(
         }
         $tests = $document->getElementsByTagName('testcase');
         foreach ($tests as $test) {
-            $class = $test->getAttribute('class');
+            $class = getClass($test);
             if (($partByClass[$class] ??= $report) !== $report) {
                 fail("$class is in $partByClass[$class] and in $report");
             }
