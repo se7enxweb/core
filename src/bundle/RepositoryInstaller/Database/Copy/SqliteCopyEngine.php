@@ -89,8 +89,8 @@ final class SqliteCopyEngine implements CopyEngine
         )));
     }
 
-    public function findTablesOutsideSnapshot(Connection $connection): array
+    public function describeSnapshotLimits(Connection $connection): ?string
     {
-        return [];
+        return null;
     }
 }

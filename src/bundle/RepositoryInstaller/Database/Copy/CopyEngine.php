@@ -88,11 +88,11 @@ interface CopyEngine
     public function findUncopied(Connection $connection): array;
 
     /**
-     * Tables that cannot be read as they were when the snapshot was taken.
+     * Says what cannot be read as it was when the snapshot was taken.
      *
-     * @return list<string>
+     * @return string|null null when everything can
      *
      * @throws Exception
      */
-    public function findTablesOutsideSnapshot(Connection $connection): array;
+    public function describeSnapshotLimits(Connection $connection): ?string;
 }

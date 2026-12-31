@@ -225,6 +225,17 @@ final class ColumnConverterTest extends TestCase
         $converter->toTarget(null);
     }
 
+    public function testSqlServerCountsAnEmojiAsTwoCharacters(): void
+    {
+        $text = str_repeat("\u{1F600}", 11);
+        self::assertSame($text, $this->createConverter(Types::STRING, target: DatabasePlatformName::MySQL)->toTarget($text));
+
+        $converter = $this->createConverter(Types::STRING, target: DatabasePlatformName::SQLServer);
+        self::assertSame(str_repeat('ä', 20), $converter->toTarget(str_repeat('ä', 20)));
+        $this->expectException(UnfitValueException::class);
+        $converter->toTarget($text);
+    }
+
     private function createConverter(
         string $type,
         DatabasePlatformName $source = DatabasePlatformName::SQLite,

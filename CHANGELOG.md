@@ -19,6 +19,9 @@ changes are listed in the `ibexa/core` release notes.
   and compares rows, values and the counters for new ids. It only reads the old
   database, changes no setting and says at the end what to set. `--dry-run`
   names the values that would not fit, `--resume` goes on after an interruption.
+- Added: `exponential:database:check` looks at the rights and the locking of SQL
+  Server too, and `exponential:database:switch` copies to and from it. A database
+  that Exponential uses as well is not copied to or from SQL Server yet.
 - Updated: `exponential:install` runs the same check first. It stops with the
   exit code 10 before it writes anything when an installation cannot work, for
   example without the right to create tables.

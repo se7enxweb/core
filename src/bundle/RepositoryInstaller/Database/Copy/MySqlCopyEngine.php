@@ -113,11 +113,16 @@ final class MySqlCopyEngine implements CopyEngine
         )));
     }
 
-    public function findTablesOutsideSnapshot(Connection $connection): array
+    public function describeSnapshotLimits(Connection $connection): ?string
     {
-        return array_values(array_map('strval', $connection->fetchFirstColumn(
+        $tables = array_map('strval', $connection->fetchFirstColumn(
             'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()'
             . " AND table_type = 'BASE TABLE' AND engine <> 'InnoDB' ORDER BY table_name"
-        )));
+        ));
+
+        return $tables === [] ? null : sprintf(
+            'These tables do not use InnoDB, so that a change during the copy can be in it by half: %s.',
+            implode(', ', $tables)
+        );
     }
 }

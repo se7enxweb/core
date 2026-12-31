@@ -12,6 +12,7 @@ use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\DefaultExpression;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
@@ -47,8 +48,14 @@ final class CopiedTableFactory
     /** MySQL and MariaDB index at most 3072 bytes, four for each character */
     private const int MYSQL_INDEXED_CHARACTERS = 768;
 
-    /** A row of MySQL and MariaDB has at most 65535 bytes, apart from its long texts */
-    private const int MYSQL_CHARACTERS = 4000;
+    /**
+     * A row of MySQL and MariaDB has at most 65535 bytes, apart from its long texts. SQL Server has no longer texts with
+     * a length.
+     */
+    private const int MAXIMUM_CHARACTERS = 4000;
+
+    /** SQL Server indexes no text without a length. The platform gives it this one, see SqlServerDbPlatform */
+    private const int SQL_SERVER_INDEXED_CHARACTERS = 840;
 
     /** The part of a longer text that is indexed there */
     private const int MYSQL_INDEXED_PART = 191;
@@ -96,9 +103,14 @@ final class CopiedTableFactory
         $primaryKey = $source->getPrimaryKeyConstraint();
         $primaryKeyColumns = $primaryKey === null ? [] : $this->getNames($primaryKey->getColumnNames());
 
+        $indexedColumns = $primaryKeyColumns;
+        foreach ($source->getIndexes() as $index) {
+            array_push($indexedColumns, ...$this->getIndexedNames($index));
+        }
+
         $columns = [];
         foreach ($source->getColumns() as $column) {
-            $columns[] = $this->createColumn($name, $column, $known, $primaryKeyColumns);
+            $columns[] = $this->createColumn($name, $column, $known, $primaryKeyColumns, $indexedColumns);
         }
         $editor = Table::editor()->setQuotedName($name)->setColumns(...$columns);
         if ($this->target instanceof AbstractMySQLPlatform) {
@@ -140,12 +152,14 @@ final class CopiedTableFactory
 
     /**
      * @param list<non-empty-string> $primaryKeyColumns
+     * @param list<string> $indexedColumns
      */
     private function createColumn(
         string $table,
         Column $source,
         ?Table $known,
-        array $primaryKeyColumns
+        array $primaryKeyColumns,
+        array $indexedColumns
     ): Column {
         $name = $source->getObjectName()->getIdentifier()->getValue();
         $knownColumn = $this->findKnownColumn($known, $name);
@@ -155,6 +169,11 @@ final class CopiedTableFactory
             $knownColumn,
             strtolower($table) === $this->names?->getStoredTable(self::CLUSTER_TABLE)
         );
+        $length = $this->getLength($type, $source, $knownColumn);
+        if ($type === Types::TEXT && $this->target instanceof SQLServerPlatform && in_array($name, $indexedColumns, true)) {
+            $type = Types::STRING;
+            $length = self::SQL_SERVER_INDEXED_CHARACTERS;
+        }
         $isNumbered = $knownColumn === null
             ? GeneratedColumn::isGenerated($source)
             : $knownColumn->getAutoincrement();
@@ -169,7 +188,7 @@ final class CopiedTableFactory
         $editor = Column::editor()
             ->setQuotedName($name)
             ->setTypeName($type)
-            ->setLength($this->getLength($type, $source, $knownColumn))
+            ->setLength($length)
             ->setPrecision($model->getPrecision())
             ->setScale($model->getScale())
             ->setFixed($model->getFixed())
@@ -226,8 +245,10 @@ final class CopiedTableFactory
         }
         if (in_array($sourceType, [Types::STRING, Types::BINARY], true)) {
             $length = $source->getLength();
-            $isTooLong = $length === null
-                || ($length > self::MYSQL_CHARACTERS && $this->target instanceof AbstractMySQLPlatform);
+            $isTooLong = $length === null || (
+                $length > self::MAXIMUM_CHARACTERS
+                && ($this->target instanceof AbstractMySQLPlatform || $this->target instanceof SQLServerPlatform)
+            );
 
             // SQLite and PostgreSQL need no length
             return match (true) {
@@ -312,10 +333,7 @@ final class CopiedTableFactory
         ?Table $known,
         array $primaryKeyColumns
     ): ?Index {
-        $names = array_map(
-            static fn (IndexedColumn $column): string => $column->getColumnName()->getIdentifier()->getValue(),
-            $source->getIndexedColumns()
-        );
+        $names = $this->getIndexedNames($source);
         if ($source->getType() === IndexType::UNIQUE && $names === $primaryKeyColumns) {
             return null;
         }
@@ -342,6 +360,17 @@ final class CopiedTableFactory
         }
 
         return $editor->create();
+    }
+
+    /**
+     * @return list<non-empty-string>
+     */
+    private function getIndexedNames(Index $index): array
+    {
+        return array_values(array_map(
+            static fn (IndexedColumn $column): string => $column->getColumnName()->getIdentifier()->getValue(),
+            $index->getIndexedColumns()
+        ));
     }
 
     /**

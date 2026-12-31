@@ -12,6 +12,7 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MySQL84Platform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
 use Doctrine\DBAL\Schema\Index;
@@ -84,6 +85,28 @@ final class CopiedTableFactoryTest extends TestCase
             self::assertSame($expected, $this->getColumn($table, 1)->getLength());
             self::assertNull($this->getColumn($table, 2)->getLength());
         }
+    }
+
+    /**
+     * With the length of a new installation, so that a longer text is noticed before the server refuses it.
+     */
+    public function testSqlServerIndexesATextWithALength(): void
+    {
+        $source = Table::editor()
+            ->setUnquotedName('ibexa_url_alias_ml')
+            ->setColumns(
+                $this->createColumn('id', Types::INTEGER),
+                $this->createColumn('text', Types::TEXT),
+                $this->createColumn('note', Types::TEXT)
+            )
+            ->addIndex(Index::editor()->setUnquotedName('text_id')->setUnquotedColumnNames('text', 'id')->create())
+            ->create();
+
+        $table = $this->create($source, new SQLitePlatform(), new SQLServerPlatform());
+
+        self::assertSame([Types::INTEGER, Types::STRING, Types::TEXT], $this->getTypes($table));
+        self::assertSame(840, $this->getColumn($table, 1)->getLength());
+        self::assertSame(Types::TEXT, $this->create($source, new SQLitePlatform(), new PostgreSQLPlatform())->table->getColumn('text')->getTypeName());
     }
 
     /**

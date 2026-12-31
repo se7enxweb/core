@@ -372,7 +372,7 @@ final class ColumnConverter
             $this->target !== DatabasePlatformName::SQLite
             && $length !== null
             && in_array($this->type, [Types::STRING, Types::ASCII_STRING], true)
-            && mb_strlen($value, 'UTF-8') > $length
+            && $this->countCharacters($value) > $length
         ) {
             throw new UnfitValueException(sprintf('is longer than the %d characters of the column', $length));
         }
@@ -385,5 +385,13 @@ final class ColumnConverter
         ) {
             throw new UnfitValueException(sprintf('is longer than the %d bytes of the column', $length));
         }
+    }
+
+    private function countCharacters(string $value): int
+    {
+        // An emoji counts as two on SQL Server
+        return $this->target === DatabasePlatformName::SQLServer
+            ? intdiv(strlen(mb_convert_encoding($value, 'UTF-16LE', 'UTF-8')), 2)
+            : mb_strlen($value, 'UTF-8');
     }
 }
