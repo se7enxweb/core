@@ -2,8 +2,8 @@
 
 Deutsch: [SQL Server](ger-de/database-sqlserver.md)
 
-**This is a test version.** Try it with a copy of your data, not on a public site. The tests of the platform run on SQL
-Server 2022. For the state of all databases see [Databases](databases.md).
+**SQL Server is in preparation and not supported yet.** You can try it with a copy of your data, not on a public site. The
+tests of the platform run on SQL Server 2022. For the state of all databases see [Databases](databases.md).
 
 Not tested yet:
 
@@ -19,8 +19,9 @@ Not tested yet:
 - SQL Server 2022.
 - The PHP extension `sqlsrv`. The extension `pdo_sqlsrv` is not enough.
 - The ODBC driver of Microsoft. The tests use version 18 (`msodbcsql18`).
-- A version of the platform **newer than 6.0.0.6** and a version of `se7enxweb/doctrine-schema` **newer than 6.0.0.2**.
-  Neither is released yet.
+- Version **6.0.0.7 or later** of the platform, `se7enxweb/doctrine-schema` **6.0.0.5 or later** and
+  `se7enxweb/doctrine-migrations` **6.0.0.2 or later**. Update the last two with
+  `composer update se7enxweb/doctrine-schema se7enxweb/doctrine-migrations`.
 
 Check the extension on the command line and for the web server:
 
@@ -166,7 +167,9 @@ therefore an `NVARCHAR(840)`. All other texts have no such limit.
 A longer text is refused with an error, and nothing of that statement is saved. It is never cut. Characters such as
 emojis count as two.
 
-Before you move data from another database, look for longer texts, most of all in links. On MySQL:
+Versions newer than 6.0.0.7 can copy an existing site with `exponential:database:switch`, see
+[To and from SQL Server](databases.md#to-and-from-sql-server). Its dry run names longer texts. To look for them yourself, most
+of all in links, on MySQL:
 
 ```sql
 SELECT id, CHAR_LENGTH(url) FROM ibexa_url WHERE CHAR_LENGTH(url) > 840;
@@ -176,7 +179,13 @@ SELECT id, CHAR_LENGTH(url) FROM ibexa_url WHERE CHAR_LENGTH(url) > 840;
 
 - A program that creates child processes has to close its connections before that, with `$connection->close()`. The driver
   refuses to use a connection that another process opened.
+- Short text fields hold up to 255 characters, some of them fewer, and SQL Server counts an emoji or another character of
+  four bytes as two. A content name of up to 127 such characters always fits. A longer one can be refused with a database
+  error, and nothing is saved. An ordinary name is not affected. This is tested for the name of a content item. For the other
+  short text fields it follows from the schema.
 - A deadlock ends the whole transaction. The person has to save again.
+- An `UPDATE` or `DELETE` on a table with a trigger of your own can report the number of rows of the trigger instead of its
+  own. The rows themselves are changed correctly.
 - `ibexa:doctrine:schema:dump-sql --force-platform` does not know SQL Server. Without this option the command uses the
   database of the site.
 

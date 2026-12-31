@@ -1,5 +1,7 @@
 # Settings from an Exponential installation
 
+Deutsch: [Einstellungen einer Exponential-Installation übernehmen](ger-de/exponential-settings.md)
+
 A platform project that uses the database of an Exponential 6 installation can read the settings that installation
 already has, instead of repeating them:
 
@@ -20,6 +22,9 @@ php bin/console exponential:settings:show
 A path that is empty, does not exist, cannot be read or is not an Exponential installation is an error that names the
 setting. The user that runs the platform needs read access to `settings/`, the extension directories and
 `config.env.php`.
+
+All of this needs a version of line 6 **newer than 6.0.0.6**. For the other lines see
+[Lines 5 and 4.6](#lines-5-and-46).
 
 ## What is read
 
@@ -275,3 +280,18 @@ that calls the address does the same.
 `exponential:settings:show` lists it: host matching by a part of the name (`HostMatchMethod` other than `strict`) or
 with a port, `host_uri` with more than one path element, a `PathPrefix` without a tree root, and image aliases with
 filters the platform does not have, or that use another alias with such a filter.
+
+## Lines 5 and 4.6
+
+**Line 5** does not have this feature. Do not use line 5 on a database of Exponential, see
+[Databases](databases.md#one-database-with-exponential-only-with-the-right-version).
+
+**Line 4.6** has it from 4.6.33.5 on. It differs from line 6:
+
+- `ibexa.shared_database.names` does not exist and is not needed: line 4.6 uses the table names of Exponential itself. There
+  is no service to switch the names on for a connection either.
+- On PostgreSQL, let Exponential create the cluster table `ezdfsfile`, before you run `exponential:database:adopt` if it is
+  in the same database. In the table that the platform creates, `expired` is a boolean, which Exponential cannot write.
+- Content languages beyond the 62nd are not supported. From 4.6.33.8 on, saving content on such a database stops with
+  `Nothing was saved. This website uses more than 62 languages, ...`. Older versions do not have this check. Make the
+  changes in Exponential.

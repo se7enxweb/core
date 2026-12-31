@@ -18,6 +18,8 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\User\User;
 use Ibexa\Contracts\Core\Repository\Values\User\UserGroup;
 use Ibexa\Contracts\Test\Core\IbexaKernelTestCase;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use InvalidArgumentException;
 
 abstract class RepositoryTestCase extends IbexaKernelTestCase
@@ -120,5 +122,13 @@ abstract class RepositoryTestCase extends IbexaKernelTestCase
     protected function getRawDatabaseConnection(): Connection
     {
         return $this->getIbexaTestCore()->getDoctrineConnection();
+    }
+
+    protected function getStoredRows(): StoredRows
+    {
+        $connection = $this->getRawDatabaseConnection();
+        $storage = MongoDbDriver::getUrl($connection) === null ? null : self::getContainer()->get(Storage::class);
+
+        return new StoredRows($connection, $storage instanceof Storage ? $storage : null);
     }
 }

@@ -2,8 +2,9 @@
 
 English: [SQL Server](../database-sqlserver.md)
 
-**Das ist eine Testversion.** Probieren Sie sie mit einer Kopie Ihrer Daten aus, nicht auf einer öffentlichen Website. Die
-Tests der Plattform laufen auf SQL Server 2022. Den Stand aller Datenbanken finden Sie unter [Datenbanken](databases.md).
+**SQL Server ist in Vorbereitung und wird noch nicht unterstützt.** Sie können es mit einer Kopie Ihrer Daten ausprobieren,
+nicht auf einer öffentlichen Website. Die Tests der Plattform laufen auf SQL Server 2022. Den Stand aller Datenbanken finden
+Sie unter [Datenbanken](databases.md).
 
 Noch nicht getestet:
 
@@ -20,8 +21,9 @@ Noch nicht getestet:
 - SQL Server 2022.
 - Die PHP-Erweiterung `sqlsrv`. Die Erweiterung `pdo_sqlsrv` genügt nicht.
 - Der ODBC-Treiber von Microsoft. Die Tests verwenden Version 18 (`msodbcsql18`).
-- Eine Version der Plattform, die **neuer als 6.0.0.6** ist, und eine Version von `se7enxweb/doctrine-schema`, die
-  **neuer als 6.0.0.2** ist. Beide sind noch nicht veröffentlicht.
+- Die Plattform ab Version **6.0.0.7**, `se7enxweb/doctrine-schema` ab Version **6.0.0.5** und
+  `se7enxweb/doctrine-migrations` ab Version **6.0.0.2**. Die letzten beiden aktualisieren Sie mit
+  `composer update se7enxweb/doctrine-schema se7enxweb/doctrine-migrations`.
 
 Prüfen Sie die Erweiterung auf der Kommandozeile und für den Webserver:
 
@@ -173,7 +175,9 @@ Ein Text in einem Index ist deshalb ein `NVARCHAR(840)`. Für alle anderen Texte
 Ein längerer Text wird mit einem Fehler abgelehnt, und von dieser Anweisung wird nichts gespeichert. Er wird nie gekürzt.
 Zeichen wie Emojis zählen doppelt.
 
-Suchen Sie nach längeren Texten, bevor Sie Daten aus einer anderen Datenbank übernehmen, vor allem in Links. Auf MySQL:
+Neuere Versionen als 6.0.0.7 können eine vorhandene Website mit `exponential:database:switch` kopieren, siehe
+[Von und nach SQL Server](databases.md#von-und-nach-sql-server). Der Probelauf nennt längere Texte. So suchen Sie selbst
+danach, vor allem in Links, auf MySQL:
 
 ```sql
 SELECT id, CHAR_LENGTH(url) FROM ibexa_url WHERE CHAR_LENGTH(url) > 840;
@@ -183,7 +187,13 @@ SELECT id, CHAR_LENGTH(url) FROM ibexa_url WHERE CHAR_LENGTH(url) > 840;
 
 - Ein Programm, das Kindprozesse startet, muss vorher seine Verbindungen schließen, mit `$connection->close()`. Der
   Treiber weigert sich, eine Verbindung zu benutzen, die ein anderer Prozess geöffnet hat.
+- Kurze Textfelder fassen bis zu 255 Zeichen, manche weniger, und SQL Server zählt ein Emoji oder ein anderes Zeichen aus
+  vier Byte doppelt. Ein Inhaltsname aus bis zu 127 solchen Zeichen passt immer. Ein längerer kann mit einem Datenbankfehler
+  abgelehnt werden, und nichts wird gespeichert. Gewöhnliche Namen sind nicht betroffen. Getestet ist das für den Namen eines
+  Inhalts. Für die anderen kurzen Textfelder ergibt es sich aus dem Schema.
 - Ein Deadlock beendet die ganze Transaktion. Die Person muss noch einmal speichern.
+- Ein `UPDATE` oder `DELETE` auf einer Tabelle mit einem eigenen Trigger kann die Zahl der Zeilen des Triggers melden statt
+  der eigenen. Die Zeilen selbst werden richtig geändert.
 - `ibexa:doctrine:schema:dump-sql --force-platform` kennt SQL Server nicht. Ohne diese Option verwendet der Befehl die
   Datenbank der Website.
 

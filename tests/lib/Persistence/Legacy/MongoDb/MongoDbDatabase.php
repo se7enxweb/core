@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection as SqlConnection;
 use Ibexa\Core\FieldType\FieldTypeAliasRegistry;
 use Ibexa\Core\FieldType\FieldTypeAliasResolver;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway as ExtraLanguageGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
@@ -111,7 +112,8 @@ final class MongoDbDatabase
         $storage = new Storage($connection, $definitions, $idGenerator, $names);
 
         $connection->delete('ezsequence', []);
-        foreach ($names->getTables() + array_combine(self::OWN_TABLES, self::OWN_TABLES) as $table => $collection) {
+        $sameNames = [...self::OWN_TABLES, ...ExtraLanguageGateway::TABLES];
+        foreach ($names->getTables() + array_combine($sameNames, $sameNames) as $table => $collection) {
             if (!$definitions->has($collection)) {
                 continue;
             }

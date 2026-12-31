@@ -17,6 +17,7 @@ use Ibexa\Contracts\Core\Repository\BookmarkService;
 use Ibexa\Contracts\Core\Repository\TrashService;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
 use Ibexa\Contracts\Test\Core\IbexaTestKernel as BaseIbexaTestKernel;
+use Ibexa\Tests\Integration\Core\Persistence\MongoDb\TestDataTrait;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -30,6 +31,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * before each one: DAMA wraps each test in a transaction that's rolled back afterwards, layered on
  * top of the one-time schema/fixture import tests/integration/bootstrap.php already does.
  *
+ * MongoDB gets the same data before each test, see {@see TestDataTrait}.
+ *
  * Registers the two Doctrine Migrations bundles for the Doctrine Migrations install path, which
  * tests/integration/bootstrap.php takes with IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED=0.
  *
@@ -37,6 +40,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class TestKernel extends BaseIbexaTestKernel
 {
+    use TestDataTrait;
+
     public function registerContainerConfiguration(LoaderInterface $loader): void
     {
         $loader->load(static function (ContainerBuilder $container): void {
@@ -47,6 +52,7 @@ final class TestKernel extends BaseIbexaTestKernel
         });
 
         parent::registerContainerConfiguration($loader);
+        $loader->load(dirname(__DIR__, 2) . '/bundle/Core/Resources/services/mongodb-services.yaml');
 
         $loader->load(static function (ContainerBuilder $container): void {
             $container->setParameter('ibexa.test.fixture_files', [

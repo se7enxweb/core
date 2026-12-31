@@ -83,6 +83,15 @@ services:
         tags:
             - { name: kernel.event_subscriber }
 
+    Ibexa\Bundle\Core\EventListener\MongoDbCommandListener:
+        arguments:
+            $locator: !service_locator
+                doctrine: '@doctrine'
+                platform_connection: '@ibexa.persistence.connection'
+            $parameters: '@parameter_bag'
+        tags:
+            - { name: kernel.event_subscriber }
+
     Ibexa\Bundle\Core\EventListener\SharedDatabaseCommandListener:
         arguments:
             $locator: !service_locator
@@ -299,6 +308,7 @@ services:
             $repository: '@Ibexa\Core\Event\Repository'
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
             $connection: '@ibexa.persistence.connection'
+            $gateway: '@Ibexa\Core\Persistence\Legacy\Maintenance\Gateway'
         tags:
             - { name: console.command }
 

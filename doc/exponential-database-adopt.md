@@ -1,5 +1,7 @@
 # Using the database of an Exponential installation
 
+Deutsch: [Die Datenbank einer Exponential-Installation verwenden](ger-de/exponential-database-adopt.md)
+
 `exponential:database:adopt` prepares the database of an existing Exponential 6 installation, so that the platform can
 use it together with Exponential. Both then show and edit the same content.
 
@@ -22,9 +24,24 @@ columns and field types in every statement. Statements of your own code can use 
 The migrations that rename these tables refuse to run on the database of an Exponential installation, whether the
 setting is there or not, because Exponential would stop working.
 
+All of this needs a version of line 6 **newer than 6.0.0.6**. For the other lines see
+[Lines 5 and 4.6](#lines-5-and-46).
+
+To give the database up for a separate Exponential and rename its tables for good, for example when a Platform Legacy
+project moves to a new version, back it up, run `exponential:database:convert`, which explains the consequences, then the
+same with `--apply`, and run the migrations. Remove `exponential_root`, `used_by_exponential` and `names` from
+the settings first. The command refuses a database with bookmarks of system pages of Exponential, which the platform
+cannot keep yet. It exists from version 6.0.0.6 on.
+
+The installer of version 4.6 does not record the migrations of that version. Before you upgrade such a site, run
+`ibexa:doctrine:migrations:migrate` once with version 4.6. Otherwise the migrations of this version stop with a message
+that says so, and nothing is changed.
+
 ## Usage
 
-Configure the database of Exponential as the database of the platform (`DATABASE_URL`) and set the names as above. Then
+Configure the database of Exponential as the database of the platform (`DATABASE_URL`) and set the names as above. The
+guides for [SQLite](database-sqlite.md) and for [MySQL, MariaDB and PostgreSQL](database-mysql-postgresql.md) say what to
+watch on each database, and [Databases](databases.md) what is tested. Then
 show the plan, which changes nothing:
 
 ```bash
@@ -111,18 +128,23 @@ Missing columns
 | Images and files are not shared with Exponential | Set [`exponential_root`](exponential-settings.md) and remove `var_dir` from the project. |
 | RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Record the migration instead of running it: `ibexa:doctrine:migrations:version --add`. |
 
-`exponential:install` refuses the database of an Exponential installation and names this command. Its option
-`--delete-existing-content` would delete the content of Exponential: never use it on a shared database.
+`exponential:install` refuses the database of an Exponential installation and names this command. It stops also with the
+option `--delete-existing-content`, before it changes anything. When the database has a release entry of the platform as
+well, it recognizes Exponential only by the settings `exponential_root` or `used_by_exponential`: never use the option on
+a shared database.
 
 ## Commands that are stopped
 
 These commands of Doctrine compare the whole database with what the platform and the entities of the project describe, and
 remove the rest or write a migration that does. On a database Exponential uses they stop with a message. That includes a
-project that contains Exponential, with the legacy bridge or with `exponential_root`. Set `exponential_root` as well when
-Exponential runs outside the project on a database that has a release entry of the platform:
+project that contains Exponential, with the legacy bridge or with `exponential_root`. When Exponential runs outside the
+project on a database that has a release entry of the platform, and the platform has tables of its own there, set
+`ibexa.shared_database.used_by_exponential: true`. The migrations that would change the tables of Exponential then stop as
+well. The setting changes nothing else, and `exponential_root` implies it:
 
 - `doctrine:migrations:diff` and `ibexa:doctrine:migrations:diff`
 - `doctrine:schema:update` and `doctrine:schema:drop`
+- `doctrine:database:drop`, which removes the whole database
 
 Write the migrations of the project by hand: `doctrine:migrations:generate` creates an empty one. A project that has a
 database of its own can use the commands there: `--em` selects its entity manager. `doctrine:migrations:diff` uses `--conn`
@@ -144,3 +166,23 @@ tables with `schema_filter`.
   [`ibexa.shared_database.exponential_root`](exponential-settings.md) to take them from Exponential.
 - **Going back.** Stop using the platform. What the command added does not disturb Exponential and can stay. To
   remove it as well, restore the backup, which also discards every edit made since.
+
+## Lines 5 and 4.6
+
+**Line 5** does not have the command. Do not use line 5 on a database of Exponential, see
+[Databases](databases.md#one-database-with-exponential-only-with-the-right-version).
+
+**Line 4.6** has the command from 4.6.33.5 on, with the same options. It differs from line 6:
+
+- `ibexa.shared_database.names` does not exist and is not needed: line 4.6 uses the table names of Exponential itself. The
+  messages about the names do not appear.
+- For the database of a newer platform the message is
+  `The database has the table names of version 5.0 ("ibexa_content"), which this version cannot use.`
+- The command does not look for columns without a type on SQLite.
+- The [commands of Doctrine](#commands-that-are-stopped) are stopped from 4.6.33.8 on. Older versions run them, and they can
+  remove the tables of Exponential.
+- `doctrine:schema:update` is only stopped with `--complete`, or when an entity of the project describes a table whose name
+  starts with `ez` or `exp`.
+- `doctrine:database:drop` is not stopped, and `ibexa.shared_database.used_by_exponential` and
+  `exponential:database:convert` do not exist.
+- `exponential:install` does not stop when you add `--delete-existing-content`. It then deletes the content of Exponential.

@@ -778,22 +778,26 @@ class SectionServiceTest extends BaseTestCase
         $section = $sectionService->createSection($sectionCreate);
         $value = sprintf($format, $section->id);
 
-        $connection = $this->getRawDatabaseConnection();
-        $connection->beginTransaction();
-        $connection->insert(RoleGateway::USER_ROLE_TABLE, [
+        $rows = $this->getStoredRows();
+        $assignment = [
             'contentobject_id' => 14,
             'role_id' => 2,
             'limit_identifier' => 'Section',
             'limit_value' => $value,
-        ]);
+        ];
+        $rows->insert(RoleGateway::USER_ROLE_TABLE, $assignment);
         self::assertSame($isUsed, $sectionService->isSectionUsed($section));
-        $connection->rollBack();
+        self::assertSame(1, $rows->delete(RoleGateway::USER_ROLE_TABLE, $assignment));
         self::assertFalse($sectionService->isSectionUsed($section));
 
-        $connection->insert(RoleGateway::POLICY_LIMITATION_TABLE, ['policy_id' => 1, 'identifier' => 'Section']);
-        $connection->insert(
+        $limitationId = $rows->insert(
+            RoleGateway::POLICY_LIMITATION_TABLE,
+            ['policy_id' => 1, 'identifier' => 'Section'],
+            true
+        );
+        $rows->insert(
             RoleGateway::POLICY_LIMITATION_VALUE_TABLE,
-            ['limitation_id' => (int)$connection->lastInsertId(), 'value' => $value]
+            ['limitation_id' => $limitationId, 'value' => $value]
         );
         self::assertSame($isUsed, $sectionService->isSectionUsed($section));
     }

@@ -11,6 +11,16 @@ use Ibexa\Contracts\Test\Core\Bootstrapper\SchemaInstallPath;
 
 require_once dirname(__DIR__, 2) . '/bootstrap.php';
 
+// The database already holds the fixtures, for example as a copy of one that was filled here
+if (getenv('IBEXA_TEST_KEEP_DATABASE') === '1') {
+    return;
+}
+
+// The Bootstrapper works with SQL. MongoDB gets its data when a kernel boots, see TestDataTrait
+if (str_starts_with((string)($_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL')), 'mongodb')) {
+    return;
+}
+
 // Selects which of the two coexisting schema install paths this run exercises: the
 // SchemaBuilderEvent one by default, or the Doctrine Migrations one with
 // IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED=0.

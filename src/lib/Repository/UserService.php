@@ -38,6 +38,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalAnd as
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\MatchNone as CriterionMatchNone;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\ParentLocationId as CriterionParentLocationId;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\ContentId as SortClauseContentId;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Location\Id as SortClauseLocationId;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
@@ -62,6 +63,7 @@ use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
 use Ibexa\Core\Base\Exceptions\MissingUserFieldTypeException;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\FieldType\User\Value as UserValue;
+use Ibexa\Core\Repository\Helper\TransactionRepeater;
 use Ibexa\Core\Repository\User\Exception\UnsupportedPasswordHashType;
 use Ibexa\Core\Repository\User\PasswordValidatorInterface;
 use Ibexa\Core\Repository\Values\User\User;
@@ -171,15 +173,17 @@ class UserService implements UserServiceInterface
             $loadedParentGroup->getVersionInfo()->getContentInfo()->mainLocationId
         );
 
-        $this->repository->beginTransaction();
-        try {
-            $contentDraft = $contentService->createContent($userGroupCreateStruct, [$locationCreateStruct]);
-            $publishedContent = $contentService->publishVersion($contentDraft->getVersionInfo());
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+        $publishedContent = (new TransactionRepeater($this->repository))->run(
+            static function () use (
+                $contentService,
+                $userGroupCreateStruct,
+                $locationCreateStruct
+            ): APIContent {
+                $contentDraft = $contentService->createContent($userGroupCreateStruct, [$locationCreateStruct]);
+
+                return $contentService->publishVersion($contentDraft->getVersionInfo());
+            }
+        );
 
         return $this->buildDomainUserGroupObject($publishedContent);
     }
@@ -305,6 +309,9 @@ class UserService implements UserServiceInterface
     public function deleteUserGroup(APIUserGroup $userGroup): array
     {
         $loadedUserGroup = $this->loadUserGroup($userGroup->id);
+        /** @var ContentService $contentService */
+        $contentService = $this->repository->getContentService();
+        $contentService->internalPrepareDeletion($loadedUserGroup->id);
 
         $this->repository->beginTransaction();
         try {
@@ -395,32 +402,34 @@ class UserService implements UserServiceInterface
 
         $loadedUserGroup = $this->loadUserGroup($userGroup->id);
 
-        $this->repository->beginTransaction();
-        try {
-            $publishedContent = $loadedUserGroup;
-            if ($userGroupUpdateStruct->contentUpdateStruct !== null) {
-                $contentDraft = $contentService->createContentDraft($loadedUserGroup->getVersionInfo()->getContentInfo());
+        $publishedContent = (new TransactionRepeater($this->repository))->run(
+            static function () use (
+                $contentService,
+                $loadedUserGroup,
+                $userGroupUpdateStruct
+            ): APIContent {
+                $publishedContent = $loadedUserGroup;
+                if ($userGroupUpdateStruct->contentUpdateStruct !== null) {
+                    $contentDraft = $contentService->createContentDraft($loadedUserGroup->getVersionInfo()->getContentInfo());
 
-                $contentDraft = $contentService->updateContent(
-                    $contentDraft->getVersionInfo(),
-                    $userGroupUpdateStruct->contentUpdateStruct
-                );
+                    $contentDraft = $contentService->updateContent(
+                        $contentDraft->getVersionInfo(),
+                        $userGroupUpdateStruct->contentUpdateStruct
+                    );
 
-                $publishedContent = $contentService->publishVersion($contentDraft->getVersionInfo());
+                    $publishedContent = $contentService->publishVersion($contentDraft->getVersionInfo());
+                }
+
+                if ($userGroupUpdateStruct->contentMetadataUpdateStruct !== null) {
+                    $publishedContent = $contentService->updateContentMetadata(
+                        $publishedContent->getVersionInfo()->getContentInfo(),
+                        $userGroupUpdateStruct->contentMetadataUpdateStruct
+                    );
+                }
+
+                return $publishedContent;
             }
-
-            if ($userGroupUpdateStruct->contentMetadataUpdateStruct !== null) {
-                $publishedContent = $contentService->updateContentMetadata(
-                    $publishedContent->getVersionInfo()->getContentInfo(),
-                    $userGroupUpdateStruct->contentMetadataUpdateStruct
-                );
-            }
-
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+        );
 
         return $this->buildDomainUserGroupObject($publishedContent);
     }
@@ -461,29 +470,31 @@ class UserService implements UserServiceInterface
             throw new MissingUserFieldTypeException($userCreateStruct->contentType, self::USER_FIELD_TYPE_NAME);
         }
 
-        $this->repository->beginTransaction();
-        try {
-            $contentDraft = $contentService->createContent($userCreateStruct, $locationCreateStructs);
-            // There is no need to create user separately, just load it from SPI
-            $spiUser = $this->userHandler->load($contentDraft->id);
-            $publishedContent = $contentService->publishVersion($contentDraft->getVersionInfo());
+        [$spiUser, $publishedContent] = (new TransactionRepeater($this->repository))->run(
+            function () use (
+                $contentService,
+                $userCreateStruct,
+                $locationCreateStructs
+            ): array {
+                $contentDraft = $contentService->createContent($userCreateStruct, $locationCreateStructs);
+                // There is no need to create user separately, just load it from SPI
+                $spiUser = $this->userHandler->load($contentDraft->id);
+                $publishedContent = $contentService->publishVersion($contentDraft->getVersionInfo());
 
-            // User\Handler::create call is currently used to clear cache only
-            $this->userHandler->create(
-                new SPIUser(
-                    [
-                        'id' => $spiUser->id,
-                        'login' => $spiUser->login,
-                        'email' => $spiUser->email,
-                    ]
-                )
-            );
+                // User\Handler::create call is currently used to clear cache only
+                $this->userHandler->create(
+                    new SPIUser(
+                        [
+                            'id' => $spiUser->id,
+                            'login' => $spiUser->login,
+                            'email' => $spiUser->email,
+                        ]
+                    )
+                );
 
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+                return [$spiUser, $publishedContent];
+            }
+        );
 
         return $this->buildDomainUserObject($spiUser, $publishedContent);
     }
@@ -726,41 +737,41 @@ class UserService implements UserServiceInterface
             throw new UnauthorizedException('user', 'password');
         }
 
-        $this->repository->beginTransaction();
-        try {
-            $publishedContent = $loadedUser;
-            if ($userUpdateStruct->contentUpdateStruct !== null) {
-                $contentDraft = $contentService->createContentDraft($loadedUser->getVersionInfo()->getContentInfo());
-                $contentDraft = $contentService->updateContent(
-                    $contentDraft->getVersionInfo(),
-                    $userUpdateStruct->contentUpdateStruct
+        (new TransactionRepeater($this->repository))->run(
+            function () use (
+                $contentService,
+                $loadedUser,
+                $userUpdateStruct
+            ): void {
+                $publishedContent = $loadedUser;
+                if ($userUpdateStruct->contentUpdateStruct !== null) {
+                    $contentDraft = $contentService->createContentDraft($loadedUser->getVersionInfo()->getContentInfo());
+                    $contentDraft = $contentService->updateContent(
+                        $contentDraft->getVersionInfo(),
+                        $userUpdateStruct->contentUpdateStruct
+                    );
+                    $publishedContent = $contentService->publishVersion($contentDraft->getVersionInfo());
+                }
+
+                if ($userUpdateStruct->contentMetadataUpdateStruct !== null) {
+                    $contentService->updateContentMetadata(
+                        $publishedContent->getVersionInfo()->getContentInfo(),
+                        $userUpdateStruct->contentMetadataUpdateStruct
+                    );
+                }
+
+                // User\Handler::update call is currently used to clear cache only
+                $this->userHandler->update(
+                    new SPIUser(
+                        [
+                            'id' => $loadedUser->id,
+                            'login' => $loadedUser->login,
+                            'email' => $userUpdateStruct->email ?: $loadedUser->email,
+                        ]
+                    )
                 );
-                $publishedContent = $contentService->publishVersion($contentDraft->getVersionInfo());
             }
-
-            if ($userUpdateStruct->contentMetadataUpdateStruct !== null) {
-                $contentService->updateContentMetadata(
-                    $publishedContent->getVersionInfo()->getContentInfo(),
-                    $userUpdateStruct->contentMetadataUpdateStruct
-                );
-            }
-
-            // User\Handler::update call is currently used to clear cache only
-            $this->userHandler->update(
-                new SPIUser(
-                    [
-                        'id' => $loadedUser->id,
-                        'login' => $loadedUser->login,
-                        'email' => $userUpdateStruct->email ?: $loadedUser->email,
-                    ]
-                )
-            );
-
-            $this->repository->commit();
-        } catch (Throwable $e) {
-            $this->repository->rollback();
-            throw $e;
-        }
+        );
 
         return $this->loadUser($loadedUser->id);
     }
@@ -1039,6 +1050,8 @@ class UserService implements UserServiceInterface
                 new CriterionLocationId($parentLocationIds),
             ]
         );
+
+        $searchQuery->sortClauses = [new SortClauseLocationId()];
 
         $searchResult = $this->repository->getSearchService()->findLocations($searchQuery);
 

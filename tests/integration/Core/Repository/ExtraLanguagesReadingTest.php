@@ -18,6 +18,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemPoolInterface;
 
@@ -25,6 +26,7 @@ use Psr\Cache\CacheItemPoolInterface;
  * Reads what Exponential stores for languages from the 63rd on. The rows are written here as Exponential writes them,
  * because the platform refuses to save next to them.
  */
+#[Group('sql')]
 final class ExtraLanguagesReadingTest extends RepositoryTestCase
 {
     private const int GSW = 1000000001;

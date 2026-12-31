@@ -31,6 +31,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\SecurityPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\SessionConfigurationPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\SiteAccessMatcherRegistryPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\SlugConverterConfigurationPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\SqlCacheWarmerPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\StorageConnectionFactoryPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\StorageConnectionPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\TranslationCollectorPass;
@@ -48,6 +49,7 @@ use Ibexa\Core\Base\Container\Compiler\Search\AggregateFieldValueMapperPass;
 use Ibexa\Core\Base\Container\Compiler\Search\FieldRegistryPass;
 use Ibexa\Core\Base\Container\Compiler\Storage\ExternalStorageRegistryPass;
 use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\FieldValueConverterRegistryPass;
+use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
 use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\RoleLimitationConverterPass;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
@@ -83,6 +85,7 @@ final class IbexaCoreBundle extends Bundle
         $container->addCompilerPass(new PlaceholderProviderPass());
         $container->addCompilerPass(new NotificationRendererPass());
         $container->addCompilerPass(new ConsoleCacheWarmupPass());
+        $container->addCompilerPass(new SqlCacheWarmerPass());
         $container->addCompilerPass(new SiteAccessMatcherRegistryPass());
         $container->addCompilerPass(new LazyDoctrineRepositoriesPass(), PassConfig::TYPE_BEFORE_REMOVING);
         $container->addCompilerPass(new EntityManagerFactoryServiceLocatorPass());
@@ -98,6 +101,7 @@ final class IbexaCoreBundle extends Bundle
         // Before DoctrineBundle's MiddlewaresPass (priority 0), which collects the tag this pass adds
         $container->addCompilerPass(new ExponentialNamesPass(), priority: 10);
         // Legacy Storage passes
+        $container->addCompilerPass(new MongoDbServicesPass(), priority: MongoDbServicesPass::PRIORITY);
         $container->addCompilerPass(new FieldValueConverterRegistryPass());
         $container->addCompilerPass(new RoleLimitationConverterPass());
         $container->addCompilerPass(new QueryTypePass());
