@@ -64,12 +64,14 @@ final class FourByteCharactersTest extends RepositoryTestCase
         }
 
         $before = $this->readContentTables();
+        $refusal = null;
         try {
             $this->createFolder(['eng-GB' => $name]);
-            self::fail('The name was saved');
-        } catch (DatabaseException $e) {
-            self::assertStringContainsString('would be truncated', (string)$e->getPrevious()?->getMessage());
+        } catch (\Exception $e) {
+            $refusal = $e;
         }
+        self::assertInstanceOf(DatabaseException::class, $refusal, 'The name is refused by the database');
+        self::assertStringContainsString('would be truncated', (string)$refusal->getPrevious()?->getMessage());
         self::assertSame($before, $this->readContentTables(), 'Nothing is left of the refused content item');
     }
 
