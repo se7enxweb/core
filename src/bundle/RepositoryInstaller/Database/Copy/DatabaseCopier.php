@@ -58,7 +58,7 @@ final class DatabaseCopier
     ];
 
     /** The tests cannot build a database of Exponential on it yet */
-    private const array ENGINES_WITHOUT_EXPONENTIAL = [OracleCopyEngine::class];
+    private const array ENGINES_WITHOUT_EXPONENTIAL = [];
 
     /** Rows between two commits */
     private const int COMMITTED_ROWS = 20000;

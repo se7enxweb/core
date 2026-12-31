@@ -1,0 +1,110 @@
+name: Measure a shared database on Oracle
+
+on:
+    push:
+        branches:
+            - measure-shared-oracle
+
+env:
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: 6.x-dev
+    DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
+
+concurrency:
+    group: measure-shared-oracle
+    cancel-in-progress: true
+
+jobs:
+    oracle:
+        name: Oracle
+        runs-on: ubuntu-24.04
+        timeout-minutes: 90
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: oci8
+            -   name: The Oracle extension is there
+                run: php --ri oci8
+            -   name: Get Exponential 6
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: main
+                    path: exponential
+            -   name: Start Oracle
+                run: |
+                    docker run -d --name oracle -p 31521:1521 -e ORACLE_PASSWORD=test gvenzl/oracle-free:23-slim-faststart
+                    for i in $(seq 90); do docker exec oracle healthcheck.sh > /dev/null 2>&1 && break; sleep 2; done
+                    docker exec oracle healthcheck.sh
+                    for u in tool_a inst_b copy_c; do
+                        printf 'CREATE USER %s IDENTIFIED BY test DEFAULT TABLESPACE USERS QUOTA UNLIMITED ON USERS;\nGRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE, CREATE TRIGGER, CREATE VIEW, CREATE PROCEDURE TO %s;\n' $u $u
+                    done | docker exec -i oracle sqlplus -s system/test@//localhost/FREEPDB1
+            -   name: Packages of Exponential
+                working-directory: exponential
+                env:
+                    COMPOSER_ROOT_VERSION: dev-main
+                run: |
+                    composer update --no-dev --prefer-dist --no-progress --no-interaction --ignore-platform-req=php 2>&1 | tail -n 15
+                    ls extension/ezoracle
+                    php bin/php/ezpgenerateautoloads.php -s -e
+            -   name: The schema tool of Exponential
+                working-directory: exponential
+                run: |
+                    mkdir -p settings/override
+                    printf '<?php /* #?ini charset="utf-8"?\n[ExtensionSettings]\nActiveExtensions[]=ezoracle\n*/ ?>\n' > settings/override/site.ini.append.php
+                    time php bin/php/ezsqlinsertschema.php --type=ezoracle --user=tool_a --password=test --insert-types=all --schema-file=share/db_schema.dba share/db_data.dba 127.0.0.1:31521/FREEPDB1 --allow-root-user && s=0 || s=$?
+                    echo "RESULT ezsqlinsertschema $s"
+                    mv settings/override/site.ini.append.php "$RUNNER_TEMP/"
+                    php ../tests/oracle-probe/objects.php tool_a test
+            -   name: The installer of Exponential
+                if: ${{ !cancelled() }}
+                working-directory: exponential
+                run: |
+                    set -o pipefail
+                    printf '<?php /* #?ini charset="utf-8"?\n[ManualSettings]\nBuildOnInstall=disabled\n*/ ?>\n' > settings/override/exphelp.ini.append.php
+                    time php bin/php/install.php --db=oracle --db-host=127.0.0.1 --db-port=31521 --db-user=inst_b --db-password=test --db-name=FREEPDB1 --apply --password=Ci-Oracle-2026 --no-crontab 2>&1 | tail -n 60 && s=0 || s=$?
+                    echo "RESULT install $s"
+                    tail -n 60 var/log/error.log var/log/setup.log 2>/dev/null || true
+                    php ../tests/oracle-probe/objects.php inst_b test
+            -   name: Exponential saves on its own database
+                if: ${{ !cancelled() }}
+                working-directory: exponential
+                run: php bin/php/ezexec.php ../tests/oracle-probe/save.php --allow-root-user
+            -   name: The platform adopts it and copies it to SQLite and back
+                if: ${{ !cancelled() }}
+                env:
+                    INST_B: oci8://inst_b:test@127.0.0.1:31521/FREEPDB1
+                    COPY_C: oci8://copy_c:test@127.0.0.1:31521/FREEPDB1
+                run: |
+                    run() { echo "== $*"; php tests/oracle-probe/console.php "$@" && s=0 || s=$?; echo "RESULT $1 $s"; }
+                    LITE="sqlite:///$RUNNER_TEMP/copy.db"
+                    export EXPONENTIAL_TEST_DATABASE="$INST_B" TARGET_DATABASE_URL="$LITE"
+                    run exponential:database:check
+                    run exponential:database:adopt
+                    run exponential:database:adopt --apply --backup-exists
+                    run exponential:database:adopt
+                    run exponential:database:check
+                    run exponential:database:switch --with-exponential --dry-run
+                    run exponential:database:switch --with-exponential --maintenance-is-on
+                    export EXPONENTIAL_TEST_DATABASE="$LITE" TARGET_DATABASE_URL="$COPY_C"
+                    run exponential:database:check
+                    run exponential:database:switch --with-exponential --dry-run
+                    run exponential:database:switch --with-exponential --maintenance-is-on
+                    php tests/oracle-probe/objects.php copy_c test
+                    export EXPONENTIAL_TEST_DATABASE="$COPY_C"
+                    run exponential:database:check
+            -   name: Exponential saves on the copy
+                if: ${{ !cancelled() }}
+                working-directory: exponential
+                run: |
+                    grep -rl inst_b settings | xargs sed -i 's/inst_b/copy_c/g'
+                    php bin/php/ezcache.php --clear-tag=ini --allow-root-user || true
+                    php bin/php/ezexec.php ../tests/oracle-probe/save.php --allow-root-user
+                    tail -n 40 var/log/error.log || true
