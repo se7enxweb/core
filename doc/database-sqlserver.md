@@ -5,9 +5,11 @@ Deutsch: [SQL Server](ger-de/database-sqlserver.md)
 **SQL Server is in preparation and not supported yet.** You can try it with a copy of your data, not on a public site. The
 tests of the platform run on SQL Server 2022. For the state of all databases see [Databases](databases.md).
 
+**A complete installation is not possible yet.** The packages `user` and `messenger` do not know SQL Server, and
+`exponential:install` stops there. A correction is being prepared.
+
 Not tested yet:
 
-- the command `exponential:install` as a whole. Its main part, the creation of the tables and the first content, is tested
 - any other version of SQL Server. The driver is written for 2017 and later
 - Azure SQL Database and Azure SQL Managed Instance
 - the search with Solr on a site with SQL Server

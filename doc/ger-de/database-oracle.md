@@ -7,10 +7,11 @@ nicht auf einer öffentlichen Website. Die Tests der Plattform laufen auf Oracle
 18c XE. Den Stand aller Datenbanken
 finden Sie unter [Datenbanken](databases.md).
 
+**Eine vollständige Installation ist noch nicht möglich.** Die Pakete `user` und `messenger` kennen Oracle nicht, und
+`exponential:install` hält dort an. Eine Korrektur ist in Vorbereitung.
+
 Noch nicht getestet:
 
-- der Befehl `exponential:install` als Ganzes. Sein wichtigster Teil, das Anlegen der Tabellen und der ersten Inhalte, ist
-  getestet
 - Oracle 19c und 21c selbst. Der Treiber ist für 19c und neuer geschrieben
 - Autonomous Database, Real Application Clusters und Data Guard
 - die Suche mit Solr auf einer Website mit Oracle. Die Suche in der Datenbank, die Voreinstellung, ist getestet
