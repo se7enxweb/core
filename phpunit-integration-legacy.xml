@@ -21,6 +21,7 @@
       <directory>tests/integration/Core</directory>
       <!-- Migrated to the ibexa/test-core Bootstrapper; see phpunit-integration.xml -->
       <exclude>tests/integration/Core/BasicKernelTest.php</exclude>
+      <exclude>tests/integration/Core/GeneratedMigrationTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SerializationTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</exclude>

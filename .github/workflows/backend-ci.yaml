@@ -230,6 +230,64 @@ jobs:
                     DATABASE: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mysql.ports[3306] }}/testdb"
                     IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}
 
+    generated-migration-mariadb:
+        name: MariaDB, generated migration (${{ matrix.schema_builder_event && 'schema builder' || 'Doctrine Migrations' }})
+        needs: tests
+        services:
+            mariadb:
+                image: mariadb:11.4
+                ports:
+                    - 3306/tcp
+                env:
+                    MARIADB_RANDOM_ROOT_PASSWORD: true
+                    MARIADB_USER: mysql
+                    MARIADB_PASSWORD: mysql
+                    MARIADB_DATABASE: testdb
+                options: >-
+                    --health-cmd="healthcheck.sh --connect --innodb_initialized"
+                    --health-interval=10s
+                    --health-timeout=5s
+                    --health-retries=5
+                    --tmpfs=/var/lib/mysql
+        runs-on: "ubuntu-24.04"
+        timeout-minutes: 15
+
+        strategy:
+            fail-fast: false
+            matrix:
+                schema_builder_event:
+                    - true
+                    - false
+
+        steps:
+            -   uses: actions/checkout@v4
+
+            -   name: Setup PHP
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.4'
+                    coverage: none
+                    extensions: pdo_sqlite, gd
+                    ini-values: memory_limit=-1
+                    tools: composer:v2, cs2pr
+
+            -   name: Composer update (default security blocking)
+                run: |
+                    export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+                    composer update --no-progress --no-interaction
+
+            -   name: Setup problem matchers for PHPUnit
+                run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+
+            -   name: Run the tests that depend on how MariaDB describes and sorts tables
+                run: >-
+                    vendor/bin/phpunit -c phpunit-integration.xml
+                    --filter 'GeneratedMigrationTest|SchemaAlignmentTest|LegacyContentFilteringTest'
+                env:
+                    DATABASE_URL: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mariadb.ports[3306] }}/testdb"
+                    DATABASE: "mysql://mysql:mysql@127.0.0.1:${{ job.services.mariadb.ports[3306] }}/testdb"
+                    IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}
+
     solr-integration:
         name: "Solr integration tests"
         runs-on: "ubuntu-24.04"
