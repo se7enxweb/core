@@ -21,6 +21,7 @@
   <testsuites>
     <testsuite name="integration_core">
       <file>tests/integration/Core/BasicKernelTest.php</file>
+      <file>tests/integration/Core/GeneratedMigrationTest.php</file>
       <file>tests/integration/Core/Repository/SerializationTest.php</file>
       <file>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</file>
       <file>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</file>
