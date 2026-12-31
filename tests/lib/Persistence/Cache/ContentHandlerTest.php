@@ -11,6 +11,8 @@ use Ibexa\Contracts\Core\Persistence\Content;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Handler as SPIContentHandler;
+use Ibexa\Contracts\Core\Persistence\Content\Location;
+use Ibexa\Contracts\Core\Persistence\Content\Location\Handler as SPILocationHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation;
 use Ibexa\Contracts\Core\Persistence\Content\Relation as SPIRelation;
@@ -465,23 +467,35 @@ class ContentHandlerTest extends AbstractInMemoryCacheHandlerTestCase
             ->with(2)
             ->willReturn(true);
 
+        $innerLocationHandlerMock = $this->createMock(SPILocationHandler::class);
+        $innerLocationHandlerMock
+            ->expects(self::once())
+            ->method('loadLocationsByContent')
+            ->with(2)
+            ->willReturn([new Location(['id' => 58])]);
+        $this->persistenceHandlerMock
+            ->expects(self::once())
+            ->method('locationHandler')
+            ->willReturn($innerLocationHandlerMock);
+
         $this->cacheMock
             ->expects(self::never())
             ->method('deleteItem');
 
         $this->cacheIdentifierGeneratorMock
-            ->expects(self::exactly(2))
+            ->expects(self::exactly(3))
             ->method('generateTag')
             ->withConsecutive(
                 ['content', [42], false],
-                ['content', [2], false]
+                ['content', [2], false],
+                ['location_path', [58], false]
             )
-            ->willReturnOnConsecutiveCalls('c-42', 'c-2');
+            ->willReturnOnConsecutiveCalls('c-42', 'c-2', 'lp-58');
 
         $this->cacheMock
             ->expects(self::once())
             ->method('invalidateTags')
-            ->with(['c-42', 'c-2']);
+            ->with(['c-42', 'c-2', 'lp-58']);
 
         $handler = $this->persistenceCacheHandler->contentHandler();
         $handler->deleteContent(2);
