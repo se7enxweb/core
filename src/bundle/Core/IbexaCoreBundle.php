@@ -17,6 +17,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\EntityManagerFactoryServiceLo
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ExponentialNamesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\FieldTypeParameterProviderRegistryPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\FragmentPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\HidePlatformTablesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ImaginePass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\InjectEntityManagerMappingsPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\LazyDoctrineRepositoriesPass;
@@ -92,6 +93,8 @@ final class IbexaCoreBundle extends Bundle
         // Priority 1 makes it run before DoctrineBundle's RegisterEventListenersAndSubscribersPass
         // (priority 0), which collects the "doctrine.event_listener" tags this pass adds.
         $container->addCompilerPass(new InjectEntityManagerMappingsPass(), priority: 1);
+        // Before the passes for filters and event listeners (priority 0), which collect the tags this pass adds
+        $container->addCompilerPass(new HidePlatformTablesPass(), priority: 1);
         $container->addCompilerPass(new SessionConfigurationPass());
         $container->addCompilerPass(new AllowFragmentControllersPass());
 

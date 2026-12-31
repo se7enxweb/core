@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\Doctrine;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\Migrations\Configuration\Configuration;
 use Doctrine\Migrations\Configuration\Migration\ConfigurationFileWithFallback;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -24,6 +25,8 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
  */
 final readonly class CommandConnection
 {
+    private const string PREFERRED_CONNECTION = 'doctrine.migrations.preferred_connection';
+
     /**
      * @param ContainerInterface $locator has "doctrine" and "platform_connection", which most commands do not need
      */
@@ -50,41 +53,56 @@ final readonly class CommandConnection
             return $this->checkConnection($registry->getConnection($this->getOption($input, 'connection')));
         }
 
-        $entityManagerName = $this->getOption($input, 'em');
-        if (!str_starts_with($name, 'doctrine:migrations:')) {
-            return $this->getConnectionOf($registry, $entityManagerName);
-        }
+        $entityManager = $this->getEntityManager($name, $input);
 
-        $connectionName = $this->getOption($input, 'conn');
-        $configurationFile = $this->getOption($input, 'configuration');
-        if ($configurationFile !== null) {
-            $configuration = (new ConfigurationFileWithFallback($configurationFile))->getConfiguration();
-            $entityManagerName ??= $configuration->getEntityManagerName();
-            $connectionName ??= $configuration->getConnectionName();
-        }
-
-        // The migrations use a connection only when their settings name one, or when there is no entity manager at all.
-        // Otherwise they ignore --conn and use an entity manager.
-        $preferredConnectionName = $this->getParameter('doctrine.migrations.preferred_connection');
-        if ($preferredConnectionName !== null || $registry->getManagerNames() === []) {
-            return $this->checkConnection($registry->getConnection($connectionName ?? $preferredConnectionName));
-        }
-
-        return $this->getConnectionOf(
-            $registry,
-            $entityManagerName ?? $this->getParameter('doctrine.migrations.preferred_em')
-        );
+        return $entityManager?->getConnection()
+            ?? $this->checkConnection($registry->getConnection($this->getMigrationsConnectionName($input)));
     }
 
-    private function getConnectionOf(
-        ManagerRegistry $registry,
-        ?string $entityManagerName
-    ): Connection {
-        $entityManager = $registry->getManager($entityManagerName);
+    /**
+     * @param string $name of a command that compares or changes tables, "doctrine:migrations:..." or "doctrine:schema:..."
+     *
+     * @return EntityManagerInterface|null null when the migrations use a connection without an entity manager
+     *
+     * @throws RuntimeException when it is not an entity manager of Doctrine ORM
+     */
+    public function getEntityManager(
+        string $name,
+        InputInterface $input
+    ): ?EntityManagerInterface {
+        /** @var ManagerRegistry $registry */
+        $registry = $this->locator->get('doctrine');
+        $entityManagerName = $this->getOption($input, 'em');
+        if (str_starts_with($name, 'doctrine:migrations:')) {
+            // The migrations use a connection only when their settings name one, or when there is no entity manager at all.
+            // Otherwise they ignore --conn and use an entity manager.
+            if ($this->getParameter(self::PREFERRED_CONNECTION) !== null || $registry->getManagerNames() === []) {
+                return null;
+            }
+            $entityManagerName ??= $this->getMigrationsConfiguration($input)?->getEntityManagerName()
+                ?? $this->getParameter('doctrine.migrations.preferred_em');
+        }
 
-        return $this->checkConnection(
-            $entityManager instanceof EntityManagerInterface ? $entityManager->getConnection() : null
-        );
+        $entityManager = $registry->getManager($entityManagerName);
+        if (!$entityManager instanceof EntityManagerInterface) {
+            throw new RuntimeException('its connection is not one of Doctrine DBAL.');
+        }
+
+        return $entityManager;
+    }
+
+    private function getMigrationsConnectionName(InputInterface $input): ?string
+    {
+        return $this->getOption($input, 'conn')
+            ?? $this->getMigrationsConfiguration($input)?->getConnectionName()
+            ?? $this->getParameter(self::PREFERRED_CONNECTION);
+    }
+
+    private function getMigrationsConfiguration(InputInterface $input): ?Configuration
+    {
+        $file = $this->getOption($input, 'configuration');
+
+        return $file !== null ? (new ConfigurationFileWithFallback($file))->getConfiguration() : null;
     }
 
     private function checkConnection(?object $connection): Connection

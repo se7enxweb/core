@@ -101,6 +101,17 @@ services:
         tags:
             - { name: kernel.event_subscriber }
 
+    Ibexa\Bundle\Core\EventListener\PlatformTablesCommandListener:
+        arguments:
+            $locator: !service_locator
+                doctrine: '@doctrine'
+                platform_connection: '@ibexa.persistence.connection'
+                schema_builder: '@?Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface'
+            $parameters: '@parameter_bag'
+            $filter: '@Ibexa\Bundle\Core\Doctrine\PlatformTablesFilter'
+        tags:
+            - { name: kernel.event_subscriber }
+
     Ibexa\Core\MVC\Symfony\Controller\Controller:
         class: Ibexa\Core\MVC\Symfony\Controller\Controller
         abstract: true
@@ -362,6 +373,13 @@ services:
     Ibexa\Bundle\Core\Doctrine\SchemaBuilderTablesSchemaListener:
         arguments:
             $schemaBuilder: '@Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface'
+
+    # Both get their tags with the setting "ibexa.orm.hide_platform_tables"
+    Ibexa\Bundle\Core\Doctrine\PlatformTablesFilter: ~
+
+    Ibexa\Bundle\Core\Doctrine\HiddenTablesSchemaListener:
+        arguments:
+            $filter: '@Ibexa\Bundle\Core\Doctrine\PlatformTablesFilter'
 
     Ibexa\Bundle\Core\Translation\Policy\PolicyTranslationDefinitionProvider: ~
 
