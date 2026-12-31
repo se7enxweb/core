@@ -161,6 +161,9 @@ starts with `oci8://`. A database is a user with its tables there.
   same database save much meanwhile, the copy stops with the error ORA-01555. Run it again with `--resume` when less is
   saved, or have an administrator raise `UNDO_RETENTION` and the size of the undo tablespace.
 - **Not with Exponential:** the command refuses to copy a database shared with Exponential to or from Oracle.
+- **Not with triggers that number rows:** if a trigger and a sequence number a table of your project on Oracle, the command
+  stops before it copies anything, and names the table. It has no option to leave a table out, so the site stays on Oracle
+  for now. Tables with an identity column are copied with their counter.
 
 ## Tables of your own project
 

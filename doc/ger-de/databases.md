@@ -169,6 +169,9 @@ und eine Adresse, die mit `oci8://` beginnt. Eine Datenbank ist dort ein Benutze
   `UNDO_RETENTION` und die Größe des Undo-Tablespace erhöhen.
 - **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von
   Oracle.
+- **Nicht mit Triggern, die Zeilen nummerieren:** Nummerieren auf Oracle ein Trigger und eine Sequenz eine Tabelle Ihres
+  Projekts, hält der Befehl vor dem Kopieren an und nennt die Tabelle. Eine Option, Tabellen auszulassen, hat er nicht: Die
+  Website bleibt vorerst auf Oracle. Tabellen mit einer Identity-Spalte werden mit ihrem Zähler kopiert.
 
 ## Tabellen des eigenen Projekts
 

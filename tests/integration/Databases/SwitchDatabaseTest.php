@@ -248,6 +248,54 @@ final class SwitchDatabaseTest extends TestCase
     }
 
     /**
+     * As Exponential numbers its tables on Oracle, and projects that are older than identity columns do too.
+     */
+    #[DataProvider('provideEngines')]
+    public function testRefusesTablesNumberedByATriggerOnOracle(string $engine): void
+    {
+        $source = $this->createDatabase($engine, 'source');
+        if (!$source->isOracle()) {
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+
+        $target = $this->createDatabase('SQLite', 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+        $administrator = $source->connectAsAdministrator();
+        $administrator->executeStatement("GRANT CREATE TRIGGER TO $source->name");
+        $administrator->close();
+        $withoutNumber = 'gets no number of its own';
+        $getDifferences = fn (): string => $this->executeCommand('exponential:database:adopt')->getDisplay();
+        self::assertStringNotContainsString($withoutNumber, $getDifferences());
+        $this->execute($source, 'ALTER TABLE ibexa_section MODIFY (id DROP IDENTITY)');
+        self::assertStringContainsString($withoutNumber, $getDifferences());
+
+        $this->execute($source, 'CREATE TABLE of_the_project (id INTEGER NOT NULL PRIMARY KEY, amount INTEGER)');
+        foreach (['ibexa_section', 'of_the_project'] as $table) {
+            $this->execute($source, "CREATE SEQUENCE s_$table START WITH 1000");
+            $this->execute($source, <<<SQL
+                BEGIN
+                    EXECUTE IMMEDIATE 'CREATE OR REPLACE TRIGGER {$table}_tr
+                        BEFORE INSERT ON $table FOR EACH ROW WHEN (new.id IS NULL)
+                        BEGIN SELECT s_$table.nextval INTO :new.id FROM dual; END;';
+                END;
+                SQL);
+        }
+        $this->execute($source, 'INSERT INTO of_the_project (amount) VALUES (1)');
+        self::assertSame(1000, (int)$this->fetchOne($source, 'SELECT id FROM of_the_project'));
+        self::assertStringNotContainsString($withoutNumber, $getDifferences());
+
+        $_ENV[self::TARGET] = $target->url;
+        foreach ([[], ['--dry-run' => true]] as $options) {
+            [$status, $display] = $this->switchDatabase($options);
+            self::assertSame(1, $status, $display);
+            self::assertStringContainsString('ibexa_section, of_the_project', $display);
+        }
+    }
+
+    /**
      * The dry run cannot find them: only the new database knows which values are the same to it.
      */
     #[DataProvider('provideValuesThatCanBeTheSame')]
