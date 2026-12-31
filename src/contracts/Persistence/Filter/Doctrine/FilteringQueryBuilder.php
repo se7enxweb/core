@@ -9,8 +9,10 @@ declare(strict_types=1);
 namespace Ibexa\Contracts\Core\Persistence\Filter\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
@@ -43,6 +45,23 @@ final class FilteringQueryBuilder extends QueryBuilder
 
     /** @var array<string, true> Set of root FROM aliases. */
     private array $fromAliases = [];
+
+    private readonly Connection $connection;
+
+    public function __construct(Connection $connection)
+    {
+        parent::__construct($connection);
+
+        $this->connection = $connection;
+    }
+
+    /**
+     * The database the query is built for: not every one of them reads a condition in the same way.
+     */
+    public function getDatabasePlatform(): AbstractPlatform
+    {
+        return $this->connection->getDatabasePlatform();
+    }
 
     /**
      * Inherited from \Doctrine\DBAL\Query\QueryBuilder::from.

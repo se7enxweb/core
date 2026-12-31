@@ -511,9 +511,9 @@ final class DoctrineDatabase extends Gateway
         $notExistPublishedVersion = <<<SQL
             NOT EXISTS (
                 SELECT 1 FROM (
-                    SELECT 1 FROM ibexa_content_version
+                    SELECT id FROM ibexa_content_version
                     WHERE contentobject_id = :contentId AND status = :status
-                ) as V
+                ) V
             )
             SQL;
 

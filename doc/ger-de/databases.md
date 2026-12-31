@@ -68,9 +68,9 @@ gehört.
 
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
-| SQL Server | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf SQL Server 2022 | Die Installation und die Änderungen am Kern stehen im offenen Pull Request [#162](https://github.com/se7enxweb/core/pull/162). Keine veröffentlichte Version der Plattform enthält sie |
-| Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns stehen im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163), der #162 braucht. Keine veröffentlichte Version der Plattform enthält sie |
-| [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation des Typs `exponential-oss`. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank. Keine veröffentlichte Version der Plattform enthält die Installation |
+| SQL Server | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4. Seine eigenen Tests laufen auf SQL Server 2022 | Die Installation und die Änderungen am Kern stehen im offenen Pull Request [#162](https://github.com/se7enxweb/core/pull/162). Keine veröffentlichte Version der Plattform enthält sie |
+| Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns stehen im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163), der #162 braucht. Keine veröffentlichte Version der Plattform enthält sie |
+| [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation. Sie braucht eine neuere Version als 6.0.0.6. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank, und [es gibt Grenzen](mongodb.md#grenzen) |
 
 `exponential:install` funktioniert auf SQL Server und Oracle nicht.
 

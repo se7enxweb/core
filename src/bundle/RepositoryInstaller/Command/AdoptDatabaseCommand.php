@@ -190,6 +190,11 @@ EOT
 
     private function getRefusal(): ?string
     {
+        if ($this->databaseContentInspector->isMongoDb()) {
+            return 'On MongoDB there is nothing to adopt: the platform uses the collections of Exponential as they are. '
+                . 'Run exponential:install instead. In a database with content it only adds missing collections and '
+                . 'indexes, and changes no content.';
+        }
         $untypedColumns = $this->schemaAdopter->findUntypedColumns();
         if ($untypedColumns !== []) {
             return sprintf(

@@ -65,9 +65,9 @@ A live site cannot use these databases yet, with any release. The table shows wh
 
 | Database | What is there | What is missing |
 | --- | --- | --- |
-| SQL Server | The driver, in `se7enxweb/doctrine-schema` from 6.0.0.3 on. Its own tests run on SQL Server 2022 | The installation and the changes to the core are in the open pull request [#162](https://github.com/se7enxweb/core/pull/162). No release of the platform contains them |
-| Oracle | The driver, in `se7enxweb/doctrine-schema` from 6.0.0.3 on. Its own tests run on Oracle 18c XE and 23ai Free | The tests of the core are in the open pull request [#163](https://github.com/se7enxweb/core/pull/163), which needs #162. No release of the platform contains them |
-| [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation of the type `exponential-oss`. Tested on MongoDB 5.0 and 8.0 | Some parts of a site still need an SQL database. No release of the platform contains the installation |
+| SQL Server | The driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on. Its own tests run on SQL Server 2022 | The installation and the changes to the core are in the open pull request [#162](https://github.com/se7enxweb/core/pull/162). No release of the platform contains them |
+| Oracle | The driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on. Its own tests run on Oracle 18c XE and 23ai Free | The tests of the core are in the open pull request [#163](https://github.com/se7enxweb/core/pull/163), which needs #162. No release of the platform contains them |
+| [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. Tested on MongoDB 5.0 and 8.0 | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
 
 `exponential:install` does not work on SQL Server and Oracle.
 

@@ -1,0 +1,187 @@
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace Ibexa\Tests\Bundle\RepositoryInstaller\Database;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\Schema;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckResult;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckStatus;
+use Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness;
+use Ibexa\Bundle\RepositoryInstaller\Database\ReadinessReport;
+use Ibexa\Bundle\RepositoryInstaller\Database\SqlDatabaseCheck;
+use Ibexa\Bundle\RepositoryInstaller\Database\SqliteCheck;
+use Ibexa\Bundle\RepositoryInstaller\Database\SupportLevel;
+use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
+
+#[CoversClass(SqlDatabaseCheck::class)]
+#[CoversClass(SqliteCheck::class)]
+#[CoversClass(DatabaseReadiness::class)]
+#[CoversClass(ReadinessReport::class)]
+#[CoversClass(CheckResult::class)]
+final class SqlDatabaseCheckTest extends TestCase
+{
+    private string $directory;
+
+    private string $file;
+
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/' . uniqid('check', true);
+        (new Filesystem())->mkdir($this->directory);
+        $this->file = $this->directory . '/site.db';
+        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->file]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->connection->close();
+        (new Filesystem())->remove($this->directory);
+    }
+
+    public function testMissingFileIsNotCreated(): void
+    {
+        $report = $this->check(CheckPurpose::Installation);
+        self::assertTrue($report->isReady());
+        self::assertTrue($report->isDatabaseMissing());
+
+        self::assertFalse($this->check(CheckPurpose::Use)->isReady());
+        self::assertFileDoesNotExist($this->file);
+    }
+
+    public function testEmptyDatabase(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE t (id INTEGER)');
+        $this->connection->executeStatement('DROP TABLE t');
+
+        $report = $this->check(CheckPurpose::Installation);
+        self::assertTrue($report->isReady());
+        self::assertFalse($report->isDatabaseMissing());
+        self::assertSame(['The database is empty.'], $this->getErrors($this->check(CheckPurpose::Use)));
+    }
+
+    public function testCompleteDatabase(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER PRIMARY KEY, name VARCHAR(10))');
+
+        $report = $this->check(CheckPurpose::Use);
+
+        self::assertSame([], $this->getErrors($report));
+        self::assertSame([], $report->getWarnings());
+        self::assertSame('SQLite', $report->database?->product);
+        self::assertSame(SupportLevel::Supported, $report->database->level);
+        self::assertTrue($report->toArray()['ready']);
+    }
+
+    public function testMissingColumn(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER PRIMARY KEY)');
+
+        $errors = $this->check(CheckPurpose::Use)->getErrors();
+
+        self::assertCount(1, $errors);
+        self::assertSame(['ibexa_content.name'], $errors[0]->details);
+        self::assertStringContainsString('ibexa:doctrine:migrations:migrate', (string)$errors[0]->remedy);
+    }
+
+    public function testDatabaseOfExponentialWithoutTheSetting(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ezcontentobject (id INTEGER PRIMARY KEY)');
+
+        $errors = $this->check(CheckPurpose::Use)->getErrors();
+
+        self::assertSame(['shared'], array_column($errors, 'name'));
+        self::assertStringContainsString('ibexa.shared_database.names', (string)$errors[0]->remedy);
+    }
+
+    public function testDatabaseOfOtherSoftware(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE customer (id INTEGER PRIMARY KEY)');
+
+        self::assertSame(['schema'], array_column($this->check(CheckPurpose::Use)->getErrors(), 'name'));
+    }
+
+    public function testFileThatIsNoDatabase(): void
+    {
+        $check = $this->createCheck(DriverManager::getConnection([
+            'driver' => 'pdo_sqlite',
+            'path' => $this->directory,
+        ]));
+
+        $results = [];
+        foreach ($check->check(CheckPurpose::Use) as $result) {
+            $results[$result->name] = $result;
+        }
+
+        self::assertSame(CheckStatus::Error, $results['connection']->status);
+    }
+
+    public function testMissingExtension(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getParams')->willReturn(['driver' => 'not_there']);
+        $connection->expects($this->never())->method('getServerVersion');
+
+        $results = iterator_to_array($this->createCheck($connection)->check(CheckPurpose::Installation), false);
+
+        self::assertSame(['php extension'], array_column($results, 'name'));
+        self::assertSame(CheckStatus::Error, $results[0]->status);
+    }
+
+    public function testMongoDbHasACheckOfItsOwn(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getParams')->willReturn(['driverClass' => MongoDbDriver::class]);
+
+        self::assertFalse($this->createCheck($connection)->supports());
+
+        $report = (new DatabaseReadiness([$this->createCheck($connection)]))->check(CheckPurpose::Use);
+        self::assertFalse($report->isReady());
+        self::assertNull($report->database);
+    }
+
+    private function check(CheckPurpose $purpose): ReadinessReport
+    {
+        return (new DatabaseReadiness([$this->createCheck($this->connection)]))->check($purpose);
+    }
+
+    private function createCheck(Connection $connection): SqlDatabaseCheck
+    {
+        $schema = new Schema();
+        $content = $schema->createTable('ibexa_content');
+        $content->addColumn('id', 'integer');
+        $content->addColumn('name', 'string', ['length' => 10, 'notnull' => false]);
+        $content->setPrimaryKey(['id']);
+        $builder = $this->createMock(SchemaBuilderInterface::class);
+        $builder->method('buildSchema')->willReturn($schema);
+
+        return new SqlDatabaseCheck(
+            $connection,
+            new DatabaseContentInspector($connection),
+            new SchemaAdopter($connection, $builder)
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getErrors(ReadinessReport $report): array
+    {
+        return array_column($report->getErrors(), 'message');
+    }
+}

@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Repository\Events\User\CreateUserEvent;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
+use Ibexa\Core\Persistence\Cache\Handler;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
@@ -125,7 +126,7 @@ final class RepeatedChangesTest extends BaseParallelTestCase
     public static function provideWaysToStartATransaction(): iterable
     {
         yield 'on the repository' => ['repository'];
-        yield 'on the transaction handler' => [TransactionHandler::class];
+        yield 'on the transaction handler' => [Handler::class];
         yield 'on the connection' => [Connection::class];
     }
 
@@ -187,6 +188,9 @@ final class RepeatedChangesTest extends BaseParallelTestCase
         $transactions = $startedOn === 'repository'
             ? $this->getRepository(false)
             : $this->getSetupFactory()->getServiceContainer()->get($startedOn);
+        if ($transactions instanceof Handler) {
+            $transactions = $transactions->transactionHandler();
+        }
         self::assertTrue(
             $transactions instanceof Repository
             || $transactions instanceof TransactionHandler
