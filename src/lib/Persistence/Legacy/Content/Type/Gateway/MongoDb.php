@@ -171,7 +171,7 @@ final class MongoDb extends Gateway
                 'creator_id' => $type->creatorId,
             ] + $this->getTypeValues($type)
         );
-        $this->insertTypeNames($typeId, $type->status, $type->name);
+        $this->insertTypeNames($typeId, $type->status, $this->getStoredTexts($type, $type->name) ?? []);
 
         return $typeId;
     }
@@ -288,7 +288,7 @@ final class MongoDb extends Gateway
             $this->getTypeValues($type)
         );
         $this->deleteTypeNames($typeId, $status);
-        $this->insertTypeNames($typeId, $status, $type->name);
+        $this->insertTypeNames($typeId, $status, $this->getStoredTexts($type, $type->name) ?? []);
     }
 
     /**
@@ -814,6 +814,23 @@ final class MongoDb extends Gateway
     }
 
     /**
+     * Returns the names or descriptions of a type as they are stored, with the always available language.
+     *
+     * @param array<string, string>|null $texts
+     *
+     * @return array<string, string>|null
+     */
+    private function getStoredTexts(
+        Type $type,
+        ?array $texts
+    ): ?array {
+        return $this->languageMaskGenerator->addAlwaysAvailableLanguage(
+            $texts,
+            $this->languageMaskGenerator->getLanguageCode((int)$type->initialLanguageId)
+        );
+    }
+
+    /**
      * @param array<string, string> $names by language code, and the main language as "always-available"
      */
     private function insertTypeNames(
@@ -845,9 +862,11 @@ final class MongoDb extends Gateway
      */
     private function getTypeValues(Type $type): array
     {
+        $names = $this->getStoredTexts($type, $type->name);
+
         return [
-            'serialized_name_list' => serialize($type->name),
-            'serialized_description_list' => serialize($type->description),
+            'serialized_name_list' => serialize($names),
+            'serialized_description_list' => serialize($this->getStoredTexts($type, $type->description)),
             'identifier' => $type->identifier,
             'modified' => $type->modified,
             'modifier_id' => $type->modifierId,
@@ -857,7 +876,7 @@ final class MongoDb extends Gateway
             'is_container' => (int)$type->isContainer,
             'language_mask' => $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
                 $type->languageCodes,
-                array_key_exists('always-available', $type->name)
+                isset($names['always-available'])
             ),
             'initial_language_id' => $type->initialLanguageId,
             'sort_field' => $type->sortField,
@@ -873,9 +892,16 @@ final class MongoDb extends Gateway
         FieldDefinition $fieldDefinition,
         StorageFieldDefinition $storageFieldDef
     ): array {
+        $mainLanguageCode = $fieldDefinition->mainLanguageCode;
+        $names = $this->languageMaskGenerator->addAlwaysAvailableLanguage($fieldDefinition->name, $mainLanguageCode);
+        $descriptions = $this->languageMaskGenerator->addAlwaysAvailableLanguage(
+            $fieldDefinition->description,
+            $mainLanguageCode
+        );
+
         return [
-            'serialized_name_list' => serialize($fieldDefinition->name),
-            'serialized_description_list' => serialize($fieldDefinition->description),
+            'serialized_name_list' => serialize($names),
+            'serialized_description_list' => serialize($descriptions),
             'serialized_data_text' => serialize($storageFieldDef->serializedDataText),
             'identifier' => $fieldDefinition->identifier,
             'category' => $fieldDefinition->fieldGroup,

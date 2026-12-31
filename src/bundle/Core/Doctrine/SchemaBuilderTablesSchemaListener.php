@@ -37,13 +37,21 @@ final class SchemaBuilderTablesSchemaListener
 {
     private bool $building = false;
 
-    public function __construct(private readonly SchemaBuilderInterface $schemaBuilder) {}
+    public function __construct(
+        private readonly SchemaBuilderInterface $schemaBuilder,
+        private readonly PlatformTablesFilter $platformTablesFilter = new PlatformTablesFilter()
+    ) {}
 
     public function postGenerateSchema(GenerateSchemaEventArgs $args): void
     {
         // buildSchema() -> OrmEntitiesSchemaSubscriber -> SchemaTool::getSchemaFromMetadata()
         // -> postGenerateSchema -> here again. Recursing would also clobber the SchemaBuilder's state.
         if ($this->building) {
+            return;
+        }
+
+        // Doctrine does not see these tables in the database either, or would drop them with those of the entities
+        if ($this->platformTablesFilter->isActive()) {
             return;
         }
 
