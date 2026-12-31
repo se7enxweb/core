@@ -56,6 +56,9 @@ class ExtraLanguagesGuard
     private $logger;
 
     /** @var bool */
+    private $isSavingSupported;
+
+    /** @var bool */
     private $isFailureLogged = false;
 
     /** @var bool */
@@ -64,14 +67,19 @@ class ExtraLanguagesGuard
     /** @var int */
     private $validUntil = 0;
 
+    /**
+     * @param bool $isSavingSupported only for the tests, as long as not everything can be saved in such languages
+     */
     public function __construct(
         SiteData $siteData,
         ?CacheItemPoolInterface $cache = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        bool $isSavingSupported = false
     ) {
         $this->siteData = $siteData;
         $this->cache = $cache;
         $this->logger = $logger;
+        $this->isSavingSupported = $isSavingSupported;
     }
 
     /**
@@ -79,7 +87,7 @@ class ExtraLanguagesGuard
      */
     public function refuseSaving(): void
     {
-        if ($this->hasExtraLanguages()) {
+        if (!$this->isSavingSupported && $this->hasExtraLanguages()) {
             throw new RuntimeException(self::MESSAGE);
         }
     }

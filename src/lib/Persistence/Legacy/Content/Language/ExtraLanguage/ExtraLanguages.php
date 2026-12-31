@@ -8,11 +8,14 @@ declare(strict_types=1);
 
 namespace Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage;
 
+use Ibexa\Contracts\Core\Persistence\Content\Language;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 
 /**
  * What exists in the content languages beyond the 62 with a bit in the language masks, for the classes that make objects
- * from rows. While a website has no such language, nothing is asked here and every list is empty.
+ * from rows and for those that save them. While a website has no such language, nothing is asked or written here and
+ * every list is empty.
  *
  * @internal
  *
@@ -105,5 +108,163 @@ final readonly class ExtraLanguages
         }
 
         return $translations;
+    }
+
+    public function isEnabled(): bool
+    {
+        return $this->guard->hasExtraLanguages();
+    }
+
+    /**
+     * @return int the id of the new language
+     */
+    public function createLanguage(Language $language): int
+    {
+        $this->guard->refuseSaving();
+
+        return $this->gateway->insertLanguage($language);
+    }
+
+    public function updateLanguage(Language $language): void
+    {
+        $this->guard->refuseSaving();
+        $this->gateway->updateLanguage($language);
+    }
+
+    public function deleteLanguage(int $languageId): void
+    {
+        $this->guard->refuseSaving();
+        $this->gateway->deleteLanguage($languageId);
+    }
+
+    public function isLanguageUsed(int $languageId): bool
+    {
+        return $this->gateway->isLanguageUsed($languageId);
+    }
+
+    /**
+     * The main language is the one that is always there, in Exponential too, and therefore needs a bit.
+     *
+     * @param string $subject of the message, such as "content type"
+     *
+     * @throws InvalidArgumentException if the language is an extra one
+     */
+    public function requireMainLanguage(
+        string $argumentName,
+        string $subject,
+        int | string $languageIdOrCode
+    ): void {
+        foreach ($this->loadLanguages() as $language) {
+            if ($language['id'] === $languageIdOrCode || $language['locale'] === $languageIdOrCode) {
+                throw new InvalidArgumentException($argumentName, sprintf(
+                    '%s cannot be the main language of the %s: only the first 62 languages of a website can. Choose '
+                    . 'another main language and add %1$s as a translation',
+                    $language['locale'],
+                    $subject
+                ));
+            }
+        }
+    }
+
+    /**
+     * Saves the names of a content type in extra languages; others among the names are left out.
+     *
+     * @param array<string, string> $names by language code
+     */
+    public function saveContentTypeNames(
+        int $contentTypeId,
+        int $status,
+        array $names
+    ): void {
+        if ($this->startSaving()) {
+            $this->gateway->replaceContentTypeTranslations($contentTypeId, $status, $this->filter($names));
+        }
+    }
+
+    public function deleteContentTypeNames(
+        int $contentTypeId,
+        int $status
+    ): void {
+        if ($this->startSaving()) {
+            $this->gateway->replaceContentTypeTranslations($contentTypeId, $status, []);
+        }
+    }
+
+    public function publishContentTypeNames(
+        int $contentTypeId,
+        int $fromStatus,
+        int $toStatus
+    ): void {
+        if ($this->startSaving()) {
+            $this->gateway->moveContentTypeTranslations($contentTypeId, $fromStatus, $toStatus);
+        }
+    }
+
+    public function deleteNamesWithoutContentType(): void
+    {
+        if ($this->startSaving()) {
+            $this->gateway->deleteTranslationsWithoutContentType();
+        }
+    }
+
+    /**
+     * Saves the translations of an object state or a group in extra languages; other languages are left out.
+     *
+     * @param int $ownerType Gateway::OBJECT_STATE or Gateway::OBJECT_STATE_GROUP
+     * @param array<string, string> $names by language code
+     * @param array<string, string> $descriptions by language code
+     */
+    public function saveObjectStateTranslations(
+        int $ownerType,
+        int $ownerId,
+        array $names,
+        array $descriptions
+    ): void {
+        if (!$this->startSaving()) {
+            return;
+        }
+
+        $translations = [];
+        $descriptions = $this->filter($descriptions);
+        foreach ($this->filter($names) as $languageId => $name) {
+            $translations[$languageId] = ['name' => $name, 'description' => $descriptions[$languageId] ?? ''];
+        }
+        $this->gateway->replaceObjectStateTranslations($ownerType, $ownerId, $translations);
+    }
+
+    public function deleteObjectStateTranslations(
+        int $ownerType,
+        int $ownerId
+    ): void {
+        if ($this->startSaving()) {
+            $this->gateway->replaceObjectStateTranslations($ownerType, $ownerId, []);
+        }
+    }
+
+    /**
+     * @return bool whether there is something to save here
+     */
+    private function startSaving(): bool
+    {
+        $this->guard->refuseSaving();
+
+        return $this->guard->hasExtraLanguages();
+    }
+
+    /**
+     * @param array<string, string|null> $texts by language code
+     *
+     * @return array<int, string> those in extra languages, by language id
+     */
+    private function filter(array $texts): array
+    {
+        $filtered = [];
+        foreach ($this->loadLanguages() as $language) {
+            if (isset($texts[$language['locale']])) {
+                $filtered[$language['id']] = $texts[$language['locale']];
+            }
+        }
+
+        return $filtered;
     }
 }

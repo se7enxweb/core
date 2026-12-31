@@ -10,11 +10,17 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
+use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use RuntimeException;
 
 /**
  * @internal
@@ -23,6 +29,11 @@ final class DoctrineDatabase extends Gateway
 {
     /** Oracle allows 1000 values in a list */
     private const int MAX_IDS = 900;
+
+    private const string SITE_DATA_TABLE = 'ibexa_site_data';
+
+    /** Tags have the code of an extra language, and 0 as its id */
+    private const string TAG_TABLE = 'eztags_keyword';
 
     public function __construct(private readonly Connection $connection) {}
 
@@ -123,6 +134,197 @@ final class DoctrineDatabase extends Gateway
                 }
             )
         );
+    }
+
+    public function insertLanguage(Language $language): int
+    {
+        if ($this->getSiteData(ExtraLanguagesGuard::STATE_NAME) !== ExtraLanguagesGuard::STATE_ENABLED) {
+            throw new RuntimeException(
+                'More than 62 languages are not switched on completely yet. Please try again in a few minutes.'
+            );
+        }
+
+        $lastId = $this->getSiteData(self::LAST_ID_NAME);
+        $id = max(LanguageSet::FIRST_EXTRA_ID, max((int)$lastId, $this->getHighestId()) + 2);
+        if (!LanguageSet::isExtraId($id)) {
+            // The bit of a language, with the one for "always available"
+            $id += 2;
+        }
+
+        try {
+            // Only one of two that read the same last id can change it
+            $isNoted = $lastId === null
+                ? $this->connection->insert(self::SITE_DATA_TABLE, ['name' => self::LAST_ID_NAME, 'value' => (string)$id])
+                : $this->connection->update(
+                    self::SITE_DATA_TABLE,
+                    ['value' => (string)$id],
+                    ['name' => self::LAST_ID_NAME, 'value' => $lastId]
+                );
+            if ((int)$isNoted === 0) {
+                throw $this->createConflict();
+            }
+            $this->connection->insert(
+                self::LANGUAGE_TABLE,
+                ['id' => $id] + $this->getLanguageColumns($language),
+                ['id' => ParameterType::INTEGER, 'disabled' => ParameterType::INTEGER]
+            );
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->createConflict($e);
+        }
+
+        return $id;
+    }
+
+    public function updateLanguage(Language $language): void
+    {
+        $this->connection->update(
+            self::LANGUAGE_TABLE,
+            $this->getLanguageColumns($language),
+            ['id' => $language->id],
+            ['disabled' => ParameterType::INTEGER, 'id' => ParameterType::INTEGER]
+        );
+    }
+
+    public function deleteLanguage(int $languageId): void
+    {
+        $this->connection->delete(self::LANGUAGE_TABLE, ['id' => $languageId], ['id' => ParameterType::INTEGER]);
+    }
+
+    public function isLanguageUsed(int $languageId): bool
+    {
+        foreach (array_diff(self::TABLES, [self::LANGUAGE_TABLE]) as $table) {
+            $count = $this->connection->fetchOne(
+                'SELECT COUNT(1) FROM ' . $table . ' WHERE language_id = ?',
+                [$languageId],
+                [ParameterType::INTEGER]
+            );
+            if ((int)$count > 0) {
+                return true;
+            }
+        }
+        if (!$this->connection->createSchemaManager()->tablesExist([self::TAG_TABLE])) {
+            return false;
+        }
+
+        // The code is a value here: the two tables can have different collations
+        $languageCode = $this->connection->fetchOne(
+            'SELECT locale FROM ' . self::LANGUAGE_TABLE . ' WHERE id = ?',
+            [$languageId],
+            [ParameterType::INTEGER]
+        );
+
+        return $languageCode !== false && (int)$this->connection->fetchOne(
+            'SELECT COUNT(1) FROM ' . self::TAG_TABLE . ' WHERE language_id = 0 AND locale = ?',
+            [$languageCode]
+        ) > 0;
+    }
+
+    public function replaceContentTypeTranslations(
+        int $contentTypeId,
+        int $status,
+        array $names
+    ): void {
+        $this->replace(
+            self::CONTENT_TYPE_TABLE,
+            ['contentclass_id' => $contentTypeId, 'contentclass_version' => $status],
+            array_map(static fn (string $name): array => ['name' => $name], $names)
+        );
+    }
+
+    public function moveContentTypeTranslations(
+        int $contentTypeId,
+        int $fromStatus,
+        int $toStatus
+    ): void {
+        $types = array_fill(0, 3, ParameterType::INTEGER);
+        $this->connection->delete(
+            self::CONTENT_TYPE_TABLE,
+            ['contentclass_id' => $contentTypeId, 'contentclass_version' => $toStatus],
+            $types
+        );
+        $this->connection->update(
+            self::CONTENT_TYPE_TABLE,
+            ['contentclass_version' => $toStatus],
+            ['contentclass_id' => $contentTypeId, 'contentclass_version' => $fromStatus],
+            $types
+        );
+    }
+
+    public function deleteTranslationsWithoutContentType(): void
+    {
+        $this->connection->executeStatement(sprintf(
+            'DELETE FROM %1$s WHERE NOT EXISTS (SELECT 1 FROM %2$s WHERE %2$s.id = %1$s.contentclass_id'
+            . ' AND %2$s.status = %1$s.contentclass_version)',
+            self::CONTENT_TYPE_TABLE,
+            ContentTypeGateway::CONTENT_TYPE_TABLE
+        ));
+    }
+
+    public function replaceObjectStateTranslations(
+        int $ownerType,
+        int $ownerId,
+        array $translations
+    ): void {
+        $this->replace(self::OBJECT_STATE_TABLE, ['owner_type' => $ownerType, 'owner_id' => $ownerId], $translations);
+    }
+
+    /**
+     * @param array<string, int> $key without the language
+     * @param array<int, array<string, string>> $rows the other columns by language id
+     */
+    private function replace(
+        string $table,
+        array $key,
+        array $rows
+    ): void {
+        $types = array_fill_keys(array_keys($key), ParameterType::INTEGER);
+        $this->connection->delete($table, $key, $types);
+        foreach ($rows as $languageId => $row) {
+            $this->connection->insert(
+                $table,
+                $key + ['language_id' => $languageId] + $row,
+                $types + ['language_id' => ParameterType::INTEGER]
+            );
+        }
+    }
+
+    /**
+     * The highest id in use. A save at the moment its language is removed can leave rows behind, which must not turn up
+     * in the next language.
+     */
+    private function getHighestId(): int
+    {
+        $highest = 0;
+        foreach (self::TABLES as $table) {
+            $column = $table === self::LANGUAGE_TABLE ? 'id' : 'language_id';
+            $highest = max($highest, (int)$this->connection->fetchOne('SELECT MAX(' . $column . ') FROM ' . $table));
+        }
+
+        return $highest;
+    }
+
+    private function getSiteData(string $name): ?string
+    {
+        $value = $this->connection->fetchOne('SELECT value FROM ' . self::SITE_DATA_TABLE . ' WHERE name = ?', [$name]);
+
+        return $value === false || $value === null ? null : (string)$value;
+    }
+
+    /**
+     * @return array{locale: string, name: string, disabled: int}
+     */
+    private function getLanguageColumns(Language $language): array
+    {
+        return [
+            'locale' => $language->languageCode,
+            'name' => $language->name,
+            'disabled' => (int)!$language->isEnabled,
+        ];
+    }
+
+    private function createConflict(?UniqueConstraintViolationException $previous = null): RuntimeException
+    {
+        return new RuntimeException('Another language was added at the same time. Please try again.', 0, $previous);
     }
 
     /**

@@ -18,12 +18,15 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
+use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase;
 use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 
 #[CoversClass(DoctrineDatabase::class)]
 final class DoctrineDatabaseTest extends TestCase
@@ -172,6 +175,174 @@ final class DoctrineDatabaseTest extends TestCase
             [['owner_id' => 1, 'language_id' => self::GSW, 'locale' => 'gsw-CH', 'name' => 'Gruppe', 'description' => '']],
             $this->gateway->loadObjectStateTranslations(Gateway::OBJECT_STATE_GROUP, [1])
         );
+    }
+
+    #[TestWith([null, 1000000001])]
+    #[TestWith(['1000000001', 1000000003])]
+    #[TestWith(['1000000007', 1000000009])]
+    // 1073741825 is the bit 1073741824 with the one for "always available"
+    #[TestWith(['1073741823', 1073741827])]
+    public function testInsertLanguage(
+        ?string $lastId,
+        int $expectedId
+    ): void {
+        $this->insert('ibexa_site_data', ['name', 'value'], [['exp-extra-languages', 'enabled']]);
+        if ($lastId !== null) {
+            $this->insert('ibexa_site_data', ['name', 'value'], [[Gateway::LAST_ID_NAME, $lastId]]);
+        }
+
+        self::assertSame($expectedId, $this->gateway->insertLanguage($this->createLanguage('gsw-CH')));
+        self::assertSame(
+            [['id' => $expectedId, 'locale' => 'gsw-CH', 'name' => 'Name of gsw-CH', 'disabled' => 0]],
+            $this->gateway->loadLanguages()
+        );
+        self::assertSame((string)$expectedId, $this->getLastId());
+
+        // The id of a removed language is not used again
+        $this->gateway->deleteLanguage($expectedId);
+        self::assertSame([], $this->gateway->loadLanguages());
+        self::assertSame($expectedId + 2, $this->gateway->insertLanguage($this->createLanguage('gsw-CH')));
+    }
+
+    public function testInsertLanguageSkipsRowsLeftByARemovedLanguage(): void
+    {
+        $this->insert('ibexa_site_data', ['name', 'value'], [['exp-extra-languages', 'enabled']]);
+        $this->insert(Gateway::CONTENT_TABLE, ['contentobject_id', 'version', 'language_id', 'is_edited'], [
+            [7, 1, 1000000011, 0],
+        ]);
+
+        self::assertSame(1000000013, $this->gateway->insertLanguage($this->createLanguage('gsw-CH')));
+    }
+
+    public function testInsertLanguageRefusesALanguageThatExists(): void
+    {
+        $this->insertLanguages();
+        $this->insert('ibexa_site_data', ['name', 'value'], [['exp-extra-languages', 'enabled']]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Another language was added at the same time. Please try again.');
+        $this->gateway->insertLanguage($this->createLanguage('gsw-CH'));
+    }
+
+    public function testInsertLanguageWaitsUntilTheLanguagesAreSwitchedOn(): void
+    {
+        $this->insert('ibexa_site_data', ['name', 'value'], [['exp-extra-languages', 'pending']]);
+
+        try {
+            $this->gateway->insertLanguage($this->createLanguage('gsw-CH'));
+            self::fail('The language was added');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('not switched on completely yet', $e->getMessage());
+        }
+        self::assertSame([], $this->gateway->loadLanguages());
+        self::assertNull($this->getLastId());
+    }
+
+    public function testUpdateLanguage(): void
+    {
+        $this->insertLanguages();
+        $language = $this->createLanguage('gsw-CH');
+        $language->id = self::GSW;
+        $language->isEnabled = false;
+        $this->gateway->updateLanguage($language);
+
+        self::assertSame(
+            [
+                ['id' => self::GSW, 'locale' => 'gsw-CH', 'name' => 'Name of gsw-CH', 'disabled' => 1],
+                ['id' => self::NDS, 'locale' => 'nds-DE', 'name' => 'Plattdeutsch', 'disabled' => 1],
+            ],
+            $this->gateway->loadLanguages()
+        );
+    }
+
+    /**
+     * @param array<string, int|string> $row
+     */
+    #[TestWith([Gateway::CONTENT_TABLE, ['contentobject_id' => 7, 'version' => 1, 'language_id' => self::GSW]])]
+    #[TestWith([Gateway::CONTENT_TYPE_TABLE, ['contentclass_id' => 7, 'contentclass_version' => 1, 'language_id' => self::GSW, 'name' => 'A']])]
+    #[TestWith([Gateway::OBJECT_STATE_TABLE, ['owner_type' => 1, 'owner_id' => 7, 'language_id' => self::GSW, 'name' => 'A']])]
+    #[TestWith([Gateway::URL_ALIAS_TABLE, ['parent' => 0, 'text_md5' => 'a', 'language_id' => self::GSW, 'text' => 'a']])]
+    public function testIsLanguageUsed(
+        string $table,
+        array $row
+    ): void {
+        $this->insertLanguages();
+        self::assertFalse($this->gateway->isLanguageUsed(self::GSW));
+
+        $this->getDatabaseConnection()->insert($table, $row);
+        self::assertTrue($this->gateway->isLanguageUsed(self::GSW));
+        self::assertFalse($this->gateway->isLanguageUsed(self::NDS));
+    }
+
+    public function testContentTypeTranslationsAreSaved(): void
+    {
+        $this->insertLanguages();
+        $this->insert('ibexa_content_type', ['id', 'status', 'identifier'], [[7, 0, 'a'], [8, 0, 'b']]);
+        $this->gateway->replaceContentTypeTranslations(8, 0, [self::GSW => 'Anders']);
+
+        $this->gateway->replaceContentTypeTranslations(7, 1, [self::GSW => 'Alt', self::NDS => 'Olt']);
+        $this->gateway->replaceContentTypeTranslations(7, 1, [self::GSW => 'Nöi']);
+        self::assertSame([[7, 1, 'Nöi'], [8, 0, 'Anders']], $this->getContentTypeNames());
+
+        $this->gateway->replaceContentTypeTranslations(7, 0, [self::NDS => 'Published before']);
+        $this->gateway->moveContentTypeTranslations(7, 1, 0);
+        self::assertSame([[7, 0, 'Nöi'], [8, 0, 'Anders']], $this->getContentTypeNames());
+
+        $this->gateway->replaceContentTypeTranslations(7, 1, [self::GSW => 'Draft without a type']);
+        $this->gateway->deleteTranslationsWithoutContentType();
+        self::assertSame([[7, 0, 'Nöi'], [8, 0, 'Anders']], $this->getContentTypeNames());
+
+        $this->gateway->replaceContentTypeTranslations(7, 0, []);
+        self::assertSame([[8, 0, 'Anders']], $this->getContentTypeNames());
+    }
+
+    public function testObjectStateTranslationsAreSaved(): void
+    {
+        $this->insertLanguages();
+        $this->gateway->replaceObjectStateTranslations(Gateway::OBJECT_STATE_GROUP, 1, [
+            self::GSW => ['name' => 'Gruppe', 'description' => ''],
+        ]);
+        $this->gateway->replaceObjectStateTranslations(Gateway::OBJECT_STATE, 1, [
+            self::GSW => ['name' => 'Zue', 'description' => ''],
+            self::NDS => ['name' => 'To', 'description' => ''],
+        ]);
+        $this->gateway->replaceObjectStateTranslations(Gateway::OBJECT_STATE, 1, [
+            self::GSW => ['name' => 'Offe', 'description' => 'Text'],
+        ]);
+
+        self::assertSame(
+            [['owner_id' => 1, 'language_id' => self::GSW, 'locale' => 'gsw-CH', 'name' => 'Offe', 'description' => 'Text']],
+            $this->gateway->loadObjectStateTranslations(Gateway::OBJECT_STATE, [1])
+        );
+        $this->gateway->replaceObjectStateTranslations(Gateway::OBJECT_STATE, 1, []);
+        self::assertSame([], $this->gateway->loadObjectStateTranslations(Gateway::OBJECT_STATE, [1]));
+        self::assertCount(1, $this->gateway->loadObjectStateTranslations(Gateway::OBJECT_STATE_GROUP, [1]));
+    }
+
+    /**
+     * @return list<array{int, int, string}>
+     */
+    private function getContentTypeNames(): array
+    {
+        return array_map(
+            static fn (array $row): array => [$row['contentclass_id'], $row['contentclass_version'], $row['name']],
+            $this->gateway->loadContentTypeTranslations([7, 8])
+        );
+    }
+
+    private function getLastId(): ?string
+    {
+        $value = $this->getDatabaseConnection()->fetchOne(
+            'SELECT value FROM ibexa_site_data WHERE name = ?',
+            [Gateway::LAST_ID_NAME]
+        );
+
+        return $value === false ? null : (string)$value;
+    }
+
+    private function createLanguage(string $languageCode): Language
+    {
+        return new Language(['languageCode' => $languageCode, 'name' => 'Name of ' . $languageCode, 'isEnabled' => true]);
     }
 
     private function insertLanguages(): void

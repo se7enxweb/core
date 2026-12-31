@@ -66,6 +66,21 @@ final class ExponentialDatabase
                 $this->connection->executeStatement($statement);
             }
         }
+        if ($this->getEngine() === 'postgresql') {
+            $this->setSequencesOfObjectStates();
+        }
+    }
+
+    /**
+     * The files of Exponential insert object states with their ids and leave these two sequences at the start.
+     */
+    private function setSequencesOfObjectStates(): void
+    {
+        foreach (['ezcobj_state', 'ezcobj_state_group'] as $table) {
+            $this->connection->executeStatement(
+                "SELECT setval('{$table}_id_seq', (SELECT MAX(id) FROM $table))"
+            );
+        }
     }
 
     /**
