@@ -42,7 +42,7 @@ final class AddUrlAliasMlLinkIndexMigration extends AbstractSqlMigration impleme
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
         $this->abortIfUsedByExponential();
 
         if (!$schema->hasTable('ezurlalias_ml') || $schema->getTable('ezurlalias_ml')->hasIndex('ezurlalias_ml_link')) {

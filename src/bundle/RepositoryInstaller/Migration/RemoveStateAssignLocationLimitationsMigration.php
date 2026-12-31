@@ -48,7 +48,7 @@ final class RemoveStateAssignLocationLimitationsMigration extends AbstractSqlMig
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
         $this->abortIfUsedByExponential();
 
         if (!$schema->hasTable('ezpolicy_limitation')) {

@@ -63,6 +63,8 @@ final class SchemaAdopter
     /** The length of a string column without one of its own */
     private const int DEFAULT_STRING_LENGTH = 255;
 
+    private const int SQL_SERVER_INDEXED_TEXT_LENGTH = 840;
+
     public function __construct(
         private readonly Connection $connection,
         private readonly SchemaBuilderInterface $schemaBuilder,
@@ -366,6 +368,7 @@ final class SchemaAdopter
         } elseif (
             $existingType === Types::STRING
             && !$this->isSqlite()
+            && !$this->isLongTextOfSqlServer($type, $existingColumn)
         ) {
             $length = $type === Types::STRING ? $this->getLength($column) : null;
             if ($length === null || $this->getLength($existingColumn) < $length) {
@@ -385,6 +388,22 @@ final class SchemaAdopter
         }
 
         return $problems;
+    }
+
+    /**
+     * Doctrine gives NVARCHAR(MAX) the length -1. An indexed text has a length in a new installation too, see
+     * SqlServerDbPlatform.
+     */
+    private function isLongTextOfSqlServer(
+        string $type,
+        Column $existingColumn
+    ): bool {
+        if ($this->getDatabaseName() !== DatabasePlatformName::SQLServer) {
+            return false;
+        }
+
+        return $existingColumn->getLength() === -1
+            || ($type !== Types::STRING && $existingColumn->getLength() === self::SQL_SERVER_INDEXED_TEXT_LENGTH);
     }
 
     private function getFamily(string $type): string

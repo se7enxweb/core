@@ -1,0 +1,126 @@
+name: SQL Server
+
+on:
+    push:
+        branches:
+            - '6.x'
+            - sqlserver
+    # The two short suites only, the others take most of an hour
+    pull_request: ~
+    schedule:
+        - cron: '30 2 * * *'
+    workflow_dispatch: ~
+
+concurrency:
+    group: sqlserver-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: 6.x-dev as 6.0.x-dev
+    DOCTRINE_MIGRATIONS_VERSION: 6.x-dev as 6.0.x-dev
+    COMPOSER_PROCESS_TIMEOUT: 0
+    COMPOSER_NO_INTERACTION: 1
+
+jobs:
+    integration-tests-sqlserver:
+        name: SQL Server integration (${{ matrix.php }}, ${{ matrix.version }}, ${{ matrix.suite }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 60
+        services:
+            sqlserver:
+                image: mcr.microsoft.com/mssql/server:${{ matrix.version }}-latest
+                ports:
+                    - 1433/tcp
+                env:
+                    ACCEPT_EULA: "Y"
+                    MSSQL_SA_PASSWORD: Testdb-2022
+                options: >-
+                    --health-cmd="/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Testdb-2022 -Q 'SELECT 1'"
+                    --health-interval=10s
+                    --health-timeout=5s
+                    --health-retries=30
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.5']
+                version: ['2022']
+                # The parts are phpunit-integration-legacy.xml, see .github/scripts/long-suite.php
+                suite: >-
+                    ${{ fromJSON(github.event_name == 'pull_request'
+                    && '["phpunit-integration-new-installation.xml", "phpunit-integration.xml"]'
+                    || '["phpunit-integration-new-installation.xml", "phpunit-integration.xml",
+                    "phpunit-integration-legacy.part1.xml", "phpunit-integration-legacy.part2.xml",
+                    "phpunit-integration-legacy.part3.xml", "phpunit-integration-legacy.part4.xml",
+                    "phpunit-integration-legacy.part5.xml"]') }}
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: ${{ matrix.php }}
+                    php-extensions: sqlsrv
+            -   name: Install the ODBC driver of Microsoft
+                run: |
+                    curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+                    sudo dpkg -i --force-confnew "$RUNNER_TEMP/packages-microsoft-prod.deb"
+                    sudo apt-get update
+                    sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+            -   name: The SQL Server extension is there
+                run: php --ri sqlsrv
+            -   name: Say what decides about connection pooling
+                run: |
+                    php -r 'echo "pdo_odbc is ", extension_loaded("pdo_odbc") ? "loaded" : "not loaded", ", pdo_odbc.connection_pooling = ", var_export(get_cfg_var("pdo_odbc.connection_pooling"), true), PHP_EOL;'
+                    php -i | grep -i "ODBC Connection Pooling" || true
+                    cat /etc/odbcinst.ini
+            # The tests drop the database and create it again: a new one has the settings of "model"
+            -   name: Create the database
+                run: >-
+                    docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022
+                    -Q "ALTER DATABASE model SET READ_COMMITTED_SNAPSHOT ON; CREATE DATABASE testdb"
+            -   name: Divide the long suite
+                if: contains(matrix.suite, '.part')
+                run: php .github/scripts/long-suite.php split
+            -   name: List the tests of the undivided long suite
+                if: contains(matrix.suite, '.part1.')
+                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --list-tests > tests.txt
+            # PHPUnit writes junit.xml only at the end; events.txt grows with every test and is there after a timeout, too
+            -   name: Run integration test suite vs SQL Server
+                timeout-minutes: 50
+                run: vendor/bin/phpunit -c ${{ matrix.suite }} --log-junit junit.xml --log-events-text events.txt
+                env:
+                    DATABASE_URL: "sqlsrv://sa:Testdb-2022@127.0.0.1:${{ job.services.sqlserver.ports[1433] }}/testdb?driverOptions[TrustServerCertificate]=1"
+                    DATABASE: "sqlsrv://sa:Testdb-2022@127.0.0.1:${{ job.services.sqlserver.ports[1433] }}/testdb?driverOptions[TrustServerCertificate]=1"
+            -   name: No other tests were skipped than the known ones
+                if: ${{ !contains(matrix.suite, '.part') }}
+                run: php .github/scripts/long-suite.php skipped ${{ matrix.suite }} junit.xml
+            -   uses: actions/upload-artifact@v4
+                if: always()
+                with:
+                    name: junit-${{ matrix.suite }}
+                    path: |
+                        junit.xml
+                        events.txt
+                        tests.txt
+
+    long-suite-is-complete:
+        name: The parts are the whole long suite
+        needs: integration-tests-sqlserver
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: actions/download-artifact@v4
+                with:
+                    pattern: junit-phpunit-integration-legacy.part*
+                    path: results
+            -   name: Compare the number of tests
+                run: >-
+                    php .github/scripts/long-suite.php check
+                    results/junit-phpunit-integration-legacy.part1.xml/tests.txt
+                    results/*/junit.xml

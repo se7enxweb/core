@@ -23,6 +23,8 @@ abstract class Indexer
 {
     protected LoggerInterface $logger;
 
+    private ?FailedContentLogger $failedContent = null;
+
     protected PersistenceHandler $persistenceHandler;
 
     protected Connection $connection;
@@ -35,10 +37,23 @@ abstract class Indexer
         Connection $connection,
         SearchHandler $searchHandler
     ) {
-        $this->logger = $logger;
+        $this->failedContent = new FailedContentLogger($logger);
+        $this->logger = $this->failedContent;
         $this->persistenceHandler = $persistenceHandler;
         $this->connection = $connection;
         $this->searchHandler = $searchHandler;
+    }
+
+    /**
+     * The content that could not be indexed since the last call.
+     *
+     * @internal
+     *
+     * @return int[]
+     */
+    public function takeFailedContentIds(): array
+    {
+        return $this->failedContent?->takeFailedContentIds() ?? [];
     }
 
     /**

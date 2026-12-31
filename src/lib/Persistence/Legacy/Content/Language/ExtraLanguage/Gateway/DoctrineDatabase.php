@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
@@ -47,6 +48,12 @@ final class DoctrineDatabase extends Gateway
 
     public function loadContentTranslations(array $contentIds): array
     {
+        // Databases that were upgraded over the years have tables with different collations. MySQL and MariaDB refuse to
+        // compare their texts, unless the statement names a collation.
+        $locale = $this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform
+            ? 'CONVERT(l.locale USING utf8mb4) COLLATE utf8mb4_general_ci'
+            : 'l.locale';
+
         return array_map(
             static fn (array $row): array => [
                 'contentobject_id' => (int)$row['contentobject_id'],
@@ -61,12 +68,12 @@ final class DoctrineDatabase extends Gateway
                 ['contentobject_id', 'version', 'language_id'],
                 ['t.is_edited', 'n.name'],
                 $contentIds,
-                static function (QueryBuilder $query): void {
+                static function (QueryBuilder $query) use ($locale): void {
                     $query->leftJoin(
                         't',
                         ContentGateway::CONTENT_NAME_TABLE,
                         'n',
-                        'n.contentobject_id = t.contentobject_id AND n.content_version = t.version AND n.content_translation = l.locale'
+                        'n.contentobject_id = t.contentobject_id AND n.content_version = t.version AND n.content_translation = ' . $locale
                     );
                 }
             )

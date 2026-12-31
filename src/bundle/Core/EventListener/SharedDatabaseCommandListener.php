@@ -10,11 +10,10 @@ namespace Ibexa\Bundle\Core\EventListener;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
-use Doctrine\Migrations\Configuration\Migration\ConfigurationFileWithFallback;
-use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\Persistence\ManagerRegistry;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ExponentialNamesPass;
+use Ibexa\Bundle\Core\Doctrine\CommandConnection;
 use Ibexa\Bundle\Core\Doctrine\SchemaBuilderTablesSchemaListener;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
@@ -22,7 +21,6 @@ use Psr\Container\ContainerInterface;
 use RuntimeException;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
-use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -82,11 +80,15 @@ final readonly class SharedDatabaseCommandListener implements EventSubscriberInt
         $input = $event->getInput();
 
         try {
-            $connection = $this->getConnection($name, $input);
+            $connection = (new CommandConnection($this->locator, $this->parameters))->get($name, $input);
             if ($name === self::DROP_DATABASE && $this->isFileMissing($connection)) {
                 return;
             }
             if (!$this->isShared($connection)) {
+                if ($name === self::DROP_DATABASE) {
+                    $this->leaveDatabase($connection);
+                }
+
                 return;
             }
             $reason = $this->isSwitchedOn(self::BRIDGE_PARAMETER)
@@ -110,6 +112,24 @@ final readonly class SharedDatabaseCommandListener implements EventSubscriberInt
                 'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
             ]
         ));
+    }
+
+    /**
+     * SQL Server drops no database that is in use, and the question whether it is shared has opened a connection to it.
+     *
+     * The command closes that connection. With the connection pooling of ODBC, which the PHP extension pdo_odbc switches
+     * on for the whole process, the server still has it afterwards. So it has to go to another database first.
+     */
+    private function leaveDatabase(Connection $connection): void
+    {
+        try {
+            if ($connection->getDatabasePlatform() instanceof SQLServerPlatform) {
+                $connection->executeStatement('USE master');
+                $connection->close();
+            }
+        } catch (Throwable) {
+            // Azure SQL Database cannot change to another one. If that matters, the command says so.
+        }
     }
 
     /**
@@ -222,85 +242,5 @@ final readonly class SharedDatabaseCommandListener implements EventSubscriberInt
             static fn (OptionallyQualifiedName $name): string => strtolower($name->getUnqualifiedName()->getValue()),
             array_values($connection->createSchemaManager()->introspectTableNames())
         );
-    }
-
-    /**
-     * The connection the command is going to use.
-     */
-    private function getConnection(
-        string $name,
-        InputInterface $input
-    ): Connection {
-        if ($name === self::PLATFORM_DIFF) {
-            // It has this connection only, whatever --em and --conn say
-            return $this->checkConnection($this->locator->get('platform_connection'));
-        }
-
-        /** @var ManagerRegistry $registry */
-        $registry = $this->locator->get('doctrine');
-        if ($name === self::DROP_DATABASE) {
-            return $this->checkConnection($registry->getConnection($this->getOption($input, 'connection')));
-        }
-
-        $entityManagerName = $this->getOption($input, 'em');
-        if ($name !== self::PROJECT_DIFF) {
-            return $this->getConnectionOf($registry, $entityManagerName);
-        }
-
-        $connectionName = $this->getOption($input, 'conn');
-        $configurationFile = $this->getOption($input, 'configuration');
-        if ($configurationFile !== null) {
-            $configuration = (new ConfigurationFileWithFallback($configurationFile))->getConfiguration();
-            $entityManagerName ??= $configuration->getEntityManagerName();
-            $connectionName ??= $configuration->getConnectionName();
-        }
-
-        // The migrations use a connection only when their settings name one, or when there is no entity manager at all.
-        // Otherwise they ignore --conn and use an entity manager.
-        $preferredConnectionName = $this->getParameter('doctrine.migrations.preferred_connection');
-        if ($preferredConnectionName !== null || $registry->getManagerNames() === []) {
-            return $this->checkConnection($registry->getConnection($connectionName ?? $preferredConnectionName));
-        }
-
-        return $this->getConnectionOf(
-            $registry,
-            $entityManagerName ?? $this->getParameter('doctrine.migrations.preferred_em')
-        );
-    }
-
-    private function getConnectionOf(
-        ManagerRegistry $registry,
-        ?string $entityManagerName
-    ): Connection {
-        $entityManager = $registry->getManager($entityManagerName);
-
-        return $this->checkConnection(
-            $entityManager instanceof EntityManagerInterface ? $entityManager->getConnection() : null
-        );
-    }
-
-    private function checkConnection(?object $connection): Connection
-    {
-        if (!$connection instanceof Connection) {
-            throw new RuntimeException('its connection is not one of Doctrine DBAL.');
-        }
-
-        return $connection;
-    }
-
-    private function getOption(
-        InputInterface $input,
-        string $name
-    ): ?string {
-        $value = $input->hasOption($name) ? $input->getOption($name) : null;
-
-        return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    private function getParameter(string $name): ?string
-    {
-        $value = $this->parameters->has($name) ? $this->parameters->get($name) : null;
-
-        return is_string($value) ? $value : null;
     }
 }

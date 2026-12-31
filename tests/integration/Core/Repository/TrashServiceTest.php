@@ -1329,4 +1329,77 @@ class TrashServiceTest extends BaseTrashServiceTestCase
             );
         }
     }
+
+    /**
+     * MongoDB does this in parts, SQL in one step. The result has to be the same.
+     */
+    public function testALargeSubtreeIsTrashedAndDeletedCompletely(): void
+    {
+        $repository = $this->getRepository();
+        $trashService = $repository->getTrashService();
+        $contentService = $repository->getContentService();
+        $locationService = $repository->getLocationService();
+
+        $root = $this->createFolder(['eng-US' => 'Root'], 2);
+        $expected = [(int)$root->contentInfo->getMainLocationId() => $root->id];
+        for ($i = 0; $i < 4; ++$i) {
+            $child = $this->createFolder(['eng-US' => "Child $i"], $root->contentInfo->getMainLocationId());
+            $expected[(int)$child->contentInfo->getMainLocationId()] = $child->id;
+            $grandchild = $this->createFolder(
+                ['eng-US' => "Grandchild $i"],
+                $child->contentInfo->getMainLocationId()
+            );
+            $expected[(int)$grandchild->contentInfo->getMainLocationId()] = $grandchild->id;
+        }
+        ksort($expected);
+        $before = $trashService->findTrashItems(new Query())->totalCount;
+
+        $trashItem = $trashService->trash(
+            $locationService->loadLocation((int)$root->contentInfo->getMainLocationId())
+        );
+
+        self::assertInstanceOf(TrashItem::class, $trashItem);
+        $removed = $trashItem->getRemovedLocationContentIdMap();
+        self::assertSame(array_key_first($removed), $trashItem->id);
+        ksort($removed);
+        self::assertSame($expected, $removed);
+        self::assertSame($before + count($expected), $trashService->findTrashItems(new Query())->totalCount);
+
+        $deleted = array_column($trashService->emptyTrash()->items, 'contentId', 'trashItemId');
+        self::assertCount($before + count($expected), $deleted);
+        self::assertSame([], array_diff_key($expected, $deleted));
+        self::assertSame(0, $trashService->findTrashItems(new Query())->totalCount);
+        foreach ($expected as $contentId) {
+            try {
+                $contentService->loadContentInfo($contentId);
+                self::fail("Content $contentId still exists");
+            } catch (NotFoundException) {
+            }
+        }
+    }
+
+    public function testDeletingAContentDeletesItsLargeSubtree(): void
+    {
+        $contentService = $this->getRepository()->getContentService();
+        $root = $this->createFolder(['eng-US' => 'Root'], 2);
+        $contentIds = [$root->id];
+        for ($i = 0; $i < 7; ++$i) {
+            $contentIds[] = $this->createFolder(
+                ['eng-US' => "Child $i"],
+                $root->contentInfo->getMainLocationId()
+            )->id;
+        }
+
+        self::assertSame(
+            [$root->contentInfo->getMainLocationId()],
+            $contentService->deleteContent($root->contentInfo)
+        );
+        foreach ($contentIds as $contentId) {
+            try {
+                $contentService->loadContentInfo($contentId);
+                self::fail("Content $contentId still exists");
+            } catch (NotFoundException) {
+            }
+        }
+    }
 }

@@ -54,7 +54,9 @@ abstract class Gateway
     abstract public function loadObjectStateGroupDataByIdentifier(string $identifier): array;
 
     /**
-     * Load data for all object state groups, filtered by $offset and $limit.
+     * Load data for all object state groups, with all their translations.
+     *
+     * $offset and $limit count groups. Without a positive $limit, all groups are returned.
      */
     abstract public function loadObjectStateGroupListData(
         int $offset,

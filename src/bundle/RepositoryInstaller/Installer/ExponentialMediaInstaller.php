@@ -16,8 +16,6 @@ use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesRes
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use RuntimeException;
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Finder\Finder;
 
 /**
  * Installer for the "exponential-media" installation type: the media site demo on MySQL/MariaDB,
@@ -48,6 +46,7 @@ use Symfony\Component\Finder\Finder;
 class ExponentialMediaInstaller extends CoreInstaller
 {
     use LegacySchemaImportTrait;
+    use MediaSiteStorageTrait;
 
     /**
      * Core tables the bootstrap data fills that the media data does not cover. They are emptied
@@ -55,11 +54,6 @@ class ExponentialMediaInstaller extends CoreInstaller
      */
     private const array CORE_TABLES_WITHOUT_MEDIA_DATA = [
         'ibexa_url_alias',
-    ];
-
-    private const array MEDIA_SITE_DATA_PACKAGES = [
-        'netgen/media-site-data',
-        'se7enxweb/media-site-data',
     ];
 
     private const array LAYOUTS_CORE_PACKAGES = [
@@ -71,18 +65,13 @@ class ExponentialMediaInstaller extends CoreInstaller
 
     private const string LAYOUTS_MIGRATIONS_NAMESPACE = 'Netgen\\Layouts\\Migrations\\Doctrine\\';
 
-    private string $storagePath = 'public/var/site/storage';
-
-    public function setStoragePath(string $storagePath): void
-    {
-        $this->storagePath = $storagePath;
-    }
-
     public function importSchema(): void
     {
         $this->stopIfUsedByExponential();
 
+        // both stop here if there is no schema for this database
         $mediaSchemaFile = $this->getMediaSQLFile('media_schema.sql');
+        $this->getLegacySchemaFile();
         // The migrations rename the tables of a site of version 4.6, and can refuse to: nothing is dropped before that
         $hasTablesOfOldVersion = $this->tableExists('ezcontentobject') && !$this->tableExists('ibexa_content');
         if (!$hasTablesOfOldVersion) {
@@ -112,94 +101,6 @@ class ExponentialMediaInstaller extends CoreInstaller
         ));
         $this->runQueriesFromFile($mediaDataFile);
         DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->resetIdCounters($this->db);
-    }
-
-    /**
-     * Copies the demo storage directory (images, files) from netgen/media-site-data to the
-     * project's public storage path. Skipped when the package is missing, or when the target
-     * already holds files.
-     */
-    public function importBinaries(): void
-    {
-        $source = null;
-        foreach (self::MEDIA_SITE_DATA_PACKAGES as $package) {
-            $candidate = $this->projectDir . '/vendor/' . $package . '/netgen-media/storage';
-            if (is_dir($candidate)) {
-                $source = $candidate;
-                break;
-            }
-        }
-
-        if ($source === null) {
-            $this->output->writeln(
-                '<comment>Demo storage not copied: netgen/media-site-data is not installed.</comment>'
-            );
-
-            return;
-        }
-
-        $target = $this->projectDir . '/' . ltrim($this->storagePath, '/');
-        $fs = new Filesystem();
-        $this->createDirectory($fs, $target);
-
-        if ($this->holdsFiles($target)) {
-            $this->output->writeln(
-                sprintf(
-                    '<comment>Storage directory <info>%s</info> already exists and is not empty, skipping creation...</comment>',
-                    $target
-                )
-            );
-
-            return;
-        }
-
-        $this->output->writeln(sprintf('Copying storage directory to <info>%s</info>', $target));
-
-        $fs->mirror($source, $target);
-    }
-
-    /**
-     * A project may ship the empty directory with a placeholder, as Git keeps no empty directories.
-     */
-    private function holdsFiles(string $directory): bool
-    {
-        $files = (new Finder())
-            ->files()
-            ->ignoreDotFiles(false)
-            ->ignoreVCS(false)
-            ->ignoreVCSIgnored(false)
-            ->notName(['.gitkeep', '.gitignore'])
-            ->in($directory);
-
-        return $files->hasResults();
-    }
-
-    /**
-     * Creates a directory, also where a link on the way leads to one that does not exist yet: a project with the
-     * Exponential legacy kernel keeps its files elsewhere and links the storage directory there.
-     */
-    private function createDirectory(
-        Filesystem $filesystem,
-        string $directory
-    ): void {
-        if (is_dir($directory)) {
-            return;
-        }
-
-        $parent = dirname($directory);
-        $this->createDirectory($filesystem, $parent);
-
-        if (!is_link($directory)) {
-            $filesystem->mkdir($directory);
-
-            return;
-        }
-
-        $target = (string)readlink($directory);
-        $this->createDirectory(
-            $filesystem,
-            $filesystem->isAbsolutePath($target) ? $target : realpath($parent) . '/' . $target
-        );
     }
 
     private function getMediaSQLFile(string $fileName): string

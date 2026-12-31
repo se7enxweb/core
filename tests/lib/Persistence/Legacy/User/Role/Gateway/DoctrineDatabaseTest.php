@@ -76,6 +76,26 @@ class DoctrineDatabaseTest extends TestCase
     /**
      * @throws \Doctrine\DBAL\Exception
      */
+    public function testPublishedDraftKeepsColumnsOfTheProject(): void
+    {
+        $connection = $this->getDatabaseConnection();
+        $connection->executeStatement(sprintf('ALTER TABLE %s ADD note VARCHAR(50)', Gateway::ROLE_TABLE));
+        $connection->update(Gateway::ROLE_TABLE, ['name' => 'draft', 'version' => 1, 'note' => 'kept'], ['id' => 5]);
+        $connection->delete(Gateway::ROLE_TABLE, ['id' => 1]);
+
+        $this->getDatabaseGateway()->publishRoleDraft(5, 1);
+
+        self::assertEquals(
+            [['id' => 1, 'name' => 'draft', 'version' => Role::STATUS_DEFINED, 'note' => 'kept']],
+            $connection->fetchAllAssociative(
+                sprintf('SELECT id, name, version, note FROM %s WHERE id IN (1, 5)', Gateway::ROLE_TABLE)
+            )
+        );
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     */
     public function testLoadRoleAssignment(): void
     {
         $gateway = $this->getDatabaseGateway();

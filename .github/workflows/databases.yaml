@@ -1,0 +1,162 @@
+name: Databases
+
+# The commands that look at a whole database, on real servers of every supported kind.
+
+on:
+    pull_request:
+        branches:
+            - '6.x'
+        paths:
+            - 'src/bundle/RepositoryInstaller/**'
+            - 'src/lib/Persistence/Legacy/SharedDatabase/**'
+            - 'src/bundle/Core/Resources/config/storage/legacy/schema.yaml'
+            - 'tests/integration/Databases/**'
+            - 'phpunit-integration-databases.xml'
+            - '.github/workflows/databases.yaml'
+    push:
+        branches:
+            - '6.x'
+    workflow_dispatch: ~
+
+env:
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+    # See exponential-ci.yaml
+    DOCTRINE_SCHEMA_VERSION: 6.x-dev
+    DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
+
+concurrency:
+    group: databases-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    databases:
+        name: MySQL, MariaDB, PostgreSQL and SQLite
+        runs-on: ubuntu-24.04
+        timeout-minutes: 90
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+            -   name: Start the servers
+                run: |
+                    docker run -d --name mysql -p 33306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test mysql:8.4
+                    docker run -d --name mariadb -p 33307:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test mariadb:11.4
+                    docker run -d --name postgresql -p 35432:5432 -e POSTGRES_PASSWORD=test postgres:18 -c lock_timeout=60000
+                    wait_for() {
+                        for i in $(seq 60); do docker exec "$@" > /dev/null 2>&1 && return; sleep 2; done
+                        docker logs "$1"; exit 1
+                    }
+                    # Over the network: the server that prepares the data does not listen there
+                    wait_for mysql mysqladmin ping -h 127.0.0.1 -uroot -ptest
+                    wait_for mariadb healthcheck.sh --connect --innodb_initialized
+                    wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
+            -   name: Unit tests
+                run: vendor/bin/phpunit -c phpunit.xml --testsuite bundle_installer
+            -   name: Get Exponential 6
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: main
+                    path: exponential
+            -   name: Commands on every database
+                run: composer run-script test-integration-databases
+                env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+                    TEST_DATABASES: |
+                        SQLite sqlite:
+                        MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
+                        MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
+                        PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
+            # The databases of the suite are made on one server, copied to another, and the suite runs on the copy
+            -   name: Integration suite on a copy
+                if: ${{ !cancelled() }}
+                run: |
+                    set -e
+                    docker exec mysql mysql -uroot -ptest -e 'CREATE DATABASE suite CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci'
+                    docker exec postgresql psql -U postgres -c "CREATE DATABASE suite ENCODING 'UTF8' TEMPLATE template0"
+                    SQLITE="sqlite:///$RUNNER_TEMP/suite.db"
+                    MYSQL='mysql://root:test@127.0.0.1:33306/suite?serverVersion=8.4.0'
+                    POSTGRESQL='pgsql://postgres:test@127.0.0.1:35432/suite?serverVersion=18'
+                    copy_and_test() {
+                        EXPONENTIAL_TEST_DATABASE="$1" TARGET_DATABASE_URL="$2" php tests/integration/Databases/switch.php
+                        DATABASE_URL="$2" IBEXA_TEST_KEEP_DATABASE=1 vendor/bin/phpunit -c phpunit-integration.xml
+                    }
+                    # Fills the first one
+                    DATABASE_URL="$MYSQL" vendor/bin/phpunit -c phpunit-integration.xml --filter BasicKernelTest
+                    copy_and_test "$MYSQL" "$POSTGRESQL"
+                    copy_and_test "$POSTGRESQL" "$SQLITE"
+                    docker exec mysql mysql -uroot -ptest -e 'DROP DATABASE suite; CREATE DATABASE suite CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci'
+                    copy_and_test "$SQLITE" "$MYSQL"
+
+    sql-server:
+        name: SQL Server
+        runs-on: ubuntu-24.04
+        timeout-minutes: 90
+        env:
+            SQL_SERVER: 'sqlsrv://sa:Testdb-2022@127.0.0.1:31433'
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Use the doctrine packages of the Exponential Platform
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+                    "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: sqlsrv
+            -   name: Install the ODBC driver of Microsoft
+                # The download can hang
+                timeout-minutes: 10
+                run: |
+                    curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+                    sudo dpkg -i --force-confnew "$RUNNER_TEMP/packages-microsoft-prod.deb"
+                    sudo apt-get update
+                    sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+                    php --ri sqlsrv
+            -   name: Start the servers
+                run: |
+                    docker run -d --name mysql -p 33306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test mysql:8.4
+                    docker run -d --name postgresql -p 35432:5432 -e POSTGRES_PASSWORD=test postgres:18 -c lock_timeout=60000
+                    docker run -d --name sqlserver -p 31433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Testdb-2022 \
+                        mcr.microsoft.com/mssql/server:2022-latest
+                    wait_for() {
+                        for i in $(seq 60); do docker exec "$@" > /dev/null 2>&1 && return; sleep 2; done
+                        docker logs "$1"; exit 1
+                    }
+                    wait_for mysql mysqladmin ping -h 127.0.0.1 -uroot -ptest
+                    wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
+                    wait_for sqlserver /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022 -Q 'SELECT 1'
+            -   name: Commands on SQL Server
+                run: composer run-script test-integration-databases -- --testdox
+                env:
+                    TESTED_DATABASE: SQL_Server-2022
+                    TEST_DATABASES: |
+                        SQLite sqlite:
+                        MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
+                        PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
+                        SQL_Server-2022 ${{ env.SQL_SERVER }}/?driverOptions[TrustServerCertificate]=1
+            -   name: Integration suite on a copy
+                if: ${{ !cancelled() }}
+                run: |
+                    set -e
+                    docker exec sqlserver /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022 -Q \
+                        'CREATE DATABASE suite; ALTER DATABASE suite SET READ_COMMITTED_SNAPSHOT ON; ALTER DATABASE suite SET ALLOW_SNAPSHOT_ISOLATION ON'
+                    docker exec postgresql psql -U postgres -c "CREATE DATABASE suite ENCODING 'UTF8' TEMPLATE template0"
+                    SQLITE="sqlite:///$RUNNER_TEMP/suite.db"
+                    POSTGRESQL='pgsql://postgres:test@127.0.0.1:35432/suite?serverVersion=18'
+                    SQLSERVER="$SQL_SERVER/suite?driverOptions[TrustServerCertificate]=1"
+                    copy_and_test() {
+                        EXPONENTIAL_TEST_DATABASE="$1" TARGET_DATABASE_URL="$2" php tests/integration/Databases/switch.php
+                        DATABASE_URL="$2" IBEXA_TEST_KEEP_DATABASE=1 vendor/bin/phpunit -c phpunit-integration.xml
+                    }
+                    # Fills the first one
+                    DATABASE_URL="$SQLITE" vendor/bin/phpunit -c phpunit-integration.xml --filter BasicKernelTest
+                    copy_and_test "$SQLITE" "$SQLSERVER"
+                    copy_and_test "$SQLSERVER" "$POSTGRESQL"

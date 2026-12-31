@@ -47,7 +47,7 @@ final class FixLegacyIdentifiersMigration extends AbstractSqlMigration implement
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
         $this->abortIfUsedByExponential();
 
         // Exponential needs the identifiers it knows, and the platform reads and writes them

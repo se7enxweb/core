@@ -7,6 +7,7 @@
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\URL\Query\CriterionHandler;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\Expression\ExpressionBuilder;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -22,7 +23,7 @@ class PatternTest extends CriterionHandlerTestCase
      */
     public function testAccept(): void
     {
-        $handler = new PatternHandler();
+        $handler = new PatternHandler(self::createStub(Connection::class));
 
         $this->assertHandlerAcceptsCriterion($handler, Pattern::class);
         $this->assertHandlerRejectsCriterion($handler, Criterion::class);
@@ -54,7 +55,7 @@ class PatternTest extends CriterionHandlerTestCase
 
         $converter = self::createStub(CriteriaConverter::class);
 
-        $handler = new PatternHandler();
+        $handler = new PatternHandler(self::createStub(Connection::class));
         $actual = $handler->handle($converter, $queryBuilder, $criterion);
 
         self::assertEquals($expected, $actual);
