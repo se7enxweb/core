@@ -438,7 +438,7 @@ final class SwitchDatabaseTest extends TestCase
         // Exponential has another name for the column there
         $getSizeColumn = static fn (TestDatabase $database): string => $database->isSqlServer() ? 'filesize' : 'size';
         $this->execute($source, sprintf(
-            "INSERT INTO ezdfsfile (name_hash, name, name_trunk, datatype, scope, %s, mtime, expired, status) "
+            'INSERT INTO ezdfsfile (name_hash, name, name_trunk, datatype, scope, %s, mtime, expired, status) '
             . "VALUES ('0123', 'var/a.png', 'var/a.png', 'image/png', 'image', 5000000000, 1, 0, 0)",
             $getSizeColumn($source)
         ));
