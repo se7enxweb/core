@@ -23,6 +23,7 @@ final class ExponentialDatabase
         'mysql' => ['mysql/kernel_schema.sql', 'common/cleandata.sql'],
         // common/cleandata.sql has the backslash escapes of MySQL, the file for SQLite is standard SQL
         'postgresql' => ['postgresql/kernel_schema.sql', 'sqlite/cleandata.sql', 'postgresql/setval.sql'],
+        'sqlserver' => ['sqlserver/kernel_schema.sql', 'sqlite/cleandata.sql'],
     ];
 
     /** Tables by the statement that changes them. */
@@ -62,10 +63,26 @@ final class ExponentialDatabase
             if ($sql === false) {
                 throw new RuntimeException("Cannot read $this->sqlDirectory$file");
             }
+            $numberedTables = $this->getEngine() === 'sqlserver' ? $this->getNumberedTables() : [];
             foreach ($this->split($sql) as $statement) {
+                if (preg_match('/^INSERT INTO (\w+)/', $statement, $matches) === 1 && in_array($matches[1], $numberedTables, true)) {
+                    // SQL Server takes an id of ours only after this
+                    $statement = "SET IDENTITY_INSERT $matches[1] ON; $statement; SET IDENTITY_INSERT $matches[1] OFF";
+                }
                 $this->connection->executeStatement($statement);
             }
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getNumberedTables(): array
+    {
+        return array_values(array_map(
+            'strval',
+            $this->connection->fetchFirstColumn('SELECT OBJECT_NAME(object_id) FROM sys.identity_columns')
+        ));
     }
 
     /**
@@ -94,6 +111,8 @@ final class ExponentialDatabase
                 return;
             case 'mysql':
                 $this->connection->executeStatement('SET FOREIGN_KEY_CHECKS = 0');
+                break;
+            case 'sqlserver':
                 break;
             default:
                 $this->connection->executeStatement('PRAGMA foreign_keys = OFF');
@@ -151,11 +170,13 @@ final class ExponentialDatabase
         $version = (string)$this->connection->fetchOne(match ($this->getEngine()) {
             'sqlite' => 'SELECT sqlite_version()',
             'postgresql' => 'SHOW server_version',
+            'sqlserver' => "SELECT REPLACE(@@VERSION, 'Microsoft SQL Server ', '')",
             default => 'SELECT VERSION()',
         });
         $name = match ($this->getEngine()) {
             'sqlite' => 'SQLite',
             'postgresql' => 'PostgreSQL',
+            'sqlserver' => 'SQL_Server',
             'mysql' => str_contains($version, 'MariaDB') ? 'MariaDB' : 'MySQL',
             default => $this->getEngine(),
         };

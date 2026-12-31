@@ -230,7 +230,7 @@ final class SwitchDatabaseTest extends TestCase
     public function testRefusesADatabaseWithExponentialWhereNoTestCopiesOne(string $engine): void
     {
         $target = $this->createDatabase($engine, 'target');
-        if (!$target->isSqlServer() && !$target->isOracle()) {
+        if (!$target->isOracle()) {
             $this->expectNotToPerformAssertions();
 
             return;
@@ -244,7 +244,7 @@ final class SwitchDatabaseTest extends TestCase
 
         [$status, $display] = $this->switchDatabase(['--with-exponential' => true]);
         self::assertSame(1, $status);
-        self::assertStringContainsString('cannot be copied to or from SQL Server and Oracle yet', $display);
+        self::assertStringContainsString('cannot be copied to or from Oracle yet', $display);
     }
 
     /**
@@ -421,7 +421,7 @@ final class SwitchDatabaseTest extends TestCase
 
         $source = $this->createDatabase($sourceEngine, 'source');
         $target = $this->createDatabase($targetEngine, 'target');
-        if ($source->isSqlServer() || $target->isSqlServer() || $source->isOracle() || $target->isOracle()) {
+        if ($source->isOracle() || $target->isOracle()) {
             self::markTestSkipped('The command refuses this, see testRefusesADatabaseWithExponentialWhereNoTestCopiesOne().');
         }
         putenv('EXPECTED_DATABASE=' . str_replace('-', ' ', $sourceEngine));

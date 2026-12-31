@@ -57,8 +57,8 @@ final class DatabaseCopier
         DatabasePlatformName::Oracle->value => OracleCopyEngine::class,
     ];
 
-    /** The tests cannot build a database of Exponential on them yet */
-    private const array ENGINES_WITHOUT_EXPONENTIAL = [SqlServerCopyEngine::class, OracleCopyEngine::class];
+    /** The tests cannot build a database of Exponential on it yet */
+    private const array ENGINES_WITHOUT_EXPONENTIAL = [OracleCopyEngine::class];
 
     /** Rows between two commits */
     private const int COMMITTED_ROWS = 20000;
@@ -106,7 +106,7 @@ final class DatabaseCopier
         $targetEngine = $this->getEngine($target);
         if ($isShared && array_intersect([$sourceEngine::class, $targetEngine::class], self::ENGINES_WITHOUT_EXPONENTIAL) !== []) {
             throw new CopyRefusedException(
-                'A database that an Exponential installation uses too cannot be copied to or from SQL Server and Oracle yet.'
+                'A database that an Exponential installation uses too cannot be copied to or from Oracle yet.'
             );
         }
         $rowSource = $this->connectReader($sourceEngine, $sourceParams);
