@@ -143,13 +143,13 @@ final class InstallationTest extends IbexaKernelTestCase
         self::assertSame($before, $after);
     }
 
-    public function testMediaSiteIsRefusedBeforeAnythingIsWritten(): void
+    public function testMediaSiteWithoutItsPackagesIsRefusedBeforeAnythingIsWritten(): void
     {
         $process = $this->runInstaller('exponential-media');
 
         self::assertNotSame(0, $process->getExitCode());
         self::assertStringContainsString(
-            'not available on MongoDB yet',
+            'needs versions of the packages for layouts, tags and field types that can use MongoDB',
             $this->normalize($process->getOutput() . $process->getErrorOutput())
         );
         self::assertSame([], $this->connection->listCollections());
@@ -164,6 +164,42 @@ final class InstallationTest extends IbexaKernelTestCase
             'there is nothing to adopt',
             $this->normalize($process->getOutput() . $process->getErrorOutput())
         );
+    }
+
+    public function testCommandsForTablesAndMigrationsChangeNothing(): void
+    {
+        $this->install();
+        $before = $this->readDatabase();
+
+        $looks = [
+            ['doctrine:migrations:status'],
+            ['doctrine:migrations:list'],
+            ['doctrine:migrations:migrate', '--dry-run'],
+            ['ibexa:doctrine:migrations:status'],
+            ['doctrine:schema:validate'],
+            ['doctrine:schema:update', '--dump-sql'],
+        ];
+        $changes = [
+            ['doctrine:migrations:migrate'],
+            ['doctrine:migrations:diff'],
+            ['ibexa:doctrine:migrations:migrate'],
+            ['ibexa:doctrine:migrations:diff'],
+            ['doctrine:schema:update', '--force'],
+            ['doctrine:schema:drop', '--force'],
+            ['doctrine:database:create'],
+            ['doctrine:database:drop', '--force'],
+            ['exponential:database:convert', '--apply', '--backup-exists'],
+        ];
+        foreach ([...$looks, ...$changes] as $command) {
+            $process = $this->runConsole(...$command);
+            $output = $this->normalize($process->getOutput() . $process->getErrorOutput());
+
+            self::assertSame(in_array($command, $looks, true), $process->getExitCode() === 0, $command[0] . $output);
+            self::assertSame(1, substr_count($output, 'stores its content in MongoDB (test version)'), $command[0] . $output);
+            self::assertStringNotContainsString('Exception', $output);
+        }
+
+        self::assertSame($before, $this->readDatabase());
     }
 
     private function install(): string

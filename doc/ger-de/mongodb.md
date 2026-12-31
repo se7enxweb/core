@@ -2,10 +2,10 @@
 
 English: [Content on MongoDB](../mongodb.md)
 
-Die Plattform bekommt eine Speicherung für Inhalte auf MongoDB. **Eine Website kann sie noch nicht verwenden.** Ihre Teile
-kommen nacheinander dazu. Inhalte, Benutzer, URLs, Sprachen und die Suche sind da, aber noch nicht an eine Website
-angeschlossen, und `exponential:install` funktioniert auf MongoDB nicht. Eine Website, deren `DATABASE_URL` mit
-`mongodb://` beginnt, bricht mit dieser Meldung ab: „This site stores its content in MongoDB, there is no SQL database to
+Die Plattform bekommt eine Speicherung für Inhalte auf MongoDB. **Verwenden Sie sie noch nicht für eine Website.** Ihre
+Teile kommen nacheinander dazu. Eine Website, deren `DATABASE_URL` mit `mongodb://` beginnt, verwendet sie für Inhalte,
+Benutzer, URLs, Sprachen und die Suche. `exponential:install` funktioniert auf MongoDB aber nicht. Ein Teil, der noch eine
+SQL-Datenbank braucht, bricht mit dieser Meldung ab: „This site stores its content in MongoDB, there is no SQL database to
 ask.“
 
 Diese Seite ist für Entwickler, die die Arbeit verfolgen, und für die Planung. Sie beschreibt, wie sich die Speicherung in
@@ -15,6 +15,13 @@ ihren Tests verhält. Datenbanken, die eine Website verwenden kann, finden Sie u
 
 - MongoDB als Replica Set, siehe den nächsten Abschnitt. Die Tests laufen mit MongoDB 5.0 und 8.0.
 - Die PHP-Erweiterung `mongodb`.
+- `se7enxweb/doctrine-schema` ab Version 6.0.0.3. Ältere Versionen haben keinen Treiber für MongoDB, und die Website
+  bricht mit der Meldung „The given driver "mongodb" is unknown“ ab, sobald sie die Datenbank öffnet. So aktualisieren
+  Sie das Paket:
+
+  ```bash
+  composer update se7enxweb/doctrine-schema
+  ```
 
 ## MongoDB muss ein Replica Set sein
 
@@ -38,9 +45,6 @@ Ein einzelnes Mitglied schützt nicht vor dem Ausfall des Servers; dafür brauch
 
 Diese Seite beschreibt drei Grenzen: wie groß eine Kopie sein darf, wie viele Inhalte eine Suche durchgehen kann und was
 eigene Kriterien und Sortierungen brauchen.
-
-Beim jetzigen Stand gilt: Registrieren sich zwei Personen im selben Augenblick, kann eine von ihnen eine Fehlermeldung
-bekommen und muss es noch einmal versuchen.
 
 ## Große Teilbäume kopieren
 

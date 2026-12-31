@@ -2,10 +2,10 @@
 
 Deutsch: [Inhalte auf MongoDB](ger-de/mongodb.md)
 
-The platform is getting a storage for content on MongoDB. **A site cannot use it yet.** Its parts are added one after the
-other. Content, users, URLs, languages and the search are there, but they are not connected to a site, and
-`exponential:install` does not work on MongoDB. A site whose `DATABASE_URL` starts with `mongodb://` stops with the
-message "This site stores its content in MongoDB, there is no SQL database to ask."
+The platform is getting a storage for content on MongoDB. **Do not use it for a site yet.** Its parts are added one after
+the other. A site whose `DATABASE_URL` starts with `mongodb://` uses it for content, users, URLs, languages and the
+search. But `exponential:install` does not work on MongoDB. A part that still needs an SQL database stops with the message
+"This site stores its content in MongoDB, there is no SQL database to ask."
 
 This page is for developers who follow the work, and for planning. It describes how the storage behaves in its tests. For
 databases that a site can use, see [Databases](databases.md).
@@ -14,6 +14,12 @@ databases that a site can use, see [Databases](databases.md).
 
 - MongoDB as a replica set, see the next section. The tests run on MongoDB 5.0 and 8.0.
 - The PHP extension `mongodb`.
+- `se7enxweb/doctrine-schema` 6.0.0.3 or later. Older versions have no driver for MongoDB, and the site stops with
+  "The given driver "mongodb" is unknown" as soon as it opens the database. To update the package, run:
+
+  ```bash
+  composer update se7enxweb/doctrine-schema
+  ```
 
 ## MongoDB has to be a replica set
 
@@ -37,8 +43,6 @@ One member is no protection against the failure of the server; for that, add mor
 
 This page describes three limits: how large a copy can be, how many items a search can go through, and what criteria and
 sort clauses of your own need.
-
-In the present state, when two people register at the same moment, one of them can get an error and has to try again.
 
 ## Copying large subtrees
 

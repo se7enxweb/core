@@ -22,6 +22,7 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
  */
 final class RenameSchemaTo5_0Migration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use CurrentSchemaInstallTrait;
     use ExponentialDatabaseTrait;
 
     public function getDescription(): string
@@ -41,10 +42,10 @@ final class RenameSchemaTo5_0Migration extends AbstractSqlMigration implements I
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
         $this->abortIfUsedByExponential();
 
-        if ($schema->hasTable('ibexa_content')) {
+        if ($this->startsWithCurrentSchema() || $schema->hasTable('ibexa_content')) {
             return;
         }
 

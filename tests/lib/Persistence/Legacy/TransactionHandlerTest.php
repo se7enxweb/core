@@ -52,6 +52,20 @@ class TransactionHandlerTest extends TestCase
         $handler->beginTransaction();
     }
 
+    public function testTheConnectionIsAskedForATransactionWithoutAQuery(): void
+    {
+        $this->getConnectionMock()
+            ->expects($this->exactly(2))
+            ->method('isTransactionActive')
+            ->willReturn(false, true);
+        foreach (['executeQuery', 'executeStatement', 'beginTransaction'] as $method) {
+            $this->getConnectionMock()->expects($this->never())->method($method);
+        }
+
+        self::assertFalse($this->getTransactionHandler()->isTransactionActive());
+        self::assertTrue($this->getTransactionHandler()->isTransactionActive());
+    }
+
     public function testCommit(): void
     {
         $handler = $this->getTransactionHandler();

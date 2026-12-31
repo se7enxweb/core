@@ -9,6 +9,7 @@ namespace Ibexa\Tests\Core\Persistence\Cache;
 
 use Ibexa\Contracts\Core\Persistence\TransactionHandler;
 use Ibexa\Core\Persistence\Cache\TransactionHandler as CoveredTransactionHandler;
+use Ibexa\Core\Persistence\Legacy\TransactionHandler as LegacyTransactionHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(CoveredTransactionHandler::class)]
@@ -47,6 +48,28 @@ class TransactionHandlerTest extends AbstractCacheHandlerTestCase
         return [
             [self::NO_DATA_METHOD, [], ''],
         ];
+    }
+
+    public function testTheInnerHandlerKnowsWhetherATransactionIsActive(): void
+    {
+        $innerHandler = $this->createMock(LegacyTransactionHandler::class);
+        $innerHandler->expects($this->exactly(2))->method('isTransactionActive')->willReturn(false, true);
+        $this->persistenceHandlerMock->method('transactionHandler')->willReturn($innerHandler);
+
+        $handler = $this->persistenceCacheHandler->transactionHandler();
+        self::assertInstanceOf(CoveredTransactionHandler::class, $handler);
+        self::assertFalse($handler->isTransactionActive());
+        self::assertTrue($handler->isTransactionActive());
+    }
+
+    public function testAHandlerThatCannotTellCountsAsActive(): void
+    {
+        $this->persistenceHandlerMock->method('transactionHandler')
+            ->willReturn(self::createStub(TransactionHandler::class));
+
+        $handler = $this->persistenceCacheHandler->transactionHandler();
+        self::assertInstanceOf(CoveredTransactionHandler::class, $handler);
+        self::assertTrue($handler->isTransactionActive());
     }
 
     public function testRollback(): void

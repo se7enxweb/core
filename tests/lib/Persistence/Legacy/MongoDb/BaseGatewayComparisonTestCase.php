@@ -114,6 +114,10 @@ abstract class BaseGatewayComparisonTestCase extends LanguageAwareTestCase
         $lines = [];
         foreach ($rows as $row) {
             if (is_array($row)) {
+                // An expiry is set from the current time. How long something is valid does not depend on the clock
+                if (is_int($row['created'] ?? null) && is_int($row['expires'] ?? null)) {
+                    $row['expires'] -= $row['created'];
+                }
                 // The two gateways are asked one after the other, so the current time can differ by a second
                 $row = array_map(
                     static fn (mixed $value): mixed => is_int($value) && abs(time() - $value) < 60 ? 'now' : $value,

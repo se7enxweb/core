@@ -105,6 +105,14 @@ services:
             - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller' }
 
     Ibexa\Bundle\RepositoryInstaller\Installer\MongoDbMediaInstaller:
+        arguments:
+            - '@Ibexa\Bundle\RepositoryInstaller\Installer\MongoDbInstaller'
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+            - '@parameter_bag'
+        calls:
+            - [setProjectDir, ['%kernel.project_dir%']]
+            - [setStoragePath, ['public/var/site/storage']]
         tags:
             - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller' }
 
