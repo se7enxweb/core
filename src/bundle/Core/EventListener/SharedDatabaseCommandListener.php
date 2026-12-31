@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\Core\EventListener;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Doctrine\Migrations\Configuration\Migration\ConfigurationFileWithFallback;
 use Doctrine\ORM\EntityManagerInterface;
@@ -87,6 +88,10 @@ final readonly class SharedDatabaseCommandListener implements EventSubscriberInt
                 return;
             }
             if (!$this->isShared($connection)) {
+                if ($name === self::DROP_DATABASE) {
+                    $this->leaveDatabase($connection);
+                }
+
                 return;
             }
             $reason = $this->isSwitchedOn(self::BRIDGE_PARAMETER)
@@ -110,6 +115,24 @@ final readonly class SharedDatabaseCommandListener implements EventSubscriberInt
                 'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
             ]
         ));
+    }
+
+    /**
+     * SQL Server drops no database that is in use, and the question whether it is shared has opened a connection to it.
+     *
+     * The command closes that connection. With the connection pooling of ODBC, which the PHP extension pdo_odbc switches
+     * on for the whole process, the server still has it afterwards. So it has to go to another database first.
+     */
+    private function leaveDatabase(Connection $connection): void
+    {
+        try {
+            if ($connection->getDatabasePlatform() instanceof SQLServerPlatform) {
+                $connection->executeStatement('USE master');
+                $connection->close();
+            }
+        } catch (Throwable) {
+            // Azure SQL Database cannot change to another one. If that matters, the command says so.
+        }
     }
 
     /**

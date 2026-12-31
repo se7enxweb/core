@@ -81,14 +81,14 @@ class Field extends SortClauseHandler
         $query
             ->addSelect(
                 sprintf(
-                    '%s AS %s',
+                    'CASE WHEN %s THEN 1 ELSE 0 END AS %s',
                     $query->expr()->isNotNull(
                         $this->getSortTableName($number) . '.sort_key_int'
                     ),
                     $column1 = $this->getSortColumnName($number . '_null')
                 ),
                 sprintf(
-                    '%s AS %s',
+                    'CASE WHEN %s THEN 1 ELSE 0 END AS %s',
                     $query->expr()->isNotNull(
                         $this->getSortTableName($number) . '.sort_key_string'
                     ),
@@ -214,16 +214,13 @@ class Field extends SortClauseHandler
                 $query->createNamedParameter($languageId, ParameterType::INTEGER)
             );
 
+            // each side is 0 or $languageId, both powers of two; not every database has "<<" and ">>"
             if ($multiplier > $languageId) {
-                $factor = $multiplier / $languageId;
-                for ($shift = 0; $factor > 1; $factor = $factor / 2, $shift++);
-                $factorTerm = ' << ' . $shift;
+                $factorTerm = ' * ' . intdiv($multiplier, $languageId);
                 $addToLeftSide .= $factorTerm;
                 $addToRightSide .= $factorTerm;
             } elseif ($multiplier < $languageId) {
-                $factor = $languageId / $multiplier;
-                for ($shift = 0; $factor > 1; $factor = $factor / 2, $shift++);
-                $factorTerm = ' >> ' . $shift;
+                $factorTerm = ' / ' . intdiv($languageId, $multiplier);
                 $addToLeftSide .= $factorTerm;
                 $addToRightSide .= $factorTerm;
             }

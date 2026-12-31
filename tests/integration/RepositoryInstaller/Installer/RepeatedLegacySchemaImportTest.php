@@ -11,9 +11,11 @@ namespace Ibexa\Tests\Integration\RepositoryInstaller\Installer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller;
 use Ibexa\Tests\Integration\RepositoryInstaller\TestCase;
 use ReflectionMethod;
+use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -97,8 +99,21 @@ final class RepeatedLegacySchemaImportTest extends TestCase
         parent::tearDown();
     }
 
+    public function testADatabaseWithoutASchemaOfTheKernelIsRefusedBeforeAnyChange(): void
+    {
+        if ($this->hasSchemaOfTheKernel()) {
+            self::markTestSkipped('The legacy kernel has a schema for this database.');
+        }
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('This installer has no schema of the legacy kernel for the database');
+        // without the migrations, the next step would fail with another message
+        $this->getInstaller()->importSchema();
+    }
+
     public function testTheTablesOfExponentialAreKeptWithTheirRows(): void
     {
+        $this->skipWithoutSchemaOfTheKernel();
         $this->importLegacySchema();
         $this->connection->insert('exprepeat_item', ['name' => 'Kept']);
 
@@ -116,6 +131,7 @@ final class RepeatedLegacySchemaImportTest extends TestCase
 
     public function testATableRemovedInBetweenIsCreatedAgainWithItsIndexes(): void
     {
+        $this->skipWithoutSchemaOfTheKernel();
         $this->importLegacySchema();
         $expected = $this->getIndexNames();
         self::assertContains('exprepeat_item_name', $expected);
@@ -126,12 +142,35 @@ final class RepeatedLegacySchemaImportTest extends TestCase
         self::assertSame($expected, $this->getIndexNames());
     }
 
+    private function hasSchemaOfTheKernel(): bool
+    {
+        $platform = $this->connection->getDatabasePlatform();
+
+        return $platform instanceof AbstractMySQLPlatform
+            || $platform instanceof PostgreSQLPlatform
+            || $platform instanceof SQLitePlatform;
+    }
+
+    private function skipWithoutSchemaOfTheKernel(): void
+    {
+        if (!$this->hasSchemaOfTheKernel()) {
+            self::markTestSkipped('The legacy kernel has no schema for this database.');
+        }
+    }
+
     private function importLegacySchema(): void
+    {
+        $installer = $this->getInstaller();
+        (new ReflectionMethod($installer, 'importLegacySchema'))->invoke($installer);
+    }
+
+    private function getInstaller(): ExponentialOssInstaller
     {
         $installer = new ExponentialOssInstaller($this->connection);
         $installer->setOutput(new BufferedOutput());
         $installer->setProjectDir($this->projectDir);
-        (new ReflectionMethod($installer, 'importLegacySchema'))->invoke($installer);
+
+        return $installer;
     }
 
     /**
@@ -150,6 +189,10 @@ final class RepeatedLegacySchemaImportTest extends TestCase
 
     private function dropTestTables(): void
     {
+        if (!$this->hasSchemaOfTheKernel()) {
+            return;
+        }
+
         $this->connection->executeStatement('DROP TABLE IF EXISTS exprepeat_item');
         if ($this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
             $this->connection->executeStatement('DROP SEQUENCE IF EXISTS exprepeat_item_s');
