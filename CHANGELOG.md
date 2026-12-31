@@ -21,6 +21,11 @@ changes are listed in the `ibexa/core` release notes.
   those for more than 62 languages, get the collation of the content table. With
   another one, the database can refuse to compare their texts ("Illegal mix of
   collations"). Both say so when the options for new tables name another one.
+- Fixed: Saving a content type keeps the "always available" entry in its names,
+  descriptions and language mask, and in those of its fields. Without it,
+  Exponential on the same database showed the class without a name, and left it
+  out of its list, on a siteaccess that has none of the languages of the class.
+  A type that was saved before gets the entry back when it is saved once more.
 
 ## 6.0.0.8
 
@@ -36,6 +41,12 @@ changes are listed in the `ibexa/core` release notes.
 - Fixed: Content loads on MySQL and MariaDB with more than 62 languages switched
   on, also if the tables of the site do not have the collation
   `utf8mb4_unicode_520_ci`. Loading stopped with "Illegal mix of collations".
+- Fixed: Content keeps its other languages when the platform publishes a draft that was made in Exponential, for example
+  through REST or GraphQL.
+- Fixed: The platform removes the bookmarks of a location itself, and a migration
+  drops the foreign key from the bookmarks to the locations. With this key,
+  Exponential could not bookmark the pages of its administration on a database
+  both use. In SQLite the key stays in existing databases.
 
 ## 6.x, up to 6.0.0.7
 

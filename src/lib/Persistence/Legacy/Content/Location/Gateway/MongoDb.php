@@ -448,6 +448,20 @@ final class MongoDb extends Gateway
         ]);
     }
 
+    public function isDraftMadeInExponential(
+        int $contentId,
+        int $versionNo
+    ): bool {
+        return $this->storage->count(
+            self::NODE_ASSIGNMENT_TABLE,
+            [
+                'contentobject_id' => $contentId,
+                'contentobject_version' => $versionNo,
+                'from_node_id' => self::NODE_ASSIGNMENT_FROM_NODE_ID_EXPONENTIAL_DRAFT,
+            ]
+        ) > 0;
+    }
+
     public function deleteNodeAssignment(
         int $contentId,
         ?int $versionNo = null
