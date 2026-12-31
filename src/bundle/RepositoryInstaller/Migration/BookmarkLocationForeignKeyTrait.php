@@ -33,7 +33,7 @@ trait BookmarkLocationForeignKeyTrait
 
         foreach (['ezcontentbrowsebookmark', 'ibexa_content_bookmark'] as $tableName) {
             foreach ($this->sm->introspectTableForeignKeyConstraintsByUnquotedName($tableName) as $foreignKey) {
-                $name = $foreignKey->getObjectName();
+                $name = $foreignKey->getObjectName()?->toSQL($this->platform);
                 $columns = array_map(
                     static fn (UnqualifiedName $column): string => strtolower($column->getIdentifier()->getValue()),
                     $foreignKey->getReferencingColumnNames()
@@ -43,7 +43,7 @@ trait BookmarkLocationForeignKeyTrait
                 }
 
                 $this->abortIf($name === null, "The foreign key from $tableName.node_id has no name, drop it by hand");
-                $this->addSql($this->platform->getDropForeignKeySQL($name->toSQL($this->platform), $tableName));
+                $this->addSql($this->platform->getDropForeignKeySQL((string)$name, $tableName));
             }
         }
     }
