@@ -30,7 +30,10 @@ use Throwable;
  * the project. No entity describes these tables, so Doctrine would drop or rebuild them.
  *
  * This is only done with the setting "ibexa.orm.hide_platform_tables". Without it, the commands work as before and a
- * warning says what to look for. All other commands always see every table.
+ * warning says what to look for.
+ *
+ * "doctrine:schema:drop" removes what belongs to the entities of the project, with or without the setting. All other
+ * commands always see every table.
  */
 final readonly class PlatformTablesCommandListener implements EventSubscriberInterface
 {
@@ -39,6 +42,7 @@ final readonly class PlatformTablesCommandListener implements EventSubscriberInt
 
     private const string DIFF = 'doctrine:migrations:diff';
     private const string VALIDATE = 'doctrine:schema:validate';
+    private const string DROP = 'doctrine:schema:drop';
 
     private const array COMMANDS = [
         self::DIFF,
@@ -71,6 +75,13 @@ final readonly class PlatformTablesCommandListener implements EventSubscriberInt
     public function onConsoleCommand(ConsoleCommandEvent $event): void
     {
         $name = $event->getCommand()?->getName();
+        if ($name === self::DROP) {
+            // Nothing is hidden, "--full-database" needs all tables. But the ones of the platform are not added to those
+            // of the entities, see SchemaBuilderTablesSchemaListener.
+            $this->filter->hide([]);
+
+            return;
+        }
         if ($name === null || !in_array($name, self::COMMANDS, true) || !$event->commandShouldRun()) {
             return;
         }

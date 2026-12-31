@@ -14,7 +14,6 @@ use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\ExponentialNamesPass;
 use Ibexa\Bundle\Core\Doctrine\CommandConnection;
-use Ibexa\Bundle\Core\Doctrine\SchemaBuilderTablesSchemaListener;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Psr\Container\ContainerInterface;
@@ -39,8 +38,8 @@ use Throwable;
 final readonly class SharedDatabaseCommandListener implements EventSubscriberInterface
 {
     /**
-     * "doctrine:schema:update" removes every table it does not know. "doctrine:schema:drop" removes every table in the
-     * schema of the entities, to which {@see SchemaBuilderTablesSchemaListener} adds those of the content.
+     * "doctrine:schema:update" removes every table it does not know. "doctrine:schema:drop" removes the tables of
+     * the entities, and with "--full-database" every table.
      */
     private const array COMMANDS = [
         'doctrine:schema:drop',

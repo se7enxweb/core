@@ -33,6 +33,7 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
 {
     private const string DIFF = 'doctrine:migrations:diff';
     private const string UPDATE = 'doctrine:schema:update';
+    private const string DROP = 'doctrine:schema:drop';
 
     private const array SHOW_UPDATE = ['command' => self::UPDATE, '--dump-sql' => true];
 
@@ -262,6 +263,30 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
         $this->runComparison(['command' => self::DIFF, '--filter-expression' => '/^(project_|ibexa_content$)/']);
 
         $this->assertWarning('The option --filter-expression replaces the setting');
+    }
+
+    #[DataProvider('provideSettings')]
+    public function testDropRemovesOnlyTheTablesOfTheProject(bool $isHidden): void
+    {
+        $this->boot($isHidden);
+        $this->withTable($this->getConnection('default'), 'project_note', function (): void {
+            $sql = $this->runComparison(['command' => self::DROP, '--dump-sql' => true]);
+
+            self::assertStringContainsString('DROP TABLE project_note', $sql);
+            self::assertSame([], $this->findPlatformNames($sql), $sql);
+        });
+    }
+
+    #[DataProvider('provideSettings')]
+    public function testDropOfTheFullDatabaseRemovesAllTables(bool $isHidden): void
+    {
+        $this->boot($isHidden);
+
+        $sql = $this->runComparison(['command' => self::DROP, '--dump-sql' => true, '--full-database' => true]);
+
+        $names = $this->findPlatformNames($sql);
+        self::assertContains('ibexa_content', $names, $sql);
+        self::assertContains('ibexa_user', $names, $sql);
     }
 
     /**
