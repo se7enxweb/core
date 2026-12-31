@@ -9,12 +9,25 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Database\Copy;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DriverException;
+use Throwable;
 
 /**
  * @internal
  */
 final class OracleCopyEngine implements CopyEngine
 {
+    /** The old values of a row, or of a long text in it, were overwritten */
+    private const array SNAPSHOT_TOO_OLD = [1555, 22924];
+
+    private const int TABLE_CHANGED = 1466;
+
+    /** One in a second */
+    private const int MAXIMUM_ATTEMPTS = 300;
+
+    /** Nobody else changes the tables during a copy */
+    private bool $isSettled = false;
+
     public function getSourceParams(array $params): array
     {
         if (($params['driver'] ?? '') !== 'oci8') {
@@ -26,10 +39,26 @@ final class OracleCopyEngine implements CopyEngine
         return $params;
     }
 
+    /**
+     * A snapshot does not show a table that was made or changed a moment before: Oracle knows the time of a snapshot only to
+     * a few seconds, and refuses to read the table (ORA-01466).
+     */
     public function startSnapshot(Connection $connection): void
     {
-        $connection->beginTransaction();
-        $connection->executeStatement('SET TRANSACTION READ ONLY');
+        for ($attempt = 1; ; ++$attempt) {
+            $connection->beginTransaction();
+            $connection->executeStatement('SET TRANSACTION READ ONLY');
+            if ($this->isSettled || $this->canReadChangedTables($connection)) {
+                $this->isSettled = true;
+
+                return;
+            }
+            $connection->rollBack();
+            if ($attempt === self::MAXIMUM_ATTEMPTS) {
+                throw $this->createReadException(self::TABLE_CHANGED);
+            }
+            sleep(1);
+        }
     }
 
     public function endSnapshot(Connection $connection): void
@@ -41,7 +70,18 @@ final class OracleCopyEngine implements CopyEngine
         Connection $connection,
         string $sql
     ): iterable {
-        return $connection->iterateNumeric($sql);
+        try {
+            foreach ($connection->iterateNumeric($sql) as $row) {
+                if (in_array(false, $row, true)) {
+                    // A long text the extension could not read. Versions of the driver up to 6.0.0.5 pass that on.
+                    throw $this->createReadException(0);
+                }
+
+                yield $row;
+            }
+        } catch (DriverException $e) {
+            throw in_array($e->getCode(), [...self::SNAPSHOT_TOO_OLD, self::TABLE_CHANGED], true) ? $this->createReadException($e->getCode(), $e) : $e;
+        }
     }
 
     public function prepareTarget(Connection $connection): void
@@ -102,8 +142,57 @@ final class OracleCopyEngine implements CopyEngine
         )));
     }
 
-    public function describeSnapshotLimits(Connection $connection): ?string
+    public function describeSnapshotLimits(Connection $connection): string
     {
-        return null;
+        return 'Oracle keeps the old values of changed rows for a limited time only. If others save so much during the copy '
+            . 'that they are overwritten, it stops with an error (ORA-01555). UNDO_RETENTION and the size of the undo '
+            . 'tablespace decide how long they are kept.';
+    }
+
+    /**
+     * @throws DriverException
+     */
+    private function canReadChangedTables(Connection $connection): bool
+    {
+        $tables = $connection->fetchFirstColumn(
+            'SELECT T.TABLE_NAME FROM USER_TABLES T JOIN USER_OBJECTS O ON O.OBJECT_NAME = T.TABLE_NAME'
+            . " WHERE O.OBJECT_TYPE = 'TABLE' AND T.DROPPED = 'NO' AND O.LAST_DDL_TIME > SYSDATE - 1 / 24"
+            . ' ORDER BY O.LAST_DDL_TIME DESC'
+        );
+        foreach ($tables as $table) {
+            try {
+                $connection->fetchOne(
+                    sprintf('SELECT 1 FROM %s WHERE ROWNUM = 1', $connection->quoteSingleIdentifier((string)$table))
+                );
+            } catch (DriverException $e) {
+                if ($e->getCode() === self::TABLE_CHANGED) {
+                    return false;
+                }
+
+                throw $e;
+            }
+        }
+
+        return true;
+    }
+
+    private function createReadException(
+        int $code,
+        ?Throwable $previous = null
+    ): CopyRefusedException {
+        return new CopyRefusedException(
+            match (true) {
+                in_array($code, self::SNAPSHOT_TOO_OLD, true) => 'Oracle no longer has every row as it was when the copy began '
+                    . '(ORA-01555), because others saved too much meanwhile. Run the command again when less is saved, with '
+                    . '--resume if it had begun to copy. If that does not help, have an administrator raise UNDO_RETENTION '
+                    . 'and the size of the undo tablespace.',
+                $code === self::TABLE_CHANGED => 'Somebody changed the definition of a table on Oracle during the copy or '
+                    . 'shortly before it (ORA-01466). Run the command again when nobody does, with --resume if it had begun '
+                    . 'to copy.',
+                default => 'Oracle did not return a long text or a binary value. The copy cannot be complete.',
+            },
+            0,
+            $previous
+        );
     }
 }

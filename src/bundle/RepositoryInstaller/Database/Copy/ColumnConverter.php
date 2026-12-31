@@ -26,7 +26,8 @@ use JsonException;
  * value in any column. What the new column cannot hold is an error here, before the database changes it silently.
  *
  * Oracle stores an empty text as NULL. Both are the same in a comparison with Oracle, and {@see getEmptyTexts()} counts
- * them, as it counts empty binary values. From Oracle, NULL stays NULL in a column that takes it, and becomes an empty text only in one that does not.
+ * them, as it counts empty binary values. From Oracle, NULL stays NULL in a column that takes it, and becomes an empty
+ * text only in one that does not.
  *
  * @internal
  */

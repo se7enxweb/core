@@ -13,6 +13,8 @@ use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
+use Ibexa\Bundle\RepositoryInstaller\Database\Copy\CopyRefusedException;
+use Ibexa\Bundle\RepositoryInstaller\Database\Copy\OracleCopyEngine;
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\LanguageService;
@@ -111,6 +113,8 @@ final class SwitchDatabaseTest extends TestCase
         $rows = $this->readProjectTable($source, $isEmptyNull);
         self::assertCount(4, $rows);
         self::assertSame($rows, $this->readProjectTable($target, $isEmptyNull));
+        $this->assertStoresEmojiOnOracle($source);
+        $this->assertStoresEmojiOnOracle($target);
         $nextId = $this->createFolder('Next');
 
         $this->useDatabase($target->url);
@@ -332,6 +336,45 @@ final class SwitchDatabaseTest extends TestCase
         $this->assertSucceeds($this->switchDatabase(['--resume' => true]), 'are the same in both');
     }
 
+    /**
+     * The extension only gives a warning for a long text whose old value is gone.
+     */
+    #[DataProvider('provideEngines')]
+    public function testStopsWhenOracleNoLongerHasAnOldValue(string $engine): void
+    {
+        $database = $this->createDatabase($engine, 'source');
+        if (!$database->isOracle()) {
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+
+        $this->execute(
+            $database,
+            'CREATE TABLE z_texts (id INTEGER NOT NULL PRIMARY KEY, body CLOB) LOB (body) STORE AS SECUREFILE (RETENTION NONE)'
+        );
+        $writer = $database->connect();
+        $writer->insert('z_texts', ['id' => 1, 'body' => str_repeat('0123456789', 50000)], ['body' => Types::TEXT]);
+        $reader = $database->connect();
+        $copyEngine = new OracleCopyEngine();
+        $copyEngine->startSnapshot($reader);
+        $message = null;
+        for ($i = 0; $i < 200 && $message === null; ++$i) {
+            $writer->update('z_texts', ['body' => str_repeat(sprintf('%03d 234567', $i), 50000)], ['id' => 1], ['body' => Types::TEXT]);
+            try {
+                foreach ($copyEngine->readRows($reader, 'SELECT id, body FROM z_texts') as $row) {
+                    self::assertSame(500000, strlen((string)$row[1]));
+                }
+            } catch (CopyRefusedException $e) {
+                $message = $e->getMessage();
+            }
+        }
+        $reader->close();
+        $writer->close();
+
+        self::assertStringContainsString('have an administrator raise UNDO_RETENTION', (string)$message);
+    }
+
     #[DataProvider('provideEngines')]
     public function testCopiesWithoutASnapshotAndSaysSo(string $engine): void
     {
@@ -428,6 +471,27 @@ final class SwitchDatabaseTest extends TestCase
     ): void {
         self::assertSame(0, $output[0], $output[1]);
         self::assertStringContainsString($message, $output[1]);
+    }
+
+    /**
+     * Its character set UTF8 has other bytes for an emoji, and none of the four that the others store. Reading it with the
+     * same wrong setting would not show that.
+     */
+    private function assertStoresEmojiOnOracle(TestDatabase $database): void
+    {
+        if (!$database->isOracle()) {
+            return;
+        }
+
+        foreach (['name' => "\u{1F600}", 'body' => "a\r\n\u{1F600}"] as $column => $text) {
+            $bytes = $this->fetchOne($database, sprintf(
+                'SELECT RAWTOHEX(UTL_RAW.CAST_TO_RAW(DBMS_LOB.SUBSTR(TO_CLOB(%s), 5, 1))) FROM %s WHERE id = 7',
+                $column,
+                self::PROJECT_TABLE
+            ));
+            self::assertIsString($bytes);
+            self::assertStringStartsWith(strtoupper(bin2hex($text)), $bytes);
+        }
     }
 
     /**
@@ -638,8 +702,8 @@ final class SwitchDatabaseTest extends TestCase
         $rows = [
             5 => ['', '', '', false, '0', 0.0, $created, $created, [], 0],
             6 => [null, null, null, null, null, null, null, null, null, null],
-            7 => ["\u{1F600} ' \\ ", "a\r\nb", $data, true, '-1234567.8901', -1.5e-7, $created, $created, ['b' => 1, 'a' => ["\u{1F600}", 0.1]], PHP_INT_MAX],
-            8 => ['007', str_repeat('0123456789', 300000), str_repeat($data, 8000), true, '0.1', 1.0e100, $created, $created, ['x' => null], PHP_INT_MIN],
+            7 => ["\u{1F600} ' \\ ", "a\r\n\u{1F600}b", $data, true, '-1234567.8901', -1.5e-7, $created, $created, ['b' => 1, 'a' => ["\u{1F600}", 0.1]], PHP_INT_MAX],
+            8 => ['007', str_repeat("0123456\u{1F600}", 270000), str_repeat($data, 8000), true, '0.1', 1.0e100, $created, $created, ['x' => null], PHP_INT_MIN],
         ];
         foreach ($rows as $id => $values) {
             $connection->insert(
