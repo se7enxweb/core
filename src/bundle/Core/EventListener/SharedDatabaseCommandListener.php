@@ -9,9 +9,11 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\EventListener;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\Migrations\Configuration\Migration\ConfigurationFileWithFallback;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
 use Symfony\Component\Console\ConsoleEvents;
@@ -23,11 +25,12 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Throwable;
 
 /**
- * Stops the commands of Doctrine that remove the tables they do not know, on a database Exponential uses too.
+ * Stops the commands of Doctrine that remove tables of Exponential, on a database Exponential uses too.
  *
- * They compare all tables of a database with those the platform or the entities of the project describe, and drop the
- * others or write a migration that does. On a shared database the others are the tables of Exponential and its
- * extensions. "schema_filter" makes no difference here: it is not known which tables the project left out.
+ * "doctrine:database:drop" removes the whole database. The others compare all tables of a database with those the
+ * platform or the entities of the project describe, and drop the others or write a migration that does. On a shared
+ * database the others are the tables of Exponential and its extensions. "schema_filter" makes no difference here: it is
+ * not known which tables the project left out.
  *
  * Every other database of the project can be used as before.
  */
@@ -38,6 +41,7 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
         self::UPDATE,
         'doctrine:migrations:diff',
         self::PLATFORM_DIFF,
+        self::DROP_DATABASE,
     ];
 
     /** Without --complete it only changes the tables the entities describe. */
@@ -45,19 +49,12 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
 
     private const string PLATFORM_DIFF = 'ibexa:doctrine:migrations:diff';
 
+    private const string DROP_DATABASE = 'doctrine:database:drop';
+
     /** The table with the version, for a database that has the table with the content. */
     private const array SITE_DATA_TABLES = [
         'ezcontentobject' => 'ezsite_data',
         'ibexa_content' => 'ibexa_site_data',
-    ];
-
-    /** Tables of every Exponential database, none of which the platform has. */
-    private const array EXPONENTIAL_TABLES = [
-        'ezoperation_memento',
-        'ezpending_actions',
-        'ezsession',
-        'eztrigger',
-        'ezworkflow',
     ];
 
     /** Has "doctrine" and "platform_connection", which most commands do not need. */
@@ -95,7 +92,11 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
                     return;
                 }
             }
-            if (!$this->isShared($this->getConnection($name, $input))) {
+            $connection = $this->getConnection($name, $input);
+            if ($name === self::DROP_DATABASE && $this->isFileMissing($connection)) {
+                return;
+            }
+            if (!$this->isShared($connection)) {
                 return;
             }
             $reason = $this->containsExponential()
@@ -108,15 +109,71 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
                 );
             }
         } catch (Throwable $e) {
+            if ($name === self::DROP_DATABASE && isset($connection) && $this->isDatabaseMissing($connection)) {
+                return;
+            }
             $reason = 'It could not be found out whether Exponential uses this database too: ' . $e->getMessage();
         }
 
         $event->disableCommand();
-        (new SymfonyStyle($input, $event->getOutput()))->error([
-            sprintf('"%s" was not run. %s', $name, $reason),
-            'The command removes tables or columns that Exponential and its extensions use, or writes a migration that does.',
-            'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
-        ]);
+        (new SymfonyStyle($input, $event->getOutput()))->error(array_merge(
+            [sprintf('"%s" was not run. %s', $name, $reason)],
+            $name === self::DROP_DATABASE ? [
+                'The command removes the whole database, with the content of Exponential and its extensions.',
+                'A database that is no longer needed can be removed with the programs of the database server.',
+            ] : [
+                'The command removes tables or columns that Exponential and its extensions use, or writes a migration that does.',
+                'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
+            ]
+        ));
+    }
+
+    /**
+     * SQLite would create the file of a database that does not exist, only to be asked.
+     */
+    private function isFileMissing(Connection $connection): bool
+    {
+        $path = $this->getDatabaseParameters($connection)['path'] ?? null;
+
+        return is_string($path) && $path !== '' && !file_exists($path);
+    }
+
+    /**
+     * True only when the server says so. A server that does not answer may still have the database.
+     */
+    private function isDatabaseMissing(Connection $connection): bool
+    {
+        $params = $this->getDatabaseParameters($connection);
+        $name = $params['dbname'] ?? null;
+        if (!is_string($name) || $name === '') {
+            return false;
+        }
+
+        // As the command does it: the server is asked without the name of the database
+        unset($params['dbname'], $params['url']);
+        if (strpos((string)($params['driver'] ?? ''), 'pgsql') !== false) {
+            $params['dbname'] = $params['default_dbname'] ?? 'postgres';
+        }
+
+        try {
+            $server = DriverManager::getConnection($params, $connection->getConfiguration());
+            $names = $server->createSchemaManager()->listDatabases();
+            $server->close();
+        } catch (Throwable $e) {
+            return false;
+        }
+
+        return !in_array(strtolower($name), array_map('strtolower', $names), true);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getDatabaseParameters(Connection $connection): array
+    {
+        $params = $connection->getParams();
+
+        return $params['primary'] ?? $params;
     }
 
     /**
@@ -135,7 +192,7 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
             $tables = array_map('strtolower', $connection->createSchemaManager()->listTableNames());
             foreach (self::SITE_DATA_TABLES as $contentTable => $siteDataTable) {
                 if (in_array($siteDataTable, $tables, true)) {
-                    if ($this->isInstalledByExponential($connection, $siteDataTable)) {
+                    if (ExponentialDatabase::isUsedBy($connection, $siteDataTable)) {
                         return true;
                     }
                 } elseif (in_array($contentTable, $tables, true)) {
@@ -144,33 +201,24 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
                 }
             }
 
-            return $this->containsExponential() && array_intersect(self::EXPONENTIAL_TABLES, $tables) !== [];
+            return $this->containsExponential() && array_intersect(ExponentialDatabase::TABLES, $tables) !== [];
         } finally {
             $configuration->setSchemaAssetsFilter($filter);
         }
     }
 
     /**
-     * Exponential records its version as "ezpublish-version", the platform "ibexa-release", or "ezplatform-release"
-     * before version 4. A database that was upgraded to the platform has both.
-     */
-    private function isInstalledByExponential(
-        Connection $connection,
-        string $siteDataTable
-    ): bool {
-        $names = $connection->fetchFirstColumn('SELECT name FROM ' . $siteDataTable);
-
-        return in_array('ezpublish-version', $names, true)
-            && array_intersect(['ibexa-release', 'ezplatform-release'], $names) === [];
-    }
-
-    /**
-     * True with the legacy bridge.
+     * True with the legacy bridge, or when the settings say that Exponential uses the database.
      */
     private function containsExponential(): bool
     {
-        return $this->parameters->has('ezpublish_legacy.enabled')
-            && $this->parameters->get('ezpublish_legacy.enabled') === true;
+        foreach (['ezpublish_legacy.enabled', 'ibexa.shared_database.used_by_exponential'] as $name) {
+            if ($this->parameters->has($name) && !in_array($this->parameters->get($name), [null, false], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -205,6 +253,10 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
 
         /** @var ManagerRegistry $registry */
         $registry = $this->locator->get('doctrine');
+        if ($name === self::DROP_DATABASE) {
+            return $this->checkConnection($registry->getConnection($this->getOption($input, 'connection')));
+        }
+
         $entityManagerName = $this->getOption($input, 'em');
         if ($name !== 'doctrine:migrations:diff') {
             return $this->getConnectionOf($registry, $entityManagerName);
