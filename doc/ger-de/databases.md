@@ -63,16 +63,18 @@ Linie 4.6 lehnt die Installation ab 4.6.33.5 ab, weil die Datenbank Inhalte enth
 
 ## In Vorbereitung
 
-Diese Datenbanken kann eine Website noch nicht verwenden, mit keiner Version. Die Tabelle zeigt, was schon zu Linie 6
+Diese Datenbanken kann eine Website im Betrieb noch nicht verwenden, mit keiner Version. Die Tabelle zeigt, was schon zu Linie 6
 gehört.
 
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
-| SQL Server | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf SQL Server 2022 | Die Installation und die Änderungen am Kern stehen im offenen Pull Request [#162](https://github.com/se7enxweb/core/pull/162). Keine veröffentlichte Version der Plattform enthält sie |
-| Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns stehen im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163), der #162 braucht. Keine veröffentlichte Version der Plattform enthält sie |
-| [MongoDB](mongodb.md) | Die Speicherung von Inhalten, Benutzern, URLs und Sprachen und die Suche. Getestet mit MongoDB 5.0 und 8.0 | Es gibt keine Installation, und einige Teile einer Website brauchen noch eine SQL-Datenbank |
+| SQL Server | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4. Seine eigenen Tests laufen auf SQL Server 2022. Die Änderungen am Kern sind im Branch `6.x`, dessen Tests auch auf SQL Server 2022 laufen | Eine veröffentlichte Version: Bis 6.0.0.6 enthält keine die Änderungen am Kern. Eine vollständige Website ist nicht getestet |
+| Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns mit Oracle, die im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163) stehen. Keine veröffentlichte Version der Plattform enthält sie |
+| [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation. Sie braucht eine neuere Version als 6.0.0.6. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank, und [es gibt Grenzen](mongodb.md#grenzen) |
 
-`exponential:install` funktioniert auf keiner von ihnen.
+`exponential:install` funktioniert bis Version 6.0.0.6 auf SQL Server und Oracle nicht. Im Branch `6.x` macht ein Test eine
+neue Installation auf SQL Server über die Migrationen und besteht. Der Befehl selbst ist dort nicht von Anfang bis Ende
+getestet. Für Oracle gibt es noch keinen solchen Test.
 
 ## Andere Linien
 
@@ -95,7 +97,19 @@ anderen Linien abweichen, hat die Anleitung einen Abschnitt „Linien 5 und 4.6�
   sie in der ersten Tabelle steht. Siehe
   [Die Datenbank einer Exponential-Installation verwenden](exponential-database-adopt.md).
 
-Einen Befehl, der eine Website von einer Datenbank auf eine andere umzieht, gibt es nicht.
+Eine vorhandene Website der Linie 6 zieht der Befehl `exponential:database:switch` zwischen MySQL, MariaDB, PostgreSQL
+und SQLite um. Er kopiert die Datenbank in eine andere, leere, vergleicht beide und liest die alte nur:
+
+1. Sichern Sie die Datenbank und legen Sie eine leere neue an.
+2. Schreiben Sie deren Adresse in die Umgebungsvariable `TARGET_DATABASE_URL`, in derselben Form wie `DATABASE_URL`.
+3. Führen Sie `php bin/console exponential:database:switch --dry-run` aus. Dabei wird nichts geschrieben. Der Befehl
+   nennt Werte, die nicht passen würden.
+4. Schalten Sie die Website in die Wartung und führen Sie den Befehl ohne `--dry-run` aus. Am Ende nennt er die
+   Einstellungen, die zu ändern sind.
+
+Prüfregeln (Check Constraints) und die absteigende Reihenfolge von Indizes werden nicht kopiert. Die Tabellen der
+Plattform haben keine, Tabellen Ihres eigenen Projekts vielleicht schon. SQL Server, Oracle und MongoDB lehnt der Befehl
+ab. In den Linien 5 und 4.6 gibt es ihn nicht.
 
 ## Die Adresse der Datenbank
 

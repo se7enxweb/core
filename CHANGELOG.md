@@ -5,6 +5,18 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `exponential:database:switch` copies to and from SQL Server (test
+  version). A database that Exponential uses as well is not copied to or from it.
+- Added: `exponential:database:check` looks at the rights and the locking of SQL
+  Server too.
+- Added: `exponential:database:switch` names the check constraints it does not
+  copy, and on SQL Server also the conditions, the descending order and the added
+  columns of indexes.
+- Fixed: On SQL Server, `exponential:database:check` no longer warns about long
+  texts that are defined as in a new installation.
+
+## 6.x, up to 6.0.0.7
+
 - Fixed: `cache:clear` works without debug mode on MongoDB (test version). It
   stopped when Doctrine prepared its entities, which needs an SQL database.
 - Added: `exponential:database:check` tells whether the platform can work with
@@ -19,9 +31,6 @@ changes are listed in the `ibexa/core` release notes.
   and compares rows, values and the counters for new ids. It only reads the old
   database, changes no setting and says at the end what to set. `--dry-run`
   names the values that would not fit, `--resume` goes on after an interruption.
-- Added: `exponential:database:check` looks at the rights and the locking of SQL
-  Server too, and `exponential:database:switch` copies to and from it. A database
-  that Exponential uses as well is not copied to or from SQL Server yet.
 - Updated: `exponential:install` runs the same check first. It stops with the
   exit code 10 before it writes anything when an installation cannot work, for
   example without the right to create tables.

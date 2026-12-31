@@ -2,18 +2,30 @@
 
 Deutsch: [Inhalte auf MongoDB](ger-de/mongodb.md)
 
-The platform is getting a storage for content on MongoDB. **Do not use it for a site yet.** Its parts are added one after
-the other. A site whose `DATABASE_URL` starts with `mongodb://` uses it for content, users, URLs, languages and the
-search. But `exponential:install` does not work on MongoDB. A part that still needs an SQL database stops with the message
-"This site stores its content in MongoDB, there is no SQL database to ask."
+The platform can keep its content in MongoDB. **This is a test version. Do not use it for a live site yet.** It needs a
+version newer than 6.0.0.6, or the branch `6.x`.
 
-This page is for developers who follow the work, and for planning. It describes how the storage behaves in its tests. For
-databases that a site can use, see [Databases](databases.md).
+A site whose `DATABASE_URL` starts with `mongodb://` keeps content, users, URLs and languages in MongoDB and searches
+there. `exponential:install exponential-oss` sets up a new site in an empty database. If the database has content already,
+the installer keeps it, adds only the collections and indexes that are missing, and changes neither the password nor the
+search index.
+
+`exponential:install exponential-media` sets up the demo of the media site, with its layouts. It needs an empty database
+and the PHP extension `pdo_sqlite`, because the demo is read from a file of SQLite. If the database has content, it stops
+and changes nothing.
+
+Layouts and tags need versions of their packages that can use MongoDB. A part that still needs an SQL database stops with
+the message "This site stores its content in MongoDB, there is no SQL database to ask."
+
+This page is for people who try the test version or plan with it. For databases that a live site can use, see
+[Databases](databases.md).
 
 ## Requirements
 
 - MongoDB as a replica set, see the next section. The tests run on MongoDB 5.0 and 8.0.
 - The PHP extension `mongodb`.
+- If Exponential uses the same database: the PHP library `mongodb/mongodb`. Install it with
+  `composer require mongodb/mongodb`. Without it, the pages of Exponential fail; those of the platform work.
 - `se7enxweb/doctrine-schema` 6.0.0.3 or later. Older versions have no driver for MongoDB, and the site stops with
   "The given driver "mongodb" is unknown" as soon as it opens the database. To update the package, run:
 
@@ -41,8 +53,12 @@ One member is no protection against the failure of the server; for that, add mor
 
 ## Limits
 
-This page describes three limits: how large a copy can be, how many items a search can go through, and what criteria and
-sort clauses of your own need.
+This page describes four limits: how large a copy can be, how many items a search can go through, what criteria and sort
+clauses of your own need, and that Doctrine entities of your own cannot be stored.
+
+The tests of complete sites open the pages of the site and of the administration. They ran with `APP_ENV=dev` on MongoDB
+5.0.33 and 8.0, and with `APP_ENV=prod` on MongoDB 8.0. On 5.0.33 with `APP_ENV=prod`, only the installation and clearing the
+cache are tested, not the pages.
 
 ## Copying large subtrees
 
@@ -115,6 +131,13 @@ These ids become a list in the next query, and MongoDB refuses a query of more t
 
 PHP can reach its own limit earlier: such a list takes tens of megabytes for every 100,000 items while it is read. If PHP
 stops with "Allowed memory size exhausted" during a search, the ways out are the same.
+
+## Doctrine entities of your own
+
+A project's own Doctrine entities, for example those in `src/Entity`, cannot be stored in MongoDB. Doctrine ORM works with
+SQL databases only. The site itself runs, but code that reads or saves such an entity stops with an error.
+
+If your project needs its own entities, use an SQL database for the site.
 
 ## Criteria and sort clauses of your own
 

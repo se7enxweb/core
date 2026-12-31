@@ -26,6 +26,7 @@ use Ibexa\Contracts\DoctrineSchema\Event\SchemaBuilderEvent;
  * database against the schema Ibexa's packages expect, without requiring a Doctrine ORM entity manager.
  *
  * {@see DiffSchemaAdapter} leaves out what the connected database cannot have.
+ * {@see ForeignKeyCheck} stops a migration that would delete rows of other tables on SQLite.
  */
 final class SchemaBuilderEventSchemaProvider implements SchemaProvider
 {
@@ -36,6 +37,9 @@ final class SchemaBuilderEventSchemaProvider implements SchemaProvider
 
     public function createSchema(): Schema
     {
-        return (new DiffSchemaAdapter($this->connection))->adapt($this->schemaBuilder->buildSchema());
+        $schema = (new DiffSchemaAdapter($this->connection))->adapt($this->schemaBuilder->buildSchema());
+        (new ForeignKeyCheck($this->connection))->check($schema);
+
+        return $schema;
     }
 }
