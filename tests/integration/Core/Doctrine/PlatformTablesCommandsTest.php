@@ -27,6 +27,8 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
 {
     private const DIFF = 'doctrine:migrations:diff';
     private const UPDATE = 'doctrine:schema:update';
+    private const PLATFORM_DIFF = 'ibexa:doctrine:migrations:diff';
+    private const PLATFORM_SQL = 'ibexa:doctrine:schema:dump-sql';
 
     private const SHOW_UPDATE = ['command' => self::UPDATE, '--dump-sql' => true, '--complete' => true];
 
@@ -34,6 +36,10 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
 
     /** Is in no schema */
     private const MIGRATIONS_TABLE = 'ibexa_doctrine_migration_versions';
+
+    private const PROJECT_MIGRATIONS_TABLE = 'doctrine_migration_versions';
+
+    private const RENAMED_TABLE = 'project_renamed_table';
 
     private ApplicationTester $tester;
 
@@ -277,6 +283,83 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
     }
 
     /**
+     * @dataProvider providePlatformCommands
+     *
+     * @param array<string, mixed> $input
+     */
+    public function testTheCommandsOfThePlatformCompareNoOtherTables(
+        bool $isHidden,
+        array $input
+    ): void {
+        $this->boot($isHidden);
+        $this->withOtherTables(function () use ($input): void {
+            $sql = $this->runComparison($input);
+
+            self::assertSame(['ezcontentbrowsebookmark'], $this->findNewTables($sql), $sql);
+            foreach ([self::UNKNOWN_TABLE, self::RENAMED_TABLE, self::PROJECT_MIGRATIONS_TABLE] as $table) {
+                self::assertStringNotContainsString($table, $sql);
+            }
+            self::assertStringNotContainsString('--filter-expression', $this->tester->getErrorOutput());
+            self::assertTrue($this->getConnection('default')->getSchemaManager()->tablesExist([self::UNKNOWN_TABLE]));
+        });
+    }
+
+    /**
+     * @return iterable<string, array{bool, array<string, mixed>}>
+     */
+    public static function providePlatformCommands(): iterable
+    {
+        foreach (self::provideSettings() as $name => [$isHidden]) {
+            yield 'migration, ' . $name => [$isHidden, ['command' => self::PLATFORM_DIFF]];
+            yield 'statements, ' . $name => [$isHidden, ['command' => self::PLATFORM_SQL, '--compare' => true]];
+        }
+    }
+
+    public function testAnExpressionReplacesTheTablesOfThePlatform(): void
+    {
+        $this->boot(false);
+        $this->withOtherTables(function (): void {
+            $sql = $this->runComparison(['command' => self::PLATFORM_DIFF, '--filter-expression' => '/^project_table/']);
+
+            self::assertMatchesRegularExpression('/DROP TABLE (IF EXISTS )?' . self::UNKNOWN_TABLE . '\b/', $sql);
+            self::assertStringContainsString('--filter-expression matches', $this->tester->getErrorOutput());
+
+            $this->runComparison(['command' => self::PLATFORM_DIFF, '--filter-expression' => '/^ezcontentbrowsebookmark$/']);
+
+            self::assertStringNotContainsString('--filter-expression matches', $this->tester->getErrorOutput());
+        });
+    }
+
+    public function testTheTablesOfAFileAreCompared(): void
+    {
+        $this->boot(false);
+        $file = $this->migrationsDirectory . '/tables.yaml';
+        file_put_contents($file, sprintf(
+            'tables: { %s: { id: { id: { type: integer } }, fields: { added_column: { type: integer, nullable: true } } } }',
+            self::UNKNOWN_TABLE
+        ));
+        $this->withTable($this->getConnection('default'), self::UNKNOWN_TABLE, function () use ($file): void {
+            $sql = $this->runComparison(['command' => self::PLATFORM_SQL, '--compare' => true, 'file' => $file]);
+
+            self::assertStringContainsString('added_column', $sql);
+            self::assertMatchesRegularExpression('/DROP TABLE (IF EXISTS )?ezcontentobject\b/', $sql);
+            self::assertSame([], $this->findNewTables($sql), $sql);
+        });
+        unlink($file);
+    }
+
+    public function testTheCommandReportsAFileItCannotRead(): void
+    {
+        $this->boot(false);
+
+        $this->runWithEvents(['command' => self::PLATFORM_SQL, '--compare' => true, 'file' => 'missing-tables.yaml']);
+
+        self::assertNotSame(0, $this->tester->getStatusCode());
+        self::assertStringContainsString('missing-tables.yaml', $this->tester->getErrorOutput());
+        self::assertStringNotContainsString('TABLE', $this->tester->getDisplay());
+    }
+
+    /**
      * The commands of the platform and its installer need all tables.
      */
     public function testAfterTheCommandAllTablesAreVisible(): void
@@ -316,7 +399,7 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
         $this->runWithEvents($input);
         $display = $this->tester->getDisplay();
         self::assertSame(0, $this->tester->getStatusCode(), $display . $this->tester->getErrorOutput());
-        if ($input['command'] !== self::DIFF) {
+        if (!in_array($input['command'], [self::DIFF, self::PLATFORM_DIFF], true)) {
             return $display;
         }
 
@@ -364,6 +447,44 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
         $warning = (string)preg_replace('/\s+/', ' ', $this->tester->getErrorOutput());
         self::assertStringContainsString('Doctrine compares tables of the platform too', $warning);
         self::assertStringContainsString($text, $warning);
+    }
+
+    /**
+     * SQLite changes a table by creating it again, and keeps its rows in a temporary one until then.
+     *
+     * @return string[]
+     */
+    private function findNewTables(string $sql): array
+    {
+        preg_match_all('/CREATE TABLE \W?(\w+)/', $sql, $created);
+        preg_match_all('/DROP TABLE \W?__temp__(\w+)/', $sql, $rebuilt);
+
+        return array_values(array_diff($created[1], $rebuilt[1]));
+    }
+
+    /**
+     * One of the project, those that record the migrations, and one of the platform has another name, so that it is missing.
+     */
+    private function withOtherTables(callable $test): void
+    {
+        $connection = $this->getConnection('default');
+        $createdTables = [];
+        foreach ([self::MIGRATIONS_TABLE => 'ibexa:', self::PROJECT_MIGRATIONS_TABLE => ''] as $table => $prefix) {
+            if (!$connection->getSchemaManager()->tablesExist([$table])) {
+                $this->runWithEvents(['command' => $prefix . 'doctrine:migrations:sync-metadata-storage']);
+                self::assertSame(0, $this->tester->getStatusCode(), $this->tester->getDisplay());
+                $createdTables[] = $table;
+            }
+        }
+        $connection->executeStatement(sprintf('ALTER TABLE %s RENAME TO %s', 'ezcontentbrowsebookmark', self::RENAMED_TABLE));
+        try {
+            $this->withTable($connection, self::UNKNOWN_TABLE, $test);
+        } finally {
+            $connection->executeStatement(sprintf('ALTER TABLE %s RENAME TO %s', self::RENAMED_TABLE, 'ezcontentbrowsebookmark'));
+            foreach ($createdTables as $table) {
+                $connection->executeStatement('DROP TABLE ' . $table);
+            }
+        }
     }
 
     /**
