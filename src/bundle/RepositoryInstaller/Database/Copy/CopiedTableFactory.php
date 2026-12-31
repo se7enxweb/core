@@ -387,17 +387,19 @@ final class CopiedTableFactory
             return $lengths;
         }
 
-        foreach ($known === null ? [] : $known->getIndexes() as $index) {
-            $indexedColumns = $index->getIndexedColumns();
-            $knownNames = array_map(
-                fn (IndexedColumn $column): string => $this->getStoredColumn(
-                    $known,
-                    $column->getColumnName()->getIdentifier()->getValue()
-                ),
-                $indexedColumns
-            );
-            if ($knownNames === array_map('strtolower', $names)) {
-                return array_map(static fn (IndexedColumn $column): ?int => $column->getLength(), $indexedColumns);
+        if ($known !== null) {
+            foreach ($known->getIndexes() as $index) {
+                $indexedColumns = $index->getIndexedColumns();
+                $knownNames = array_map(
+                    fn (IndexedColumn $column): string => $this->getStoredColumn(
+                        $known,
+                        $column->getColumnName()->getIdentifier()->getValue()
+                    ),
+                    $indexedColumns
+                );
+                if ($knownNames === array_map('strtolower', $names)) {
+                    return array_map(static fn (IndexedColumn $column): ?int => $column->getLength(), $indexedColumns);
+                }
             }
         }
 
