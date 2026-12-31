@@ -281,7 +281,7 @@ abstract class Gateway
     ): void;
 
     /**
-     * @see \Ibexa\Core\Persistence\ExponentialDraftDetection
+     * Tells whether Exponential made the draft, going by its node assignments.
      */
     abstract public function isDraftMadeInExponential(
         int $contentId,
