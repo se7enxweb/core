@@ -72,6 +72,27 @@ final class ExponentialDatabase
     }
 
     /**
+     * Rows with ids of their own leave the sequences of PostgreSQL behind. The next row would get an id that is taken.
+     *
+     * @param array<string, list<array<string, int|float|string|null>>> $tables rows by table
+     */
+    public function insert(array $tables): void
+    {
+        foreach ($tables as $table => $rows) {
+            foreach ($rows as $row) {
+                $this->connection->insert($table, $row);
+            }
+            if ($this->getEngine() !== 'postgresql' || !isset($rows[0]['id'])) {
+                continue;
+            }
+            $sequence = $table . '_id_seq';
+            if ($this->connection->fetchOne("SELECT 1 FROM pg_class WHERE relkind = 'S' AND relname = ?", [$sequence])) {
+                $this->connection->executeStatement("SELECT setval('$sequence', (SELECT MAX(id) FROM $table))");
+            }
+        }
+    }
+
+    /**
      * The files of Exponential insert object states with their ids and leave these two sequences at the start.
      */
     private function setSequencesOfObjectStates(): void
