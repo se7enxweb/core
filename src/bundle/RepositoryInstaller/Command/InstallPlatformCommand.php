@@ -8,6 +8,7 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Ibexa\Bundle\Core\Command\ReindexCommand;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
@@ -310,8 +311,14 @@ final class InstallPlatformCommand extends Command
 
         // SQLite creates the database file on the first connection; it has no
         // CREATE DATABASE, so doctrine:database:create cannot be used for it.
-        if (!DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsCreateDatabase()) {
-            $output->writeln('SQLite detected, skipping doctrine:database:create (the file is created on the first connection).');
+        // On Oracle the tables go into the schema of the user, which an administrator creates.
+        $platform = $this->connection->getDatabasePlatform();
+        if (!DatabaseCapabilitiesResolver::resolve($platform)->supportsCreateDatabase()) {
+            $output->writeln(
+                $platform instanceof SQLitePlatform
+                    ? 'SQLite detected, skipping doctrine:database:create (the file is created on the first connection).'
+                    : 'Skipping doctrine:database:create: on this database, the user of the connection has to exist already.'
+            );
 
             return;
         }
