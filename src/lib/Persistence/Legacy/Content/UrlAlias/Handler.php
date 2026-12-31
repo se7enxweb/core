@@ -19,10 +19,12 @@ use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\DTO\SwappedLocationProperties;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\DTO\UrlAliasForSwappedLocation;
+use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\ExtraLanguageAliases;
 use Ibexa\DoctrineSchema\MongoDb\Exception\TransactionConflictException;
 use Throwable;
 
@@ -108,6 +110,13 @@ class Handler implements UrlAliasHandlerInterface
     private $transactionHandler;
 
     /**
+     * Custom aliases of the locations that are being removed, below which there can be others.
+     *
+     * @var list<array{id: int, link: int, parent: int, text: string, text_md5: string, action: string, action_type: string, is_alias: int, is_original: int, alias_redirects: int, lang_mask: int, language_id: int}>
+     */
+    private array $removedAliases = [];
+
+    /**
      * Creates a new UrlAlias Handler.
      *
      * @param Gateway $gateway
@@ -118,6 +127,7 @@ class Handler implements UrlAliasHandlerInterface
      * @param ContentGateway $contentGateway
      * @param MaskGenerator $maskGenerator
      * @param TransactionHandler $transactionHandler
+     * @param ExtraLanguageAliases|null $extraLanguageAliases
      */
     public function __construct(
         Gateway $gateway,
@@ -127,7 +137,8 @@ class Handler implements UrlAliasHandlerInterface
         SlugConverter $slugConverter,
         ContentGateway $contentGateway,
         MaskGenerator $maskGenerator,
-        TransactionHandler $transactionHandler
+        TransactionHandler $transactionHandler,
+        private readonly ?ExtraLanguageAliases $extraLanguageAliases = null
     ) {
         $this->gateway = $gateway;
         $this->mapper = $mapper;
@@ -182,6 +193,10 @@ class Handler implements UrlAliasHandlerInterface
         $updatePathIdentificationString = false,
         $newId = null
     ): string {
+        if (LanguageSet::isExtraId((int)$languageId)) {
+            return $this->publishInExtraLanguage((int)$locationId, $parentLocationId, $name, (int)$languageId);
+        }
+
         $parentId = $this->getRealAliasId($parentLocationId);
         $name = $this->slugConverter->convert($name, 'location_' . $locationId);
         $uniqueCounter = $this->slugConverter->getUniqueCounterValue($name, $parentId == 0);
@@ -196,6 +211,14 @@ class Handler implements UrlAliasHandlerInterface
                 $newText = $name . ($name == '' || $uniqueCounter > 1 ? $uniqueCounter : '');
             }
             $newTextMD5 = $this->getHash($newText);
+
+            if (
+                $locationId != self::CONTENT_REPOSITORY_ROOT_LOCATION_ID
+                && $this->extraLanguageAliases?->isTaken((int)$parentId, $newTextMD5, $action) === true
+            ) {
+                ++$uniqueCounter;
+                continue;
+            }
 
             // Try to load existing entry
             $row = $this->gateway->loadRow($parentId, $newTextMD5);
@@ -287,6 +310,9 @@ class Handler implements UrlAliasHandlerInterface
                         'is_alias' => 0,
                     ]
                 );
+                if ($row['action'] === Gateway::NOP_ACTION) {
+                    $this->extraLanguageAliases?->moveBelow((int)$row['id'], (int)$newId);
+                }
 
                 break;
             }
@@ -316,8 +342,50 @@ class Handler implements UrlAliasHandlerInterface
         if ($cleanup) {
             $this->gateway->cleanupAfterPublish($action, $languageId, $newId, $parentId, $newTextMD5);
         }
+        $this->extraLanguageAliases?->follow($action, (int)$parentId, (int)$newId);
 
         return $this->mapper->generateIdentityKey($parentId, $newTextMD5);
+    }
+
+    /**
+     * Publishes the address of a location in a language without a bit in the masks.
+     */
+    private function publishInExtraLanguage(
+        int $locationId,
+        int $parentLocationId,
+        string $name,
+        int $languageId
+    ): string {
+        $aliases = $this->getExtraLanguageAliases();
+        $action = 'eznode:' . $locationId;
+        $parentId = (int)$this->getRealAliasId($parentLocationId);
+        if ($locationId === self::CONTENT_REPOSITORY_ROOT_LOCATION_ID) {
+            // The content tree root can only have the empty text, which another location can own, see above
+            if (!$aliases->isTakenInBoth($parentId, $this->getHash(''), $action)) {
+                $aliases->publish($action, $parentId, '', $languageId);
+            }
+
+            return $this->mapper->generateIdentityKey($parentId, $this->getHash(''));
+        }
+
+        $name = $this->slugConverter->convert($name, 'location_' . $locationId);
+        $uniqueCounter = $this->slugConverter->getUniqueCounterValue($name, $parentId === 0);
+        do {
+            $text = $name . ($name === '' || $uniqueCounter > 1 ? $uniqueCounter : '');
+            ++$uniqueCounter;
+        } while ($aliases->isTakenInBoth($parentId, $this->getHash($text), $action));
+        $aliases->publish($action, $parentId, $text, $languageId);
+
+        return $this->mapper->generateIdentityKey($parentId, $this->getHash($text));
+    }
+
+    /**
+     * For what is only done in a language without a bit, which nothing but this class can have loaded.
+     */
+    private function getExtraLanguageAliases(): ExtraLanguageAliases
+    {
+        return $this->extraLanguageAliases
+            ?? throw new \LogicException('URL aliases in more than 62 languages need the service for them');
     }
 
     /**
@@ -415,6 +483,10 @@ class Handler implements UrlAliasHandlerInterface
         $pathElements = explode('/', $path);
         $topElement = array_pop($pathElements);
         $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+        $isExtraLanguage = LanguageSet::isExtraId((int)$languageId);
+        if ($isExtraLanguage) {
+            $this->getExtraLanguageAliases()->checkAction($action);
+        }
         $parentId = 0;
 
         // Handle all path elements except topmost one
@@ -424,10 +496,12 @@ class Handler implements UrlAliasHandlerInterface
             $pathElementMD5 = $this->getHash($pathElement);
             if (!$isPathNew) {
                 $row = $this->gateway->loadRow($parentId, $pathElementMD5);
-                if (empty($row)) {
+                $linkId = $row['link']
+                    ?? $this->extraLanguageAliases?->findParentId((int)$parentId, $pathElementMD5);
+                if ($linkId === null) {
                     $isPathNew = true;
                 } else {
-                    $parentId = $row['link'];
+                    $parentId = $linkId;
                 }
             }
 
@@ -449,6 +523,29 @@ class Handler implements UrlAliasHandlerInterface
         }
 
         $topElementMD5 = $this->getHash($topElement);
+        if ($isExtraLanguage) {
+            $isCreated = $this->getExtraLanguageAliases()->createAlias(
+                (int)$parentId,
+                $topElement,
+                $action,
+                (int)$languageId,
+                (bool)$forward
+            );
+        } else {
+            $isCreated = $this->extraLanguageAliases?->isTaken((int)$parentId, $topElementMD5, $action) !== true;
+        }
+        if (!$isCreated) {
+            throw new ForbiddenException(
+                "Path '%path%' already exists for the given context",
+                ['%path%' => $path]
+            );
+        }
+        if ($isExtraLanguage) {
+            return $this->mapper->extractUrlAliasFromData(
+                $this->getExtraLanguageAliases()->loadCreatedAlias((int)$parentId, $topElementMD5, (int)$languageId)
+            );
+        }
+
         // Set common values for two cases below
         $data = [
             'action' => $action,
@@ -500,6 +597,9 @@ class Handler implements UrlAliasHandlerInterface
             );
         }
 
+        if ($this->extraLanguageAliases?->isEnabled() === true) {
+            return $this->mapper->extractUrlAliasFromData($this->extraLanguageAliases->complete(['id' => $id] + $data));
+        }
         $data['raw_path_data'] = $this->gateway->loadPathData($id);
 
         return $this->mapper->extractUrlAliasFromData($data);
@@ -545,6 +645,11 @@ class Handler implements UrlAliasHandlerInterface
         $custom = false
     ) {
         $data = $this->gateway->loadLocationEntries($locationId, $custom);
+        if ($this->extraLanguageAliases?->isEnabled() === true) {
+            return $this->mapper->extractUrlAliasListFromData(
+                $this->extraLanguageAliases->addLocationEntries((int)$locationId, (bool)$custom, $data)
+            );
+        }
         if (!$custom && count($data) > 1) {
             // The empty path stands for the start page of the site. The Exponential kernel sharing the database can give
             // it to a location that has an alias too, which is the one the aliases of its children start with.
@@ -575,12 +680,40 @@ class Handler implements UrlAliasHandlerInterface
         $offset = 0,
         $limit = -1
     ) {
+        if ($this->extraLanguageAliases?->isEnabled() === true) {
+            return $this->listGlobalURLAliasesOfAllLanguages($languageCode, (int)$offset, (int)$limit);
+        }
         $data = $this->gateway->listGlobalEntries($languageCode, $offset, $limit);
         foreach ($data as &$entry) {
             $entry['raw_path_data'] = $this->gateway->loadPathData($entry['id']);
         }
 
         return $this->mapper->extractUrlAliasListFromData($data);
+    }
+
+    /**
+     * @return UrlAlias[]
+     */
+    private function listGlobalURLAliasesOfAllLanguages(
+        ?string $languageCode,
+        int $offset,
+        int $limit
+    ): array {
+        $languageId = $languageCode === null
+            ? null
+            : (int)$this->languageHandler->loadByLanguageCode($languageCode)->id;
+        $isExtraLanguage = $languageId !== null && LanguageSet::isExtraId($languageId);
+        // The entries of one table can move those of the other to a later page, not to an earlier one
+        $entries = $isExtraLanguage || $limit === 0
+            ? []
+            : $this->gateway->listGlobalEntries($languageCode, 0, $limit === -1 ? -1 : $offset + $limit);
+
+        return $this->mapper->extractUrlAliasListFromData($this->getExtraLanguageAliases()->addGlobalEntries(
+            $entries,
+            $languageId === null || $isExtraLanguage ? $languageId : 0,
+            $offset,
+            $limit
+        ));
     }
 
     /**
@@ -597,9 +730,14 @@ class Handler implements UrlAliasHandlerInterface
         foreach ($urlAliases as $urlAlias) {
             if ($urlAlias->isCustom) {
                 list($parentId, $textMD5) = explode('-', $urlAlias->id);
-                if (!$this->gateway->removeCustomAlias($parentId, $textMD5)) {
+                $entries = $this->extraLanguageAliases?->findAliases(
+                    ['parent' => (int)$parentId, 'text_md5' => $textMD5]
+                ) ?? [];
+                $isRemoved = $this->extraLanguageAliases?->removeAlias((int)$parentId, $textMD5) === true;
+                if (!$this->gateway->removeCustomAlias($parentId, $textMD5) && !$isRemoved) {
                     return false;
                 }
+                $this->extraLanguageAliases?->keepPlaces($entries);
             }
         }
 
@@ -627,6 +765,15 @@ class Handler implements UrlAliasHandlerInterface
         $pathDepth = count($urlHashes);
         if ($pathDepth > self::MAX_URL_ALIAS_DEPTH_LEVEL) {
             throw new InvalidArgumentException('$urlHashes', 'Exceeded maximum depth level for content URL alias.');
+        }
+
+        if ($this->extraLanguageAliases?->isEnabled() === true) {
+            $data = $this->extraLanguageAliases->loadByPath(array_values($urlHashes));
+            if ($data === []) {
+                throw new NotFoundException('URLAlias', $url);
+            }
+
+            return $this->mapper->extractUrlAliasFromData($data);
         }
 
         $data = $this->gateway->loadUrlAliasData($urlHashes);
@@ -671,6 +818,15 @@ class Handler implements UrlAliasHandlerInterface
         }
 
         list($parentId, $textMD5) = explode('-', $id);
+        if ($this->extraLanguageAliases?->isEnabled() === true) {
+            $data = $this->extraLanguageAliases->loadAt((int)$parentId, $textMD5);
+            if ($data === []) {
+                throw new NotFoundException('URLAlias', $id);
+            }
+
+            return $this->mapper->extractUrlAliasFromData($data);
+        }
+
         $data = $this->gateway->loadRow((int)$parentId, $textMD5);
 
         if (empty($data)) {
@@ -717,6 +873,7 @@ class Handler implements UrlAliasHandlerInterface
         $this->gateway->historizeId($oldLocationAlias['id'], $newLocationAlias['id']);
         // Reparent subtree of old location to new location
         $this->gateway->reparent($oldLocationAlias['id'], $newLocationAlias['id']);
+        $this->extraLanguageAliases?->moveBelow((int)$oldLocationAlias['id'], (int)$newLocationAlias['id']);
     }
 
     /**
@@ -743,6 +900,9 @@ class Handler implements UrlAliasHandlerInterface
             $oldParentAliasId,
             $newParentAliasId
         );
+        // Those of the copied location itself are published by its names, as in the other languages
+        unset($actionMap['eznode:' . $locationId]);
+        $this->extraLanguageAliases?->copyAddresses($actionMap);
     }
 
     /**
@@ -786,9 +946,18 @@ class Handler implements UrlAliasHandlerInterface
         $location2->isAlwaysAvailable = $this->maskGenerator->isAlwaysAvailable($contentInfo2['language_mask']);
 
         $languages = $this->languageHandler->loadAll();
+        // An address in a language without a bit follows the one of the main language
+        uasort($languages, static function (
+            Language $language1,
+            Language $language2
+        ): int {
+            return LanguageSet::isExtraId((int)$language1->id) <=> LanguageSet::isExtraId((int)$language2->id);
+        });
 
         // Historize everything first to avoid name conflicts in case swapped Locations are siblings
         $this->historizeBeforeSwap($location1->entries, $location2->entries);
+        $location1->extraLanguageEntries = $this->extraLanguageAliases?->archiveBeforeSwap("eznode:{$location1Id}") ?? [];
+        $location2->extraLanguageEntries = $this->extraLanguageAliases?->archiveBeforeSwap("eznode:{$location2Id}") ?? [];
 
         foreach ($languages as $languageCode => $language) {
             $location1->name = isset($names1[$languageCode]) ? $names1[$languageCode] : null;
@@ -950,10 +1119,10 @@ class Handler implements UrlAliasHandlerInterface
             );
 
             if (isset($location1->name) && $this->shouldUrlAliasForSecondLocationBePublishedFirst(
-                $location1->entries,
+                $this->getEntriesForLanguage($location1, (int)$language->id),
                 $location1->parentId,
                 $location1->name,
-                $location2->entries,
+                $this->getEntriesForLanguage($location2, (int)$language->id),
                 $location2->parentId,
                 $location2->name,
                 $language->id
@@ -963,6 +1132,16 @@ class Handler implements UrlAliasHandlerInterface
         }
 
         return $urlAliases;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function getEntriesForLanguage(
+        SwappedLocationProperties $location,
+        int $languageId
+    ): array {
+        return LanguageSet::isExtraId($languageId) ? $location->extraLanguageEntries : $location->entries;
     }
 
     /**
@@ -978,7 +1157,9 @@ class Handler implements UrlAliasHandlerInterface
         $entries = array_filter(
             $locationEntries,
             static function (array $row) use ($languageId): bool {
-                return (bool) ($row['lang_mask'] & $languageId);
+                return LanguageSet::isExtraId((int)$languageId)
+                    ? (int)($row['language_id'] ?? 0) === (int)$languageId
+                    : (bool) ($row['lang_mask'] & $languageId);
             }
         );
 
@@ -1148,15 +1329,21 @@ class Handler implements UrlAliasHandlerInterface
         $entry = $this->gateway->loadAutogeneratedEntry($action);
         $entryId = $entry['id'];
 
+        $this->removedAliases = [];
         $this->removeSubtree($entryId, $action, $entry['is_original']);
 
         // after location-delete process completed
         // check if entry had children; if yes - then restore them as nop-type
         // for historical aliases relates to that entry
         $notDeletedChildrenAliases = $this->gateway->getAllChildrenAliases($entryId);
+        foreach ($this->extraLanguageAliases?->loadBelow((int)$entryId, true) ?? [] as $alias) {
+            $notDeletedChildrenAliases[] = ['parent' => $alias['parent'], 'text_md5' => $alias['text_md5']];
+        }
         if (count($notDeletedChildrenAliases) > 0) {
             $this->insertAliasEntryAsNop($entry);
         }
+        $this->extraLanguageAliases?->keepPlaces($this->removedAliases);
+        $this->removedAliases = [];
 
         return $notDeletedChildrenAliases;
     }
@@ -1177,7 +1364,14 @@ class Handler implements UrlAliasHandlerInterface
         foreach ($locationIds as $locationId) {
             $actions[] = 'eznode:' . $locationId;
         }
+        if (LanguageSet::isExtraId((int)$languageId)) {
+            $this->getExtraLanguageAliases()->removeTranslation($actions, (int)$languageId);
+
+            return;
+        }
+        $aliases = $this->extraLanguageAliases?->findAliases(['action' => $actions]) ?? [];
         $this->gateway->bulkRemoveTranslation($languageId, $actions);
+        $this->extraLanguageAliases?->keepPlaces($aliases);
     }
 
     /**
@@ -1194,6 +1388,14 @@ class Handler implements UrlAliasHandlerInterface
         $action,
         $original
     ) {
+        if ($original) {
+            array_push(
+                $this->removedAliases,
+                ...($this->extraLanguageAliases?->findAliases(['action' => $action]) ?? [])
+            );
+        }
+        $this->extraLanguageAliases?->remove($action, $original ? null : (int)$id);
+
         // Remove first to avoid unnecessary recursion.
         if ($original) {
             // If entry is original remove all for action (history and custom entries included).
@@ -1207,6 +1409,7 @@ class Handler implements UrlAliasHandlerInterface
 
         // Load all autogenerated for parent $id, including history.
         $entries = $this->gateway->loadAutogeneratedEntries($id, true);
+        array_push($entries, ...($this->extraLanguageAliases?->loadBelow((int)$id, false) ?? []));
 
         foreach ($entries as $entry) {
             $this->removeSubtree($entry['id'], $entry['action'], $entry['is_original']);
@@ -1232,6 +1435,7 @@ class Handler implements UrlAliasHandlerInterface
         array $languageCodes
     ) {
         $parentId = $this->getRealAliasId($parentLocationId);
+        $this->extraLanguageAliases?->archive('eznode:' . $locationId, (int)$parentId, $languageCodes);
 
         $data = $this->gateway->loadLocationEntries($locationId);
         // filter removed Translations
@@ -1267,9 +1471,14 @@ class Handler implements UrlAliasHandlerInterface
         $this->transactionHandler->beginTransaction();
         try {
             $totalCount = $this->gateway->deleteUrlAliasesWithoutLocation();
-            $totalCount += $this->gateway->deleteUrlAliasesWithoutParent();
-            $totalCount += $this->gateway->deleteUrlAliasesWithBrokenLink();
-            $totalCount += $this->gateway->deleteUrlNopAliasesWithoutChildren();
+            if ($this->extraLanguageAliases?->isEnabled() === true) {
+                // The parent of an entry in one table can be in the other
+                $totalCount += $this->extraLanguageAliases->deleteCorrupted();
+            } else {
+                $totalCount += $this->gateway->deleteUrlAliasesWithoutParent();
+                $totalCount += $this->gateway->deleteUrlAliasesWithBrokenLink();
+                $totalCount += $this->gateway->deleteUrlNopAliasesWithoutChildren();
+            }
 
             $this->transactionHandler->commit();
 
@@ -1293,6 +1502,7 @@ class Handler implements UrlAliasHandlerInterface
     {
         try {
             $this->gateway->repairBrokenUrlAliasesForLocation($locationId);
+            $this->extraLanguageAliases?->repair('eznode:' . $locationId);
         } catch (\RuntimeException $e) {
             throw new BadStateException('locationId', $e->getMessage(), $e);
         }

@@ -7,7 +7,7 @@ Exponential geteilt wird, kann eine Website mehr Sprachen haben. Eingeschaltet w
 
 ## Was die Plattform heute damit macht
 
-- Sie liest Inhalte, Namen, Inhaltstypen, Objektzustände und die Liste der Sprachen in allen Sprachen.
+- Sie liest Inhalte, Namen, URL-Aliase, Inhaltstypen, Objektzustände und die Liste der Sprachen in allen Sprachen.
 - Sie speichert auf einer solchen Website noch nichts. Das steht dann in der Meldung, und nichts wird geändert. Machen
   Sie die Änderung in Exponential.
 
@@ -21,3 +21,6 @@ Diese Grenzen bleiben, wenn das Speichern möglich ist. In Exponential gelten si
   werden abgelehnt, bevor etwas gespeichert wird, und die Meldung nennt das Feld und die Sprache. Verwenden Sie dort die
   Optionen der Hauptsprache, oder geben Sie der Sprache einen der 62 Plätze. Namen und Beschreibungen von Feldern lassen
   sich in jede Sprache übersetzen.
+- **URL-Aliase:** Eine Location hat eine Adresse in einer Sprache ohne Platz nur neben einer in einer Sprache mit
+  Platz. Ein eigener URL-Alias in einer solchen Sprache kann zu einem Ziel mit bis zu 255 Byte führen. Ein längeres wird abgelehnt,
+  bevor etwas gespeichert wird.
