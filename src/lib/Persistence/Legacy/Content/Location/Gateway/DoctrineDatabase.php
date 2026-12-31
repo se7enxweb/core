@@ -23,6 +23,7 @@ use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
+use Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase as BookmarkGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway;
@@ -1160,6 +1161,18 @@ final class DoctrineDatabase extends Gateway
      */
     public function removeLocation($locationId): void
     {
+        // Before the location: a foreign key, where an installation still has it, never finds a bookmark without one
+        $bookmarks = $this->connection->createQueryBuilder();
+        $bookmarks
+            ->delete(BookmarkGateway::TABLE_BOOKMARKS)
+            ->where(
+                $bookmarks->expr()->eq(
+                    BookmarkGateway::COLUMN_LOCATION_ID,
+                    $bookmarks->createPositionalParameter($locationId, ParameterType::INTEGER)
+                )
+            );
+        $bookmarks->execute();
+
         $query = $this->connection->createQueryBuilder();
         $query->delete(
             self::CONTENT_TREE_TABLE
