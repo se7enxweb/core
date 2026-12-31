@@ -9,8 +9,8 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
-use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
-use Doctrine\DBAL\Platforms\SqlitePlatform;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Contracts\DoctrineSchema\Exception\UnsupportedDatabaseException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Filesystem;
@@ -60,35 +60,14 @@ class DbBasedInstaller
     }
 
     /**
-     * On PostgreSQL, move every sequence that feeds a column past the largest value of that
-     * column. The data files insert rows with their ids, which leaves the sequences at their
-     * start, so the first row the repository creates afterwards would reuse an existing id.
-     * Other platforms continue their auto increment counters from the inserted rows.
+     * Moves the counters for new ids past the largest id of each table, on the databases that need it, such
+     * as PostgreSQL. The data files insert rows with their ids, which leaves a sequence at its start, so the
+     * first row the repository creates afterwards would reuse an existing id.
+     * Other databases, such as MySQL and SQLite, continue their counters from the inserted rows.
      */
     protected function resetPostgreSqlSequences(): void
     {
-        if (!$this->db->getDatabasePlatform() instanceof PostgreSQLPlatform) {
-            return;
-        }
-
-        $sequences = $this->db->fetchAllAssociative(
-            "SELECT seq.relname AS sequence_name, tab.relname AS table_name, attr.attname AS column_name
-               FROM pg_class seq
-               JOIN pg_depend dep ON dep.objid = seq.oid AND dep.deptype IN ('a', 'i')
-               JOIN pg_class tab ON tab.oid = dep.refobjid
-               JOIN pg_attribute attr ON attr.attrelid = tab.oid AND attr.attnum = dep.refobjsubid
-               JOIN pg_namespace ns ON ns.oid = seq.relnamespace
-              WHERE seq.relkind = 'S' AND ns.nspname = current_schema()"
-        );
-
-        foreach ($sequences as $sequence) {
-            $this->db->executeStatement(sprintf(
-                'SELECT setval(%s, COALESCE((SELECT MAX(%s) FROM %s), 0) + 1, false)',
-                $this->db->quote($sequence['sequence_name']),
-                $this->db->quoteIdentifier($sequence['column_name']),
-                $this->db->quoteIdentifier($sequence['table_name'])
-            ));
-        }
+        DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->resetIdCounters($this->db);
     }
 
     protected function runQueriesFromFile($file)
@@ -125,13 +104,10 @@ class DbBasedInstaller
      */
     final protected function getKernelSQLFileForDBMS($relativeFilePath)
     {
-        $platform = $this->db->getDatabasePlatform();
-        if ($platform instanceof SqlitePlatform) {
-            $databasePlatform = 'sqlite';
-        } elseif ($platform instanceof PostgreSQLPlatform) {
-            $databasePlatform = 'postgresql';
-        } else {
-            $databasePlatform = 'mysql';
+        try {
+            $databasePlatform = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName()->value;
+        } catch (UnsupportedDatabaseException $e) {
+            throw new InvalidArgumentException('platform', $e->getMessage(), $e);
         }
         $filePath = "{$this->baseDataDir}/{$databasePlatform}/{$relativeFilePath}";
 

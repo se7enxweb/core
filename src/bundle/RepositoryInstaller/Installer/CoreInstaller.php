@@ -24,6 +24,8 @@ use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaOnlyDependencyFactory;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Contracts\DoctrineSchema\Event\SchemaBuilderEvent;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use RuntimeException;
@@ -45,6 +47,16 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     ];
 
     private const string LEGACY_COLUMN_PROBE_TABLE = 'exp_legacy_column_probe';
+
+    /** The first one that is installed is used. */
+    private const array LAYOUTS_PACKAGES = ['se7enxweb/layouts-core', 'netgen/layouts-core'];
+
+    /** The legacy kernel and Exponential Layouts have files with their tables for these databases. */
+    private const array DATABASES_WITH_LEGACY_AND_LAYOUTS_TABLES = [
+        DatabasePlatformName::MySQL,
+        DatabasePlatformName::PostgreSQL,
+        DatabasePlatformName::SQLite,
+    ];
 
     /** @var SchemaBuilderInterface */
     protected $schemaBuilder;
@@ -239,6 +251,20 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             }
         }
 
+        $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
+        if (!\in_array($platformName, self::DATABASES_WITH_LEGACY_AND_LAYOUTS_TABLES, true)) {
+            foreach (self::LAYOUTS_PACKAGES as $package) {
+                if (\is_dir($this->getVendorDirectory() . '/' . $package)) {
+                    throw new RuntimeException(\sprintf(
+                        'This installer has no schema of Exponential Layouts for the database "%s" (expected as %s in %s).',
+                        $platformName->value,
+                        $this->getLayoutsSchemaFileName($platformName),
+                        $package
+                    ));
+                }
+            }
+        }
+
         return null;
     }
 
@@ -247,21 +273,29 @@ class CoreInstaller extends DbBasedInstaller implements Installer
      */
     private function getLayoutsSchemaCandidates(): array
     {
-        $platform = $this->db->getDatabasePlatform();
-        $vendorDir = \dirname(__DIR__, 6);
+        $relativeSchemaFile = $this->getLayoutsSchemaFileName(
+            DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName()
+        );
 
-        if ($platform instanceof SqlitePlatform) {
-            $relativeSchemaFile = 'tests/_fixtures/schema/schema.sqlite.sql';
-        } elseif ($platform instanceof PostgreSQLPlatform) {
-            $relativeSchemaFile = 'resources/data/schema.pgsql.sql';
-        } else {
-            $relativeSchemaFile = 'resources/data/schema.mysql.sql';
-        }
+        return \array_map(
+            fn (string $package): string => $this->getVendorDirectory() . '/' . $package . '/' . $relativeSchemaFile,
+            self::LAYOUTS_PACKAGES
+        );
+    }
 
-        return [
-            $vendorDir . '/se7enxweb/layouts-core/' . $relativeSchemaFile,
-            $vendorDir . '/netgen/layouts-core/' . $relativeSchemaFile,
-        ];
+    private function getLayoutsSchemaFileName(DatabasePlatformName $platformName): string
+    {
+        return match ($platformName) {
+            DatabasePlatformName::MySQL => 'resources/data/schema.mysql.sql',
+            DatabasePlatformName::PostgreSQL => 'resources/data/schema.pgsql.sql',
+            DatabasePlatformName::SQLite => 'tests/_fixtures/schema/schema.sqlite.sql',
+            default => 'resources/data/schema.' . $platformName->value . '.sql',
+        };
+    }
+
+    private function getVendorDirectory(): string
+    {
+        return \dirname(__DIR__, 6);
     }
 
     /**
@@ -337,13 +371,23 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $platform = $this->db->getDatabasePlatform();
         $projectDir = $this->getProjectDirectory();
 
-        if ($platform instanceof SqlitePlatform) {
-            $schemaFile = $projectDir . '/ezpublish_legacy/kernel/sql/sqlite/schema.sql';
-        } elseif ($platform instanceof PostgreSQLPlatform) {
-            $schemaFile = $projectDir . '/ezpublish_legacy/kernel/sql/postgresql/kernel_schema.sql';
-        } else {
-            $schemaFile = $projectDir . '/ezpublish_legacy/kernel/sql/mysql/kernel_schema.sql';
+        $legacyDirectory = $projectDir . '/ezpublish_legacy';
+        if (!\is_dir($legacyDirectory)) {
+            return;
         }
+
+        $platformName = DatabaseCapabilitiesResolver::resolve($platform)->getName();
+        $schemaDirectory = $legacyDirectory . '/kernel/sql/';
+        $schemaFile = $schemaDirectory . match ($platformName) {
+            DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
+            DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
+            DatabasePlatformName::SQLite => 'sqlite/schema.sql',
+            default => throw new RuntimeException(\sprintf(
+                'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
+                $platformName->value,
+                $schemaDirectory . $platformName->value . '/kernel_schema.sql'
+            )),
+        };
 
         if (!\is_readable($schemaFile)) {
             return;
@@ -554,7 +598,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     private function importLegacyExtensionSchema(): void
     {
         $platform = $this->db->getDatabasePlatform();
-        if ($platform instanceof SqlitePlatform || $platform instanceof PostgreSQLPlatform) {
+        if (DatabaseCapabilitiesResolver::resolve($platform)->getName() !== DatabasePlatformName::MySQL) {
             return;
         }
 

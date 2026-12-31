@@ -8,12 +8,12 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\Core\Command\ReindexCommand;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use LogicException;
 use Psr\Cache\CacheItemPoolInterface;
 use Sensio\Bundle\DistributionBundle\Composer\ScriptHandler;
@@ -160,7 +160,7 @@ final class InstallPlatformCommand extends Command
     {
         // SQLite: the .db file is created automatically on first connect; listDatabases()
         // is not supported by SQLite so doctrine:database:create would fail.
-        if ($this->connection->getDatabasePlatform() instanceof SqlitePlatform) {
+        if (!DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsCreateDatabase()) {
             $output->writeln('SQLite detected — skipping doctrine:database:create (file will be created automatically).');
 
             return;

@@ -9,11 +9,11 @@ namespace Ibexa\Bundle\Core\Command;
 
 use DateTime;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Ibexa\Bundle\Core\Command\Indexer\ContentIdListGeneratorStrategyInterface;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Location\Handler;
 use Ibexa\Contracts\Core\Search\Content\IndexerGateway;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Search\Common\IncrementalIndexer;
 use Ibexa\Core\Search\Common\Indexer;
@@ -300,7 +300,7 @@ class ReindexCommand extends Command
         $processes = $input->getOption('processes');
         $processCount = $processes === 'auto' ? $this->getNumberOfCPUCores() - 1 : (int) $processes;
         $processCount = min($iterations, $processCount);
-        if ($processCount > 1 && $this->writesIndexToSqlite()) {
+        if ($processCount > 1 && $this->writesIndexToDatabaseWithOneWriter()) {
             // SQLite takes one writer at a time: parallel children writing the legacy search index
             // fail with "database is locked", and the indexer only logs each failed content item.
             $output->writeln('<comment>The legacy search index is stored in SQLite, which takes one writer at a time: indexing in a single process.</comment>');
@@ -428,11 +428,11 @@ class ReindexCommand extends Command
         return count($failedContentIds) < $count ? self::EXIT_CONTENT_NOT_INDEXED : self::FAILURE;
     }
 
-    private function writesIndexToSqlite(): bool
+    private function writesIndexToDatabaseWithOneWriter(): bool
     {
         return $this->searchIndexer instanceof LegacySearchIndexer
             && $this->connection !== null
-            && $this->connection->getDatabasePlatform() instanceof SqlitePlatform;
+            && !DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->supportsParallelWriters();
     }
 
     /**
