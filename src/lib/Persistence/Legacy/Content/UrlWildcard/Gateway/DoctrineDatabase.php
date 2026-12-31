@@ -164,7 +164,8 @@ final class DoctrineDatabase extends Gateway
         $query = $this->buildLoadUrlWildcardDataQuery();
         $query
             ->setMaxResults($limit > 0 ? $limit : self::MAX_LIMIT)
-            ->setFirstResult($offset);
+            ->setFirstResult($offset)
+            ->orderBy('id');
 
         return $query->executeQuery()->fetchAllAssociative();
     }
@@ -200,6 +201,10 @@ final class DoctrineDatabase extends Gateway
 
         foreach ($sortClauses as $sortClause) {
             $query->addOrderBy($sortClause->target, $this->getQuerySortingDirection($sortClause->direction));
+        }
+        // Entries that are equal in the given order must not change places between two pages
+        if (!in_array('id', array_column($sortClauses, 'target'), true)) {
+            $query->addOrderBy('id');
         }
 
         $statement = $query->executeQuery();
