@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
@@ -154,6 +155,49 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
     }
 
     /**
+     * As on a database that was upgraded over the years. The temporary table takes the place of the real one.
+     */
+    public function testTablesWithDifferentCollations(): void
+    {
+        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+        if (!$connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            self::markTestSkipped('Only MySQL and MariaDB refuse to compare texts with different collations.');
+        }
+        $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
+        $languages = $connection->fetchAllAssociative('SELECT * FROM ' . Gateway::LANGUAGE_TABLE);
+        $collations = array_unique([
+            'utf8mb4_general_ci',
+            'utf8mb4_unicode_ci',
+            'utf8mb4_unicode_520_ci',
+            (string)$connection->fetchOne(
+                "SELECT default_collate_name FROM information_schema.character_sets WHERE character_set_name = 'utf8mb4'"
+            ),
+        ]);
+
+        foreach ($collations as $collation) {
+            $connection->executeStatement(sprintf(
+                'CREATE TEMPORARY TABLE %s (id BIGINT PRIMARY KEY, disabled INT, locale VARCHAR(20), name VARCHAR(255))'
+                . ' DEFAULT CHARACTER SET utf8mb4 COLLATE %s',
+                Gateway::LANGUAGE_TABLE,
+                $collation
+            ));
+            try {
+                foreach ($languages as $language) {
+                    $connection->insert(Gateway::LANGUAGE_TABLE, $language);
+                }
+                $this->clearCache();
+                $contentService = $this->getIbexaTestCore()->getContentService();
+                $this->assertContent($contentService->loadContent($this->contentId));
+                $contents = [...$contentService->find(new Filter(new Criterion\ContentId($this->contentId)))];
+                self::assertCount(1, $contents, $collation);
+                $this->assertContent($contents[0]);
+            } finally {
+                $connection->executeStatement('DROP TEMPORARY TABLE ' . Gateway::LANGUAGE_TABLE);
+            }
+        }
+    }
+
+    /**
      * A language without a bit has no place in the comparison: the languages next to it keep theirs.
      */
     public function testSearchKeepsTheOrderOfTheOtherLanguages(): void
@@ -286,6 +330,11 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
         }
 
         // The kernel is new for every test, a cache on disk or in Redis is not
+        $this->clearCache();
+    }
+
+    private function clearCache(): void
+    {
         $cache = self::getContainer()->get('ibexa.cache_pool');
         self::assertInstanceOf(CacheItemPoolInterface::class, $cache);
         $cache->clear();
