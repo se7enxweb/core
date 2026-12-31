@@ -118,6 +118,9 @@ final class DoctrineDatabase extends Gateway
         int $limit
     ): array {
         $query = $this->createObjectStateGroupFindQuery();
+        $query
+            ->orderBy('state_group.id')
+            ->addOrderBy('state_group_lang.real_language_id');
         if ($limit > 0) {
             $query->setMaxResults($limit);
             $query->setFirstResult($offset);
