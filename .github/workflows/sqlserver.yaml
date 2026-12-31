@@ -18,6 +18,8 @@ concurrency:
 
 env:
     COMPOSER_ROOT_VERSION: 5.1.x-dev
+    # the comparison of the schemas on SQL Server has no release yet
+    TEST_CORE_VERSION: 5.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1
 
@@ -65,8 +67,13 @@ jobs:
                     extensions: sqlsrv, pdo_sqlite, gd
                     ini-values: memory_limit=-1
                     tools: composer:v2
+            -   name: Use the test-core of this line
+                run: composer require --dev --no-update --no-interaction "se7enxweb/test-core:${TEST_CORE_VERSION}"
             -   name: Composer update (default security blocking)
                 run: composer update --no-progress --no-interaction
+                env:
+                    # setup-php sets it to 1, which leaves out the report on known vulnerabilities
+                    COMPOSER_NO_AUDIT: 0
             -   name: Install the ODBC driver of Microsoft
                 run: |
                     curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
