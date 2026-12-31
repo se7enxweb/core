@@ -1,0 +1,28 @@
+<?xml version = '1.0' encoding = 'utf-8'?>
+<phpunit backupGlobals="false"
+         backupStaticAttributes="false"
+         bootstrap="tests/integration/RepositoryInstaller/NewInstallation/bootstrap.php"
+         processIsolation="false"
+         convertErrorsToExceptions="true"
+         convertNoticesToExceptions="true"
+         convertWarningsToExceptions="true"
+         beStrictAboutTestsThatDoNotTestAnything="false"
+         colors="true"
+         failOnWarning="true"
+         >
+    <php>
+        <env name="SYMFONY_DEPRECATIONS_HELPER" value="disabled"/>
+        <ini name="error_reporting" value="-1" />
+        <env name="DATABASE_URL" value="sqlite://i@i/var/test-new-installation.db" />
+        <env name="KERNEL_CLASS" value="Ibexa\Tests\Integration\Core\TestKernel"/>
+        <env name="SEARCH_ENGINE" value="legacy"/>
+    </php>
+    <testsuites>
+        <testsuite name="integration_new_installation">
+            <directory>tests/integration/RepositoryInstaller/NewInstallation</directory>
+        </testsuite>
+    </testsuites>
+    <extensions>
+        <extension class="DAMA\DoctrineTestBundle\PHPUnit\PHPUnitExtension" />
+    </extensions>
+</phpunit>

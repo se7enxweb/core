@@ -16,6 +16,7 @@ use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Query\Query;
 use Ibexa\Bundle\RepositoryInstaller\Event\Subscriber\BuildSchemaSubscriber;
+use Ibexa\Bundle\RepositoryInstaller\Migration\CurrentSchemaData;
 use Ibexa\Bundle\RepositoryInstaller\Migration\Exception\MigrationFailedException;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
@@ -51,8 +52,8 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     /** The first one that is installed is used. */
     private const array LAYOUTS_PACKAGES = ['se7enxweb/layouts-core', 'netgen/layouts-core'];
 
-    /** The legacy kernel and Exponential Layouts have files with their tables for these databases. */
-    private const array DATABASES_WITH_LEGACY_AND_LAYOUTS_TABLES = [
+    /** The core data, the legacy kernel and Exponential Layouts have SQL files for these databases. */
+    private const array DATABASES_WITH_OWN_FILES = [
         DatabasePlatformName::MySQL,
         DatabasePlatformName::PostgreSQL,
         DatabasePlatformName::SQLite,
@@ -129,6 +130,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     public function importSchema()
     {
         $this->stopIfUsedByExponential();
+        $this->checkSchemaFiles();
 
         if (!$this->doctrineMigrationsEnabled) {
             $this->triggerSchemaBuilderEventInstallDeprecation();
@@ -146,6 +148,18 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         }
 
         $this->reportExecutedQueries($this->taggedMigrationsRunner->run());
+    }
+
+    /**
+     * Has to come before the first change of the database: an installation that cannot be finished must not remove the
+     * tables of the one before.
+     *
+     * @throws RuntimeException if the project has a part without tables for this database
+     */
+    protected function checkSchemaFiles(): void
+    {
+        $this->findLayoutsSchemaFile();
+        $this->findLegacySchemaFile();
     }
 
     private function triggerSchemaBuilderEventInstallDeprecation(): void
@@ -252,7 +266,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         }
 
         $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
-        if (!\in_array($platformName, self::DATABASES_WITH_LEGACY_AND_LAYOUTS_TABLES, true)) {
+        if (!\in_array($platformName, self::DATABASES_WITH_OWN_FILES, true)) {
             foreach (self::LAYOUTS_PACKAGES as $package) {
                 if (\is_dir($this->getVendorDirectory() . '/' . $package)) {
                     throw new RuntimeException(\sprintf(
@@ -293,11 +307,6 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         };
     }
 
-    private function getVendorDirectory(): string
-    {
-        return \dirname(__DIR__, 6);
-    }
-
     /**
      * Seven directory levels up when this package is installed via Composer
      * (vendor/se7enxweb/exponential-platform-dxp-core/src/bundle/RepositoryInstaller/Installer).
@@ -305,6 +314,11 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     protected function getProjectDirectory(): string
     {
         return \dirname(__DIR__, 7);
+    }
+
+    private function getVendorDirectory(): string
+    {
+        return \dirname(__DIR__, 6);
     }
 
     /**
@@ -369,31 +383,10 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     private function importLegacySchema(): void
     {
         $platform = $this->db->getDatabasePlatform();
-        $projectDir = $this->getProjectDirectory();
-
-        $legacyDirectory = $projectDir . '/ezpublish_legacy';
-        if (!\is_dir($legacyDirectory)) {
+        $schemaFile = $this->findLegacySchemaFile();
+        if ($schemaFile === null) {
             return;
         }
-
-        $platformName = DatabaseCapabilitiesResolver::resolve($platform)->getName();
-        $schemaDirectory = $legacyDirectory . '/kernel/sql/';
-        $schemaFile = $schemaDirectory . match ($platformName) {
-            DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
-            DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
-            DatabasePlatformName::SQLite => 'sqlite/schema.sql',
-            default => throw new RuntimeException(\sprintf(
-                'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
-                $platformName->value,
-                $schemaDirectory . $platformName->value . '/kernel_schema.sql'
-            )),
-        };
-
-        if (!\is_readable($schemaFile)) {
-            return;
-        }
-
-        $schemaFile = \realpath($schemaFile) ?: $schemaFile;
 
         // Rewrite every CREATE TABLE → CREATE TABLE IF NOT EXISTS so that
         // re-running the installer does not fail on existing tables.
@@ -449,6 +442,32 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         }
 
         $this->importLegacyExtensionSchema();
+    }
+
+    /**
+     * The file with the tables of the legacy kernel for the current database, or null when the project has none.
+     */
+    private function findLegacySchemaFile(): ?string
+    {
+        $legacyDirectory = $this->getProjectDirectory() . '/ezpublish_legacy';
+        if (!\is_dir($legacyDirectory)) {
+            return null;
+        }
+
+        $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
+        $schemaDirectory = $legacyDirectory . '/kernel/sql/';
+        $schemaFile = $schemaDirectory . match ($platformName) {
+            DatabasePlatformName::MySQL => 'mysql/kernel_schema.sql',
+            DatabasePlatformName::PostgreSQL => 'postgresql/kernel_schema.sql',
+            DatabasePlatformName::SQLite => 'sqlite/schema.sql',
+            default => throw new RuntimeException(\sprintf(
+                'This installer has no schema of the legacy kernel for the database "%s" (expected as %s).',
+                $platformName->value,
+                $schemaDirectory . $platformName->value . '/kernel_schema.sql'
+            )),
+        };
+
+        return \is_readable($schemaFile) ? (\realpath($schemaFile) ?: $schemaFile) : null;
     }
 
     /**
@@ -664,9 +683,29 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $this->stopIfUsedByExponential();
 
         if (!$this->doctrineMigrationsEnabled) {
-            $this->runQueriesFromFile($this->getKernelSQLFileForDBMS('cleandata.sql'));
+            $this->importCoreData();
         }
         $this->resetPostgreSqlSequences();
+    }
+
+    /**
+     * Databases without an SQL file of their own get the rows of the file that is the same for every database.
+     *
+     * @throws Exception
+     */
+    private function importCoreData(): void
+    {
+        $platform = $this->db->getDatabasePlatform();
+        $platformName = DatabaseCapabilitiesResolver::resolve($platform)->getName();
+        if (\in_array($platformName, self::DATABASES_WITH_OWN_FILES, true)) {
+            $this->runQueriesFromFile($this->getKernelSQLFileForDBMS('cleandata.sql'));
+
+            return;
+        }
+
+        foreach (CurrentSchemaData::getStatements($platform) as [$statement, $values, $types]) {
+            $this->db->executeStatement($statement, $values, $types);
+        }
     }
 
     /**

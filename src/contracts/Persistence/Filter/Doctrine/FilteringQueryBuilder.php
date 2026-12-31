@@ -11,6 +11,7 @@ namespace Ibexa\Contracts\Core\Persistence\Filter\Doctrine;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
@@ -31,6 +32,23 @@ use function sprintf;
 final class FilteringQueryBuilder extends QueryBuilder
 {
     public const SORT_ORDER_MAP = [Query::SORT_ASC => 'ASC', Query::SORT_DESC => 'DESC'];
+
+    private readonly Connection $connection;
+
+    public function __construct(Connection $connection)
+    {
+        parent::__construct($connection);
+
+        $this->connection = $connection;
+    }
+
+    /**
+     * The database the query is built for: not every one of them reads a condition in the same way.
+     */
+    public function getDatabasePlatform(): AbstractPlatform
+    {
+        return $this->connection->getDatabasePlatform();
+    }
 
     /**
      * Create table JOIN, but only if it hasn't been already joined (determined based on $tableAlias).

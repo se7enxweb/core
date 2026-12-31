@@ -203,7 +203,7 @@ class DoctrineStorage extends Gateway
                 )
             )
             ->setParameter('fieldId', $fieldId, PDO::PARAM_INT)
-            ->setParameter('likePath', LikePattern::escape($path) . '%')
+            ->setParameter('likePath', LikePattern::escape($path, $this->connection->getDatabasePlatform()) . '%')
         ;
 
         $deleteQuery->executeStatement();

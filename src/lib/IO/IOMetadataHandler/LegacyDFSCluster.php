@@ -210,7 +210,7 @@ class LegacyDFSCluster implements IOMetadataHandler
             ->where('name LIKE :spiPath ESCAPE ' . LikePattern::ESCAPE)
             ->setParameter(
                 'spiPath',
-                LikePattern::escape($this->addPrefix(rtrim($path, '/'))) . '/%'
+                LikePattern::escape($this->addPrefix(rtrim($path, '/')), $this->db->getDatabasePlatform()) . '/%'
             );
         $query->executeStatement();
     }

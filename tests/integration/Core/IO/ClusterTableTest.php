@@ -10,6 +10,8 @@ namespace Ibexa\Tests\Integration\Core\IO;
 
 use DateTime;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
 use Ibexa\Core\IO\Exception\BinaryFileNotFoundException;
@@ -29,28 +31,38 @@ final class ClusterTableTest extends IbexaKernelTestCase
 
     private LegacyDFSCluster $handler;
 
+    private bool $hasTemporaryTable = false;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->connection = self::getServiceByClassName(Connection::class);
-        // A temporary table hides the one of the platform and needs no change of the schema
-        $this->connection->executeStatement(
-            $this->connection->getDatabasePlatform()->getCreateTemporaryTableSnippetSQL()
-            . ' ' . LegacyDFSCluster::DFS_FILE_TABLE
-            . ' (name_hash VARCHAR(34) NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL,'
-            . ' name_trunk VARCHAR(255) NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL,'
-            . ' size BIGINT DEFAULT 0 NOT NULL, mtime BIGINT DEFAULT 0 NOT NULL,'
-            . ' expired SMALLINT DEFAULT 0 NOT NULL)'
-        );
+        $platform = $this->connection->getDatabasePlatform();
+        // On Oracle and SQL Server the table of the platform has a number already, and a temporary table cannot have the
+        // same name
+        $this->hasTemporaryTable = !$platform instanceof OraclePlatform && !$platform instanceof SQLServerPlatform;
+        if ($this->hasTemporaryTable) {
+            // A temporary table hides the one of the platform and needs no change of the schema
+            $this->connection->executeStatement(
+                $platform->getCreateTemporaryTableSnippetSQL() . ' ' . LegacyDFSCluster::DFS_FILE_TABLE
+                . ' (name_hash VARCHAR(34) NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL,'
+                . ' name_trunk VARCHAR(255) NOT NULL, datatype VARCHAR(255) NOT NULL, scope VARCHAR(25) NOT NULL,'
+                . ' size BIGINT DEFAULT 0 NOT NULL, mtime BIGINT DEFAULT 0 NOT NULL,'
+                . ' expired SMALLINT DEFAULT 0 NOT NULL)'
+            );
+        }
+
         $this->handler = new LegacyDFSCluster($this->connection);
     }
 
     protected function tearDown(): void
     {
-        $this->connection->executeStatement(
-            $this->connection->getDatabasePlatform()->getDropTemporaryTableSQL(LegacyDFSCluster::DFS_FILE_TABLE)
-        );
+        if ($this->hasTemporaryTable) {
+            $this->connection->executeStatement(
+                $this->connection->getDatabasePlatform()->getDropTemporaryTableSQL(LegacyDFSCluster::DFS_FILE_TABLE)
+            );
+        }
 
         parent::tearDown();
     }

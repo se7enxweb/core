@@ -42,6 +42,7 @@
       <exclude>tests/integration/Core/Repository/SearchServiceBookmarkTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SearchServiceContentNameTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SearchServiceImageTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/PrioritizedLanguagesTest.php</exclude>
       <exclude>tests/integration/Core/Repository/SearchedTextWithWildcardsTest.php</exclude>
       <exclude>tests/integration/Core/Repository/Filtering/LegacyContentFilteringTest.php</exclude>
       <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
@@ -70,6 +71,7 @@
     </testsuite>
     <testsuite name="integration_repository_installer">
       <directory>tests/integration/RepositoryInstaller</directory>
+      <exclude>tests/integration/RepositoryInstaller/NewInstallation</exclude>
     </testsuite>
   </testsuites>
 </phpunit>

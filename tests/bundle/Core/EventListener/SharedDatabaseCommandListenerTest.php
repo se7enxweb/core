@@ -8,9 +8,12 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\Core\EventListener;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\AbstractAsset;
+use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\ClassMetadataFactory;
@@ -18,6 +21,7 @@ use Doctrine\Persistence\ManagerRegistry;
 use Ibexa\Bundle\Core\EventListener\SharedDatabaseCommandListener;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use stdClass;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
@@ -210,6 +214,51 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         self::assertStringContainsString('could not be found out', $this->getMessage());
     }
 
+    /**
+     * SQL Server drops no database someone is connected to, not even with a connection in the pool of ODBC.
+     *
+     * @dataProvider providerForCommandsOnSqlServer
+     *
+     * @param list<string> $expected
+     */
+    public function testConnectionLeavesTheDatabaseOfSqlServerBeforeItIsDropped(
+        string $command,
+        bool $canLeave,
+        array $expected
+    ): void {
+        $schemaManager = self::createStub(AbstractSchemaManager::class);
+        $schemaManager->method('listTableNames')->willReturn([]);
+        $calls = [];
+        $connection = self::createStub(Connection::class);
+        $connection->method('getParams')->willReturn([]);
+        $connection->method('getConfiguration')->willReturn(new Configuration());
+        $connection->method('getDatabasePlatform')->willReturn(new SQLServerPlatform());
+        $connection->method('createSchemaManager')->willReturn($schemaManager);
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql) use (&$calls, $canLeave): int {
+                $calls[] = $sql;
+
+                return $canLeave ? 0 : throw new RuntimeException('USE statement is not supported');
+            }
+        );
+        $connection->method('close')->willReturnCallback(static function () use (&$calls): void {
+            $calls[] = 'close';
+        });
+
+        self::assertTrue($this->runs($command, [], [], [], null, $connection), $this->output->fetch());
+        self::assertSame($expected, $calls);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, list<string>}>
+     */
+    public function providerForCommandsOnSqlServer(): iterable
+    {
+        yield 'drop the database' => ['doctrine:database:drop', true, ['USE master', 'close']];
+        yield 'drop the database, on Azure' => ['doctrine:database:drop', false, ['USE master']];
+        yield 'compare the schema' => ['doctrine:schema:drop', true, []];
+    }
+
     public function testMessageAboutTheWholeDatabase(): void
     {
         $this->runs('doctrine:database:drop', ['--force' => true], self::EXPONENTIAL);
@@ -265,15 +314,17 @@ final class SharedDatabaseCommandListenerTest extends TestCase
      * @param list<string> $sql what the default connection has
      * @param array<string, mixed> $settings
      * @param callable|null $filter the "schema_filter" of the default connection
+     * @param Connection|null $default instead of one to SQLite
      */
     private function runs(
         string $name,
         array $input,
         array $sql,
         array $settings = [],
-        ?callable $filter = null
+        ?callable $filter = null,
+        ?Connection $default = null
     ): bool {
-        $default = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $default ??= DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $default->getConfiguration()->setSchemaAssetsFilter($filter);
         $this->default = $default;
         foreach ($sql as $statement) {

@@ -32,7 +32,7 @@ final class SearchedTextWithWildcardsTest extends RepositoryTestCase
         Criterion $criterion,
         array $expectedNames
     ): void {
-        foreach (['100% cotton', '100x cotton', 'size_xl', 'sizexxl', 'C:\Temp', 'C:xTemp'] as $name) {
+        foreach (['100% cotton', '100x cotton', 'size_xl', 'sizexxl', 'C:\Temp', 'C:xTemp', '[draft] a', 'draft'] as $name) {
             $this->createFolder(['eng-GB' => $name]);
         }
 
@@ -50,6 +50,7 @@ final class SearchedTextWithWildcardsTest extends RepositoryTestCase
         yield 'name with a percent sign' => [new Criterion\ContentName('100%*'), ['100% cotton']];
         yield 'name with an underscore' => [new Criterion\ContentName('size_*'), ['size_xl']];
         yield 'name with a backslash' => [new Criterion\ContentName('c:\*'), ['C:\Temp']];
+        yield 'name with a square bracket' => [new Criterion\ContentName('[draft]*'), ['[draft] a']];
 
         yield 'field with a percent sign' => [
             new Criterion\Field('name', Operator::LIKE, '100%*'),
@@ -74,6 +75,10 @@ final class SearchedTextWithWildcardsTest extends RepositoryTestCase
         yield 'field that contains a backslash' => [
             new Criterion\Field('name', Operator::CONTAINS, ':\t'),
             ['C:\Temp'],
+        ];
+        yield 'field that contains a square bracket' => [
+            new Criterion\Field('name', Operator::CONTAINS, '[draft]'),
+            ['[draft] a'],
         ];
     }
 

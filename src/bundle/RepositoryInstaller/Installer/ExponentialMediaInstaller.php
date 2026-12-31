@@ -68,6 +68,7 @@ class ExponentialMediaInstaller extends CoreInstaller
             );
         }
 
+        $this->checkSchemaFiles();
         $mediaSchemaFile = $this->getKernelSQLFileForDBMS('media_schema.sql');
         // The migrations rename the tables of a site of version 4.6, and can refuse to: nothing is dropped before that
         $hasTablesOfOldVersion = ExponentialDatabase::hasTables($this->db, ['ezcontentobject'])

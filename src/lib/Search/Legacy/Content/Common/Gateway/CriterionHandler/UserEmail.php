@@ -54,7 +54,8 @@ class UserEmail extends CriterionHandler
                         $this->transformationProcessor->transformByGroup(
                             $criterion->value,
                             'lowercase'
-                        )
+                        ),
+                        $this->connection->getDatabasePlatform()
                     )
                 ),
                 LikePattern::ESCAPE

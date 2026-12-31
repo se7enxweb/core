@@ -12,6 +12,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Persistence\User\Handler;
 use Ibexa\Contracts\Core\Persistence\User\Policy;
@@ -758,6 +759,13 @@ final class DoctrineDatabase extends Gateway
         int $roleDraftId,
         ?int $originalRoleId
     ): void {
+        // Draft was created from an existing role, so published role must get the original ID.
+        if ($originalRoleId !== null && $this->connection->getDatabasePlatform() instanceof SQLServerPlatform) {
+            $this->replaceRole($roleDraftId, $originalRoleId);
+
+            return;
+        }
+
         $query = $this->connection->createQueryBuilder();
         $query
             ->update(self::ROLE_TABLE)
@@ -765,7 +773,6 @@ final class DoctrineDatabase extends Gateway
                 'version',
                 $query->createPositionalParameter(Role::STATUS_DEFINED, ParameterType::INTEGER)
             );
-        // Draft was created from an existing role, so published role must get the original ID.
         if ($originalRoleId !== null) {
             $query->set(
                 'id',
@@ -780,6 +787,43 @@ final class DoctrineDatabase extends Gateway
             )
         );
         $query->executeStatement();
+    }
+
+    /**
+     * SQL Server never changes a generated ID, so a new row takes the place of the draft, with every column it has.
+     *
+     * Belongs into one transaction. \Ibexa\Core\Repository\RoleService::publishRoleDraft() opens it, before the
+     * original role is deleted.
+     */
+    private function replaceRole(
+        int $roleDraftId,
+        int $roleId
+    ): void {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('r.*')
+            ->from(self::ROLE_TABLE, 'r')
+            ->where(
+                $query->expr()->eq(
+                    'r.id',
+                    $query->createPositionalParameter($roleDraftId, ParameterType::INTEGER)
+                )
+            );
+        $draft = $query->executeQuery()->fetchAssociative();
+        if ($draft === false) {
+            return;
+        }
+
+        $role = ['id' => $roleId, 'version' => Role::STATUS_DEFINED] + $draft;
+        $this->connection->delete(self::ROLE_TABLE, ['id' => $roleDraftId], ['id' => ParameterType::INTEGER]);
+        $this->connection->insert(
+            self::ROLE_TABLE,
+            $role,
+            array_map(
+                static fn (mixed $value): int => is_int($value) ? ParameterType::INTEGER : ParameterType::STRING,
+                $role
+            )
+        );
     }
 
     private function publishRolePolicies(

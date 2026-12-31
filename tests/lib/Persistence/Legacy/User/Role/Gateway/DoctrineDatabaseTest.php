@@ -75,6 +75,34 @@ class DoctrineDatabaseTest extends TestCase
     }
 
     /**
+     * The row of the draft becomes the one of the role, with the columns a project has added to the table.
+     *
+     * @throws \Doctrine\DBAL\Exception
+     */
+    public function testPublishRoleDraftKeepsColumnsOfTheProject(): void
+    {
+        $connection = $this->getDatabaseConnection();
+        $connection->executeStatement(sprintf('ALTER TABLE %s ADD project_note VARCHAR(100)', Gateway::ROLE_TABLE));
+        $gateway = $this->getDatabaseGateway();
+        $draft = $gateway->createRole(new Role(['identifier' => 'Editor', 'status' => Role::STATUS_DRAFT]));
+        $connection->update(Gateway::ROLE_TABLE, ['project_note' => 'kept'], ['id' => $draft->id]);
+        // as the role service does it
+        $connection->delete(Gateway::ROLE_TABLE, ['id' => 3]);
+
+        $gateway->publishRoleDraft($draft->id, 3);
+
+        self::assertEquals(
+            [['id' => 3, 'name' => 'Editor', 'version' => Role::STATUS_DEFINED, 'project_note' => 'kept']],
+            $connection->fetchAllAssociative(
+                sprintf(
+                    "SELECT id, name, version, project_note FROM %s WHERE name = 'Editor' OR id = 3",
+                    Gateway::ROLE_TABLE
+                )
+            )
+        );
+    }
+
+    /**
      * @throws \Doctrine\DBAL\Exception
      */
     public function testLoadRoleAssignment(): void
