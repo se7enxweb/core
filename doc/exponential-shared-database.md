@@ -21,6 +21,9 @@ These commands of Doctrine stop as well: `doctrine:database:drop`, `doctrine:sch
 `ibexa:doctrine:migrations:diff`, and `doctrine:schema:update` with `--complete` or with an entity whose table has a name
 of Exponential.
 
+`exponential:install` stops for every type of installation, as it would delete data of Exponential. Install the platform
+in an empty database.
+
 ## A separate Exponential next to an entry of the platform
 
 A database can have a release entry of the platform and still be used by an Exponential installation in a directory of
@@ -32,7 +35,7 @@ ibexa:
         used_by_exponential: true
 ```
 
-The migrations and commands above then stop as long as the database has tables only Exponential creates. The setting
+The migrations, the installer and the commands above then stop as long as the database has tables only Exponential creates. The setting
 changes nothing else. Remove it when that Exponential does not use the database any more.
 
 A project that comes from version 4.6 with `ibexa.shared_database.exponential_root` gets an error about an unknown option.
