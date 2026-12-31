@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core;
 
+use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
@@ -126,8 +127,13 @@ final class GeneratedMigrationTest extends RepositoryTestCase
             self::markTestSkipped('Only PostgreSQL has a search path.');
         }
 
-        $connection->executeStatement('CREATE DATABASE generated_migration');
+        // PostgreSQL creates no database in the transaction that the suite puts around each test, so these connections are new
+        $databaseName = (string)$connection->getDatabase();
+        $keepStaticConnections = StaticDriver::isKeepStaticConnections();
+        StaticDriver::setKeepStaticConnections(false);
+        $serverConnection = $this->connectTo($databaseName, $connection);
         try {
+            $serverConnection->executeStatement('CREATE DATABASE generated_migration');
             $otherConnection = $this->connectTo('generated_migration', $connection);
             $otherConnection->executeStatement('CREATE SCHEMA site');
             $otherConnection->executeStatement('ALTER DATABASE generated_migration SET search_path TO site');
@@ -145,7 +151,9 @@ final class GeneratedMigrationTest extends RepositoryTestCase
             if (isset($otherConnection)) {
                 $otherConnection->close();
             }
-            $connection->executeStatement('DROP DATABASE generated_migration');
+            $serverConnection->executeStatement('DROP DATABASE IF EXISTS generated_migration');
+            $serverConnection->close();
+            StaticDriver::setKeepStaticConnections($keepStaticConnections);
         }
     }
 
