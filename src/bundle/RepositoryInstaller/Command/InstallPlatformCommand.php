@@ -10,6 +10,9 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\Core\Command\ReindexCommand;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
+use Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness;
+use Ibexa\Bundle\RepositoryInstaller\Database\ReadinessReport;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Bundle\RepositoryInstaller\Installer\KeepsExistingContent;
@@ -45,6 +48,7 @@ final class InstallPlatformCommand extends Command
     public const int EXIT_MISSING_PERMISSIONS = 7;
     public const int EXIT_DATABASE_HAS_CONTENT = 8;
     public const int EXIT_DATABASE_USED_BY_EXPONENTIAL = 9;
+    public const int EXIT_DATABASE_NOT_READY = 10;
 
     private Connection $connection;
 
@@ -71,7 +75,8 @@ final class InstallPlatformCommand extends Command
         string $environment,
         RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
         ?DatabaseContentInspector $databaseContentInspector = null,
-        private readonly bool $isUsedByExponential = false
+        private readonly bool $isUsedByExponential = false,
+        private readonly ?DatabaseReadiness $databaseReadiness = null
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -111,7 +116,20 @@ final class InstallPlatformCommand extends Command
     ): int {
         $this->output = $output;
         $this->checkPermissions();
+
+        $report = $this->databaseReadiness?->check(CheckPurpose::Installation);
+        if ($report !== null && !$this->isReady(new SymfonyStyle($input, $output), $report)) {
+            return self::EXIT_DATABASE_NOT_READY;
+        }
+
         $this->checkCreateDatabase($output);
+        if ($report?->isDatabaseMissing()) {
+            // Most of it can only be asked now that the database exists
+            $report = $this->databaseReadiness->check(CheckPurpose::Installation);
+            if (!$this->isReady(new SymfonyStyle($input, $output), $report)) {
+                return self::EXIT_DATABASE_NOT_READY;
+            }
+        }
 
         $io = new SymfonyStyle($input, $output);
         $type = $input->getArgument('type');
@@ -178,6 +196,32 @@ final class InstallPlatformCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Shows the warnings, and the errors that make an installation impossible.
+     */
+    private function isReady(
+        SymfonyStyle $io,
+        ReadinessReport $report
+    ): bool {
+        foreach ($report->getWarnings() as $warning) {
+            $io->note(array_filter([$warning->message, $warning->remedy]));
+        }
+        if ($report->isReady()) {
+            return true;
+        }
+
+        $messages = [];
+        foreach ($report->getErrors() as $error) {
+            array_push($messages, ...array_filter([$error->message, $error->remedy]));
+        }
+        $io->error([
+            ...$messages,
+            'Nothing was installed. See everything with exponential:database:check --for-installation.',
+        ]);
+
+        return false;
     }
 
     private function keepsExistingContent(string $type): bool

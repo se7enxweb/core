@@ -5,6 +5,15 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `exponential:database:check` tells whether the platform can work with
+  the configured database: PHP extension, connection, product and version,
+  character set, rights of the user, missing tables and columns, and whether an
+  Exponential shares it. It only reads, has an exit code for scripts and
+  `--format=json`, and names what to do about each fault. On MongoDB it looks at
+  the replica set, the rights, the collections and the indexes.
+- Updated: `exponential:install` runs the same check first. It stops with the
+  exit code 10 before it writes anything when an installation cannot work, for
+  example without the right to create tables.
 - Fixed: `exponential:reindex` says how many content items could not be indexed
   and names them. It ends with the exit status 3 when only some are missing, and
   with 1 when nothing could be indexed. Before, it reported success. A faulty
