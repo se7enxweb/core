@@ -22,6 +22,7 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
  */
 final class RenameSchemaTo5_0Migration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
+    use BookmarkLocationForeignKeyTrait;
     use CurrentSchemaInstallTrait;
     use ExponentialDatabaseTrait;
 
@@ -60,6 +61,7 @@ final class RenameSchemaTo5_0Migration extends AbstractSqlMigration implements I
             )
         );
 
+        $this->dropBookmarkLocationForeignKey();
         $this->addSqlFile(SchemaRenaming::getFile($this->connection));
     }
 }

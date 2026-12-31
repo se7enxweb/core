@@ -19,6 +19,10 @@ changes are listed in the `ibexa/core` release notes.
   `utf8mb4_unicode_520_ci`. Loading stopped with "Illegal mix of collations".
 - Fixed: Content keeps its other languages when the platform publishes a draft that was made in Exponential, for example
   through REST or GraphQL.
+- Fixed: The platform removes the bookmarks of a location itself, and a migration
+  drops the foreign key from the bookmarks to the locations. With this key,
+  Exponential could not bookmark the pages of its administration on a database
+  both use. In SQLite the key stays in existing databases.
 
 ## 6.x, up to 6.0.0.7
 

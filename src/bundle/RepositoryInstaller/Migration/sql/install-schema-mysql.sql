@@ -661,10 +661,6 @@ CREATE TABLE ibexa_token (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_520_ci` ENGINE = InnoDB;
 -- ibexa:sql-statement-separator
 ALTER TABLE ezcontentbrowsebookmark
-    ADD CONSTRAINT ezcontentbrowsebookmark_location_fk FOREIGN KEY (node_id)
-        REFERENCES ezcontentobject_tree (node_id) ON UPDATE NO ACTION ON DELETE CASCADE;
--- ibexa:sql-statement-separator
-ALTER TABLE ezcontentbrowsebookmark
     ADD CONSTRAINT ezcontentbrowsebookmark_user_fk FOREIGN KEY (user_id)
         REFERENCES ezuser (contentobject_id) ON UPDATE NO ACTION ON DELETE CASCADE;
 -- ibexa:sql-statement-separator
