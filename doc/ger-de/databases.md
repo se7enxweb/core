@@ -63,16 +63,16 @@ Linie 4.6 lehnt die Installation ab 4.6.33.5 ab, weil die Datenbank Inhalte enth
 
 ## In Vorbereitung
 
-Diese Datenbanken kann eine Website noch nicht verwenden, mit keiner Version. Die Tabelle zeigt, was schon zu Linie 6
+Diese Datenbanken kann eine Website im Betrieb noch nicht verwenden, mit keiner Version. Die Tabelle zeigt, was schon zu Linie 6
 gehört.
 
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
 | SQL Server | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf SQL Server 2022 | Die Installation und die Änderungen am Kern stehen im offenen Pull Request [#162](https://github.com/se7enxweb/core/pull/162). Keine veröffentlichte Version der Plattform enthält sie |
 | Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.3. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns stehen im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163), der #162 braucht. Keine veröffentlichte Version der Plattform enthält sie |
-| [MongoDB](mongodb.md) | Die Speicherung von Inhalten, Benutzern, URLs und Sprachen und die Suche. Getestet mit MongoDB 5.0 und 8.0 | Es gibt keine Installation, und einige Teile einer Website brauchen noch eine SQL-Datenbank |
+| [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation des Typs `exponential-oss`. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank. Keine veröffentlichte Version der Plattform enthält die Installation |
 
-`exponential:install` funktioniert auf keiner von ihnen.
+`exponential:install` funktioniert auf SQL Server und Oracle nicht.
 
 ## Andere Linien
 

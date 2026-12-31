@@ -2,19 +2,27 @@
 
 English: [Content on MongoDB](../mongodb.md)
 
-Die Plattform bekommt eine Speicherung für Inhalte auf MongoDB. **Verwenden Sie sie noch nicht für eine Website.** Ihre
-Teile kommen nacheinander dazu. Eine Website, deren `DATABASE_URL` mit `mongodb://` beginnt, verwendet sie für Inhalte,
-Benutzer, URLs, Sprachen und die Suche. `exponential:install` funktioniert auf MongoDB aber nicht. Ein Teil, der noch eine
+Die Plattform kann ihre Inhalte in MongoDB speichern. **Das ist eine Testversion. Verwenden Sie sie noch nicht für eine
+Website im Betrieb.** Bisher enthält sie keine veröffentlichte Version; sie ist im Branch `6.x`.
+
+Eine Website, deren `DATABASE_URL` mit `mongodb://` beginnt, speichert Inhalte, Benutzer, URLs und Sprachen in MongoDB und
+sucht dort. `exponential:install exponential-oss` richtet in einer leeren Datenbank eine neue Website ein. Hat die
+Datenbank schon Inhalte, behält das Installationsprogramm sie, legt nur fehlende Collections und Indizes an und ändert
+weder das Passwort noch den Suchindex.
+
+Layouts und Schlagwörter brauchen Versionen ihrer Pakete, die MongoDB verwenden können. Ein Teil, der noch eine
 SQL-Datenbank braucht, bricht mit dieser Meldung ab: „This site stores its content in MongoDB, there is no SQL database to
 ask.“
 
-Diese Seite ist für Entwickler, die die Arbeit verfolgen, und für die Planung. Sie beschreibt, wie sich die Speicherung in
-ihren Tests verhält. Datenbanken, die eine Website verwenden kann, finden Sie unter [Datenbanken](databases.md).
+Diese Seite ist für alle, die die Testversion ausprobieren oder mit ihr planen. Datenbanken, die eine Website im Betrieb
+verwenden kann, finden Sie unter [Datenbanken](databases.md).
 
 ## Voraussetzungen
 
 - MongoDB als Replica Set, siehe den nächsten Abschnitt. Die Tests laufen mit MongoDB 5.0 und 8.0.
 - Die PHP-Erweiterung `mongodb`.
+- Wenn Exponential dieselbe Datenbank verwendet: die PHP-Bibliothek `mongodb/mongodb`. Sie installieren sie mit
+  `composer require mongodb/mongodb`. Ohne sie schlagen die Seiten von Exponential fehl; die der Plattform funktionieren.
 - `se7enxweb/doctrine-schema` ab Version 6.0.0.3. Ältere Versionen haben keinen Treiber für MongoDB, und die Website
   bricht mit der Meldung „The given driver "mongodb" is unknown“ ab, sobald sie die Datenbank öffnet. So aktualisieren
   Sie das Paket:

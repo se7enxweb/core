@@ -2,18 +2,26 @@
 
 Deutsch: [Inhalte auf MongoDB](ger-de/mongodb.md)
 
-The platform is getting a storage for content on MongoDB. **Do not use it for a site yet.** Its parts are added one after
-the other. A site whose `DATABASE_URL` starts with `mongodb://` uses it for content, users, URLs, languages and the
-search. But `exponential:install` does not work on MongoDB. A part that still needs an SQL database stops with the message
-"This site stores its content in MongoDB, there is no SQL database to ask."
+The platform can keep its content in MongoDB. **This is a test version. Do not use it for a live site yet.** No release
+contains it so far; it is in the branch `6.x`.
 
-This page is for developers who follow the work, and for planning. It describes how the storage behaves in its tests. For
-databases that a site can use, see [Databases](databases.md).
+A site whose `DATABASE_URL` starts with `mongodb://` keeps content, users, URLs and languages in MongoDB and searches
+there. `exponential:install exponential-oss` sets up a new site in an empty database. If the database has content already,
+the installer keeps it, adds only the collections and indexes that are missing, and changes neither the password nor the
+search index.
+
+Layouts and tags need versions of their packages that can use MongoDB. A part that still needs an SQL database stops with
+the message "This site stores its content in MongoDB, there is no SQL database to ask."
+
+This page is for people who try the test version or plan with it. For databases that a live site can use, see
+[Databases](databases.md).
 
 ## Requirements
 
 - MongoDB as a replica set, see the next section. The tests run on MongoDB 5.0 and 8.0.
 - The PHP extension `mongodb`.
+- If Exponential uses the same database: the PHP library `mongodb/mongodb`. Install it with
+  `composer require mongodb/mongodb`. Without it, the pages of Exponential fail; those of the platform work.
 - `se7enxweb/doctrine-schema` 6.0.0.3 or later. Older versions have no driver for MongoDB, and the site stops with
   "The given driver "mongodb" is unknown" as soon as it opens the database. To update the package, run:
 
