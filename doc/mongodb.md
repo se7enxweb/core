@@ -112,6 +112,11 @@ the limit is reached.
 MongoDB describes the setting in
 [its documentation](https://www.mongodb.com/docs/manual/reference/parameters/#mongodb-parameter-param.transactionLifetimeLimitSeconds).
 
+## Removing large subtrees
+
+If the removal of a large subtree is interrupted, a separate search server such as Solr can still list content that is
+already gone. Repeat the removal, or build the index again with `exponential:reindex`.
+
 ## Searching very large sites
 
 The search on MongoDB is made for up to about 50,000 content items. For larger sites, use Solr or Elasticsearch.
