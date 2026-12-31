@@ -11,8 +11,9 @@ use Ibexa\Contracts\Core\Persistence\Content\Location;
 use Ibexa\Contracts\Core\Persistence\Content\Location\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Location\Handler as LocationHandlerInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Location\UpdateStruct;
+use Ibexa\Core\Persistence\ExponentialDraftDetection;
 
-class LocationHandler extends AbstractInMemoryPersistenceHandler implements LocationHandlerInterface
+class LocationHandler extends AbstractInMemoryPersistenceHandler implements LocationHandlerInterface, ExponentialDraftDetection
 {
     private const CONTENT_IDENTIFIER = 'content';
     private const LOCATION_IDENTIFIER = 'location';
@@ -274,6 +275,17 @@ class LocationHandler extends AbstractInMemoryPersistenceHandler implements Loca
         ]);
 
         return $this->persistenceHandler->locationHandler()->copySubtree($sourceId, $destinationParentId, $newOwnerId);
+    }
+
+    public function isDraftMadeInExponential(
+        int $contentId,
+        int $versionNo
+    ): bool {
+        $this->logger->logCall(__METHOD__, ['content' => $contentId, 'version' => $versionNo]);
+        $handler = $this->persistenceHandler->locationHandler();
+
+        return $handler instanceof ExponentialDraftDetection
+            && $handler->isDraftMadeInExponential($contentId, $versionNo);
     }
 
     public function getSubtreeSize(

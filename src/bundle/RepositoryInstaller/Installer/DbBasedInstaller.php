@@ -125,4 +125,23 @@ class DbBasedInstaller
         // apply realpath for more user-friendly Console output
         return realpath($filePath);
     }
+
+    /**
+     * The names of all tables in lower case, also of those the project hides from Doctrine with
+     * doctrine.dbal.schema_filter. The filter is there again afterwards.
+     *
+     * @return list<string>
+     */
+    protected function listAllTableNames(): array
+    {
+        $configuration = $this->db->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(static fn (): bool => true);
+
+        try {
+            return array_values(array_map('strtolower', $this->db->createSchemaManager()->listTableNames()));
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
+    }
 }

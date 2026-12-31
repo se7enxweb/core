@@ -37,6 +37,11 @@ abstract class Gateway
     public const NODE_ASSIGNMENT_OP_CODE_SET_NOP = 8;
     public const NODE_ASSIGNMENT_OP_CODE_SET = 9;
 
+    /**
+     * Exponential writes this into the assignments of each draft it makes; a draft made here never has it.
+     */
+    public const NODE_ASSIGNMENT_FROM_NODE_ID_EXPONENTIAL_DRAFT = -1;
+
     public const CONTENT_TREE_TABLE = 'ibexa_content_tree';
     public const CONTENT_TREE_SEQ = 'ibexa_content_tree_node_id_seq';
 
@@ -243,6 +248,14 @@ abstract class Gateway
         int $parentNodeId,
         int $type = self::NODE_ASSIGNMENT_OP_CODE_CREATE_NOP
     ): void;
+
+    /**
+     * Tells whether Exponential made the draft, going by its node assignments.
+     */
+    abstract public function isDraftMadeInExponential(
+        int $contentId,
+        int $versionNo
+    ): bool;
 
     /**
      * Deletes node assignment for given $contentId and $versionNo.
