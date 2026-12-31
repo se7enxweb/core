@@ -1,5 +1,7 @@
 # SQLite: tables that prevent editing
 
+Deutsch: [SQLite: Tabellen, die das Bearbeiten verhindern](ger-de/sqlite-keys.md)
+
 Three tables hold several versions of a row and are declared with the key `(id, version)`: `ezcontentclass`,
 `ezcontentclass_attribute` and `ezcontentobject_attribute`. In existing SQLite databases they can have two faults:
 
@@ -48,3 +50,25 @@ Stop the web server and all other programs that use the database. Move the prese
     cp data.db.before-key-repair-20270101-120000 data.db
 
 The owner and the permissions of `data.db` must be the same as before.
+
+## Content 54 is reported by exponential:reindex
+
+This is only for sites on SQLite and line 4.6 that were installed with core before v4.6.33.9 and Exponential up to 6.0.14,
+and where `exponential:reindex` reports one item that could not be indexed, content 54, and ends with status 3. The item
+belongs to Exponential's own setup data. Its line breaks were stored as the two characters `\n`, so the platform cannot
+read it.
+
+Back up the database file first. Then run this statement on the database:
+
+    UPDATE ezcontentobject_attribute SET data_text = REPLACE(data_text, '\n', char(10))
+    WHERE contentobject_id = (SELECT id FROM ezcontentobject WHERE id = 54 AND remote_id = '8b8b22fe3c6061ed500fbd2b377b885f')
+      AND version IN (2, (SELECT current_version FROM ezcontentobject WHERE id = 54))
+      AND data_type_string IN ('ezimage', 'ezinisetting') AND instr(data_text, '\n') > 0;
+
+It changes 2 rows, or 4 if the item was edited and published since. After that:
+
+    php bin/console cache:clear
+    php bin/console exponential:reindex
+
+`exponential:reindex` now ends with status 0. Older versions in between are not changed; the platform cannot open them.
+If somebody typed the two characters `\n` into the INI setting of this item on purpose, they become a line break too.
