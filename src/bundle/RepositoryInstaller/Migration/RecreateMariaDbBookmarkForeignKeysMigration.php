@@ -15,21 +15,20 @@ use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationInterface;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\SqlPlatform;
 
 /**
- * Adds ON UPDATE NO ACTION to the "ibexa_content_bookmark" foreign keys on MariaDB, as a fresh 5.0
- * install has them.
+ * Adds ON UPDATE NO ACTION to the foreign key from the bookmarks to the users on MariaDB, as a fresh 5.0
+ * install has it.
  *
- * The schema declares both with ON UPDATE NO ACTION, and {@see InstallSchemaMigration}'s SQL leaves
- * it out, as it's the default. They behave the same, but MariaDB reports a foreign key without it
+ * The schema declares it with ON UPDATE NO ACTION, and {@see InstallSchemaMigration}'s SQL leaves
+ * it out, as it's the default. Both behave the same, but MariaDB reports a foreign key without it
  * as RESTRICT, so the two installs differ in information_schema and in Doctrine DBAL's schema
  * comparison. MySQL and PostgreSQL report NO ACTION either way. MariaDB can't change a foreign key,
- * so each is dropped and added again. Both always have the same rule, so only the first one is
- * checked.
+ * so it is dropped and added again.
  */
 final class RecreateMariaDbBookmarkForeignKeysMigration extends AbstractSqlMigration implements IbexaMigrationInterface
 {
     public function getDescription(): string
     {
-        return 'Adds ON UPDATE NO ACTION to the core bookmark foreign keys on MariaDB';
+        return 'Adds ON UPDATE NO ACTION to the foreign key of the core bookmarks on MariaDB';
     }
 
     public static function getTargetVersion(): string
@@ -52,10 +51,10 @@ final class RecreateMariaDbBookmarkForeignKeysMigration extends AbstractSqlMigra
 
         $updateRule = $this->connection->fetchOne(
             'SELECT UPDATE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()'
-            . " AND TABLE_NAME = 'ibexa_content_bookmark' AND CONSTRAINT_NAME = 'ibexa_content_bookmark_location_fk'"
+            . " AND TABLE_NAME = 'ibexa_content_bookmark' AND CONSTRAINT_NAME = 'ibexa_content_bookmark_user_fk'"
         );
         if ($updateRule === 'RESTRICT') {
-            $this->addSqlFile(__DIR__ . '/sql/recreate-bookmark-foreign-keys-mariadb.sql');
+            $this->addSqlFile(__DIR__ . '/sql/recreate-bookmark-user-foreign-key-mariadb.sql');
         }
     }
 }

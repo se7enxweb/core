@@ -64,9 +64,9 @@ php bin/console exponential:database:convert --apply
 php bin/console ibexa:doctrine:migrations:migrate
 ```
 
-`exponential:database:convert` adds the release entry of the platform, and an index and two foreign keys that Exponential
-does not have and the migrations need. It refuses when other parts of version 4.6 are missing, and when the database has
-bookmarks of system pages of Exponential, which the platform cannot keep yet. In a script, add
+`exponential:database:convert` adds the release entry of the platform, and an index and a foreign key that Exponential does
+not have and the migrations need. It refuses when other parts of version 4.6 are missing. Bookmarks of system pages of
+Exponential stay in the database, and the platform does not list them. In a script, add
 `--backup-exists --no-interaction`.
 
 Every other Exponential installation on the database stops working with the migrations, and there is no way back except
