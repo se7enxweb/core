@@ -8,8 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core;
 
+use DAMA\DoctrineTestBundle\Doctrine\DBAL\PostConnectEventListener;
+use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Events;
 use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Doctrine\DBAL\Schema\Comparator;
 use Doctrine\DBAL\Schema\Schema;
@@ -111,8 +114,13 @@ final class GeneratedMigrationTest extends RepositoryTestCase
             self::markTestSkipped('Only PostgreSQL has a search path.');
         }
 
-        $connection->executeStatement('CREATE DATABASE generated_migration');
+        // PostgreSQL creates no database in the transaction that the suite puts around each test, so these connections are new
+        $databaseName = (string)$connection->getDatabase();
+        $keepStaticConnections = StaticDriver::isKeepStaticConnections();
+        StaticDriver::setKeepStaticConnections(false);
+        $serverConnection = $this->connectTo($databaseName, $connection);
         try {
+            $serverConnection->executeStatement('CREATE DATABASE generated_migration');
             $otherConnection = $this->connectTo('generated_migration', $connection);
             $otherConnection->executeStatement('CREATE SCHEMA site');
             $otherConnection->executeStatement('ALTER DATABASE generated_migration SET search_path TO site');
@@ -130,7 +138,9 @@ final class GeneratedMigrationTest extends RepositoryTestCase
             if (isset($otherConnection)) {
                 $otherConnection->close();
             }
-            $connection->executeStatement('DROP DATABASE generated_migration');
+            $serverConnection->executeStatement('DROP DATABASE IF EXISTS generated_migration');
+            $serverConnection->close();
+            StaticDriver::setKeepStaticConnections($keepStaticConnections);
         }
     }
 
@@ -171,7 +181,15 @@ final class GeneratedMigrationTest extends RepositoryTestCase
         unset($params['url']);
         $params['dbname'] = $databaseName;
 
-        return DriverManager::getConnection($params, $connection->getConfiguration(), $connection->getEventManager());
+        // the suite opens a transaction on every new connection
+        $eventManager = clone $connection->getEventManager();
+        foreach ($eventManager->getListeners(Events::postConnect) as $listener) {
+            if ($listener instanceof PostConnectEventListener) {
+                $eventManager->removeEventListener(Events::postConnect, $listener);
+            }
+        }
+
+        return DriverManager::getConnection($params, $connection->getConfiguration(), $eventManager);
     }
 
     private function readDatabase(): Schema
