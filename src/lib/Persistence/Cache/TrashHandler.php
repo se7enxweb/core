@@ -14,7 +14,6 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 
 class TrashHandler extends AbstractHandler implements TrashHandlerInterface
 {
-    private const EMPTY_TRASH_BULK_SIZE = 100;
     private const CONTENT_IDENTIFIER = 'content';
     private const LOCATION_PATH_IDENTIFIER = 'location_path';
     private const ROLE_ASSIGNMENT_ROLE_LIST_IDENTIFIER = 'role_assignment_role_list';
@@ -149,27 +148,25 @@ class TrashHandler extends AbstractHandler implements TrashHandlerInterface
     {
         $this->logger->logCall(__METHOD__, []);
 
-        // We can not use the return value of emptyTrash method because, in the next step, we are not able
-        // to fetch the reverse relations of deleted content.
-        $tags = [];
-        $offset = 0;
-        do {
-            $trashedItems = $this->persistenceHandler->trashHandler()->findTrashItems(null, $offset, self::EMPTY_TRASH_BULK_SIZE);
-            foreach ($trashedItems as $trashedItem) {
-                $reverseRelations = $this->persistenceHandler->contentHandler()->loadReverseRelations($trashedItem->contentId);
-
-                foreach ($reverseRelations as $relation) {
-                    $tags[$this->cacheIdentifierGenerator->generateTag(self::CONTENT_IDENTIFIER, [$relation->sourceContentId])] = true;
-                }
-
-                $tags[$this->cacheIdentifierGenerator->generateTag(self::CONTENT_IDENTIFIER, [$trashedItem->contentId])] = true;
-                $tags[$this->cacheIdentifierGenerator->generateTag(self::LOCATION_PATH_IDENTIFIER, [$trashedItem->id])] = true;
-            }
-            $offset += self::EMPTY_TRASH_BULK_SIZE;
-            // Once offset is larger than total count we can exit
-        } while ($trashedItems->totalCount > $offset);
-
         $return = $this->persistenceHandler->trashHandler()->emptyTrash();
+
+        $tags = [];
+        foreach ($return as $item) {
+            // Content that is left, because it has another location, still has its relations. Those of removed content
+            // are known only from the result.
+            $relatedContentIds = $item->contentRemoved
+                ? $item->reverseRelationContentIds
+                : array_column(
+                    $this->persistenceHandler->contentHandler()->loadReverseRelations($item->contentId),
+                    'sourceContentId'
+                );
+            foreach ($relatedContentIds as $relatedContentId) {
+                $tags[$this->cacheIdentifierGenerator->generateTag(self::CONTENT_IDENTIFIER, [$relatedContentId])] = true;
+            }
+
+            $tags[$this->cacheIdentifierGenerator->generateTag(self::CONTENT_IDENTIFIER, [$item->contentId])] = true;
+            $tags[$this->cacheIdentifierGenerator->generateTag(self::LOCATION_PATH_IDENTIFIER, [$item->trashItemId])] = true;
+        }
 
         if (!empty($tags)) {
             $this->cache->invalidateTags(array_keys($tags));

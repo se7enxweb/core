@@ -123,6 +123,7 @@ services:
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
             $databaseContentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
             $isUsedByExponential: '%ibexa.shared_database.used_by_exponential%'
+            $databaseReadiness: '@Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness'
         tags:
             - { name: console.command }
 
@@ -149,5 +150,34 @@ services:
         arguments:
             $userStorage: '@Ibexa\Core\FieldType\User\UserStorage'
             $passwordHashService: '@Ibexa\Contracts\Core\Repository\PasswordHashService'
+        tags:
+            - { name: console.command }
+
+    Ibexa\Bundle\RepositoryInstaller\Database\SqlDatabaseCheck:
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $contentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
+            $schemaAdopter: '@Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter'
+        tags:
+            - { name: ibexa.database.check }
+
+    Ibexa\Bundle\RepositoryInstaller\Database\MongoDbCheck:
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $connections: '@Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider'
+            $definitions: '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+        tags:
+            - { name: ibexa.database.check }
+
+    Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness:
+        public: false
+        arguments:
+            $checks: !tagged_iterator ibexa.database.check
+
+    Ibexa\Bundle\RepositoryInstaller\Command\CheckDatabaseCommand:
+        arguments:
+            $databaseReadiness: '@Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness'
         tags:
             - { name: console.command }

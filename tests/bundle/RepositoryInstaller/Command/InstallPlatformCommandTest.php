@@ -11,6 +11,12 @@ namespace Ibexa\Tests\Bundle\RepositoryInstaller\Command;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckResult;
+use Ibexa\Bundle\RepositoryInstaller\Database\DatabaseCheck;
+use Ibexa\Bundle\RepositoryInstaller\Database\DatabaseDescription;
+use Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness;
+use Ibexa\Bundle\RepositoryInstaller\Database\SupportLevel;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller;
@@ -18,6 +24,7 @@ use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Rule\InvocationOrder;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
@@ -100,6 +107,60 @@ final class InstallPlatformCommandTest extends TestCase
         self::assertSame(Command::SUCCESS, $this->runInstaller($this->once())->getStatusCode());
     }
 
+    public function testStopsBeforeAnythingIsWrittenWhenTheDatabaseIsNotReady(): void
+    {
+        $check = $this->createCheck([CheckResult::error('rights', 'No right to create tables.', 'Give it.')]);
+        $check->expects($this->once())->method('check')->with(CheckPurpose::Installation);
+
+        $tester = $this->runInstaller($this->never(), [], $check);
+
+        self::assertSame(InstallPlatformCommand::EXIT_DATABASE_NOT_READY, $tester->getStatusCode());
+        self::assertStringContainsString('No right to create tables.', $tester->getDisplay());
+        self::assertStringContainsString('Give it.', $tester->getDisplay());
+        self::assertFileDoesNotExist($this->projectDir . '/content.db');
+    }
+
+    public function testInstallsWithWarnings(): void
+    {
+        $tester = $this->runInstaller(
+            $this->once(),
+            [],
+            $this->createCheck([CheckResult::warning('level', 'Not tested on this database.')])
+        );
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('Not tested on this database.', $tester->getDisplay());
+    }
+
+    public function testLooksAgainOnceTheDatabaseIsCreated(): void
+    {
+        $check = $this->createMock(DatabaseCheck::class);
+        $check->method('supports')->willReturn(true);
+        $check->method('getDatabase')->willReturn(new DatabaseDescription('SQLite', null, SupportLevel::Supported));
+        $check->expects($this->exactly(2))->method('check')->willReturnOnConsecutiveCalls(
+            [CheckResult::ok(CheckResult::MISSING_DATABASE, 'The file is created.')],
+            [CheckResult::error('rights', 'No right to create tables.')]
+        );
+
+        self::assertSame(
+            InstallPlatformCommand::EXIT_DATABASE_NOT_READY,
+            $this->runInstaller($this->never(), [], $check)->getStatusCode()
+        );
+    }
+
+    /**
+     * @param list<CheckResult> $results
+     */
+    private function createCheck(array $results): DatabaseCheck & MockObject
+    {
+        $check = $this->createMock(DatabaseCheck::class);
+        $check->method('supports')->willReturn(true);
+        $check->method('getDatabase')->willReturn(new DatabaseDescription('SQLite', null, SupportLevel::Supported));
+        $check->method('check')->willReturn($results);
+
+        return $check;
+    }
+
     /**
      * @param class-string<CoreInstaller> $installer
      */
@@ -148,14 +209,17 @@ final class InstallPlatformCommandTest extends TestCase
     /**
      * @param array<string, callable(): Installer> $installers
      */
-    private function createCommand(array $installers): InstallPlatformCommand
-    {
+    private function createCommand(
+        array $installers,
+        ?DatabaseCheck $check = null
+    ): InstallPlatformCommand {
         return new InstallPlatformCommand(
             $this->connection,
             new ServiceLocator($installers),
             $this->createMock(CacheItemPoolInterface::class),
             'test',
-            $this->createMock(RepositoryConfigurationProviderInterface::class)
+            $this->createMock(RepositoryConfigurationProviderInterface::class),
+            databaseReadiness: $check === null ? null : new DatabaseReadiness([$check])
         );
     }
 
@@ -170,11 +234,12 @@ final class InstallPlatformCommandTest extends TestCase
      */
     private function runInstaller(
         InvocationOrder $installations,
-        array $input = []
+        array $input = [],
+        ?DatabaseCheck $check = null
     ): CommandTester {
         $installer = $this->createMock(CoreInstaller::class);
         $installer->expects($installations)->method('importData');
-        $command = $this->createCommand(['exponential-oss' => static fn (): Installer => $installer]);
+        $command = $this->createCommand(['exponential-oss' => static fn (): Installer => $installer], $check);
         // An option of the console application
         $command->addOption('siteaccess', null, InputOption::VALUE_OPTIONAL);
         $tester = new CommandTester($command);

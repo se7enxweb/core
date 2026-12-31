@@ -8,7 +8,11 @@
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Connection;
+use Ibexa\Bundle\Core\Command\ReindexCommand;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
+use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
+use Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness;
+use Ibexa\Bundle\RepositoryInstaller\Database\ReadinessReport;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
 use Ibexa\Bundle\RepositoryInstaller\Installer\HasFollowUpCommands;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
@@ -46,6 +50,7 @@ final class InstallPlatformCommand extends Command
     public const int EXIT_MISSING_PERMISSIONS = 7;
     public const int EXIT_DATABASE_HAS_CONTENT = 8;
     public const int EXIT_DATABASE_USED_BY_EXPONENTIAL = 9;
+    public const int EXIT_DATABASE_NOT_READY = 10;
 
     private Connection $connection;
 
@@ -72,7 +77,8 @@ final class InstallPlatformCommand extends Command
         string $environment,
         RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
         ?DatabaseContentInspector $databaseContentInspector = null,
-        private readonly bool $isUsedByExponential = false
+        private readonly bool $isUsedByExponential = false,
+        private readonly ?DatabaseReadiness $databaseReadiness = null
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -112,7 +118,20 @@ final class InstallPlatformCommand extends Command
     ): int {
         $this->output = $output;
         $this->checkPermissions();
+
+        $report = $this->databaseReadiness?->check(CheckPurpose::Installation);
+        if ($report !== null && !$this->isReady(new SymfonyStyle($input, $output), $report)) {
+            return self::EXIT_DATABASE_NOT_READY;
+        }
+
         $this->checkCreateDatabase($output);
+        if ($report?->isDatabaseMissing()) {
+            // Most of it can only be asked now that the database exists
+            $report = $this->databaseReadiness->check(CheckPurpose::Installation);
+            if (!$this->isReady(new SymfonyStyle($input, $output), $report)) {
+                return self::EXIT_DATABASE_NOT_READY;
+            }
+        }
 
         $io = new SymfonyStyle($input, $output);
         $type = $input->getArgument('type');
@@ -211,7 +230,7 @@ final class InstallPlatformCommand extends Command
             }
             try {
                 // With debug, the process notices settings the installation wrote, and leaves the cache of this one alone
-                $this->executeCommand($io, $command, 600, ['APP_DEBUG' => '1']);
+                $this->executeCommand($io, $command, 600, [], ['APP_DEBUG' => '1']);
             } catch (\RuntimeException) {
                 $failed[] = 'php bin/console ' . $command;
             }
@@ -223,6 +242,32 @@ final class InstallPlatformCommand extends Command
         $io->listing($failed);
 
         return self::FAILURE;
+    }
+
+    /**
+     * Shows the warnings, and the errors that make an installation impossible.
+     */
+    private function isReady(
+        SymfonyStyle $io,
+        ReadinessReport $report
+    ): bool {
+        foreach ($report->getWarnings() as $warning) {
+            $io->note(array_filter([$warning->message, $warning->remedy]));
+        }
+        if ($report->isReady()) {
+            return true;
+        }
+
+        $messages = [];
+        foreach ($report->getErrors() as $error) {
+            array_push($messages, ...array_filter([$error->message, $error->remedy]));
+        }
+        $io->error([
+            ...$messages,
+            'Nothing was installed. See everything with exponential:database:check --for-installation.',
+        ]);
+
+        return false;
     }
 
     private function keepsExistingContent(string $type): bool
@@ -325,7 +370,10 @@ final class InstallPlatformCommand extends Command
             $command .= sprintf(' --siteaccess=%s', $siteaccess);
         }
 
-        $this->executeCommand($output, $command);
+        $exitCode = $this->executeCommand($output, $command, 300, [ReindexCommand::EXIT_CONTENT_NOT_INDEXED]);
+        if ($exitCode === ReindexCommand::EXIT_CONTENT_NOT_INDEXED) {
+            $output->writeln('<comment>The installation is complete, but the search index lacks the content items named above.</comment>');
+        }
     }
 
     /**
@@ -357,14 +405,16 @@ final class InstallPlatformCommand extends Command
      * @param string $cmd Ibexa command to execute, like 'ezplatform:solr_create_index'
      *               Escape any user provided arguments, like: 'assets:install '.escapeshellarg($webDir)
      * @param int $timeout
+     * @param int[] $acceptedExitCodes apart from 0
      * @param array<string, string> $environmentVariables added to those of this process
      */
     private function executeCommand(
         OutputInterface $output,
         $cmd,
         $timeout = 300,
+        array $acceptedExitCodes = [],
         array $environmentVariables = []
-    ): void {
+    ): int {
         $phpFinder = new PhpExecutableFinder();
         if (!$phpPath = $phpFinder->find(false)) {
             throw new \RuntimeException('The php executable could not be found. Add it to your PATH environment variable and try again');
@@ -411,9 +461,11 @@ final class InstallPlatformCommand extends Command
             $output->write($buffer, false);
         });
         $exitCode = $process->getExitCode() ?? 0;
-        if ($exitCode !== self::SUCCESS) {
+        if ($exitCode !== self::SUCCESS && !in_array($exitCode, $acceptedExitCodes, true)) {
             throw new \RuntimeException(sprintf('An error occurred when executing the "%s" command.', escapeshellarg($cmd)));
         }
+
+        return $exitCode;
     }
 
     private function changeDefaultAdminPassword(InputInterface $input): int
