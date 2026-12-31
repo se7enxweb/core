@@ -128,7 +128,7 @@ final readonly class PartialRemover
     }
 
     /**
-     * @template T of array
+     * @template T of array<mixed>
      *
      * @param callable(): int[] $findNext
      * @param callable(int[]): T $remove
