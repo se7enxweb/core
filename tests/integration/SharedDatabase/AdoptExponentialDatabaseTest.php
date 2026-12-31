@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Integration\SharedDatabase;
 
 use DateTime;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Contracts\Core\IO\BinaryFileCreateStruct;
 use Ibexa\Contracts\Core\Repository\Repository;
@@ -21,9 +22,11 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\FullText;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\LocationLimitation;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SubtreeLimitation;
+use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
 use Ibexa\Core\FieldType\Keyword\Value as KeywordValue;
 use Ibexa\Core\IO\IOMetadataHandler\LegacyDFSCluster;
 use Ibexa\Core\MVC\Symfony\Templating\FieldBlockRendererInterface;
+use Ibexa\DoctrineSchema\Database\Collation\SiteCollationReader;
 use PHPUnit\Framework\Attributes\Depends;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -118,6 +121,26 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
         self::assertTrue($this->hasColumn('ibexa_user', 'password_updated_at'));
         self::assertSame($rows, array_intersect_key($this->database->countRows(), $rows));
+    }
+
+    /**
+     * MySQL and MariaDB refuse to compare texts of two collations.
+     */
+    #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
+    public function testNewTablesHaveTheCollationOfTheContent(): void
+    {
+        $siteCollation = (new SiteCollationReader())->read($this->connection);
+        if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            self::assertNull($siteCollation);
+
+            return;
+        }
+
+        $collation = $siteCollation->collation ?? DefaultTableOptions::COLLATION;
+        self::assertSame($collation, $this->connection->fetchOne(
+            'SELECT table_collation FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?',
+            ['ibexa_token']
+        ));
     }
 
     #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
