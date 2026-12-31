@@ -31,6 +31,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Compiler\SecurityPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\SessionConfigurationPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\SiteAccessMatcherRegistryPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\SlugConverterConfigurationPass;
+use Ibexa\Bundle\Core\DependencyInjection\Compiler\SqlCacheWarmerPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\StorageConnectionFactoryPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\StorageConnectionPass;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\TranslationCollectorPass;
@@ -84,6 +85,7 @@ final class IbexaCoreBundle extends Bundle
         $container->addCompilerPass(new PlaceholderProviderPass());
         $container->addCompilerPass(new NotificationRendererPass());
         $container->addCompilerPass(new ConsoleCacheWarmupPass());
+        $container->addCompilerPass(new SqlCacheWarmerPass());
         $container->addCompilerPass(new SiteAccessMatcherRegistryPass());
         $container->addCompilerPass(new LazyDoctrineRepositoriesPass(), PassConfig::TYPE_BEFORE_REMOVING);
         $container->addCompilerPass(new EntityManagerFactoryServiceLocatorPass());

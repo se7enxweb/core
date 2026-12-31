@@ -11,8 +11,9 @@ use Ibexa\Contracts\Core\Persistence\Content\Location\Trash\Handler as TrashHand
 use Ibexa\Contracts\Core\Persistence\Content\Relation;
 use Ibexa\Contracts\Core\Persistence\User\RoleAssignment;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Core\Persistence\PartialTrashRemoval;
 
-class TrashHandler extends AbstractHandler implements TrashHandlerInterface
+class TrashHandler extends AbstractHandler implements TrashHandlerInterface, PartialTrashRemoval
 {
     private const CONTENT_IDENTIFIER = 'content';
     private const LOCATION_PATH_IDENTIFIER = 'location_path';
@@ -204,5 +205,13 @@ class TrashHandler extends AbstractHandler implements TrashHandlerInterface
         $this->cache->invalidateTags(array_values(array_unique($tags)));
 
         return $return;
+    }
+
+    public function findTrashItemsToDeleteFirst(): array
+    {
+        $this->logger->logCall(__METHOD__, []);
+        $handler = $this->persistenceHandler->trashHandler();
+
+        return $handler instanceof PartialTrashRemoval ? $handler->findTrashItemsToDeleteFirst() : [];
     }
 }

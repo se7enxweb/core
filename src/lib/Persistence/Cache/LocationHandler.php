@@ -11,8 +11,9 @@ use Ibexa\Contracts\Core\Persistence\Content\Location;
 use Ibexa\Contracts\Core\Persistence\Content\Location\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Location\Handler as LocationHandlerInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Location\UpdateStruct;
+use Ibexa\Core\Persistence\PartialSubtreeRemoval;
 
-class LocationHandler extends AbstractInMemoryPersistenceHandler implements LocationHandlerInterface
+class LocationHandler extends AbstractInMemoryPersistenceHandler implements LocationHandlerInterface, PartialSubtreeRemoval
 {
     private const CONTENT_IDENTIFIER = 'content';
     private const LOCATION_IDENTIFIER = 'location';
@@ -274,6 +275,24 @@ class LocationHandler extends AbstractInMemoryPersistenceHandler implements Loca
         ]);
 
         return $this->persistenceHandler->locationHandler()->copySubtree($sourceId, $destinationParentId, $newOwnerId);
+    }
+
+    public function findLocationsToRemoveFirst(int $locationId): array
+    {
+        $this->logger->logCall(__METHOD__, ['location' => $locationId]);
+        $handler = $this->persistenceHandler->locationHandler();
+
+        return $handler instanceof PartialSubtreeRemoval ? $handler->findLocationsToRemoveFirst($locationId) : [];
+    }
+
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array
+    {
+        $this->logger->logCall(__METHOD__, ['content' => $contentId]);
+        $handler = $this->persistenceHandler->locationHandler();
+
+        return $handler instanceof PartialSubtreeRemoval
+            ? $handler->findLocationsOfContentToRemoveFirst($contentId)
+            : [];
     }
 
     public function getSubtreeSize(

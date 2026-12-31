@@ -101,6 +101,11 @@ an denselben Inhalten blockieren, bis die Grenze erreicht ist.
 MongoDB beschreibt die Einstellung in
 [seiner Dokumentation](https://www.mongodb.com/docs/manual/reference/parameters/#mongodb-parameter-param.transactionLifetimeLimitSeconds).
 
+## Große Teilbäume entfernen
+
+Wird das Entfernen eines großen Teilbaums unterbrochen, kann ein eigener Suchserver wie Solr noch Inhalte auflisten, die
+es schon nicht mehr gibt. Wiederholen Sie das Entfernen, oder bauen Sie den Index mit `exponential:reindex` neu auf.
+
 ## Suche auf sehr großen Websites
 
 Die Suche auf MongoDB ist für bis zu etwa 50.000 Inhalte gedacht. Verwenden Sie für größere Websites Solr oder

@@ -37,6 +37,9 @@ final class MongoDb extends Gateway
 {
     private const string NODE_ASSIGNMENT_TABLE = 'ibexa_node_assignment';
 
+    /** So many locations are removed in one transaction. MongoDB ends one that takes longer than a minute */
+    private const int REMOVED_AT_ONCE = 500;
+
     private const array IN_TREE_ORDER = ['depth' => 1, 'node_id' => 1];
 
     private const array LIST_COLUMNS = [
@@ -47,7 +50,8 @@ final class MongoDb extends Gateway
     public function __construct(
         private readonly Storage $storage,
         private readonly MaskGenerator $languageMaskGenerator,
-        private readonly Finder $finder
+        private readonly Finder $finder,
+        private readonly int $removedAtOnce = self::REMOVED_AT_ONCE
     ) {}
 
     /**
@@ -167,6 +171,57 @@ final class MongoDb extends Gateway
 
         // One entry per assignment, as an item can wait for several places
         return array_values(array_filter($contentIds, static fn (int $id): bool => isset($drafts[$id])));
+    }
+
+    public function findLocationsToRemoveFirst(int $nodeId): array
+    {
+        // Whoever removes what is found calls this in the transaction that removes it, so all reads fit together there
+        $path = (string)$this->getBasicNodeData($nodeId)['path_string'];
+        if ($this->getSubtreeSize($path) <= $this->removedAtOnce) {
+            return [];
+        }
+        $rows = $this->storage->findColumns(
+            self::CONTENT_TREE_TABLE,
+            ['node_id'],
+            ['path_string' => ['prefix' => $path], 'node_id' => ['not' => $nodeId]],
+            ['depth' => -1, 'node_id' => -1],
+            $this->removedAtOnce
+        );
+
+        return array_map('intval', array_column($rows, 'node_id'));
+    }
+
+    public function findLocationsOfContentToRemoveFirst(int $contentId): array
+    {
+        $locationIds = $this->storage->findColumn(
+            self::CONTENT_TREE_TABLE,
+            'node_id',
+            ['contentobject_id' => $contentId]
+        );
+        foreach ($locationIds as $locationId) {
+            $first = $this->findLocationsToRemoveFirst((int)$locationId);
+            if ($first !== []) {
+                return $first;
+            }
+        }
+
+        return [];
+    }
+
+    public function findTrashItemsToDeleteFirst(): array
+    {
+        if ($this->storage->count(self::TRASH_TABLE) <= $this->removedAtOnce) {
+            return [];
+        }
+        $rows = $this->storage->findColumns(
+            self::TRASH_TABLE,
+            ['node_id'],
+            [],
+            ['node_id' => 1],
+            $this->removedAtOnce
+        );
+
+        return array_map('intval', array_column($rows, 'node_id'));
     }
 
     public function getSubtreeSize(
