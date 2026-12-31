@@ -201,7 +201,10 @@ EOT
         }
 
         $io->success([$summary, 'Every value fits. Nothing was written.']);
-        $io->text('Two values that differ only in upper and lower case can still be one for a unique index of the new database.');
+        $io->text([
+            'Two values that differ only in upper and lower case, in accents or in blanks at the end can still be one for a',
+            'unique index of the new database. The copy then stops, and names the table.',
+        ]);
 
         return self::SUCCESS;
     }

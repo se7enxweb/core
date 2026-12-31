@@ -920,12 +920,13 @@ final class DatabaseCopier
 
         $counters = array_change_key_case($targetEngine->readCounters($target));
         foreach ($wanted as $table => $next) {
-            // SQL Server may leave out one id
-            if (!in_array($counters[$table] ?? 0, [$next, $next + 1], true)) {
+            $counter = $counters[$table] ?? 0;
+            // SQL Server may leave out one id, see SqlServerCopyEngine::setCounter()
+            if ($counter !== $next && !($targetEngine instanceof SqlServerCopyEngine && $counter === $next + 1)) {
                 throw new CopyRefusedException(sprintf(
                     'The next id of the table %s is %d in the new database, and has to be %d. The new database must not be used.',
                     $table,
-                    $counters[$table] ?? 0,
+                    $counter,
                     $next
                 ));
             }

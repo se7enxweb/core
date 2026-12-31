@@ -155,6 +155,14 @@ final readonly class TestDatabase
         return self::getScheme($this->engine) === 'sqlite';
     }
 
+    /**
+     * Whether "a" and "A" are the same for a unique index, with the collation of {@see create()}.
+     */
+    public function ignoresCase(): bool
+    {
+        return !$this->isSqlite() && !$this->isPostgreSql();
+    }
+
     public function isPostgreSql(): bool
     {
         return self::getScheme($this->engine) === 'pgsql';

@@ -231,6 +231,46 @@ final class SwitchDatabaseTest extends TestCase
         self::assertStringContainsString('cannot be copied to or from SQL Server yet', $display);
     }
 
+    /**
+     * The dry run cannot find them: only the new database knows which values are the same to it.
+     */
+    #[DataProvider('provideEngines')]
+    public function testNamesTheTableWithValuesThatAreTheSameInTheNewDatabase(string $engine): void
+    {
+        $source = $this->createDatabase('SQLite', 'source');
+        $target = $this->createDatabase($engine, 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+        $this->execute($source, 'CREATE TABLE z_codes (id INTEGER NOT NULL PRIMARY KEY, code VARCHAR(20) NOT NULL)');
+        $this->execute($source, 'CREATE UNIQUE INDEX z_codes_code ON z_codes (code)');
+        $this->execute($source, "INSERT INTO z_codes (id, code) VALUES (1, 'secret'), (2, 'SECRET')");
+        $_ENV[self::TARGET] = $target->url;
+
+        $this->assertSucceeds($this->switchDatabase(['--dry-run' => true]), 'The copy then stops, and names the table');
+        $output = $this->switchDatabase();
+        if (!$target->ignoresCase()) {
+            $this->assertSucceeds($output, 'are the same in both');
+
+            return;
+        }
+
+        self::assertSame(1, $output[0], $output[1]);
+        self::assertStringContainsString('takes two rows of the table z_codes for the same', $output[1]);
+        self::assertStringNotContainsString('secret', strtolower($output[1]));
+
+        // The new database is refused until the copy is complete
+        $this->useDatabase($target->url);
+        $tester = $this->executeCommand('exponential:database:check');
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertStringContainsString('did not finish', $tester->getDisplay());
+
+        $this->useDatabase($source->url);
+        $this->execute($source, "UPDATE z_codes SET code = 'other' WHERE id = 2");
+        $this->assertSucceeds($this->switchDatabase(['--resume' => true]), 'copied before, equal');
+        $this->useDatabase($target->url);
+        $this->assertIsReady();
+    }
+
     public function testCopiesNothingWithoutConfirmationOrAddress(): void
     {
         $source = $this->createDatabase('SQLite', 'source');
