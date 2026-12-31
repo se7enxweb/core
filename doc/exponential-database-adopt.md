@@ -30,8 +30,8 @@ All of this needs a version of line 6 **newer than 6.0.0.6**. For the other line
 To give the database up for a separate Exponential and rename its tables for good, for example when a Platform Legacy
 project moves to a new version, back it up, run `exponential:database:convert`, which explains the consequences, then the
 same with `--apply`, and run the migrations. Remove `exponential_root`, `used_by_exponential` and `names` from
-the settings first. The command refuses a database with bookmarks of system pages of Exponential, which the platform
-cannot keep yet. It exists from version 6.0.0.6 on.
+the settings first. Bookmarks of system pages of Exponential stay in the database, and the platform does not list
+them. The command exists from version 6.0.0.6 on.
 
 The installer of version 4.6 does not record the migrations of that version. Before you upgrade such a site, run
 `ibexa:doctrine:migrations:migrate` once with version 4.6. Otherwise the migrations of this version stop with a message

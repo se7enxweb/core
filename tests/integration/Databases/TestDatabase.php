@@ -163,6 +163,14 @@ final readonly class TestDatabase
         return !$this->isSqlite() && !$this->isPostgreSql();
     }
 
+    /**
+     * True for MariaDB as well.
+     */
+    public function isMySql(): bool
+    {
+        return self::getScheme($this->engine) === 'mysql';
+    }
+
     public function isPostgreSql(): bool
     {
         return self::getScheme($this->engine) === 'pgsql';

@@ -148,6 +148,9 @@ Line 6 has the command for it only in versions newer than 6.0.0.6, see
 - Tested are MariaDB 11.4 and PostgreSQL 18.
 - MySQL and MariaDB save each step of `exponential:database:adopt --apply` on its own. If a run stops half way, run it
   again. PostgreSQL takes the whole run back.
+- On MySQL and MariaDB, in versions newer than 6.0.0.8, the new tables get the collation of the content table
+  (`ezcontentobject`) if it is in `utf8mb4`. The command says so when the options for new tables name another one.
+  Tables that exist keep theirs; `exponential:database:check` lists those with another collation.
 - The settings above apply to the platform only. Exponential has settings of its own.
 
 ## Backup
