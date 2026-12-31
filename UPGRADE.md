@@ -35,3 +35,14 @@ it from a backup taken before those migrations, or install from 5.x data.
 When upstream changes are synchronised into 6.x, the IBX-13142 series and
 anything built on it stay reverted; each revert is its own commit, so the
 series can be re-applied cleanly if this decision ever changes.
+
+## The database user must be able to read `ibexa_site_data`
+
+This applies to the first release after 6.0.0.8. The table says whether the
+website has more than 62 content languages. On a database with the table names
+of Exponential it is `ezsite_data`. The platform saves nothing while it cannot
+read it, because it could remove translations otherwise.
+
+The user of an ordinary installation has this right. If yours has rights on
+single tables only, run `php bin/console exponential:database:check` after the
+upgrade: it reports the missing right. See `doc/content-languages.md`.

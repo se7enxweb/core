@@ -33,6 +33,12 @@ changes are listed in the `ibexa/core` release notes.
   Such a language is never the main one,
   and a selection field uses the options of the main language in it; options of
   its own are refused before anything is saved. See `doc/content-languages.md`.
+- Changed: Nothing is saved while the platform cannot read in the database
+  whether the website has more than 62 languages. It went on before, and could
+  remove translations. The database user needs the right to read the table
+  `ibexa_site_data` (`ezsite_data` on a database of Exponential), as the one of
+  an ordinary installation has; `exponential:database:check` reports it when it
+  is missing. See `doc/content-languages.md`.
 
 ## 6.0.0.8
 

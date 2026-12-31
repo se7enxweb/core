@@ -39,6 +39,14 @@ class ExtraLanguagesGuard
         'Exponential Platform does not support that: saving here would remove translations. Make the change in ' .
         'Exponential, or update Exponential Platform to a version that supports more than 62 languages.';
 
+    public const UNREADABLE_MESSAGE = 'It could not be read from the database whether this website uses more than 62 ' .
+        'languages. Going on without knowing it could lose translations, so nothing was saved. This is usually ' .
+        'temporary: try again in a moment. If it stays, the log of the website names the reason.';
+
+    public const MISSING_RIGHT_MESSAGE = 'The database user must not read the table ibexa_site_data (ezsite_data on a ' .
+        'database of Exponential). It says whether this website uses more than 62 languages, and going on without ' .
+        'knowing it could lose translations, so nothing was saved. Give the database user the right to read this table.';
+
     /** Repositories with databases of their own may share one cache. */
     private const CACHE_KEY = 'exp-extra-languages-';
 
@@ -64,6 +72,9 @@ class ExtraLanguagesGuard
     /** @var bool */
     private $isEnabled = false;
 
+    /** @var RuntimeException|null why the last answer could not be read */
+    private $failure;
+
     /** @var int */
     private $validUntil = 0;
 
@@ -83,22 +94,37 @@ class ExtraLanguagesGuard
     }
 
     /**
-     * @throws RuntimeException if the database has more than 62 languages switched on
+     * @throws RuntimeException if the database has more than 62 languages switched on, or if that cannot be read
      */
     public function refuseSaving(): void
     {
-        if (!$this->isSavingSupported && $this->hasExtraLanguages()) {
+        if ($this->failure !== null) {
+            // Asked again, although reading may go by the last answer for a while
+            $this->validUntil = 0;
+        }
+
+        $hasExtraLanguages = $this->hasExtraLanguages();
+        if ($this->failure !== null) {
+            throw $this->failure;
+        }
+        if (!$this->isSavingSupported && $hasExtraLanguages) {
             throw new RuntimeException(self::MESSAGE);
         }
     }
 
     /**
      * Whether the database has, or is just getting, more than 62 languages. Reading and saving go by the same answer.
+     *
+     * @throws RuntimeException if that cannot be read, and the website can save in such languages. What is read without
+     *         them would stay in the cache, and the next one to save it would remove them.
      */
     public function hasExtraLanguages(): bool
     {
         if ($this->validUntil <= time()) {
             $this->isEnabled = $this->find();
+            if ($this->failure !== null && $this->isSavingSupported) {
+                throw $this->failure;
+            }
             $this->validUntil = time() + self::MEMORY_LIFETIME;
         }
 
@@ -106,10 +132,11 @@ class ExtraLanguagesGuard
     }
 
     /**
-     * When the state cannot be read, reading and saving go on as without such languages.
+     * A database without the table for the state has no such languages: it never had them, or is just being installed.
      */
     private function find(): bool
     {
+        $this->failure = null;
         $item = null;
         try {
             if ($this->cache !== null) {
@@ -129,11 +156,16 @@ class ExtraLanguagesGuard
                 true
             );
         } catch (Throwable $e) {
+            $this->failure = new RuntimeException(
+                $e instanceof MissingRightException ? self::MISSING_RIGHT_MESSAGE : self::UNREADABLE_MESSAGE,
+                0,
+                $e
+            );
             if ($this->logger !== null && !$this->isFailureLogged) {
                 $this->isFailureLogged = true;
                 $this->logger->warning(
-                    'It could not be read whether this website uses more than 62 languages: {message}. The languages ' .
-                    'from the 63rd on are not shown until it can be read.',
+                    'It could not be read whether this website uses more than 62 languages: {message}. Until ' .
+                    'it can be read, nothing is saved, and languages from the 63rd on are not shown.',
                     ['message' => $e->getMessage(), 'exception' => $e]
                 );
             }
