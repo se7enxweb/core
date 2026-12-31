@@ -14,11 +14,15 @@ Versions up to 6.0.0.8 do not save anything on such a website. They say so in th
 
 ## Switching them on
 
+**On Oracle, SQL Server and MongoDB, do not switch these languages on yet for a public site.** Exponential and the platform
+taking turns on one database is tested on SQLite, MySQL, MariaDB and PostgreSQL.
+
 1. Bring every platform on this database to a version after 6.0.0.8, and the TagsBundle to a version after 7.0.0 where it
    is used. Exponential cannot see a second platform on the database.
 2. Run `php bin/console exponential:database:adopt --apply` on a database of Exponential, or the migrations on a database
-   of the platform. On MongoDB, run `php bin/console exponential:install exponential-oss`: it keeps the content. This notes
-   in the database, for Exponential, that the platform can save in these languages.
+   of the platform. On MongoDB, run `php bin/console exponential:install exponential-oss`: it keeps the content. Use this
+   command on an existing website only on MongoDB, never on another database. This step notes in the database, for
+   Exponential, that the platform can save in these languages.
 3. Switch them on in Exponential with `./console exp:language:extra enable`. The command says what is missing, and when
    to run it a second time.
 

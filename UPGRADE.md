@@ -44,7 +44,8 @@ more than 62 content languages; up to 6.0.0.8 the platform refuses. A migration
 notes this in the database. On a database that Exponential uses as well, run
 `php bin/console exponential:database:adopt --apply` instead. On MongoDB, run
 `php bin/console exponential:install exponential-oss`, which keeps the content.
-Websites with up to 62 languages keep their data and work as before.
+Use this command on an existing website only on MongoDB, never on another
+database. Websites with up to 62 languages keep their data and work as before.
 
 With tags, update both packages in one command. Composer does not install
 TagsBundle 7.0.0 or older next to this release, and an update of this package
