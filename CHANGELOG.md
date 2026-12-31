@@ -21,6 +21,10 @@ changes are listed in the `ibexa/core` release notes.
   those for more than 62 languages, get the collation of the content table. With
   another one, the database can refuse to compare their texts ("Illegal mix of
   collations"). Both say so when the options for new tables name another one.
+- Fixed: The platform publishes a draft that Exponential made for a translation
+  also when the content type has a field that is not translatable, as the folder
+  has. It stopped with an error, and nothing was stored. The field keeps the
+  value of the published version, in all languages.
 - Fixed: Saving a content type keeps the "always available" entry in its names,
   descriptions and language mask, and in those of its fields. Without it,
   Exponential on the same database showed the class without a name, and left it

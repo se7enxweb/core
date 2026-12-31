@@ -293,6 +293,13 @@ HTTP-Cache erfüllt jede Überwachung, die die Adresse aufruft, denselben Zweck.
 Ein Entwurf aus Exponential enthält nur die Sprache, die bearbeitet wird. Veröffentlicht die Plattform einen solchen
 Entwurf, zum Beispiel über REST oder GraphQL, ergänzt sie die übrigen Sprachen der veröffentlichten Version, wie es
 Exponential selbst tut. Eine Sprache, die in einem Entwurf der Plattform absichtlich entfernt wurde, bleibt entfernt.
+Ist der Entwurf für eine Übersetzung, bekommt ein nicht übersetzbares Feld in allen Sprachen den Wert der
+veröffentlichten Version. Ist dieser Wert leer und das Feld ein Pflichtfeld, bekommt es den Standardwert des Inhaltstyps
+oder den Wert aus dem Entwurf.
+
+Bis 6.0.0.8 kann die Plattform einen Entwurf für eine Übersetzung nicht veröffentlichen, wenn der Inhaltstyp ein nicht
+übersetzbares Feld hat, wie der Ordner. Sie bricht mit einem Fehler ab, und nichts wird gespeichert. Veröffentlichen Sie
+einen solchen Entwurf in Exponential.
 
 Die Plattform erkennt den Entwurf an den Orten, die Exponential mit ihm speichert. Inhalte ohne Ort haben keine.
 Veröffentlichen Sie einen Entwurf solcher Inhalte deshalb in Exponential, oder geben Sie beim Veröffentlichen durch die
