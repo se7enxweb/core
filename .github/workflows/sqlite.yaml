@@ -141,7 +141,9 @@ jobs:
                   php bin/console cache:clear
                   php bin/console exponential:install --no-interaction exponential-oss
                   php bin/console ibexa:doctrine:migrations:up-to-date
-                  test "$(sqlite3 var/data_prod.db "SELECT COUNT(*) FROM ibexa_doctrine_migration_versions WHERE version LIKE '%InstallSchemaMigration'")" = 1
+                  # the installer has run the migrations of core: only they write this record
+                  sqlite3 var/data_prod.db 'SELECT version FROM ibexa_doctrine_migration_versions ORDER BY version' | tee ../versions.txt
+                  grep -qxF 'Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration' ../versions.txt
                   php bin/console --siteaccess=legacy_admin ezpublish:legacy:script bin/php/ezcache.php --clear-all
                   php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
                   bash ../exponential.sh migrations
