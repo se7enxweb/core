@@ -68,7 +68,9 @@ final class ForeignKeyCheck
         Schema $fromSchema,
         Schema $toSchema
     ): array {
-        return (new Comparator())->compare($fromSchema, $toSchema)->toSql($this->connection->getDatabasePlatform());
+        return array_values(
+            (new Comparator())->compare($fromSchema, $toSchema)->toSql($this->connection->getDatabasePlatform())
+        );
     }
 
     /**
@@ -78,7 +80,8 @@ final class ForeignKeyCheck
      */
     private function getTablesOthersPointTo(): array
     {
-        return $this->connection->fetchFirstColumn(
+        /** @var list<string> $tables */
+        $tables = $this->connection->fetchFirstColumn(
             <<<'SQL'
                 SELECT DISTINCT LOWER(foreign_key."table")
                 FROM sqlite_master other_table
@@ -87,6 +90,8 @@ final class ForeignKeyCheck
                 ORDER BY 1
                 SQL
         );
+
+        return $tables;
     }
 
     /**
