@@ -91,6 +91,20 @@ final class DatabaseCheckTest extends TestCase
         self::assertStringNotContainsString('secret-word', json_encode($report->toArray(), JSON_THROW_ON_ERROR));
     }
 
+    public function testTheMissingLibraryOfExponentialIsNamed(): void
+    {
+        if (!extension_loaded('mongodb')) {
+            self::markTestSkipped('PHP does not have the extension mongodb');
+        }
+        $url = 'mongodb://127.0.0.1:1/site?serverSelectionTimeoutMS=100';
+
+        $warnings = $this->check($url, CheckPurpose::Use, true)->getWarnings();
+        self::assertSame(['exponential library'], $this->getNames($warnings));
+        self::assertStringContainsString('composer require mongodb/mongodb', (string)$warnings[0]->remedy);
+
+        self::assertSame([], $this->check($url, CheckPurpose::Use, false)->getWarnings());
+    }
+
     public function testAnSqlDatabaseIsLeftToAnotherCheck(): void
     {
         $check = new MongoDbCheck(
@@ -123,12 +137,14 @@ final class DatabaseCheckTest extends TestCase
 
     private function check(
         string $url,
-        CheckPurpose $purpose
+        CheckPurpose $purpose,
+        ?bool $lacksLibraryOfExponential = null
     ): ReadinessReport {
         return (new DatabaseReadiness([new MongoDbCheck(
             (new MongoDbConnectionFactory(new ConnectionFactory()))->createConnection(['url' => $url]),
             new ConnectionProvider(),
-            new CollectionDefinitions()
+            new CollectionDefinitions(),
+            $lacksLibraryOfExponential
         )]))->check($purpose);
     }
 
