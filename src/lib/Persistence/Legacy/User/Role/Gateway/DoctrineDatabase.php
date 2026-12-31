@@ -348,6 +348,7 @@ final class DoctrineDatabase extends Gateway
                 ],
                 $roleId
             )
+            ->orderBy('user_role.id')
             ->setFirstResult($offset);
 
         if ($limit !== null) {
