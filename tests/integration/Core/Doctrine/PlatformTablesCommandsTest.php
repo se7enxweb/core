@@ -128,7 +128,8 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
         $names = $this->findPlatformNames($sql);
         self::assertNotSame([], $names);
         foreach ($names as $name) {
-            self::assertStringStartsWith('ibexa_content_bookmark', $name, $sql);
+            // With the names of Exponential, the indexes and foreign keys of this table begin with its other name
+            self::assertMatchesRegularExpression('/^(ibexa_content_bookmark|ezcontentbrowsebookmark)/', $name, $sql);
         }
     }
 
