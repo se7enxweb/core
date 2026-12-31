@@ -1059,6 +1059,20 @@ class IbexaCoreExtensionTest extends AbstractExtensionTestCase
         }
     }
 
+    public function testPlatformTablesAreVisibleToDoctrineByDefault(): void
+    {
+        $this->load();
+
+        $this->assertContainerBuilderHasParameter('ibexa.orm.hide_platform_tables', false);
+    }
+
+    public function testPlatformTablesCanBeHiddenFromDoctrine(): void
+    {
+        $this->load(['orm' => ['hide_platform_tables' => true]]);
+
+        $this->assertContainerBuilderHasParameter('ibexa.orm.hide_platform_tables', true);
+    }
+
     /**
      * Prepare Core Container for compilation by mocking required parameters and compile it.
      */

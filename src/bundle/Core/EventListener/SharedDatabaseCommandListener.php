@@ -9,9 +9,8 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\EventListener;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\Migrations\Configuration\Migration\ConfigurationFileWithFallback;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\Persistence\ManagerRegistry;
+use Ibexa\Bundle\Core\Doctrine\CommandConnection;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
@@ -93,7 +92,7 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
                     return;
                 }
             }
-            if (!$this->isShared($this->getConnection($name, $input))) {
+            if (!$this->isShared((new CommandConnection($this->locator, $this->parameters))->get($name, $input))) {
                 return;
             }
             $reason = $this->containsExponential()
@@ -193,66 +192,6 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
         return null;
     }
 
-    /**
-     * The connection the command is going to use.
-     */
-    private function getConnection(
-        string $name,
-        InputInterface $input
-    ): Connection {
-        if ($name === self::PLATFORM_DIFF) {
-            // It has this connection only, whatever --em and --conn say
-            return $this->locator->get('platform_connection');
-        }
-
-        /** @var ManagerRegistry $registry */
-        $registry = $this->locator->get('doctrine');
-        $entityManagerName = $this->getOption($input, 'em');
-        if ($name !== 'doctrine:migrations:diff') {
-            return $this->getConnectionOf($registry, $entityManagerName);
-        }
-
-        $connectionName = $this->getOption($input, 'conn');
-        $configurationFile = $this->getOption($input, 'configuration');
-        if ($configurationFile !== null) {
-            $configuration = (new ConfigurationFileWithFallback($configurationFile))->getConfiguration();
-            $entityManagerName = $entityManagerName ?? $configuration->getEntityManagerName();
-            $connectionName = $connectionName ?? $configuration->getConnectionName();
-        }
-
-        // The migrations use a connection only when their settings name one, or when there is no entity manager at all.
-        // Otherwise they ignore --conn and use an entity manager.
-        $preferredConnectionName = $this->getParameter('doctrine.migrations.preferred_connection');
-        if ($preferredConnectionName !== null || $registry->getManagerNames() === []) {
-            return $this->checkConnection($registry->getConnection($connectionName ?? $preferredConnectionName));
-        }
-
-        return $this->getConnectionOf(
-            $registry,
-            $entityManagerName ?? $this->getParameter('doctrine.migrations.preferred_em')
-        );
-    }
-
-    private function getConnectionOf(
-        ManagerRegistry $registry,
-        ?string $entityManagerName
-    ): Connection {
-        $entityManager = $registry->getManager($entityManagerName);
-
-        return $this->checkConnection(
-            $entityManager instanceof EntityManagerInterface ? $entityManager->getConnection() : null
-        );
-    }
-
-    private function checkConnection(?object $connection): Connection
-    {
-        if (!$connection instanceof Connection) {
-            throw new RuntimeException('its connection is not one of Doctrine DBAL.');
-        }
-
-        return $connection;
-    }
-
     private function getOption(
         InputInterface $input,
         string $name
@@ -260,12 +199,5 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
         $value = $input->hasOption($name) ? $input->getOption($name) : null;
 
         return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    private function getParameter(string $name): ?string
-    {
-        $value = $this->parameters->has($name) ? $this->parameters->get($name) : null;
-
-        return is_string($value) ? $value : null;
     }
 }
