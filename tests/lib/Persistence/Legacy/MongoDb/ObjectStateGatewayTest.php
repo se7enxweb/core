@@ -81,6 +81,19 @@ final class ObjectStateGatewayTest extends BaseGatewayComparisonTestCase
                 $g->loadObjectStateGroupListData(1, 10),
             ];
         }];
+        yield 'groups in pages' => [static function (Gateway $g): array {
+            $g->insertObjectStateGroup(self::createGroup());
+            $group = self::createGroup();
+            $group->identifier = 'archive';
+            $g->insertObjectStateGroup($group);
+
+            return [
+                $g->loadObjectStateGroupListData(0, 2),
+                $g->loadObjectStateGroupListData(1, 1),
+                $g->loadObjectStateGroupListData(2, 2),
+                $g->loadObjectStateGroupListData(3, 2),
+            ];
+        }];
         yield 'insert state' => [static function (Gateway $g): string {
             $state = self::createState();
             $g->insertObjectState($state, 2);
