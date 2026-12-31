@@ -207,7 +207,9 @@ final class DoctrineDatabase extends Gateway
                     $query->createPositionalParameter($roleId, ParameterType::STRING)
                 )
             )
-            ->orderBy('p.id', 'ASC');
+            ->orderBy('p.id', 'ASC')
+            ->addOrderBy('l.id', 'ASC')
+            ->addOrderBy('v.id', 'ASC');
 
         $statement = $query->execute();
 
@@ -219,7 +221,11 @@ final class DoctrineDatabase extends Gateway
         $query = $this->getLoadRoleQueryBuilder();
         $query->where(
             $this->buildRoleDraftQueryConstraint($status, $query)
-        );
+        )
+            ->orderBy('r.id', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->addOrderBy('l.id', 'ASC')
+            ->addOrderBy('v.id', 'ASC');
 
         $statement = $query->execute();
 
@@ -265,7 +271,12 @@ final class DoctrineDatabase extends Gateway
                     'urs.contentobject_id',
                     $query->createPositionalParameter($contentIds, Connection::PARAM_INT_ARRAY)
                 )
-            );
+            )
+            ->orderBy('r.id', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->addOrderBy('l.id', 'ASC')
+            ->addOrderBy('v.id', 'ASC')
+            ->addOrderBy('ur.id', 'ASC');
 
         return $query->execute()->fetchAll(FetchMode::ASSOCIATIVE);
     }
@@ -326,6 +337,8 @@ final class DoctrineDatabase extends Gateway
             );
         }
 
+        $query->orderBy('id', 'ASC');
+
         $statement = $query->execute();
 
         return $statement->fetchAll(FetchMode::ASSOCIATIVE);
@@ -348,6 +361,8 @@ final class DoctrineDatabase extends Gateway
                 $query->createPositionalParameter($roleId, ParameterType::INTEGER)
             )
         );
+
+        $query->orderBy('id', 'ASC');
 
         $statement = $query->execute();
 
