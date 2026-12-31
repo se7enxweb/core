@@ -1,0 +1,41 @@
+name: Languages of drafts
+on:
+    push:
+        branches: [exponential-draft-languages-check]
+jobs:
+    check:
+        name: Line ${{ matrix.line }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - {line: '4.6', php: '8.3', version: 4.6.x-dev}
+                    - {line: main, php: '8.4', version: 5.0.x-dev}
+                    - {line: 6.x, php: '8.5', version: 6.0.x-dev}
+        steps:
+            - uses: actions/checkout@v4
+              with: {ref: 'exponential-draft-languages-${{ matrix.line }}', fetch-depth: 2}
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: pdo_sqlite, gd, xsl, intl
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+            - run: |
+                  composer config -g github-oauth.github.com "${{ github.token }}"
+                  a="$(jq -r '.extra["branch-alias"] // {} | to_entries[0].value // empty' composer.json)"
+                  COMPOSER_ROOT_VERSION="${a:-${{ matrix.version }}}" composer update --no-progress --no-interaction
+            - name: Before the change, the first test has to fail
+              run: |
+                  git diff --name-only HEAD~1 | grep '^src/' | while read f; do git cat-file -e HEAD~1:"$f" 2>/dev/null && git checkout -q HEAD~1 -- "$f"; done
+                  git status --short
+                  vendor/bin/phpunit -c phpunit-integration-legacy.xml --filter ExponentialDraftPublishingTest | tee before.txt || true
+                  grep -q "Failures: 1" before.txt
+            - name: With the change
+              if: '!cancelled()'
+              run: |
+                  git checkout -q HEAD -- src
+                  vendor/bin/phpunit -c phpunit-integration-legacy.xml --filter 'ExponentialDraftPublishingTest|CopyTranslations|TranslationFromDraft'
