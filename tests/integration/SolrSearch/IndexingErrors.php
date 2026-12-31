@@ -55,7 +55,7 @@ final class IndexingErrors extends AbstractLogger
      */
     public function log(
         $level,
-        string|Stringable $message,
+        string | Stringable $message,
         array $context = []
     ): void {
         $this->errors[] = $message . ' ' . json_encode($context, JSON_PARTIAL_OUTPUT_ON_ERROR);

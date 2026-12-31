@@ -125,7 +125,7 @@ final class ReindexCommandTest extends IbexaKernelTestCase
      */
     private function reindex(array $options): string
     {
-        $application = new Application(self::$kernel);
+        $application = new Application(self::$kernel ?? self::bootKernel());
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
         // Another process needs a console, which only a project has
