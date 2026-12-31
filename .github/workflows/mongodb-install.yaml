@@ -14,6 +14,7 @@ on:
             - 'src/bundle/Core/Command/ReindexCommand.php'
             - 'src/bundle/Core/DependencyInjection/Compiler/SqlCacheWarmerPass.php'
             - 'src/bundle/Core/IbexaCoreBundle.php'
+            - 'src/bundle/Core/EventListener/*CommandListener.php'
             - 'src/lib/Persistence/Legacy/MongoDb/**'
             - 'src/lib/Resources/settings/**'
             - 'tests/integration/RepositoryInstaller/**'

@@ -139,7 +139,7 @@ final class UrlGatewayTest extends BaseGatewayComparisonTestCase
             new CriterionHandler\LogicalAnd(),
             new CriterionHandler\LogicalOr(),
             new CriterionHandler\LogicalNot(),
-            new CriterionHandler\Pattern(),
+            new CriterionHandler\Pattern($this->getDatabaseConnection()),
             new CriterionHandler\Validity(),
             new CriterionHandler\VisibleOnly($tracker),
             new CriterionHandler\SectionId($tracker),
