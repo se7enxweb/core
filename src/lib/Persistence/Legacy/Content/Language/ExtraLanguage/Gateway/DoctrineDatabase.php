@@ -219,6 +219,29 @@ final class DoctrineDatabase extends Gateway
         ) > 0;
     }
 
+    public function replaceContentTranslations(
+        int $contentId,
+        int $versionNo,
+        array $languages
+    ): void {
+        $this->replace(
+            self::CONTENT_TABLE,
+            ['contentobject_id' => $contentId, 'version' => $versionNo],
+            array_map(static fn (bool $isEdited): array => ['is_edited' => (int)$isEdited], $languages)
+        );
+    }
+
+    public function deleteContentTranslations(
+        int $contentId,
+        ?int $versionNo = null,
+        ?int $languageId = null
+    ): void {
+        $key = ['contentobject_id' => $contentId]
+            + ($versionNo === null ? [] : ['version' => $versionNo])
+            + ($languageId === null ? [] : ['language_id' => $languageId]);
+        $this->connection->delete(self::CONTENT_TABLE, $key, array_fill_keys(array_keys($key), ParameterType::INTEGER));
+    }
+
     public function replaceContentTypeTranslations(
         int $contentTypeId,
         int $status,
@@ -270,7 +293,7 @@ final class DoctrineDatabase extends Gateway
 
     /**
      * @param array<string, int> $key without the language
-     * @param array<int, array<string, string>> $rows the other columns by language id
+     * @param array<int, array<string, int|string>> $rows the other columns by language id
      */
     private function replace(
         string $table,

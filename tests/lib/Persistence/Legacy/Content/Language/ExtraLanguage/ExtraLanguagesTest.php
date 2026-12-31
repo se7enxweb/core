@@ -49,6 +49,10 @@ final class ExtraLanguagesTest extends TestCase
         self::assertSame([], $extraLanguages->loadContentTypeNames([7]));
         self::assertSame([], $extraLanguages->loadObjectStateTranslations(Gateway::OBJECT_STATE, [7]));
         $extraLanguages->requireMainLanguage('mainLanguageCode', 'content type', 'gsw-CH');
+        self::assertFalse($extraLanguages->isExtraLanguage('gsw-CH'));
+        $extraLanguages->saveContentTranslations(7, 1, ['eng-GB'], 'eng-GB');
+        $extraLanguages->deleteContentTranslations(7);
+        self::assertFalse($extraLanguages->deleteContentTranslation(7, 'gsw-CH'));
         $extraLanguages->saveContentTypeNames(7, 0, ['eng-GB' => 'Folder']);
         $extraLanguages->deleteContentTypeNames(7, 0);
         $extraLanguages->publishContentTypeNames(7, 1, 0);
@@ -125,6 +129,9 @@ final class ExtraLanguagesTest extends TestCase
             ['id' => self::GSW, 'locale' => 'gsw-CH', 'name' => 'Schwiizerdütsch', 'disabled' => 0],
             ['id' => self::NDS, 'locale' => 'nds-DE', 'name' => 'Plattdeutsch', 'disabled' => 0],
         ]);
+        $gateway->expects($this->once())->method('replaceContentTranslations')
+            ->with(9, 2, [self::GSW => false, self::NDS => true]);
+        $gateway->expects($this->once())->method('deleteContentTranslations')->with(9, null, self::GSW);
         $gateway->expects($this->once())->method('replaceContentTypeTranslations')
             ->with(7, 1, [self::GSW => 'Ordner']);
         $gateway->expects($this->once())->method('replaceObjectStateTranslations')
@@ -134,6 +141,9 @@ final class ExtraLanguagesTest extends TestCase
             ]);
         $extraLanguages = new ExtraLanguages($this->createGuard('enabled', true), $gateway);
 
+        $extraLanguages->saveContentTranslations(9, 2, ['eng-GB', 'gsw-CH'], 'nds-DE');
+        self::assertFalse($extraLanguages->deleteContentTranslation(9, 'eng-GB'));
+        self::assertTrue($extraLanguages->deleteContentTranslation(9, 'gsw-CH'));
         $extraLanguages->saveContentTypeNames(
             7,
             1,
@@ -158,6 +168,9 @@ final class ExtraLanguagesTest extends TestCase
             static fn () => $extraLanguages->createLanguage($language),
             static fn () => $extraLanguages->updateLanguage($language),
             static fn () => $extraLanguages->deleteLanguage(self::GSW),
+            static fn () => $extraLanguages->saveContentTranslations(7, 1, [], 'eng-GB'),
+            static fn () => $extraLanguages->deleteContentTranslations(7),
+            static fn () => $extraLanguages->deleteContentTranslation(7, 'gsw-CH'),
             static fn () => $extraLanguages->saveContentTypeNames(7, 0, []),
             static fn () => $extraLanguages->deleteContentTypeNames(7, 0),
             static fn () => $extraLanguages->publishContentTypeNames(7, 1, 0),

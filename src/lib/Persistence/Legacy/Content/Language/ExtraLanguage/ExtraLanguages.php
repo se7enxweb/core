@@ -166,6 +166,67 @@ final readonly class ExtraLanguages
         }
     }
 
+    public function isExtraLanguage(string $languageCode): bool
+    {
+        return $this->findId($languageCode) !== null;
+    }
+
+    /**
+     * Saves which extra languages a version has; other languages are left out.
+     *
+     * @param string[] $languageCodes
+     * @param string $initialLanguageCode the language the version was made for
+     */
+    public function saveContentTranslations(
+        int $contentId,
+        int $versionNo,
+        array $languageCodes,
+        string $initialLanguageCode
+    ): void {
+        if (!$this->startSaving()) {
+            return;
+        }
+
+        $codes = array_fill_keys([...$languageCodes, $initialLanguageCode], '');
+        $languages = array_fill_keys(array_keys($this->filter($codes)), false);
+        $initialLanguageId = $this->findId($initialLanguageCode);
+        if ($initialLanguageId !== null) {
+            $languages[$initialLanguageId] = true;
+        }
+        $this->gateway->replaceContentTranslations($contentId, $versionNo, $languages);
+    }
+
+    /**
+     * @param int|null $versionNo null for all versions
+     */
+    public function deleteContentTranslations(
+        int $contentId,
+        ?int $versionNo = null
+    ): void {
+        if ($this->startSaving()) {
+            $this->gateway->deleteContentTranslations($contentId, $versionNo);
+        }
+    }
+
+    /**
+     * @param int|null $versionNo null for all versions
+     *
+     * @return bool false for a language with a bit, which is not kept here
+     */
+    public function deleteContentTranslation(
+        int $contentId,
+        string $languageCode,
+        ?int $versionNo = null
+    ): bool {
+        $languageId = $this->startSaving() ? $this->findId($languageCode) : null;
+        if ($languageId === null) {
+            return false;
+        }
+        $this->gateway->deleteContentTranslations($contentId, $versionNo, $languageId);
+
+        return true;
+    }
+
     /**
      * Saves the names of a content type in extra languages; others among the names are left out.
      *
@@ -239,6 +300,17 @@ final readonly class ExtraLanguages
         if ($this->startSaving()) {
             $this->gateway->replaceObjectStateTranslations($ownerType, $ownerId, []);
         }
+    }
+
+    private function findId(string $languageCode): ?int
+    {
+        foreach ($this->loadLanguages() as $language) {
+            if ($language['locale'] === $languageCode) {
+                return $language['id'];
+            }
+        }
+
+        return null;
     }
 
     /**

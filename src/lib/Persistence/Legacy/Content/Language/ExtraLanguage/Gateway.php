@@ -99,6 +99,27 @@ abstract class Gateway
     abstract public function isLanguageUsed(int $languageId): bool;
 
     /**
+     * Makes these the extra languages of a version, instead of those it had.
+     *
+     * @param array<int, bool> $languages by language id, whether the version was made for the language
+     */
+    abstract public function replaceContentTranslations(
+        int $contentId,
+        int $versionNo,
+        array $languages
+    ): void;
+
+    /**
+     * @param int|null $versionNo null for all versions
+     * @param int|null $languageId null for all extra languages
+     */
+    abstract public function deleteContentTranslations(
+        int $contentId,
+        ?int $versionNo = null,
+        ?int $languageId = null
+    ): void;
+
+    /**
      * Makes these the names of a content type in extra languages, instead of those it had.
      *
      * @param array<int, string> $names by language id

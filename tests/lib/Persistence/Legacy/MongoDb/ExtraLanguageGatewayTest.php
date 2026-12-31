@@ -134,6 +134,7 @@ final class ExtraLanguageGatewayTest extends BaseGatewayComparisonTestCase
             [
                 self::SITE_DATA_TABLE,
                 Gateway::LANGUAGE_TABLE,
+                Gateway::CONTENT_TABLE,
                 Gateway::CONTENT_TYPE_TABLE,
                 Gateway::OBJECT_STATE_TABLE,
             ]
@@ -161,6 +162,14 @@ final class ExtraLanguageGatewayTest extends BaseGatewayComparisonTestCase
         yield 'a new language while they are switched on' => [$add, ExtraLanguagesGuard::STATE_PENDING];
         yield 'a new language without the others' => [$add, null];
         yield 'another name' => [static fn (Gateway $g) => $g->updateLanguage($language('gsw-CH', self::GSW))];
+        yield 'languages of a version' => [
+            static fn (Gateway $g) => $g->replaceContentTranslations(4711, 2, [self::GSW => true]),
+        ];
+        yield 'no languages of a version' => [static fn (Gateway $g) => $g->deleteContentTranslations(4711, 2)];
+        yield 'no languages of a content item' => [static fn (Gateway $g) => $g->deleteContentTranslations(4711)];
+        yield 'a content item without one language' => [
+            static fn (Gateway $g) => $g->deleteContentTranslations(4711, null, self::GSW),
+        ];
         yield 'names of a content type' => [
             static fn (Gateway $g) => $g->replaceContentTypeTranslations(1, 0, [self::NDS => 'Anners']),
         ];

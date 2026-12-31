@@ -214,6 +214,29 @@ final class MongoDb extends Gateway
         return in_array(0, array_column($tags, 0), true);
     }
 
+    public function replaceContentTranslations(
+        int $contentId,
+        int $versionNo,
+        array $languages
+    ): void {
+        $this->replace(
+            self::CONTENT_TABLE,
+            ['contentobject_id' => $contentId, 'version' => $versionNo],
+            array_map(static fn (bool $isEdited): array => ['is_edited' => (int)$isEdited], $languages)
+        );
+    }
+
+    public function deleteContentTranslations(
+        int $contentId,
+        ?int $versionNo = null,
+        ?int $languageId = null
+    ): void {
+        $key = ['contentobject_id' => $contentId]
+            + ($versionNo === null ? [] : ['version' => $versionNo])
+            + ($languageId === null ? [] : ['language_id' => $languageId]);
+        $this->storage->delete(self::CONTENT_TABLE, $key);
+    }
+
     public function replaceContentTypeTranslations(
         int $contentTypeId,
         int $status,
@@ -273,7 +296,7 @@ final class MongoDb extends Gateway
 
     /**
      * @param array<string, int> $key without the language
-     * @param array<int, array<string, string>> $rows the other columns by language id
+     * @param array<int, array<string, int|string>> $rows the other columns by language id
      */
     private function replace(
         string $table,

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
+use Ibexa\Core\Persistence\Legacy\Content\Handler as ContentHandler;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -20,5 +21,6 @@ final class SavingTestKernel extends TestKernel implements CompilerPassInterface
     public function process(ContainerBuilder $container): void
     {
         $container->getDefinition(ExtraLanguagesGuard::class)->setArgument('$isSavingSupported', true);
+        $container->setAlias('test.' . ContentHandler::class, ContentHandler::class)->setPublic(true);
     }
 }

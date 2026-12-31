@@ -274,6 +274,37 @@ final class DoctrineDatabaseTest extends TestCase
         self::assertFalse($this->gateway->isLanguageUsed(self::NDS));
     }
 
+    public function testContentTranslationsAreSaved(): void
+    {
+        $this->insertLanguages();
+        $this->gateway->replaceContentTranslations(8, 1, [self::GSW => false]);
+        $this->gateway->replaceContentTranslations(7, 1, [self::GSW => false, self::NDS => true]);
+        $this->gateway->replaceContentTranslations(7, 2, [self::GSW => false, self::NDS => true]);
+        $this->gateway->replaceContentTranslations(7, 2, [self::GSW => true]);
+        self::assertSame(
+            [[7, 1, self::GSW, 0], [7, 1, self::NDS, 1], [7, 2, self::GSW, 1], [8, 1, self::GSW, 0]],
+            $this->getContentTranslations()
+        );
+
+        $this->gateway->deleteContentTranslations(7, null, self::GSW);
+        self::assertSame([[7, 1, self::NDS, 1], [8, 1, self::GSW, 0]], $this->getContentTranslations());
+        $this->gateway->deleteContentTranslations(7, 2);
+        self::assertSame([[7, 1, self::NDS, 1], [8, 1, self::GSW, 0]], $this->getContentTranslations());
+        $this->gateway->deleteContentTranslations(7);
+        self::assertSame([[8, 1, self::GSW, 0]], $this->getContentTranslations());
+    }
+
+    /**
+     * @return list<array{int, int, int, int}>
+     */
+    private function getContentTranslations(): array
+    {
+        return array_map(
+            static fn (array $row): array => [$row['contentobject_id'], $row['version'], $row['language_id'], $row['is_edited']],
+            $this->gateway->loadContentTranslations([7, 8])
+        );
+    }
+
     public function testContentTypeTranslationsAreSaved(): void
     {
         $this->insertLanguages();
