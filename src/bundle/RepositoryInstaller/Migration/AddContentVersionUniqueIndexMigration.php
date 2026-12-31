@@ -41,7 +41,7 @@ final class AddContentVersionUniqueIndexMigration extends AbstractSqlMigration i
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
 
         // Exponential does not follow these constraints
         if ($this->hasExponentialNames()) {

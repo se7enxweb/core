@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\Token\Gateway\Token\Doctrine;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\Persistence\Legacy\Token\AbstractGateway;
 use Ibexa\Core\Persistence\Legacy\Token\Gateway\Token\Gateway;
@@ -163,7 +164,7 @@ final class DoctrineGateway extends AbstractGateway implements Gateway
             throw new NotFound('token', "token: $token, type: $tokenType, identifier: $identifier");
         }
 
-        return $row;
+        return $this->restoreNullIdentifier($row);
     }
 
     public function getTokenById(int $tokenId): array
@@ -185,6 +186,26 @@ final class DoctrineGateway extends AbstractGateway implements Gateway
 
         if (false === $row) {
             throw new NotFound('token', "id: $tokenId");
+        }
+
+        return $this->restoreNullIdentifier($row);
+    }
+
+    /**
+     * A database that keeps an empty text as null returns an empty text for both. A token without an identifier is the
+     * usual one of the two.
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    private function restoreNullIdentifier(array $row): array
+    {
+        if (
+            $row[self::COLUMN_IDENTIFIER] === ''
+            && DatabaseCapabilitiesResolver::find($this->connection->getDatabasePlatform())?->isEmptyStringNull() === true
+        ) {
+            $row[self::COLUMN_IDENTIFIER] = null;
         }
 
         return $row;

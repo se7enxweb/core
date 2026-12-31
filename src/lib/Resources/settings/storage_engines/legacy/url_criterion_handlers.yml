@@ -46,6 +46,8 @@ services:
    Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler\Pattern:
        parent: ibexa.persistence.legacy.url.criterion_handler.base
        class: Ibexa\Core\Persistence\Legacy\URL\Query\CriterionHandler\Pattern
+       arguments:
+           $connection: '@ibexa.api.storage_engine.legacy.connection'
        tags:
            - { name: ibexa.storage.legacy.url.criterion.handler }
 

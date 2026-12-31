@@ -10,7 +10,8 @@ changes are listed in the `ibexa/core` release notes.
   character set, rights of the user, missing tables and columns, and whether an
   Exponential shares it. It only reads, has an exit code for scripts and
   `--format=json`, and names what to do about each fault. On MongoDB it looks at
-  the replica set, the rights, the collections and the indexes.
+  the replica set, the rights, the collections and the indexes, and names the PHP
+  library `mongodb/mongodb` if Exponential needs it in the project and it is missing.
 - Added: `exponential:database:switch` copies the database of a site into another,
   empty one, in every direction between MySQL, MariaDB, PostgreSQL and SQLite,
   and compares rows, values and the counters for new ids. It only reads the old
