@@ -7,9 +7,6 @@ on:
     pull_request: ~
     workflow_dispatch: ~
 
-env:
-    DOCTRINE_SCHEMA_VERSION: 5.0.x-dev
-
 jobs:
     cs-fix:
         name: Run code style check
@@ -29,9 +26,6 @@ jobs:
                     extensions: pdo_sqlite, gd
                     ini-values: memory_limit=-1
                     tools: composer:v2, cs2pr
-
-            -   name: Use the doctrine-schema of this line
-                run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
 
             -   name: Composer update (default security blocking)
                 run: |
@@ -79,9 +73,6 @@ jobs:
                     extensions: pdo_sqlite, gd
                     ini-values: memory_limit=-1
                     tools: composer:v2, cs2pr
-
-            -   name: Use the doctrine-schema of this line
-                run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
 
             -   name: Composer update (default security blocking)
                 run: |
@@ -194,9 +185,6 @@ jobs:
                     ini-values: memory_limit=-1
                     tools: composer:v2, cs2pr
 
-            -   name: Use the doctrine-schema of this line
-                run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
-
             -   name: Composer update (default security blocking)
                 run: |
                     export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
@@ -266,9 +254,6 @@ jobs:
                     extensions: pdo_sqlite, gd
                     ini-values: memory_limit=-1
                     tools: composer:v2, cs2pr
-
-            -   name: Use the doctrine-schema of this line
-                run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
 
             -   name: Composer update (default security blocking)
                 run: |
@@ -394,9 +379,6 @@ jobs:
                     extensions: pdo_sqlite, gd
                     ini-values: memory_limit=-1
                     tools: composer:v2, cs2pr
-
-            -   name: Use the doctrine-schema of this line
-                run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
 
             -   name: Composer update (default security blocking)
                 run: |
