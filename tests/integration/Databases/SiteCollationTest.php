@@ -6,7 +6,6 @@
  */
 declare(strict_types=1);
 
-
 namespace Ibexa\Tests\Integration\Databases;
 
 use Doctrine\DBAL\Connection;
@@ -108,10 +107,16 @@ final class SiteCollationTest extends TestCase
             'ibexa_doctrine_migration_versions',
             ['version' => AddExtraLanguageTablesMigration::class]
         ));
+        // As a command of its own: after the installation, the messages would not go to the console
+        $this->useDatabase($database->url);
         $tester = $this->executeCommand('ibexa:doctrine:migrations:migrate');
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         self::assertStringContainsString('The new tables get the collation ' . self::COLLATION, $tester->getDisplay());
         $this->assertCanBeCompared($connection, self::PLATFORM_CONTENT_TABLE);
+
+        // The database converts texts of another character set, so exponential:database:check does not name them
+        $connection->executeStatement('ALTER TABLE ' . Gateway::LANGUAGE_TABLE . ' CONVERT TO CHARACTER SET latin1');
+        self::assertGreaterThan(0, $this->countNamesInBoth($connection, self::PLATFORM_CONTENT_TABLE));
         $connection->close();
     }
 

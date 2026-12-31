@@ -160,10 +160,14 @@ final class SqlDatabaseCheckTest extends TestCase
     {
         $this->connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER PRIMARY KEY, name VARCHAR(10))');
         $collationCheck = $this->createMock(CollationCheckInterface::class);
-        $collationCheck->expects(self::once())
+        $collationCheck->expects($this->once())
             ->method('findDifferences')
             ->with($this->connection, ['ibexa_content'])
-            ->willReturn(['ibexa_content' => ['utf8mb4_general_ci', 'utf8mb4_unicode_ci']]);
+            ->willReturn([
+                'ibexa_content' => ['utf8mb3_general_ci', 'utf8mb4_general_ci', 'utf8mb4_unicode_ci'],
+                // The database can compare these texts
+                'ibexa_section' => ['utf8mb3_general_ci'],
+            ]);
 
         $report = (new DatabaseReadiness([$this->createCheck($this->connection, $collationCheck)]))
             ->check(CheckPurpose::Use);

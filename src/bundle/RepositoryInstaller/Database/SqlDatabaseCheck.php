@@ -312,7 +312,15 @@ final class SqlDatabaseCheck implements DatabaseCheck
     private function checkCollations(): iterable
     {
         // No difference is no proof: the check looks at nothing when it does not know the collation of the content
-        $tables = $this->collationCheck?->findDifferences($this->connection, $this->schemaAdopter->getTableNames()) ?? [];
+        $differences = $this->collationCheck?->findDifferences($this->connection, $this->schemaAdopter->getTableNames()) ?? [];
+        // The database converts texts of another character set, so it can compare them. See "character set of the tables".
+        $tables = array_filter(array_map(
+            static fn (array $collations): array => array_values(array_filter(
+                $collations,
+                static fn (string $collation): bool => str_starts_with($collation, 'utf8mb4_')
+            )),
+            $differences
+        ));
         if ($tables !== []) {
             yield CheckResult::warning(
                 'collation',
