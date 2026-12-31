@@ -11,15 +11,14 @@ namespace Ibexa\Tests\Integration\Core\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase as LocationGateway;
-use Ibexa\Core\Repository\ContentService;
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Publishes drafts as Exponential leaves them: with one language and with an assignment of its own.
+ *
+ * @covers \Ibexa\Core\Repository\ContentService
+ *
+ * @group integration
  */
-#[CoversClass(ContentService::class)]
-#[Group('integration')]
 final class ExponentialDraftPublishingTest extends BaseContentServiceTestCase
 {
     private const LANGUAGE = 'eng-US';

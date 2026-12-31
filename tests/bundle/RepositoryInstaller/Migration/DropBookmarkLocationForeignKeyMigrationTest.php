@@ -20,21 +20,23 @@ use Doctrine\DBAL\Schema\Table;
 use Ibexa\Bundle\RepositoryInstaller\Migration\DropBookmarkLocationForeignKeyMigration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\MigrationRunContext;
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 
-#[CoversClass(DropBookmarkLocationForeignKeyMigration::class)]
+/**
+ * @covers \Ibexa\Bundle\RepositoryInstaller\Migration\DropBookmarkLocationForeignKeyMigration
+ */
 final class DropBookmarkLocationForeignKeyMigrationTest extends TestCase
 {
     /**
      * @param string[] $expected
      */
-    #[DataProvider('provideDatabases')]
+    /**
+     * @dataProvider provideDatabases
+     */
     public function testDropsOnlyTheKeyToTheLocations(
         AbstractPlatform $platform,
         string $tableName,

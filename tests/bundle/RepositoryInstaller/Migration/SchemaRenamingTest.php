@@ -9,11 +9,11 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Migration;
 
 use Ibexa\Bundle\RepositoryInstaller\Migration\SchemaRenaming;
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(SchemaRenaming::class)]
+/**
+ * @covers \Ibexa\Bundle\RepositoryInstaller\Migration\SchemaRenaming
+ */
 final class SchemaRenamingTest extends TestCase
 {
     public function testAddsNoKeyToTheLocations(): void
@@ -31,9 +31,11 @@ final class SchemaRenamingTest extends TestCase
         );
     }
 
-    #[TestWith(['mysql'])]
-    #[TestWith(['postgresql'])]
-    #[TestWith(['sqlite'])]
+    /**
+     * @testWith ["mysql"]
+     *           ["postgresql"]
+     *           ["sqlite"]
+     */
     public function testRenamingNeitherNeedsNorCreatesTheKeyToTheLocations(string $database): void
     {
         $directory = dirname(__DIR__, 4) . '/src/bundle/RepositoryInstaller/Migration/sql/';

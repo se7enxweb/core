@@ -11,22 +11,22 @@ namespace Ibexa\Tests\Integration\Core\Repository;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Persistence\Legacy\Bookmark\Gateway\DoctrineDatabase as BookmarkGateway;
-use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase as LocationGateway;
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Bookmarks go with their location, also where the database has no foreign key for that.
+ *
+ * @covers \Ibexa\Core\Persistence\Legacy\Content\Location\Gateway\DoctrineDatabase
+ *
+ * @group integration
  */
-#[CoversClass(LocationGateway::class)]
-#[Group('integration')]
 final class BookmarksOfRemovedLocationsTest extends BaseTestCase
 {
     /**
      * @param callable(Repository, Location): void $remove
      */
-    #[DataProvider('provideRemovals')]
+    /**
+     * @dataProvider provideRemovals
+     */
     public function testBookmarksAreRemoved(callable $remove): void
     {
         $repository = $this->getRepository();
