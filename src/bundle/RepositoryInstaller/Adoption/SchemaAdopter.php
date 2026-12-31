@@ -23,6 +23,7 @@ use Doctrine\DBAL\Types\Types;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\SqlLexicalRules;
+use Ibexa\Contracts\DoctrineSchema\Database\Collation\SiteCollationReaderInterface;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\SqlTranslator;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
@@ -70,7 +71,8 @@ final class SchemaAdopter
     public function __construct(
         private readonly Connection $connection,
         private readonly SchemaBuilderInterface $schemaBuilder,
-        private readonly ?ExponentialNames $names = null
+        private readonly ?ExponentialNames $names = null,
+        private readonly ?SiteCollationReaderInterface $siteCollationReader = null
     ) {}
 
     /**
@@ -89,15 +91,27 @@ final class SchemaAdopter
         }
 
         $found = [];
-        foreach ($this->schemaBuilder->buildSchema()->getTables() as $table) {
-            $name = strtolower($this->getName($table));
-            $name = $this->names?->getStoredTable($name) ?? $name;
+        foreach ($this->getTableNames() as $name) {
             foreach ($untypedTables[$name] ?? [] as $column) {
                 $found[] = $name . '.' . $column;
             }
         }
 
         return $found;
+    }
+
+    /**
+     * @return list<string> the tables of the platform, as they are named in the database
+     */
+    public function getTableNames(): array
+    {
+        $names = [];
+        foreach ($this->schemaBuilder->buildSchema()->getTables() as $table) {
+            $name = strtolower($this->getName($table));
+            $names[] = $this->names?->getStoredTable($name) ?? $name;
+        }
+
+        return $names;
     }
 
     public function plan(): AdoptionPlan
@@ -135,7 +149,7 @@ final class SchemaAdopter
     public function getSql(AdoptionPlan $plan): array
     {
         $platform = $this->getPlatform();
-        $statements = $platform->getCreateTablesSQL(array_values($plan->getTables()));
+        $statements = $platform->getCreateTablesSQL($this->followSite(array_values($plan->getTables())));
         foreach ($plan->getColumns() as ['table' => $table, 'column' => $column]) {
             $definition = $column->toArray(true);
             // MySQL and MariaDB take the character set of the table; one of its own could differ from the other columns
@@ -152,6 +166,53 @@ final class SchemaAdopter
         }
 
         return $this->translate($statements);
+    }
+
+    /**
+     * @return string|null what to tell about the collation of the new tables when the site has another one than the
+     *         options for new tables
+     */
+    public function getCollationNotice(AdoptionPlan $plan): ?string
+    {
+        $siteCollation = $plan->getTables() === [] ? null : $this->siteCollationReader?->read($this->connection);
+        if ($siteCollation === null) {
+            return null;
+        }
+
+        foreach ($plan->getTables() as $table) {
+            $notice = SiteCollationNotice::get($siteCollation, $table->getOptions());
+            if ($notice !== null) {
+                return $notice;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * MySQL and MariaDB refuse to compare texts of two collations, so new tables get the one of the content.
+     *
+     * @param list<Table> $tables
+     *
+     * @return list<Table>
+     */
+    private function followSite(array $tables): array
+    {
+        $siteCollation = $tables === [] ? null : $this->siteCollationReader?->read($this->connection);
+        if ($siteCollation === null) {
+            return $tables;
+        }
+
+        return array_map(
+            static function (Table $table) use ($siteCollation): Table {
+                $options = array_merge($table->getOptions(), $siteCollation->toTableOptions());
+                // The older key for the collation, which projects still write
+                unset($options['collate']);
+
+                return $table->edit()->setOptions($options)->create();
+            },
+            $tables
+        );
     }
 
     /**

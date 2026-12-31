@@ -5,19 +5,38 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
-- Added: `exponential:database:switch` copies to and from SQL Server (test
-  version). A database that Exponential uses as well is not copied to or from it.
 - Added: `exponential:database:switch` copies to and from Oracle (test version).
   A database that Exponential uses as well is not copied to or from it.
-- Added: `exponential:database:check` looks at the rights and the locking of SQL
-  Server too.
 - Added: `exponential:database:check` looks at the character set, the rights and
   the space of the user on Oracle.
+- Added: `ibexa.orm.hide_platform_tables: true` keeps the tables of the platform
+  out of `doctrine:migrations:diff`, `doctrine:schema:update` and
+  `doctrine:schema:validate`, which would drop or rebuild them. It is off by
+  default. Without it, the commands warn on the error output when tables of the
+  platform are compared; their result stays the same. See `doc/databases.md`.
+- Added: `exponential:database:check` warns about tables on MySQL and MariaDB
+  that have another collation than the content table.
+- Fixed: On Oracle, `exponential:database:check` no longer warns about long texts
+  that are defined as in a new installation.
+- Fixed: On MySQL and MariaDB, the tables `exponential:database:adopt` adds, and
+  those for more than 62 languages, get the collation of the content table. With
+  another one, the database can refuse to compare their texts ("Illegal mix of
+  collations"). Both say so when the options for new tables name another one.
+
+## 6.0.0.8
+
+- Added: `exponential:database:switch` copies to and from SQL Server (test
+  version). A database that Exponential uses as well is not copied to or from it.
+- Added: `exponential:database:check` looks at the rights and the locking of SQL
+  Server too.
 - Added: `exponential:database:switch` names the check constraints it does not
   copy, and on SQL Server also the conditions, the descending order and the added
   columns of indexes.
-- Fixed: On SQL Server and Oracle, `exponential:database:check` no longer warns
-  about long texts that are defined as in a new installation.
+- Fixed: On SQL Server, `exponential:database:check` no longer warns about long
+  texts that are defined as in a new installation.
+- Fixed: Content loads on MySQL and MariaDB with more than 62 languages switched
+  on, also if the tables of the site do not have the collation
+  `utf8mb4_unicode_520_ci`. Loading stopped with "Illegal mix of collations".
 
 ## 6.x, up to 6.0.0.7
 

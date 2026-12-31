@@ -63,7 +63,7 @@ jobs:
             -   uses: ./.github/actions/composer-install
                 with:
                     php-version: ${{ matrix.php }}
-                    php-extensions: oci8
+                    php-extensions: oci8, pdo_sqlite
             -   name: The Oracle extension is there
                 run: php --ri oci8
             -   name: Divide the long suite

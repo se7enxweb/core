@@ -65,13 +65,13 @@ A live site cannot use these databases yet, with any release. The table shows wh
 
 | Database | What is there | What is missing |
 | --- | --- | --- |
-| SQL Server | A test version: the driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on, and the changes to the core. It needs a version newer than 6.0.0.6. The tests run on SQL Server 2022 | A complete site is not tested |
-| Oracle | A test version: the driver, in `se7enxweb/doctrine-schema` from 6.0.0.4 on, and the changes to the core. It needs a version newer than 6.0.0.7. The tests run on Oracle 23ai Free | A complete site is not tested |
+| [SQL Server](database-sqlserver.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.5 or later. The changes to the core, from version 6.0.0.7 on. The tests of both run on SQL Server 2022 | Tests of `exponential:install` from start to end, and of a complete site |
+| [Oracle](database-oracle.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.5 or later. Its tests run on Oracle 18c XE and 23ai Free. The tests of the core run on 23ai Free, in the branch `6.x` | A release: no version up to 6.0.0.7 was tested on Oracle. Tests of `exponential:install` from start to end, and of a complete site |
 | [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. Tested on MongoDB 5.0 and 8.0 | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
 
-`exponential:install` does not work on SQL Server and Oracle in versions up to 6.0.0.6. In newer versions, a test makes a new
-installation on SQL Server through the migrations and passes. The command itself is not tested there from start to end. For
-Oracle there is no test through the migrations yet.
+`exponential:install` does not work on SQL Server and Oracle in versions up to 6.0.0.6. For 6.0.0.7, a test makes a new
+installation on SQL Server through the migrations and passes. The same test passes on Oracle in the
+branch `6.x`. The command itself is not tested from start to end on either of them.
 
 ## Other lines
 
@@ -136,9 +136,9 @@ the command refuses it.
 
 ### To and from Oracle
 
-Versions newer than 6.0.0.7 also copy to and from Oracle, as a test version. Not for a public site. Up to 6.0.0.7 the
-command refuses it. It needs the PHP extension `oci8`, and an address that starts with `oci8://`. A database is a user
-with its tables there.
+Versions newer than 6.0.0.8 also copy to and from Oracle, as a test version. Not for a public site. Up to 6.0.0.8 the
+command refuses it. It needs `se7enxweb/doctrine-schema` newer than 6.0.0.5, the PHP extension `oci8`, and an address that
+starts with `oci8://`. A database is a user with its tables there.
 
 - **To Oracle:** an administrator creates the user first, in a database with the character set `AL32UTF8`:
 
@@ -155,7 +155,43 @@ with its tables there.
 - **From Oracle:** the counters for new ids go on up to 20 higher, because Oracle hands ids out in portions. No id is used
   twice. Fractions of a second, views, sequences of your own and indexes on a calculation are not copied. The command
   names them.
+- **Long copies from Oracle:** Oracle keeps the old values of changed rows for a limited time only. If other users of the
+  same database save much meanwhile, the copy stops with the error ORA-01555. Run it again with `--resume` when less is
+  saved, or have an administrator raise `UNDO_RETENTION` and the size of the undo tablespace.
 - **Not with Exponential:** the command refuses to copy a database shared with Exponential to or from Oracle.
+
+## Tables of your own project
+
+Your project can have entities of its own, with tables next to those of the platform. Three commands of Doctrine compare
+the whole database with these entities: `doctrine:migrations:diff`, `doctrine:schema:update` and `doctrine:schema:validate`.
+No entity describes the tables of the platform. So these can be in the result, up to `DROP TABLE`.
+
+In versions newer than 6.0.0.8, this setting leaves them out. We recommend it for new projects:
+
+```yaml
+# config/packages/ibexa.yaml
+ibexa:
+    orm:
+        hide_platform_tables: true
+```
+
+- **Without the setting** the commands work as before. They write a warning to the error output when tables of the
+  platform are compared. The result and the exit status stay the same.
+- **All other commands** see every table, with or without the setting: those of the platform, its installer and its
+  migrations.
+- **The table of the queue,** `ibexa_messenger_messages`, is left out like the others. Symfony keeps waiting jobs there.
+- **A table of the platform that an entity of your project describes** stays in the comparison.
+- **A table of your project without an entity** is treated as before: Doctrine drops it, or writes a migration that does.
+  Give it an entity, or leave it out with `schema_filter` in the settings of Doctrine.
+- **`--filter-expression`** of `doctrine:migrations:diff` replaces the setting. If the expression matches tables of the
+  platform, a warning says so.
+- **On a database shared with Exponential**, `doctrine:migrations:diff` and `doctrine:schema:update` do not run at all.
+
+Read every migration before you run it. A `DROP TABLE` or `ALTER TABLE` for a table with `ibexa_` or `ez` at the
+beginning of its name does not belong into a migration of your project.
+
+The setting does not change `doctrine:schema:drop`. **Never run this command on the database of the platform:** it removes
+the tables with the content too.
 
 ## The address of the database
 

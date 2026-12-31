@@ -15,6 +15,7 @@ use Doctrine\DBAL\Schema\Table;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
 use Ibexa\Bundle\RepositoryInstaller\Database\Copy\CopyMarker;
+use Ibexa\Contracts\DoctrineSchema\Database\Collation\CollationCheckInterface;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 
@@ -47,7 +48,8 @@ final class SqlDatabaseCheck implements DatabaseCheck
     public function __construct(
         private readonly Connection $connection,
         private readonly DatabaseContentInspector $contentInspector,
-        private readonly SchemaAdopter $schemaAdopter
+        private readonly SchemaAdopter $schemaAdopter,
+        private readonly ?CollationCheckInterface $collationCheck = null
     ) {}
 
     public function supports(): bool
@@ -300,6 +302,42 @@ final class SqlDatabaseCheck implements DatabaseCheck
             : 'The database belongs to the platform alone.');
 
         yield from $this->checkSchema($usesExponentialNames);
+        yield from $this->checkCollations();
+    }
+
+    /**
+     * @return iterable<CheckResult>
+     *
+     * @throws Exception
+     */
+    private function checkCollations(): iterable
+    {
+        // No difference is no proof: the check looks at nothing when it does not know the collation of the content
+        $differences = $this->collationCheck?->findDifferences($this->connection, $this->schemaAdopter->getTableNames()) ?? [];
+        // The database converts texts of another character set, so it can compare them. See "character set of the tables".
+        $tables = array_filter(array_map(
+            static fn (array $collations): array => array_values(array_filter(
+                $collations,
+                static fn (string $collation): bool => str_starts_with($collation, 'utf8mb4_')
+            )),
+            $differences
+        ));
+        if ($tables !== []) {
+            yield CheckResult::warning(
+                'collation',
+                sprintf(
+                    '%d tables have another collation than the content. The database can refuse to compare their texts.',
+                    count($tables)
+                ),
+                'Make a backup, then give each of them the collation of the content. '
+                . 'Columns with a collation that ends in "_bin" keep theirs.',
+                array_map(
+                    static fn (string $table, array $collations): string => $table . ': ' . implode(', ', $collations),
+                    array_keys($tables),
+                    array_values($tables)
+                )
+            );
+        }
     }
 
     /**
