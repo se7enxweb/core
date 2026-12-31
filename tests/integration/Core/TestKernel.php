@@ -44,6 +44,12 @@ final class TestKernel extends BaseIbexaTestKernel
             $container->loadFromExtension('framework', [
                 'assets' => ['enabled' => true],
             ]);
+            // as the recipe does: Doctrine creates tables in "utf8" otherwise, which has no characters of four bytes
+            $container->loadFromExtension('ibexa_doctrine_schema', [
+                'tables' => [
+                    'options' => ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_520_ci'],
+                ],
+            ]);
         });
 
         parent::registerContainerConfiguration($loader);

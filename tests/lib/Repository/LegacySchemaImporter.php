@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema as DoctrineSchema;
 use Ibexa\Contracts\DoctrineSchema\Exception\InvalidConfigurationException;
+use Ibexa\DoctrineSchema\Database\DbPlatform\OracleDbPlatform;
 use Ibexa\DoctrineSchema\Importer\SchemaImporter;
 use RuntimeException;
 
@@ -80,7 +81,11 @@ final class LegacySchemaImporter
         // cleanup pre-existing database
         foreach ($tables as $table) {
             if ($existingSchema->hasTable($table->getName())) {
-                $statements[] = $databasePlatform->getDropTableSQL($table);
+                // the plain statement of Oracle leaves the table in the recycle bin, and is refused while another table
+                // points to this one
+                $statements[] = $databasePlatform instanceof OracleDbPlatform
+                    ? $databasePlatform->getDropTableForReinstallationSQL($table)
+                    : $databasePlatform->getDropTableSQL($table);
             }
         }
 
