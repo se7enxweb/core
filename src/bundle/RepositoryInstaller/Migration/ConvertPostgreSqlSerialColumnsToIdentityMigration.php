@@ -51,7 +51,7 @@ final class ConvertPostgreSqlSerialColumnsToIdentityMigration extends AbstractSq
 
     public function up(Schema $schema): void
     {
-        $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
+        $this->abortIfUnsupportedPlatform(...SqlPlatform::all());
 
         // Exponential asks for the sequences behind the SERIAL columns
         if ($this->hasExponentialNames()) {

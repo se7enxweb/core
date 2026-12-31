@@ -39,6 +39,15 @@ use function MongoDB\Driver\Monitoring\removeSubscriber;
 #[CoversClass(MongoDb::class)]
 final class ContentGatewayTest extends BaseGatewayComparisonTestCase
 {
+    /** Taken once in each test, so that both gateways get the same value */
+    private static int $anHourAgo;
+
+    protected function setUp(): void
+    {
+        self::$anHourAgo = time() - 3600;
+        parent::setUp();
+    }
+
     /**
      * @param callable(Gateway): mixed $call
      */
@@ -639,10 +648,7 @@ final class ContentGatewayTest extends BaseGatewayComparisonTestCase
             $version->creatorId = 14;
             $version->status = $status;
             $version->creationDate = 1312278322;
-            // Tied to the hour, so that both gateways get the same value
-            $version->modificationDate = $status === VersionInfo::STATUS_ARCHIVED
-                ? intdiv(time(), 3600) * 3600 - 60
-                : 1312278323;
+            $version->modificationDate = $status === VersionInfo::STATUS_ARCHIVED ? self::$anHourAgo : 1312278323;
             $version->initialLanguageCode = 'eng-GB';
             $version->contentInfo = new ContentInfo(['id' => 10, 'alwaysAvailable' => true]);
             $gateway->insertVersion($version, [new Field(['languageCode' => 'eng-US'])]);

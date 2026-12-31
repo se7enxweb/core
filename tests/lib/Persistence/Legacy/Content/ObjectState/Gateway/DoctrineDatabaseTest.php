@@ -206,6 +206,46 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
         );
     }
 
+    public function testObjectStateGroupListCountsGroups(): void
+    {
+        $gateway = $this->getDatabaseGateway();
+        foreach (['workflow', 'archive'] as $identifier) {
+            $group = $this->getObjectStateGroupFixture();
+            $group->identifier = $identifier;
+            $group->languageCodes = ['eng-GB', 'eng-US'];
+            $group->name = ['eng-GB' => 'British', 'eng-US' => 'American'];
+            $group->description = ['eng-GB' => '', 'eng-US' => ''];
+            $gateway->insertObjectStateGroup($group);
+        }
+
+        self::assertSame(
+            [['ibexa_lock' => 1], ['workflow' => 2], ['archive' => 2]],
+            $this->countTranslations($gateway->loadObjectStateGroupListData(0, -1))
+        );
+        self::assertSame(
+            [['ibexa_lock' => 1], ['workflow' => 2]],
+            $this->countTranslations($gateway->loadObjectStateGroupListData(0, 2))
+        );
+        self::assertSame(
+            [['archive' => 2]],
+            $this->countTranslations($gateway->loadObjectStateGroupListData(2, 2))
+        );
+        self::assertSame([], $gateway->loadObjectStateGroupListData(3, 2));
+    }
+
+    /**
+     * @param array<int, array<int, array<string, mixed>>> $groups
+     *
+     * @return array<int, array<string, int>>
+     */
+    private function countTranslations(array $groups): array
+    {
+        return array_map(
+            static fn (array $rows): array => [$rows[0]['ibexa_object_state_group_identifier'] => count($rows)],
+            $groups
+        );
+    }
+
     public function testInsertObjectState(): void
     {
         $gateway = $this->getDatabaseGateway();

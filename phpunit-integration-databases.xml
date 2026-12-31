@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TEST_DATABASES holds the servers, one in a line, see tests/integration/Databases/TestDatabase.php. SQLite without it. -->
+<phpunit
+    backupGlobals="false"
+    bootstrap="bootstrap.php"
+    processIsolation="false"
+    beStrictAboutTestsThatDoNotTestAnything="false"
+    colors="true"
+    failOnWarning="true"
+    failOnNotice="true"
+    failOnDeprecation="true"
+    displayDetailsOnTestsThatTriggerDeprecations="true"
+    cacheDirectory=".phpunit.cache"
+    backupStaticProperties="false"
+>
+  <php>
+    <ini name="error_reporting" value="-1"/>
+    <env name="DATABASE_URL" value="sqlite://:memory:"/>
+    <env name="KERNEL_CLASS" value="Ibexa\Tests\Integration\Databases\TestKernel"/>
+    <env name="SEARCH_ENGINE" value="legacy"/>
+  </php>
+  <testsuites>
+    <testsuite name="integration_databases">
+      <directory>tests/integration/Databases</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

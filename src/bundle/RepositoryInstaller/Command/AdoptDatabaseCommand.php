@@ -147,6 +147,10 @@ EOT
         }
 
         $this->showPlan($io, $plan);
+        $collationNotice = $this->schemaAdopter->getCollationNotice($plan);
+        if ($collationNotice !== null) {
+            $io->getErrorStyle()->note($collationNotice);
+        }
         if ($input->getOption('dump-sql')) {
             $io->section('SQL');
             foreach ($this->schemaAdopter->getSql($plan) as $statement) {
@@ -190,6 +194,11 @@ EOT
 
     private function getRefusal(): ?string
     {
+        if ($this->databaseContentInspector->isMongoDb()) {
+            return 'On MongoDB there is nothing to adopt: the platform uses the collections of Exponential as they are. '
+                . 'Run exponential:install instead. In a database with content it only adds missing collections and '
+                . 'indexes, and changes no content.';
+        }
         $untypedColumns = $this->schemaAdopter->findUntypedColumns();
         if ($untypedColumns !== []) {
             return sprintf(

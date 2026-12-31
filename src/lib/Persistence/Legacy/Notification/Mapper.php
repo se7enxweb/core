@@ -59,7 +59,8 @@ class Mapper
         $notification->type = $row['type'];
         $notification->created = (int)$row['created'];
         $notification->isPending = (bool) $row['is_pending'];
-        if ($row['data'] !== null) {
+        // Oracle has no empty text apart from null
+        if ($row['data'] !== null && $row['data'] !== '') {
             $notification->data = json_decode($row['data'], true);
             if (json_last_error() !== JSON_ERROR_NONE) {
                 throw new RuntimeException('Error while decoding notification data: ' . json_last_error_msg());

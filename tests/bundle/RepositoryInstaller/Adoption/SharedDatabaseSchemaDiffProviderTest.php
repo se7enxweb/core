@@ -47,6 +47,30 @@ final class SharedDatabaseSchemaDiffProviderTest extends TestCase
         self::assertStringStartsWith('CREATE TABLE setting', $statements[0]);
     }
 
+    public function testOtherTablesAreReadAsIfThereWasNoTableWithoutTypes(): void
+    {
+        $expectedTable = $this->connection->createSchemaManager()->introspectSchema()->getTable('item');
+        $this->connection->executeStatement('CREATE TABLE search_index (word, item_id INTEGER)');
+
+        $table = (new SharedDatabaseSchemaDiffProvider($this->connection))->createFromSchema()->getTable('item');
+
+        self::assertEquals($expectedTable->getColumns(), $table->getColumns());
+        self::assertTrue($table->getColumn('id')->getAutoincrement());
+    }
+
+    public function testTheFilterOfTheProjectStays(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE search_index (word, item_id INTEGER)');
+        $this->connection->executeStatement('CREATE TABLE hidden (id INTEGER)');
+        $filter = static fn ($name): bool => $name !== 'hidden';
+        $this->connection->getConfiguration()->setSchemaAssetsFilter($filter);
+
+        $schema = (new SharedDatabaseSchemaDiffProvider($this->connection))->createFromSchema();
+
+        self::assertSame(['item'], $this->getTableNames($schema));
+        self::assertSame($filter, $this->connection->getConfiguration()->getSchemaAssetsFilter());
+    }
+
     public function testTablesWithoutTypesAreNeverDropped(): void
     {
         $this->connection->executeStatement('CREATE TABLE search_index (word, item_id INTEGER)');

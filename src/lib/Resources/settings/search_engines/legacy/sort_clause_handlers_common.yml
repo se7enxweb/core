@@ -91,6 +91,16 @@ services:
         tags:
             - {name: ibexa.search.legacy.gateway.sort_clause_handler.gateway.random}
 
+    Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\Random\SqlServerRandom:
+        parent: Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler
+        tags:
+            - {name: ibexa.search.legacy.gateway.sort_clause_handler.gateway.random}
+
+    Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\Random\OracleRandom:
+        parent: Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler
+        tags:
+            - {name: ibexa.search.legacy.gateway.sort_clause_handler.gateway.random}
+
     Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler\Trash\ContentTypeName:
         parent: Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler
         tags:

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Adoption;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Provider\DBALSchemaDiffProvider;
 use Doctrine\Migrations\Provider\SchemaDiffProvider;
@@ -36,16 +37,21 @@ final readonly class TypedTablesSchemaDiffProvider implements SchemaDiffProvider
             return $this->innerProvider->createFromSchema();
         }
 
-        $schemaManager = $this->connection->createSchemaManager();
-        $tables = [];
-        foreach ($schemaManager->introspectTableNames() as $name) {
-            $table = $name->getUnqualifiedName()->getValue();
-            if (!isset($untypedTables[$table])) {
-                $tables[] = $schemaManager->introspectTableByQuotedName($table);
-            }
-        }
+        // Not table by table: Doctrine then sees fewer numbered columns, and a comparison would rebuild their tables
+        $configuration = $this->connection->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(
+            static function (string | AbstractAsset $asset) use ($filter, $untypedTables): bool {
+                $name = $asset instanceof AbstractAsset ? $asset->getName() : $asset;
 
-        return new Schema($tables, [], $schemaManager->createSchemaConfig());
+                return !isset($untypedTables[$name]) && $filter($asset);
+            }
+        );
+        try {
+            return $this->innerProvider->createFromSchema();
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
     }
 
     public function createToSchema(Schema $fromSchema): Schema

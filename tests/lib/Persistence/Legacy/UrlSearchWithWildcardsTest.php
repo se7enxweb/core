@@ -58,7 +58,7 @@ final class UrlSearchWithWildcardsTest extends TestCase
     ): void {
         $query = $this->connection->createQueryBuilder();
         $query->select('url')->from('test_url')->orderBy('rowid')->where(
-            (new PatternHandler())->handle(new UrlCriteriaConverter(), $query, new Pattern($text))
+            (new PatternHandler($this->connection))->handle(new UrlCriteriaConverter(), $query, new Pattern($text))
         );
 
         self::assertSame($expectedUrls, $query->executeQuery()->fetchFirstColumn());
@@ -74,7 +74,7 @@ final class UrlSearchWithWildcardsTest extends TestCase
     ): void {
         $query = $this->connection->createQueryBuilder();
         $query->select('url')->from('test_url')->orderBy('rowid')->where(
-            (new SourceUrlHandler())->handle(new UrlWildcardCriteriaConverter(), $query, new SourceUrl($text))
+            (new SourceUrlHandler($this->connection))->handle(new UrlWildcardCriteriaConverter(), $query, new SourceUrl($text))
         );
 
         self::assertSame($expectedUrls, $query->executeQuery()->fetchFirstColumn());
@@ -90,7 +90,7 @@ final class UrlSearchWithWildcardsTest extends TestCase
     ): void {
         $query = $this->connection->createQueryBuilder();
         $query->select('url')->from('test_url')->orderBy('rowid')->where(
-            (new DestinationUrlHandler())->handle(new UrlWildcardCriteriaConverter(), $query, new DestinationUrl($text))
+            (new DestinationUrlHandler($this->connection))->handle(new UrlWildcardCriteriaConverter(), $query, new DestinationUrl($text))
         );
 
         self::assertSame($expectedUrls, $query->executeQuery()->fetchFirstColumn());

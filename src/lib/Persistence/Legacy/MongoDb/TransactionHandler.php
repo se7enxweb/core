@@ -13,12 +13,14 @@ use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler as CachingLanguageHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler as CachingContentTypeHandler;
+use Ibexa\Core\Persistence\TransactionState;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
+use Throwable;
 
 /**
  * @internal
  */
-final class TransactionHandler implements TransactionHandlerInterface
+final class TransactionHandler implements TransactionHandlerInterface, TransactionState
 {
     /** @var Connection */
     private $connection;
@@ -28,6 +30,9 @@ final class TransactionHandler implements TransactionHandlerInterface
 
     /** @var CachingHandler|null */
     private $languageHandler;
+
+    /** A commit that the database refuses ends the transaction, and whoever asked for it still rolls it back */
+    private bool $isEndedByRefusedCommit = false;
 
     public function __construct(
         Connection $connection,
@@ -39,19 +44,35 @@ final class TransactionHandler implements TransactionHandlerInterface
         $this->languageHandler = $languageHandler;
     }
 
+    public function isTransactionActive(): bool
+    {
+        return $this->connection->isTransactionActive();
+    }
+
     public function beginTransaction(): void
     {
+        $this->isEndedByRefusedCommit = false;
         $this->connection->beginTransaction();
     }
 
     public function commit(): void
     {
-        $this->connection->commit();
+        $wasActive = $this->connection->isTransactionActive();
+        try {
+            $this->connection->commit();
+        } catch (Throwable $e) {
+            $this->isEndedByRefusedCommit = $wasActive && !$this->connection->isTransactionActive();
+
+            throw $e;
+        }
     }
 
     public function rollback(): void
     {
-        $this->connection->rollBack();
+        if (!$this->isEndedByRefusedCommit || $this->connection->isTransactionActive()) {
+            $this->connection->rollBack();
+        }
+        $this->isEndedByRefusedCommit = false;
 
         if ($this->contentTypeHandler !== null) {
             $this->contentTypeHandler->clearCache();
