@@ -69,12 +69,12 @@ gehört.
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
 | [SQL Server](database-sqlserver.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Die Änderungen am Kern, ab Version 6.0.0.7. Die Tests von beiden laufen auf SQL Server 2022 | Tests von `exponential:install` von Anfang bis Ende und einer vollständigen Website |
-| Oracle | Der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4. Seine eigenen Tests laufen auf Oracle 18c XE und 23ai Free | Die Tests des Kerns mit Oracle, die im offenen Pull Request [#163](https://github.com/se7enxweb/core/pull/163) stehen. Keine veröffentlichte Version der Plattform enthält sie |
+| [Oracle](database-oracle.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Seine Tests laufen auf Oracle 18c XE und 23ai Free. Die Tests des Kerns laufen auf 23ai Free, im Branch `6.x` | Eine veröffentlichte Version: Bis 6.0.0.7 wurde keine auf Oracle getestet. Tests von `exponential:install` von Anfang bis Ende und einer vollständigen Website |
 | [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation. Sie braucht eine neuere Version als 6.0.0.6. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank, und [es gibt Grenzen](mongodb.md#grenzen) |
 
 `exponential:install` funktioniert bis Version 6.0.0.6 auf SQL Server und Oracle nicht. Für 6.0.0.7 macht ein Test eine neue
-Installation auf SQL Server über die Migrationen und besteht. Der Befehl selbst ist dort nicht von Anfang bis Ende getestet.
-Für Oracle gibt es in dieser Version keinen solchen Test.
+Installation auf SQL Server über die Migrationen und besteht. Im Branch `6.x` besteht derselbe Test auch auf Oracle.
+Der Befehl selbst ist auf beiden nicht von Anfang bis Ende getestet.
 
 ## Andere Linien
 
