@@ -5,7 +5,6 @@ on:
     push:
         branches:
             - main
-            - sqlserver-5
         paths-ignore: ['doc/**', '**.md']
     pull_request:
         branches: [main]
@@ -18,16 +17,12 @@ concurrency:
 
 env:
     COMPOSER_ROOT_VERSION: 5.1.x-dev
-    # the comparison of the schemas on SQL Server has no release yet
-    TEST_CORE_VERSION: 5.0.x-dev
     COMPOSER_PROCESS_TIMEOUT: 0
     COMPOSER_NO_INTERACTION: 1
 
 jobs:
     integration-tests-sqlserver:
         name: SQL Server integration (${{ matrix.php }}, ${{ matrix.version }}, ${{ matrix.suite }})
-        # every push to this branch runs all suites already
-        if: github.head_ref != 'sqlserver-5'
         runs-on: ubuntu-24.04
         timeout-minutes: 60
         services:
@@ -67,8 +62,6 @@ jobs:
                     extensions: sqlsrv, pdo_sqlite, gd
                     ini-values: memory_limit=-1
                     tools: composer:v2
-            -   name: Use the test-core of this line
-                run: composer require --dev --no-update --no-interaction "se7enxweb/test-core:${TEST_CORE_VERSION}"
             -   name: Composer update (default security blocking)
                 run: composer update --no-progress --no-interaction
                 env:
