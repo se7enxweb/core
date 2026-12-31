@@ -115,7 +115,7 @@ final class InterruptedRemovalTest extends BaseTestCase
     public static function provideWaysToStartATransaction(): iterable
     {
         yield 'on the repository' => [Repository::class];
-        yield 'on the transaction handler' => [TransactionHandler::class];
+        yield 'on the transaction handler' => [Handler::class];
         yield 'on the connection' => [Connection::class];
     }
 
@@ -125,6 +125,9 @@ final class InterruptedRemovalTest extends BaseTestCase
         [$rootId, $contentIds] = $this->createTree();
         $container = $this->getSetupFactory()->getServiceContainer();
         $transactions = $container->get($startedOn);
+        if ($transactions instanceof Handler) {
+            $transactions = $transactions->transactionHandler();
+        }
         self::assertTrue(
             $transactions instanceof Repository
             || $transactions instanceof TransactionHandler
