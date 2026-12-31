@@ -21,6 +21,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 class PlatformTablesTestKernel extends IbexaTestKernel
 {
+    /** The cache directory has another name when a command changes the environment, this parameter stays the same. */
+    public const string MIGRATIONS_DIRECTORY = 'project_migrations_directory';
+
     public function registerBundles(): iterable
     {
         yield from parent::registerBundles();
@@ -28,11 +31,6 @@ class PlatformTablesTestKernel extends IbexaTestKernel
         yield new DoctrineSchemaBundle();
         yield new DoctrineMigrationsBundle();
         yield new IbexaRepositoryInstallerBundle();
-    }
-
-    public function getMigrationsDirectory(): string
-    {
-        return $this->getCacheDir() . '/project-migrations';
     }
 
     protected function loadConfiguration(LoaderInterface $loader): void
@@ -60,8 +58,9 @@ class PlatformTablesTestKernel extends IbexaTestKernel
                     ],
                 ],
             ]);
+            $container->setParameter(self::MIGRATIONS_DIRECTORY, $this->getCacheDir() . '/project-migrations');
             $container->loadFromExtension('doctrine_migrations', [
-                'migrations_paths' => ['App\Migrations' => $this->getMigrationsDirectory()],
+                'migrations_paths' => ['App\Migrations' => '%' . self::MIGRATIONS_DIRECTORY . '%'],
             ]);
             $container->loadFromExtension('ibexa', [
                 'orm' => $this->getOrmSettings(),

@@ -43,6 +43,8 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
 
     private ApplicationTester $tester;
 
+    private string $migrationsDirectory;
+
     protected static function getKernelClass(): string
     {
         return PlatformTablesTestKernel::class;
@@ -280,10 +282,12 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
         static::$kernel = $kernel;
         static::$booted = true;
 
-        $directory = $kernel->getMigrationsDirectory();
+        $directory = $kernel->getContainer()->getParameter(PlatformTablesTestKernel::MIGRATIONS_DIRECTORY);
+        self::assertIsString($directory);
         if (!is_dir($directory)) {
             mkdir($directory, 0777, true);
         }
+        $this->migrationsDirectory = $directory;
         $application = new Application($kernel);
         $application->setAutoExit(false);
         $this->tester = new ApplicationTester($application);
@@ -303,9 +307,7 @@ final class PlatformTablesCommandsTest extends IbexaKernelTestCase
             return $display;
         }
 
-        $kernel = static::$kernel;
-        self::assertInstanceOf(PlatformTablesTestKernel::class, $kernel);
-        $files = (array)glob($kernel->getMigrationsDirectory() . '/Version*.php');
+        $files = (array)glob($this->migrationsDirectory . '/Version*.php');
         self::assertCount(1, $files, $display);
         $migration = (string)file_get_contents((string)$files[0]);
         unlink((string)$files[0]);
