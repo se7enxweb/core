@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Migration;
 
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Migration\SchemaBuilderEventSchemaProvider;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
@@ -27,8 +28,11 @@ final class SchemaBuilderEventSchemaProviderTest extends TestCase
             ->method('buildSchema')
             ->willReturn($schema);
 
-        $provider = new SchemaBuilderEventSchemaProvider($schemaBuilder);
+        $provider = new SchemaBuilderEventSchemaProvider(
+            $schemaBuilder,
+            DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true])
+        );
 
-        self::assertSame($schema, $provider->createSchema());
+        self::assertEquals($schema, $provider->createSchema());
     }
 }

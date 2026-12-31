@@ -17,6 +17,8 @@ services:
     Ibexa\Bundle\RepositoryInstaller\Migration\SchemaBuilderEventSchemaProvider:
         autowire: true
         public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
 
     Ibexa\Bundle\RepositoryInstaller\Installer\DbBasedInstaller:
         abstract: true
