@@ -784,11 +784,6 @@ CREATE INDEX IDX_B5412887C54C8C93 ON ibexa_token (type_id);
 CREATE UNIQUE INDEX ibexa_token_unique ON ibexa_token (token, identifier, type_id);
 -- ibexa:sql-statement-separator
 ALTER TABLE ezcontentbrowsebookmark
-    ADD CONSTRAINT ezcontentbrowsebookmark_location_fk FOREIGN KEY (node_id)
-        REFERENCES ezcontentobject_tree (node_id) ON UPDATE NO ACTION ON DELETE CASCADE
-        NOT DEFERRABLE INITIALLY IMMEDIATE;
--- ibexa:sql-statement-separator
-ALTER TABLE ezcontentbrowsebookmark
     ADD CONSTRAINT ezcontentbrowsebookmark_user_fk FOREIGN KEY (user_id)
         REFERENCES ezuser (contentobject_id) ON UPDATE NO ACTION ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE;
 -- ibexa:sql-statement-separator

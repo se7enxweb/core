@@ -11,6 +11,8 @@ use Ibexa\Contracts\Core\Persistence\Content;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Handler as SPIContentHandler;
+use Ibexa\Contracts\Core\Persistence\Content\Location;
+use Ibexa\Contracts\Core\Persistence\Content\Location\Handler as SPILocationHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation;
 use Ibexa\Contracts\Core\Persistence\Content\Relation as SPIRelation;
@@ -464,10 +466,21 @@ class ContentHandlerTest extends AbstractInMemoryCacheHandlerTestCase
             ->with(2)
             ->willReturn(true);
 
+        $innerLocationHandlerMock = $this->createMock(SPILocationHandler::class);
+        $innerLocationHandlerMock
+            ->expects($this->once())
+            ->method('loadLocationsByContent')
+            ->with(2)
+            ->willReturn([new Location(['id' => 58])]);
+        $this->persistenceHandlerMock
+            ->expects($this->once())
+            ->method('locationHandler')
+            ->willReturn($innerLocationHandlerMock);
+
         $this->cacheMock
             ->expects($this->never())
             ->method('deleteItem');
-        $matcher = $this->exactly(2);
+        $matcher = $this->exactly(3);
 
         $this->cacheIdentifierGeneratorMock
             ->expects($matcher)
@@ -486,6 +499,12 @@ class ContentHandlerTest extends AbstractInMemoryCacheHandlerTestCase
 
                     return 'c-2';
                 }
+                if ($matcher->numberOfInvocations() === 3) {
+                    self::assertSame('location_path', $parameters[0]);
+                    self::assertSame([58], $parameters[1]);
+
+                    return 'lp-58';
+                }
 
                 return null;
             });
@@ -493,7 +512,7 @@ class ContentHandlerTest extends AbstractInMemoryCacheHandlerTestCase
         $this->cacheMock
             ->expects($this->once())
             ->method('invalidateTags')
-            ->with(['c-42', 'c-2']);
+            ->with(['c-42', 'c-2', 'lp-58']);
 
         $handler = $this->persistenceCacheHandler->contentHandler();
         $handler->deleteContent(2);

@@ -12,6 +12,7 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\AddUrlAliasMlLinkIndexMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ConvertMariaDbJsonColumnsMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ConvertMariaDbJsonColumnsTo6_0Migration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ConvertPostgreSqlSerialColumnsToIdentityMigration;
+use Ibexa\Bundle\RepositoryInstaller\Migration\DropBookmarkLocationForeignKeyMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\FixLegacyIdentifiersMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\ImportDataMigration;
 use Ibexa\Bundle\RepositoryInstaller\Migration\InstallSchemaMigration;
@@ -89,5 +90,9 @@ return static function (ContainerConfigurator $configurator): void {
     $services->set(AddExtraLanguageTablesMigration::class)
         ->arg('$connection', service('ibexa.persistence.connection'))
         ->call('setUsedByExponential', ['%ibexa.shared_database.used_by_exponential%'])
+        ->tag(IbexaMigrationTag::TAG);
+
+    $services->set(DropBookmarkLocationForeignKeyMigration::class)
+        ->arg('$connection', service('ibexa.persistence.connection'))
         ->tag(IbexaMigrationTag::TAG);
 };

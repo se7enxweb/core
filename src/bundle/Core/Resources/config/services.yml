@@ -373,6 +373,7 @@ services:
     Ibexa\Bundle\Core\Doctrine\SchemaBuilderTablesSchemaListener:
         arguments:
             $schemaBuilder: '@Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface'
+            $platformTablesFilter: '@Ibexa\Bundle\Core\Doctrine\PlatformTablesFilter'
 
     # Both get their tags with the setting "ibexa.orm.hide_platform_tables"
     Ibexa\Bundle\Core\Doctrine\PlatformTablesFilter: ~

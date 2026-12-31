@@ -63,6 +63,7 @@ use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\FieldType\FieldTypeRegistry;
+use Ibexa\Core\Persistence\ExponentialDraftDetection;
 use Ibexa\Core\Repository\Collector\ContentCollector;
 use Ibexa\Core\Repository\Helper\PartialRemover;
 use Ibexa\Core\Repository\Helper\RelationProcessor;
@@ -1680,9 +1681,16 @@ class ContentService implements ContentServiceInterface
 
         // Copying occurs only if:
         // - There is published Version
-        // - Published version is older than the currently published one unless specific translations are provided.
-        if (!$currentVersionInfo->isPublished() ||
-            ($versionInfo->versionNo >= $currentVersionInfo->versionNo && empty($translations))) {
+        // - Published version is older than the currently published one unless specific translations are provided,
+        //   or unless the draft was made in Exponential, which leaves the other languages out until it is published.
+        if (!$currentVersionInfo->isPublished()) {
+            return;
+        }
+        if (
+            $versionInfo->versionNo >= $currentVersionInfo->versionNo
+            && empty($translations)
+            && !$this->isDraftMadeInExponential($versionInfo)
+        ) {
             return;
         }
 
@@ -1765,6 +1773,14 @@ class ContentService implements ContentServiceInterface
         }
 
         $this->internalUpdateContent($versionInfo, $updateStruct, null, true);
+    }
+
+    private function isDraftMadeInExponential(APIVersionInfo $versionInfo): bool
+    {
+        $locationHandler = $this->persistenceHandler->locationHandler();
+
+        return $locationHandler instanceof ExponentialDraftDetection
+            && $locationHandler->isDraftMadeInExponential($versionInfo->contentInfo->id, $versionInfo->versionNo);
     }
 
     /**

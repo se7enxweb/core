@@ -112,7 +112,6 @@ tables:
             user_id: { type: integer, nullable: false, options: { default: '0' } }
             name: { type: string, nullable: false, length: 255, options: { default: '' } }
         foreignKeys:
-            ibexa_content_bookmark_location_fk: { fields: [node_id], foreignTable: ibexa_content_tree, foreignFields: [node_id], options: { onDelete: CASCADE, onUpdate: 'NO ACTION' } }
             ibexa_content_bookmark_user_fk: { fields: [user_id], foreignTable: ibexa_user, foreignFields: [contentobject_id], options: { onDelete: CASCADE, onUpdate: 'NO ACTION' } }
     ibexa_content_type:
         indexes:

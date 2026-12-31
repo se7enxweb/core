@@ -404,6 +404,8 @@ class ContentHandler extends AbstractInMemoryPersistenceHandler implements Conte
             $contentId,
             RelationType::FIELD->value | RelationType::ASSET->value
         );
+        // What is below its locations is deleted, too
+        $locations = $this->persistenceHandler->locationHandler()->loadLocationsByContent($contentId);
 
         $return = $this->persistenceHandler->contentHandler()->deleteContent($contentId);
 
@@ -419,6 +421,9 @@ class ContentHandler extends AbstractInMemoryPersistenceHandler implements Conte
             $tags = [];
         }
         $tags[] = $this->cacheIdentifierGenerator->generateTag(self::CONTENT_IDENTIFIER, [$contentId]);
+        foreach ($locations as $location) {
+            $tags[] = $this->cacheIdentifierGenerator->generateTag(self::LOCATION_PATH_IDENTIFIER, [$location->id]);
+        }
         $this->cache->invalidateTags($tags);
 
         return $return;
