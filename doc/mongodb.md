@@ -56,8 +56,9 @@ One member is no protection against the failure of the server; for that, add mor
 This page describes four limits: how large a copy can be, how many items a search can go through, what criteria and sort
 clauses of your own need, and that Doctrine entities of your own cannot be stored.
 
-The tests of complete sites run on MongoDB 5.0.33 and 8.0. They open the pages of the site and of the administration with
-`APP_ENV=dev`. With `APP_ENV=prod`, only the installation and clearing the cache are tested, not the pages.
+The tests of complete sites open the pages of the site and of the administration. They ran with `APP_ENV=dev` on MongoDB
+5.0.33 and 8.0, and with `APP_ENV=prod` on MongoDB 8.0. On 5.0.33 with `APP_ENV=prod`, only the installation and clearing the
+cache are tested, not the pages.
 
 ## Copying large subtrees
 
