@@ -192,6 +192,26 @@ final class CopiedTableFactoryTest extends TestCase
         self::assertCount(5, $getNames($this->create($source, new SQLitePlatform(), new PostgreSQLPlatform())));
     }
 
+    /**
+     * As in a new installation, so that a generated migration does not add it.
+     */
+    public function testARepeatedIndexComesBackFromOracle(): void
+    {
+        $columns = [$this->createColumn('id', Types::INTEGER), $this->createColumn('size', Types::INTEGER)];
+        $known = $this->createTable('ibexa_setting', $columns, [
+            Index::editor()->setUnquotedName('ibexa_setting_id')->setUnquotedColumnNames('id')->create(),
+            Index::editor()->setUnquotedName('ibexa_setting_size')->setUnquotedColumnNames('size')->create(),
+        ]);
+        $source = $this->createTable('ibexa_setting', $columns);
+
+        $indexes = $this->create($source, new OraclePlatform(), new PostgreSQLPlatform(), $known)->indexes;
+        self::assertCount(1, $indexes);
+        self::assertSame('ibexa_setting_id', $indexes[0]->getObjectName()->getIdentifier()->getValue());
+
+        self::assertSame([], $this->create($source, new OraclePlatform(), new OraclePlatform(), $known)->indexes);
+        self::assertSame([], $this->create($source, new SQLitePlatform(), new PostgreSQLPlatform(), $known)->indexes);
+    }
+
     public function testWholeNumbersOfOracleCanBeLarge(): void
     {
         $source = $this->createTable('of_the_project', [

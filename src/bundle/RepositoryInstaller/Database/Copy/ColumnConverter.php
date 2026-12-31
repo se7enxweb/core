@@ -178,7 +178,8 @@ final class ColumnConverter
             // Where the column takes no NULL, one from Oracle is written as an empty text
             return null;
         }
-        if ($value === '' && $this->isTargetEmptyNull && $this->isBinary()) {
+        if ($value === '' && $this->isTargetEmptyNull && ($this->isBinary() || in_array($this->type, self::JSONS, true))) {
+            // The driver for Oracle returns an empty text for NULL in a column for JSON too
             return null;
         }
 

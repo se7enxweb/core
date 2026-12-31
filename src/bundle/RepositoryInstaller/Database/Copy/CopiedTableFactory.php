@@ -146,6 +146,8 @@ final class CopiedTableFactory
         }
         if ($this->target instanceof OraclePlatform) {
             $indexes = $this->removeRepeatedIndexes($indexes, $source, $primaryKeyColumns);
+        } elseif ($this->source instanceof OraclePlatform && $known !== null) {
+            array_push($indexes, ...$this->restoreRepeatedIndexes($source, $known, $columnsByName, $primaryKeyColumns));
         }
 
         $foreignKeys = [];
@@ -455,6 +457,56 @@ final class CopiedTableFactory
             $names = $this->getIndexedNames($index);
             if (!in_array($names, $known, true)) {
                 $known[] = $names;
+                $result[] = $index;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * The indexes a new installation has on other databases, and not on Oracle because it refuses a second one on the same
+     * columns. An index that is missing for another reason stays away.
+     *
+     * @param array<string, Column> $columns
+     * @param list<non-empty-string> $primaryKeyColumns
+     *
+     * @return list<Index>
+     */
+    private function restoreRepeatedIndexes(
+        Table $source,
+        Table $known,
+        array $columns,
+        array $primaryKeyColumns
+    ): array {
+        $table = $source->getObjectName()->getUnqualifiedName()->getValue();
+        $indexed = [array_map('strtolower', $primaryKeyColumns)];
+        $existing = [];
+        foreach ($source->getIndexes() as $index) {
+            $indexed[] = array_map('strtolower', $this->getIndexedNames($index));
+            $existing[strtolower($index->getObjectName()->getIdentifier()->getValue())] = true;
+        }
+
+        $result = [];
+        foreach ($known->getIndexes() as $index) {
+            $name = $index->getObjectName()->getIdentifier()->getValue();
+            $names = array_map(
+                fn (string $column): string => $this->getStoredColumn($known, $column),
+                $this->getIndexedNames($index)
+            );
+            if (
+                $index->getType() !== IndexType::REGULAR
+                || isset($existing[strtolower($name)])
+                || !in_array($names, $indexed, true)
+            ) {
+                continue;
+            }
+            $editor = Index::editor()->setQuotedName($name);
+            foreach ($names as $column) {
+                $editor->addQuotedColumnName($column);
+            }
+            $index = $this->createIndex($table, $editor->create(), $columns, $known, $primaryKeyColumns);
+            if ($index !== null) {
                 $result[] = $index;
             }
         }

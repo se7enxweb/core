@@ -271,6 +271,18 @@ final class ColumnConverterTest extends TestCase
         $this->createConverter(Types::BLOB, target: DatabasePlatformName::Oracle)->toTarget('');
     }
 
+    public function testToOracleAJsonValueThatIsNullIsTheSame(): void
+    {
+        $converter = $this->createConverter(Types::JSON, target: DatabasePlatformName::Oracle, isNotNull: false);
+
+        self::assertNull($converter->toTarget(null));
+        self::assertSame($converter->toComparable(null), $converter->toComparable(''));
+
+        // An empty text in the old database is no JSON
+        $this->expectException(UnfitValueException::class);
+        $converter->toTarget('');
+    }
+
     public function testToOracleAKeyCannotBeEmpty(): void
     {
         $converter = new ColumnConverter(
