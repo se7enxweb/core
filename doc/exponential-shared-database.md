@@ -42,6 +42,15 @@ A project that comes from version 4.6 with `ibexa.shared_database.exponential_ro
 This version cannot read the settings of an Exponential installation, as Exponential cannot use its tables. Replace the
 line by `used_by_exponential: true` as long as that Exponential uses the database, otherwise remove it.
 
+## Drafts made in Exponential
+
+A draft made in Exponential holds only the language that is edited. When the platform publishes such a draft, for example
+through REST or GraphQL, it adds the other languages of the published version, as Exponential itself does. A language
+that was removed on purpose from a draft made in the platform stays removed.
+
+The platform recognizes the draft by the locations Exponential stores with it. Content without a location has none, so
+publish a draft of such content in Exponential, or name the languages when the platform publishes it.
+
 ## Upgrading a site of version 4.6
 
 The installer of version 4.6 does not record the migrations of that version. Before the upgrade, run
