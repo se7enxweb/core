@@ -282,6 +282,51 @@ final class NoticeExponentialChangesTest extends KernelTestCase
         self::assertCount($count + 1, $this->getRepository()->getContentLanguageService()->loadLanguages());
     }
 
+    /**
+     * A siteaccess of Exponential without the language of a class finds the class only with this entry.
+     */
+    public function testSavedClassKeepsTheAlwaysAvailableLanguage(): void
+    {
+        $before = $this->getStoredClassTexts('article');
+        self::assertStringContainsString('always-available', json_encode($before, JSON_THROW_ON_ERROR));
+
+        $service = $this->getRepository()->getContentTypeService();
+        $draft = $service->createContentTypeDraft($service->loadContentTypeByIdentifier('article'));
+        $service->updateContentTypeDraft($draft, $service->newContentTypeUpdateStruct());
+        $field = $draft->getFieldDefinition('title');
+        self::assertNotNull($field);
+        $service->updateFieldDefinition($draft, $field, $service->newFieldDefinitionUpdateStruct());
+        $service->publishContentTypeDraft($draft);
+
+        self::assertSame($before, $this->getStoredClassTexts('article'));
+    }
+
+    /**
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function getStoredClassTexts(string $identifier): array
+    {
+        $connection = $this->getConnection();
+        $id = $connection->fetchOne('SELECT id FROM ezcontentclass WHERE version = 0 AND identifier = ?', [$identifier]);
+
+        return [
+            'class' => $connection->fetchAllAssociative(
+                'SELECT serialized_name_list, language_mask, initial_language_id FROM ezcontentclass WHERE version = 0 AND id = ?',
+                [$id]
+            ),
+            'names' => $connection->fetchAllAssociative(
+                'SELECT language_id, language_locale, name FROM ezcontentclass_name ' .
+                'WHERE contentclass_version = 0 AND contentclass_id = ? ORDER BY language_id',
+                [$id]
+            ),
+            'fields' => $connection->fetchAllAssociative(
+                'SELECT id, serialized_name_list FROM ezcontentclass_attribute ' .
+                'WHERE version = 0 AND contentclass_id = ? ORDER BY id',
+                [$id]
+            ),
+        ];
+    }
+
     public function testNewPasswordCounts(): void
     {
         $userService = $this->getRepository()->getUserService();

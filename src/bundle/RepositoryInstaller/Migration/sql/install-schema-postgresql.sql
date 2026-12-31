@@ -119,8 +119,8 @@ CREATE INDEX ezcontentobject_tree_remote_id ON ezcontentobject_tree (remote_id);
 -- ibexa:sql-statement-separator
 CREATE TABLE ezcontentbrowsebookmark (
     id SERIAL NOT NULL,
-    node_id INT DEFAULT 0 NOT NULL,
     user_id INT DEFAULT 0 NOT NULL,
+    node_id INT DEFAULT 0 NOT NULL,
     name VARCHAR(255) DEFAULT '' NOT NULL,
     PRIMARY KEY(id)
 );

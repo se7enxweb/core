@@ -104,8 +104,8 @@ CREATE TABLE ezcontentobject_tree (
 -- ibexa:sql-statement-separator
 CREATE TABLE ezcontentbrowsebookmark (
     id INT AUTO_INCREMENT NOT NULL,
-    node_id INT DEFAULT 0 NOT NULL,
     user_id INT DEFAULT 0 NOT NULL,
+    node_id INT DEFAULT 0 NOT NULL,
     name VARCHAR(255) DEFAULT '' NOT NULL,
     INDEX ezcontentbrowsebookmark_location (node_id),
     INDEX ezcontentbrowsebookmark_user (user_id),

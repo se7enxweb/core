@@ -116,8 +116,8 @@ CREATE INDEX ezcontentobject_tree_remote_id ON ezcontentobject_tree (remote_id);
 -- ibexa:sql-statement-separator
 CREATE TABLE ezcontentbrowsebookmark (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-    node_id INTEGER DEFAULT 0 NOT NULL,
     user_id INTEGER DEFAULT 0 NOT NULL,
+    node_id INTEGER DEFAULT 0 NOT NULL,
     name VARCHAR(255) DEFAULT '' NOT NULL,
     CONSTRAINT ezcontentbrowsebookmark_user_fk FOREIGN KEY (user_id)
         REFERENCES ezuser (contentobject_id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE

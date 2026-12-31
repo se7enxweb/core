@@ -30,6 +30,7 @@
             <exclude>tests/integration/Core/Repository/SerializationTest.php</exclude>
             <exclude>tests/integration/Core/Repository/ContentTypeService/FindContentTypesTest.php</exclude>
             <exclude>tests/integration/Core/Repository/ContentService/CopyNonTranslatableFieldsFromPublishedVersionTest.php</exclude>
+            <exclude>tests/integration/Core/Persistence/Cache/DeleteContentTest.php</exclude>
             <exclude>tests/integration/Core/Persistence/Cache/EmptyTrashTest.php</exclude>
             <exclude>tests/integration/Core/Persistence/Legacy/BookmarkHandlerTest.php</exclude>
             <exclude>tests/integration/Core/Persistence/Legacy/UrlAliasGatewayTest.php</exclude>
@@ -50,6 +51,7 @@
             <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
             <exclude>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</exclude>
             <exclude>tests/integration/Core/SchemaAlignmentTest.php</exclude>
+            <exclude>tests/integration/Core/Doctrine/PlatformTablesCommandsTest.php</exclude>
             <exclude>tests/integration/Core/Repository/Permission/PermissionResolverResetTest.php</exclude>
             <exclude>tests/integration/Core/MVC/Symfony/SiteAccess/RouterResetTest.php</exclude>
             <exclude>tests/integration/Core/MVC/Symfony/SiteAccess/SiteAccessServiceResetTest.php</exclude>
