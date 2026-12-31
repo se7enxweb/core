@@ -12,6 +12,8 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManager;
@@ -141,6 +143,23 @@ final class NamesMiddlewareTest extends TestCase
                 $table->getPrimaryKeyConstraint()?->getColumnNames() ?? []
             )
         );
+    }
+
+    /**
+     * Exponential calls the column "filesize" on SQL Server and Oracle.
+     */
+    public function testDoctrineSeesTheColumnThatHasAnotherNameOnTheDatabase(): void
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection->executeStatement('CREATE TABLE ezdfsfile (name_hash VARCHAR(34) PRIMARY KEY, filesize BIGINT)');
+        foreach ([new SQLServerPlatform(), new OraclePlatform()] as $platform) {
+            $manager = new NamesSchemaManager($connection, $platform, $connection->createSchemaManager(), new ExponentialNames());
+
+            $table = $manager->introspectTableByUnquotedName('ibexa_dfs_file');
+
+            self::assertTrue($table->hasColumn('size'));
+            self::assertFalse($table->hasColumn('filesize'));
+        }
     }
 
     public function testTheSchemaOfThePlatformNeedsNoChange(): void

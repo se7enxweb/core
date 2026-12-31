@@ -455,6 +455,7 @@ final class SwitchDatabaseTest extends TestCase
         $this->useDatabase($target->url);
         $this->assertIsReady();
         self::assertSame('Shared', $this->getService(ContentService::class)->loadContent($folderId)->getName());
+        $this->setAdministratorUser();
         self::assertSame(
             'Shared, a draft',
             $this->getService(ContentService::class)->loadContent($folderId, null, $draftNumber)->getName()
