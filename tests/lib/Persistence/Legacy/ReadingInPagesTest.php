@@ -126,7 +126,7 @@ final class ReadingInPagesTest extends TestCase
         self::assertSame(
             [['1', '2'], ['1', '4'], ['2', '2']],
             $this->readPages(
-                ['ibexa_object_state_group_id', 'ibexa_object_state_group_language_real_language_id'],
+                ['ezcobj_state_group_id', 'ezcobj_state_group_language_real_language_id'],
                 static function (int $offset) use ($gateway): array {
                     return array_merge([], ...$gateway->loadObjectStateGroupListData($offset, 1));
                 }
