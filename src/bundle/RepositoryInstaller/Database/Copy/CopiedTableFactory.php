@@ -26,9 +26,11 @@ use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\GeneratedColumn;
+use LogicException;
 
 /**
  * Describes the tables of a database for another product.
@@ -111,6 +113,7 @@ final class CopiedTableFactory
     public function create(Table $source): CopiedTable
     {
         $name = $source->getObjectName()->getUnqualifiedName()->getValue();
+        $source = $this->restoreColumnNames($name, $source);
         $known = $this->knownTables[strtolower($name)] ?? null;
         $primaryKey = $source->getPrimaryKeyConstraint();
         $primaryKeyColumns = $primaryKey === null ? [] : $this->getNames($primaryKey->getColumnNames());
@@ -168,6 +171,30 @@ final class CopiedTableFactory
     }
 
     /**
+     * Exponential has other names for some columns on SQL Server and Oracle. The connection that writes gives them again,
+     * see SqlServerMiddleware and OracleMiddleware.
+     */
+    private function restoreColumnNames(
+        string $name,
+        Table $source
+    ): Table {
+        $renamed = DatabaseCapabilitiesResolver::find($this->source)?->getExponentialColumnNames()[strtolower($name)] ?? [];
+        foreach ($source->getColumns() as $column) {
+            $stored = $column->getObjectName();
+            $common = array_search(strtolower($stored->getIdentifier()->getValue()), $renamed, true);
+            if ($common === false) {
+                continue;
+            }
+            if ($common === '') {
+                throw new LogicException(sprintf('The common name of the column %s.%s is empty.', $name, $stored->toString()));
+            }
+            $source = $source->edit()->renameColumn($stored, UnqualifiedName::quoted($common))->create();
+        }
+
+        return $source;
+    }
+
+    /**
      * @param list<non-empty-string> $primaryKeyColumns
      * @param list<string> $indexedColumns
      */
@@ -184,6 +211,11 @@ final class CopiedTableFactory
                 ->setTypeName($source->getTypeName() === Types::BINARY ? Types::BLOB : Types::TEXT)
                 ->setLength(null)
                 ->create();
+        }
+        $default = $source->getDefault();
+        if ($this->source instanceof SQLServerPlatform && is_string($default) && preg_match("/^N'(.*)'$/s", $default, $text) === 1) {
+            // Doctrine only takes the quotes from a text without the N, and would make them part of the value
+            $source = $source->edit()->setDefaultValue(str_replace("''", "'", $text[1]))->create();
         }
         $name = $source->getObjectName()->getIdentifier()->getValue();
         $knownColumn = $this->findKnownColumn($known, $name);

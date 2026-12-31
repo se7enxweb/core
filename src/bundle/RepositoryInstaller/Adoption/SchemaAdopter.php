@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\ColumnEditor;
 use Doctrine\DBAL\Schema\Index;
@@ -155,9 +156,13 @@ final class SchemaAdopter
             // MySQL and MariaDB take the character set of the table; one of its own could differ from the other columns
             unset($definition['charset'], $definition['collation']);
             $statements[] = sprintf(
-                'ALTER TABLE %s ADD %s',
+                'ALTER TABLE %s ADD %s%s',
                 $table->getObjectName()->toSQL($platform),
-                $platform->getColumnDeclarationSQL($column->getObjectName()->toSQL($platform), $definition)
+                $platform->getColumnDeclarationSQL($column->getObjectName()->toSQL($platform), $definition),
+                // Doctrine leaves the default out of the declaration for SQL Server only
+                $platform instanceof SQLServerPlatform && $column->getDefault() !== null
+                    ? $platform->getDefaultValueDeclarationSQL($definition)
+                    : ''
             );
         }
 

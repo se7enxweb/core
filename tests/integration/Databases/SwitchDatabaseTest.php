@@ -230,7 +230,7 @@ final class SwitchDatabaseTest extends TestCase
     public function testRefusesADatabaseWithExponentialWhereNoTestCopiesOne(string $engine): void
     {
         $target = $this->createDatabase($engine, 'target');
-        if (!$target->isSqlServer() && !$target->isOracle()) {
+        if (!$target->isOracle()) {
             $this->expectNotToPerformAssertions();
 
             return;
@@ -244,7 +244,7 @@ final class SwitchDatabaseTest extends TestCase
 
         [$status, $display] = $this->switchDatabase(['--with-exponential' => true]);
         self::assertSame(1, $status);
-        self::assertStringContainsString('cannot be copied to or from SQL Server and Oracle yet', $display);
+        self::assertStringContainsString('cannot be copied to or from Oracle yet', $display);
     }
 
     /**
@@ -421,7 +421,7 @@ final class SwitchDatabaseTest extends TestCase
 
         $source = $this->createDatabase($sourceEngine, 'source');
         $target = $this->createDatabase($targetEngine, 'target');
-        if ($source->isSqlServer() || $target->isSqlServer() || $source->isOracle() || $target->isOracle()) {
+        if ($source->isOracle() || $target->isOracle()) {
             self::markTestSkipped('The command refuses this, see testRefusesADatabaseWithExponentialWhereNoTestCopiesOne().');
         }
         putenv('EXPECTED_DATABASE=' . str_replace('-', ' ', $sourceEngine));
@@ -434,6 +434,14 @@ final class SwitchDatabaseTest extends TestCase
         $tester = $this->executeCommand('exponential:database:adopt', ['--apply' => true, '--backup-exists' => true]);
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         $folderId = $this->createFolder('Shared');
+        $draftNumber = $this->saveDraft($folderId, 'Shared, a draft');
+        // Exponential has another name for the column there
+        $getSizeColumn = static fn (TestDatabase $database): string => $database->isSqlServer() ? 'filesize' : 'size';
+        $this->execute($source, sprintf(
+            'INSERT INTO ezdfsfile (name_hash, name, name_trunk, datatype, scope, %s, mtime, expired, status) '
+            . "VALUES ('0123', 'var/a.png', 'var/a.png', 'image/png', 'image', 5000000000, 1, 0, 0)",
+            $getSizeColumn($source)
+        ));
 
         $_ENV[self::TARGET] = $target->url;
         [$status, $display] = $this->switchDatabase();
@@ -441,12 +449,24 @@ final class SwitchDatabaseTest extends TestCase
         self::assertStringContainsString('--with-exponential', $display);
         $this->assertSucceeds($this->switchDatabase(['--with-exponential' => true]), 'settings/override/site.ini.append.php');
         self::assertSame($this->countRows($source), $this->countRows($target));
+        self::assertSame(5000000000, (int)$this->fetchOne($target, sprintf('SELECT %s FROM ezdfsfile', $getSizeColumn($target))));
         $nextId = $this->createFolder('Next');
 
         $this->useDatabase($target->url);
         $this->assertIsReady();
         self::assertSame('Shared', $this->getService(ContentService::class)->loadContent($folderId)->getName());
+        $this->setAdministratorUser();
+        self::assertSame(
+            'Shared, a draft',
+            $this->getService(ContentService::class)->loadContent($folderId, null, $draftNumber)->getName()
+        );
         self::assertSame($nextId, $this->createFolder('Next'));
+        $draftNumber = $this->saveDraft($nextId, 'Next, a draft');
+        self::assertSame(
+            'Next, a draft',
+            $this->getService(ContentService::class)->loadContent($nextId, null, $draftNumber)->getName()
+        );
+        self::assertSame('Next', $this->getService(ContentService::class)->loadContent($nextId)->getName());
     }
 
     /**
@@ -619,6 +639,18 @@ final class SwitchDatabaseTest extends TestCase
         $draft = $contentService->createContent($folder, [$this->getService(LocationService::class)->newLocationCreateStruct(2)]);
 
         return $contentService->publishVersion($draft->getVersionInfo())->id;
+    }
+
+    private function saveDraft(
+        int $contentId,
+        string $name
+    ): int {
+        $contentService = $this->getService(ContentService::class);
+        $draft = $contentService->createContentDraft($contentService->loadContentInfo($contentId));
+        $changes = $contentService->newContentUpdateStruct();
+        $changes->setField('name', $name);
+
+        return $contentService->updateContent($draft->getVersionInfo(), $changes)->getVersionInfo()->versionNo;
     }
 
     /**

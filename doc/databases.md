@@ -132,7 +132,9 @@ the command refuses it.
   SQL Server only.
 - **Indexes:** the condition of an index, its descending order and columns added with `INCLUDE` are not copied. The
   command names them.
-- **Not with Exponential:** the command refuses to copy a database shared with Exponential to or from SQL Server.
+- **With Exponential:** versions newer than 6.0.0.8 also copy a database shared with Exponential, with the option
+  `--with-exponential`. The tests use the platform on the copy, not Exponential itself: try Exponential on the copy
+  before you switch. Up to 6.0.0.8 the command refuses such a database.
 
 ### To and from Oracle
 
