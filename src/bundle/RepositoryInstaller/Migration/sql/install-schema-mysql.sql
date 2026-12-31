@@ -104,8 +104,8 @@ CREATE TABLE ezcontentobject_tree (
 -- ibexa:sql-statement-separator
 CREATE TABLE ezcontentbrowsebookmark (
     id INT AUTO_INCREMENT NOT NULL,
-    node_id INT DEFAULT 0 NOT NULL,
     user_id INT DEFAULT 0 NOT NULL,
+    node_id INT DEFAULT 0 NOT NULL,
     name VARCHAR(255) DEFAULT '' NOT NULL,
     INDEX ezcontentbrowsebookmark_location (node_id),
     INDEX ezcontentbrowsebookmark_user (user_id),
@@ -659,10 +659,6 @@ CREATE TABLE ibexa_token (
     UNIQUE INDEX ibexa_token_unique (token, identifier, type_id),
     PRIMARY KEY(id)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_520_ci` ENGINE = InnoDB;
--- ibexa:sql-statement-separator
-ALTER TABLE ezcontentbrowsebookmark
-    ADD CONSTRAINT ezcontentbrowsebookmark_location_fk FOREIGN KEY (node_id)
-        REFERENCES ezcontentobject_tree (node_id) ON UPDATE NO ACTION ON DELETE CASCADE;
 -- ibexa:sql-statement-separator
 ALTER TABLE ezcontentbrowsebookmark
     ADD CONSTRAINT ezcontentbrowsebookmark_user_fk FOREIGN KEY (user_id)

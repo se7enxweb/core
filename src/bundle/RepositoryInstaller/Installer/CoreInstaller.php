@@ -370,7 +370,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             $schemaFile
         ));
 
-        $tablesBeforeImport = \array_map('strtolower', $this->db->getSchemaManager()->listTableNames());
+        $tablesBeforeImport = $this->listAllTableNames();
         foreach ($queries as $query) {
             if (\preg_match('/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?(\w+)/i', $query, $match)) {
                 $query = $this->replacePattern('/^CREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS\s)/i', 'CREATE TABLE IF NOT EXISTS ', $query);
@@ -459,7 +459,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $platform = $this->db->getDatabasePlatform();
         $schemaManager = $this->db->getSchemaManager();
         $probe = 'exp_legacy_column_probe';
-        if ($schemaManager->tablesExist([$probe])) {
+        if (\in_array($probe, $this->listAllTableNames(), true)) {
             $schemaManager->dropTable($probe);
         }
         $this->db->executeStatement(

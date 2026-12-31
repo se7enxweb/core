@@ -249,6 +249,15 @@ that calls the address does the same.
 - When the check fails, for example because `var/cache` is not writable, an error is logged once and pages are served as
   without the check.
 
+## Drafts made in Exponential
+
+A draft made in Exponential holds only the language that is edited. When the platform publishes such a draft, for example
+through REST or GraphQL, it adds the other languages of the published version, as Exponential itself does. A language
+that was removed on purpose from a draft made in the platform stays removed.
+
+The platform recognizes the draft by the locations Exponential stores with it. Content without a location has none, so
+publish a draft of such content in Exponential, or name the languages when the platform publishes it.
+
 ## What has no counterpart
 
 `exponential:settings:show` lists it: host matching by a part of the name (`HostMatchMethod` other than `strict`) or

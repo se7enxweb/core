@@ -157,6 +157,29 @@ final class DiffSchemaAdapterTest extends TestCase
     }
 
     /**
+     * The bookmarks of installations up to 4.6.33 have their columns in another order.
+     *
+     * @dataProvider providePlatforms
+     */
+    public function testAnotherOrderOfColumnsIsNoDifference(SqlitePlatform $platform): void
+    {
+        $this->install($platform);
+        $create = $this->connection->fetchOne("SELECT sql FROM sqlite_master WHERE name = 'ezcontentbrowsebookmark'");
+        $indexes = $this->connection->fetchFirstColumn(
+            "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ezcontentbrowsebookmark' AND sql IS NOT NULL"
+        );
+        $swapped = preg_replace('/(user_id [^,]+), (node_id [^,]+),/', '$2, $1,', $create, 1);
+        self::assertNotSame($create, $swapped);
+
+        $this->connection->executeStatement('DROP TABLE ezcontentbrowsebookmark');
+        foreach ([$swapped, ...$indexes] as $sql) {
+            $this->connection->executeStatement($sql);
+        }
+
+        self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));
+    }
+
+    /**
      * Doctrine rebuilds the table, and does not know the foreign keys the database has.
      *
      * @dataProvider providePlatforms
@@ -171,9 +194,13 @@ final class DiffSchemaAdapterTest extends TestCase
             $this->connection->executeStatement($sql);
         }
 
-        self::assertCount(
-            2,
-            $this->connection->fetchAllAssociative("PRAGMA foreign_key_list('ezcontentbrowsebookmark')")
+        $foreignKeys = $this->connection->fetchAllAssociative("PRAGMA foreign_key_list('ezcontentbrowsebookmark')");
+        self::assertSame(
+            [['ezuser', 'user_id', 'contentobject_id', 'CASCADE']],
+            array_map(
+                static fn (array $key): array => [$key['table'], $key['from'], $key['to'], $key['on_delete']],
+                $foreignKeys
+            )
         );
         self::assertSame([], $this->generateMigration($schema));
     }

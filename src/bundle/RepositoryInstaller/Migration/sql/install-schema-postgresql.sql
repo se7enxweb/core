@@ -119,8 +119,8 @@ CREATE INDEX ezcontentobject_tree_remote_id ON ezcontentobject_tree (remote_id);
 -- ibexa:sql-statement-separator
 CREATE TABLE ezcontentbrowsebookmark (
     id SERIAL NOT NULL,
-    node_id INT DEFAULT 0 NOT NULL,
     user_id INT DEFAULT 0 NOT NULL,
+    node_id INT DEFAULT 0 NOT NULL,
     name VARCHAR(255) DEFAULT '' NOT NULL,
     PRIMARY KEY(id)
 );
@@ -782,11 +782,6 @@ CREATE TABLE ibexa_token (
 CREATE INDEX IDX_B5412887C54C8C93 ON ibexa_token (type_id);
 -- ibexa:sql-statement-separator
 CREATE UNIQUE INDEX ibexa_token_unique ON ibexa_token (token, identifier, type_id);
--- ibexa:sql-statement-separator
-ALTER TABLE ezcontentbrowsebookmark
-    ADD CONSTRAINT ezcontentbrowsebookmark_location_fk FOREIGN KEY (node_id)
-        REFERENCES ezcontentobject_tree (node_id) ON UPDATE NO ACTION ON DELETE CASCADE
-        NOT DEFERRABLE INITIALLY IMMEDIATE;
 -- ibexa:sql-statement-separator
 ALTER TABLE ezcontentbrowsebookmark
     ADD CONSTRAINT ezcontentbrowsebookmark_user_fk FOREIGN KEY (user_id)
