@@ -7,13 +7,17 @@ changes are listed in the `ibexa/core` release notes.
 
 - Added: `exponential:database:switch` copies to and from SQL Server (test
   version). A database that Exponential uses as well is not copied to or from it.
+- Added: `exponential:database:switch` copies to and from Oracle (test version).
+  A database that Exponential uses as well is not copied to or from it.
 - Added: `exponential:database:check` looks at the rights and the locking of SQL
   Server too.
+- Added: `exponential:database:check` looks at the character set, the rights and
+  the space of the user on Oracle.
 - Added: `exponential:database:switch` names the check constraints it does not
   copy, and on SQL Server also the conditions, the descending order and the added
   columns of indexes.
-- Fixed: On SQL Server, `exponential:database:check` no longer warns about long
-  texts that are defined as in a new installation.
+- Fixed: On SQL Server and Oracle, `exponential:database:check` no longer warns
+  about long texts that are defined as in a new installation.
 
 ## 6.x, up to 6.0.0.7
 

@@ -11,19 +11,28 @@ namespace Ibexa\Tests\Integration\Databases;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Tools\DsnParser;
+use Ibexa\DoctrineSchema\Database\Oracle\OracleMiddleware;
 use Ibexa\DoctrineSchema\Database\SqlServer\SqlServerMiddleware;
 use RuntimeException;
 
 /**
  * A database of its own on one of the servers in the environment variable TEST_DATABASES, which holds one line for
- * each: the name, a space, and the address of an administrator without the name of a database.
+ * each: the name, a space, and the address of an administrator without the name of a database. On Oracle the address has
+ * the service, and a database is a user.
  *
  * Everything in the databases "exponential_test_..." is lost.
  */
 final readonly class TestDatabase
 {
-    private const array DRIVERS = ['mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql', 'sqlite' => 'pdo_sqlite', 'sqlsrv' => 'sqlsrv'];
+    private const array DRIVERS = ['mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql', 'sqlite' => 'pdo_sqlite', 'sqlsrv' => 'sqlsrv', 'oci8' => 'oci8'];
+
+    private const string ORACLE_PASSWORD = 'test';
+
+    /** The errors of Oracle for a user that does not exist, and for one that is still connected */
+    private const int ORACLE_NO_USER = 1918;
+    private const int ORACLE_USER_IS_CONNECTED = 1940;
 
     private function __construct(
         public string $engine,
@@ -57,7 +66,16 @@ final readonly class TestDatabase
     ): self {
         $database = self::get($engine, $purpose);
         $database->drop();
-        if (!$database->isSqlite()) {
+        if ($database->isOracle()) {
+            $connection = self::connectToServer($engine);
+            $password = self::ORACLE_PASSWORD;
+            $connection->executeStatement(
+                "CREATE USER $database->name IDENTIFIED BY $password DEFAULT TABLESPACE USERS QUOTA UNLIMITED ON USERS"
+            );
+            $connection->executeStatement("GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE TO $database->name");
+            $connection->close();
+            $database->checkName();
+        } elseif (!$database->isSqlite()) {
             $connection = self::connectToServer($engine);
             $connection->executeStatement(match (self::getScheme($engine)) {
                 'mysql' => "CREATE DATABASE $database->name CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci",
@@ -87,6 +105,11 @@ final readonly class TestDatabase
         if (self::getScheme($engine) === 'sqlite') {
             return new self($engine, $name, 'sqlite:///' . sys_get_temp_dir() . "/$name.db");
         }
+        if (self::getScheme($engine) === 'oci8') {
+            $url = (new self($engine, $name, $server))->withUser($name, self::ORACLE_PASSWORD);
+
+            return new self($engine, $name, $url);
+        }
         [$address, $query] = explode('?', $server, 2) + ['', ''];
 
         return new self($engine, $name, rtrim($address, '/') . "/$name" . ($query === '' ? '' : '?' . $query));
@@ -101,6 +124,7 @@ final readonly class TestDatabase
         $name = $connection->fetchOne(match (self::getScheme($this->engine)) {
             'sqlsrv' => 'SELECT DB_NAME()',
             'pgsql' => 'SELECT current_database()',
+            'oci8' => 'SELECT LOWER(USER) FROM DUAL',
             default => 'SELECT DATABASE()',
         });
         $connection->close();
@@ -122,6 +146,12 @@ final readonly class TestDatabase
         }
 
         $connection = self::connectToServer($this->engine);
+        if ($this->isOracle()) {
+            self::dropOracleUser($connection, $this->name);
+            $connection->close();
+
+            return;
+        }
         if ($this->isSqlServer()) {
             $connection->executeStatement(
                 "IF DB_ID('$this->name') IS NOT NULL ALTER DATABASE $this->name SET SINGLE_USER WITH ROLLBACK IMMEDIATE"
@@ -131,6 +161,43 @@ final readonly class TestDatabase
             "DROP DATABASE IF EXISTS $this->name" . (self::getScheme($this->engine) === 'pgsql' ? ' WITH (FORCE)' : '')
         );
         $connection->close();
+    }
+
+    /**
+     * Oracle keeps a user that is still connected, and ends a session some time after it is told to.
+     */
+    public static function dropOracleUser(
+        Connection $administrator,
+        string $user
+    ): void {
+        $administrator->executeStatement(sprintf(
+            <<<'SQL'
+                BEGIN
+                    FOR s IN (SELECT SID, SERIAL# AS SERIAL FROM V$SESSION WHERE USERNAME = '%s') LOOP
+                        BEGIN
+                            EXECUTE IMMEDIATE 'ALTER SYSTEM KILL SESSION ''' || s.SID || ',' || s.SERIAL || ''' IMMEDIATE';
+                        EXCEPTION WHEN OTHERS THEN NULL;
+                        END;
+                    END LOOP;
+                END;
+                SQL,
+            strtoupper($user)
+        ));
+        for ($attempt = 1; ; ++$attempt) {
+            try {
+                $administrator->executeStatement("DROP USER $user CASCADE");
+
+                return;
+            } catch (DriverException $e) {
+                if ($e->getCode() === self::ORACLE_NO_USER) {
+                    return;
+                }
+                if ($e->getCode() !== self::ORACLE_USER_IS_CONNECTED || $attempt === 50) {
+                    throw $e;
+                }
+                usleep(200000);
+            }
+        }
     }
 
     public function connect(): Connection
@@ -156,11 +223,24 @@ final readonly class TestDatabase
     }
 
     /**
-     * Whether "a" and "A" are the same for a unique index, with the collation of {@see create()}.
+     * Whether two texts are the same for a unique index, with the collation of {@see create()}: "case" for "a" and "A",
+     * "blanks" for "a" and "a ", "accents" for "a" and "á".
      */
-    public function ignoresCase(): bool
+    public function ignores(string $difference): bool
     {
-        return !$this->isSqlite() && !$this->isPostgreSql();
+        return match (self::getScheme($this->engine)) {
+            'mysql' => true,
+            'sqlsrv' => $difference !== 'accents',
+            default => false,
+        };
+    }
+
+    /**
+     * An empty text is NULL there.
+     */
+    public function isOracle(): bool
+    {
+        return self::getScheme($this->engine) === 'oci8';
     }
 
     public function isPostgreSql(): bool
@@ -200,6 +280,8 @@ final readonly class TestDatabase
         $configuration = new Configuration();
         if ($params['driver'] === 'sqlsrv') {
             $configuration->setMiddlewares([new SqlServerMiddleware()]);
+        } elseif ($params['driver'] === 'oci8') {
+            $configuration->setMiddlewares([new OracleMiddleware()]);
         }
 
         return DriverManager::getConnection($params, $configuration);

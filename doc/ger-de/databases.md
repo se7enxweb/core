@@ -68,13 +68,13 @@ gehört.
 
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
-| [SQL Server](database-sqlserver.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Die Änderungen am Kern, ab Version 6.0.0.7. Die Tests von beiden laufen auf SQL Server 2022 | Tests von `exponential:install` von Anfang bis Ende und einer vollständigen Website |
-| [Oracle](database-oracle.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Seine Tests laufen auf Oracle 18c XE und 23ai Free. Die Tests des Kerns laufen auf 23ai Free, im Branch `6.x` | Eine veröffentlichte Version: Bis 6.0.0.7 wurde keine auf Oracle getestet. Tests von `exponential:install` von Anfang bis Ende und einer vollständigen Website |
+| SQL Server | Eine Testversion: der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4, und die Änderungen am Kern. Sie braucht eine neuere Version als 6.0.0.6. Die Tests laufen auf SQL Server 2022 | Eine vollständige Website ist nicht getestet |
+| Oracle | Eine Testversion: der Treiber, in `se7enxweb/doctrine-schema` ab 6.0.0.4, und die Änderungen am Kern. Sie braucht eine neuere Version als 6.0.0.7. Die Tests laufen auf Oracle 23ai Free | Eine vollständige Website ist nicht getestet |
 | [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation. Sie braucht eine neuere Version als 6.0.0.6. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank, und [es gibt Grenzen](mongodb.md#grenzen) |
 
-`exponential:install` funktioniert bis Version 6.0.0.6 auf SQL Server und Oracle nicht. Für 6.0.0.7 macht ein Test eine neue
-Installation auf SQL Server über die Migrationen und besteht. Im Branch `6.x` besteht derselbe Test auch auf Oracle.
-Der Befehl selbst ist auf beiden nicht von Anfang bis Ende getestet.
+`exponential:install` funktioniert bis Version 6.0.0.6 auf SQL Server und Oracle nicht. In neueren Versionen macht ein Test eine
+neue Installation auf SQL Server über die Migrationen und besteht. Der Befehl selbst ist dort nicht von Anfang bis Ende
+getestet. Für Oracle gibt es noch keinen Test über die Migrationen.
 
 ## Andere Linien
 
@@ -111,11 +111,11 @@ Prüfregeln (Check Constraints) und die absteigende Reihenfolge von Indizes werd
 Plattform haben keine, Tabellen Ihres eigenen Projekts vielleicht schon. Neuere Versionen als 6.0.0.7 nennen die
 Prüfregeln in der Ausgabe.
 
-Für MySQL, MariaDB und SQL Server sind „a“ und „A“ normalerweise dasselbe, für PostgreSQL und SQLite nicht. Enthält ein
-eindeutiger Index der alten Datenbank beide, hält das Kopieren an und nennt die Tabelle. Die neue Datenbank wird dann
+Für MySQL, MariaDB und SQL Server sind „a“ und „A“ normalerweise dasselbe, für PostgreSQL, SQLite und Oracle nicht.
+Enthält ein eindeutiger Index der alten Datenbank beide, hält das Kopieren an und nennt die Tabelle. Die neue Datenbank wird dann
 nicht verwendet. Berichtigen Sie die Werte in der alten und führen Sie den Befehl mit `--resume` noch einmal aus.
 
-Oracle und MongoDB lehnt der Befehl ab. In den Linien 5 und 4.6 gibt es ihn nicht.
+MongoDB lehnt der Befehl ab. In den Linien 5 und 4.6 gibt es ihn nicht.
 
 ### Von und nach SQL Server
 
@@ -140,6 +140,30 @@ Bis 6.0.0.7 lehnt der Befehl SQL Server ab.
   nicht kopiert. Der Befehl nennt sie.
 - **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von SQL
   Server.
+
+### Von und nach Oracle
+
+Neuere Versionen als 6.0.0.7 kopieren auch von und nach Oracle, als Testversion. Nicht für eine öffentliche Website. Bis
+6.0.0.7 lehnt der Befehl Oracle ab. Er braucht die PHP-Erweiterung `oci8` und eine Adresse, die mit `oci8://` beginnt. Eine
+Datenbank ist dort ein Benutzer mit seinen Tabellen.
+
+- **Nach Oracle:** Zuerst legt ein Administrator den Benutzer an, in einer Datenbank mit dem Zeichensatz `AL32UTF8`:
+
+  ```sql
+  CREATE USER site IDENTIFIED BY "..." DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
+  GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE TO site;
+  ```
+
+- **Leere Texte:** Ein leerer Text ist für Oracle dasselbe wie kein Wert (`NULL`). Der Befehl sagt, wie viele es gibt.
+  Einen leeren Wert in einem Primärschlüssel nennt er und kopiert ihn nicht. In einem eindeutigen Index über mehrere
+  Spalten lehnt Oracle auch zwei Zeilen ab, die bis auf einen fehlenden Wert gleich sind.
+- **Längen:** Ein langer Text, der zu einem Index gehört, fasst dort 3000 Bytes, jeder andere Text mit einer Länge 4000.
+  Der Probelauf nennt längere.
+- **Von Oracle:** Die Zähler für neue IDs gehen bis zu 20 höher weiter, weil Oracle IDs in Portionen vergibt. Keine ID
+  wird zweimal verwendet. Bruchteile von Sekunden, Sichten (Views), eigene Sequenzen und Indizes auf eine Berechnung
+  werden nicht kopiert. Der Befehl nennt sie.
+- **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von
+  Oracle.
 
 ## Die Adresse der Datenbank
 

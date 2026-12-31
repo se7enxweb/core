@@ -146,6 +146,24 @@ final class ColumnConverterTest extends TestCase
             'is a date with a month or day of 0, which only MySQL and MariaDB know',
         ];
         yield 'text as a date' => [Types::DATE_MUTABLE, 'secret', 'is not a date or time in the usual form'];
+        yield 'float too large for Oracle' => [
+            Types::FLOAT,
+            1.5e200,
+            'is a larger or smaller number than Oracle stores',
+            DatabasePlatformName::Oracle,
+        ];
+        yield 'float too small for Oracle' => [
+            Types::FLOAT,
+            -1.5e-200,
+            'is a larger or smaller number than Oracle stores',
+            DatabasePlatformName::Oracle,
+        ];
+        yield 'fraction of a second with a zone on Oracle' => [
+            Types::DATETIMETZ_MUTABLE,
+            '2020-01-01 10:20:30.5+02',
+            'has a fraction of a second, which the column does not hold',
+            DatabasePlatformName::Oracle,
+        ];
         yield 'text as json' => [Types::JSON, 'secret', 'is not valid JSON', DatabasePlatformName::MySQL];
     }
 
@@ -223,6 +241,84 @@ final class ColumnConverterTest extends TestCase
         $this->expectException(UnfitValueException::class);
 
         $converter->toTarget(null);
+    }
+
+    /**
+     * The driver for Oracle returns an empty text for NULL.
+     */
+    public function testFromOracleAnEmptyTextOfTheDriverIsNull(): void
+    {
+        foreach ([Types::TEXT, Types::JSON] as $type) {
+            $converter = $this->createConverter($type, source: DatabasePlatformName::Oracle, isNotNull: false);
+
+            self::assertNull($converter->toTarget(''));
+            self::assertNull($converter->toComparable(''));
+        }
+        // Binary values have both there
+        self::assertSame('', $this->createConverter(Types::BLOB, source: DatabasePlatformName::Oracle)->toTarget(''));
+    }
+
+    public function testToOracleAnEmptyBinaryValueIsNull(): void
+    {
+        $converter = $this->createConverter(Types::BLOB, target: DatabasePlatformName::Oracle, isNotNull: false);
+
+        self::assertSame('', $converter->toTarget(''));
+        self::assertNull($converter->toComparable(''));
+        self::assertNull($converter->toComparable(null));
+
+        $this->expectException(UnfitValueException::class);
+        $this->expectExceptionMessage('is empty, which Oracle takes for no value (NULL), and the column needs one');
+        $this->createConverter(Types::BLOB, target: DatabasePlatformName::Oracle)->toTarget('');
+    }
+
+    public function testToOracleAKeyCannotBeEmpty(): void
+    {
+        $converter = new ColumnConverter(
+            Column::editor()->setUnquotedName('value')->setTypeName(Types::STRING)->setLength(20)->create(),
+            $this->createCapabilities(DatabasePlatformName::SQLite),
+            $this->createCapabilities(DatabasePlatformName::Oracle),
+            true
+        );
+        self::assertSame('a', $converter->toTarget('a'));
+
+        $this->expectException(UnfitValueException::class);
+        $converter->toTarget('');
+    }
+
+    public function testToOracleTimesHaveADayAndZonesOneForm(): void
+    {
+        $converter = $this->createConverter(Types::TIME_MUTABLE, target: DatabasePlatformName::Oracle);
+        self::assertSame('1900-01-01 10:20:30', $converter->toTarget('10:20:30'));
+        self::assertSame($converter->toComparable('10:20:30'), $converter->toComparable('1900-01-01 10:20:30'));
+
+        $converter = $this->createConverter(Types::DATETIMETZ_MUTABLE, target: DatabasePlatformName::Oracle);
+        self::assertSame('2020-01-01 10:20:30 +00:00', $converter->toTarget('2020-01-01 12:20:30+02'));
+        self::assertSame(
+            $converter->toComparable('2020-01-01 12:20:30+02'),
+            $converter->toComparable('2020-01-01 10:20:30 +00:00')
+        );
+    }
+
+    public function testToOracleBinaryValuesWithALengthAreNoLongOnes(): void
+    {
+        self::assertSame(
+            ParameterType::BINARY,
+            $this->createConverter(Types::BINARY, target: DatabasePlatformName::Oracle)->getParameterType()
+        );
+        self::assertSame(
+            ParameterType::LARGE_OBJECT,
+            $this->createConverter(Types::BLOB, target: DatabasePlatformName::Oracle)->getParameterType()
+        );
+    }
+
+    public function testFromOracleADayWithATimeIsNamed(): void
+    {
+        $converter = $this->createConverter(Types::DATE_MUTABLE, source: DatabasePlatformName::Oracle);
+        self::assertSame('2020-01-01', $converter->toTarget('2020-01-01 00:00:00'));
+
+        $this->expectException(UnfitValueException::class);
+        $this->expectExceptionMessage('has a time, and the column is only for the day');
+        $converter->toTarget('2020-01-01 10:20:30');
     }
 
     public function testSqlServerCountsAnEmojiAsTwoCharacters(): void
