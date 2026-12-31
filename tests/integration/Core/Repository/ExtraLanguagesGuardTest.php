@@ -14,9 +14,13 @@ use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway as ObjectStateGate
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as TypeGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemPoolInterface;
+use ReflectionProperty;
 use RuntimeException;
 
 /**
@@ -26,9 +30,9 @@ final class ExtraLanguagesGuardTest extends RepositoryTestCase
 {
     private const TABLE = 'ibexa_site_data';
 
-    public function testNothingIsSaved(): void
+    public function testNothingIsSavedWhileTheStateCannotBeRead(): void
     {
-        $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
+        $this->makeStateUnreadable();
 
         $this->assertRefused(function (): void {
             $this->createFolder(['eng-GB' => 'Refused'], 2);
@@ -41,24 +45,18 @@ final class ExtraLanguagesGuardTest extends RepositoryTestCase
         $this->assertRefused(static function () use ($languageService, $struct): void {
             $languageService->createLanguage($struct);
         });
-
-        // Reading is safe
-        $location = $this->getIbexaTestCore()->getLocationService()->loadLocation(2);
-        self::assertSame(2, $location->id);
     }
 
-    public function testSavingWithoutTheState(): void
+    #[TestWith([null])]
+    #[TestWith([ExtraLanguagesGuard::STATE_PENDING])]
+    #[TestWith([ExtraLanguagesGuard::STATE_ENABLED])]
+    public function testSaving(?string $state): void
     {
-        $this->setState(null);
+        $this->setState($state);
 
         $folder = $this->createFolder(['eng-GB' => 'Saved'], 2);
 
         self::assertSame('Saved', $folder->getName());
-        self::assertSame(
-            [],
-            $this->getStoredRows()->find(self::TABLE, ['name' => ExtraLanguagesGuard::PLATFORM_NAME]),
-            'This version does not know the languages from the 63rd on and must not say so'
-        );
     }
 
     /**
@@ -70,7 +68,7 @@ final class ExtraLanguagesGuardTest extends RepositoryTestCase
         string $table,
         callable $save
     ): void {
-        $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
+        $this->makeStateUnreadable();
         $gateway = self::getContainer()->get($service);
         self::assertIsObject($gateway);
         $rows = $this->getStoredRows()->find($table);
@@ -130,11 +128,27 @@ final class ExtraLanguagesGuardTest extends RepositoryTestCase
         try {
             $save();
         } catch (RuntimeException $e) {
-            self::assertSame(ExtraLanguagesGuard::MESSAGE, $e->getMessage());
+            self::assertSame(ExtraLanguagesGuard::UNREADABLE_MESSAGE, $e->getMessage());
 
             return;
         }
         self::fail('It was saved');
+    }
+
+    /**
+     * The same failure for every database, without a change to its tables.
+     */
+    private function makeStateUnreadable(): void
+    {
+        $siteData = $this->createMock(SiteData::class);
+        $siteData->method('getDatabaseId')->willReturn('unreadable');
+        $siteData->method('getValue')->willThrowException(new LogicException('The database is away'));
+
+        // The guard of the container, which all gateways share
+        $guard = self::getContainer()->get(ExtraLanguagesGuard::class);
+        self::assertInstanceOf(ExtraLanguagesGuard::class, $guard);
+        (new ReflectionProperty(ExtraLanguagesGuard::class, 'siteData'))->setValue($guard, $siteData);
+        (new ReflectionProperty(ExtraLanguagesGuard::class, 'validUntil'))->setValue($guard, 0);
     }
 
     private function setState(?string $state): void

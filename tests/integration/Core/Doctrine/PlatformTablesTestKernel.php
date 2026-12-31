@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\Core\Doctrine;
 
 use Doctrine\Bundle\MigrationsBundle\DoctrineMigrationsBundle;
+use Ibexa\Bundle\DoctrineMigrations\IbexaDoctrineMigrationsBundle;
 use Ibexa\Bundle\DoctrineSchema\DoctrineSchemaBundle;
 use Ibexa\Bundle\RepositoryInstaller\IbexaRepositoryInstallerBundle;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
@@ -30,6 +31,7 @@ class PlatformTablesTestKernel extends IbexaTestKernel
 
         yield new DoctrineSchemaBundle();
         yield new DoctrineMigrationsBundle();
+        yield new IbexaDoctrineMigrationsBundle();
         yield new IbexaRepositoryInstallerBundle();
     }
 

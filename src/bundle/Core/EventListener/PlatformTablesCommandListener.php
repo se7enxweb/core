@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\Core\EventListener;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
+use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ManyToManyOwningSideMapping;
 use Ibexa\Bundle\Core\Doctrine\CommandConnection;
@@ -32,8 +33,9 @@ use Throwable;
  * This is only done with the setting "ibexa.orm.hide_platform_tables". Without it, the commands work as before and a
  * warning says what to look for.
  *
- * "doctrine:schema:drop" removes what belongs to the entities of the project, with or without the setting. All other
- * commands always see every table.
+ * With or without the setting, "doctrine:schema:drop" removes what belongs to the entities of the project, and the two
+ * commands that compare the tables of the platform with the database see no others. Otherwise they would drop the tables of
+ * the project and those that record the migrations. All other commands always see every table.
  */
 final readonly class PlatformTablesCommandListener implements EventSubscriberInterface
 {
@@ -43,6 +45,8 @@ final readonly class PlatformTablesCommandListener implements EventSubscriberInt
     private const string DIFF = 'doctrine:migrations:diff';
     private const string VALIDATE = 'doctrine:schema:validate';
     private const string DROP = 'doctrine:schema:drop';
+    private const string PLATFORM_DIFF = 'ibexa:doctrine:migrations:diff';
+    private const string PLATFORM_SQL = 'ibexa:doctrine:schema:dump-sql';
 
     private const array COMMANDS = [
         self::DIFF,
@@ -79,6 +83,11 @@ final readonly class PlatformTablesCommandListener implements EventSubscriberInt
             // Nothing is hidden, "--full-database" needs all tables. But the ones of the platform are not added to those
             // of the entities, see SchemaBuilderTablesSchemaListener.
             $this->filter->hide([]);
+
+            return;
+        }
+        if (in_array($name, [self::PLATFORM_DIFF, self::PLATFORM_SQL], true) && $event->commandShouldRun()) {
+            $this->showPlatformTablesOnly($name, $event);
 
             return;
         }
@@ -121,6 +130,42 @@ final readonly class PlatformTablesCommandListener implements EventSubscriberInt
         $this->filter->showAll();
     }
 
+    private function showPlatformTablesOnly(
+        string $command,
+        ConsoleCommandEvent $event
+    ): void {
+        $schemaBuilder = $this->getSchemaBuilder();
+        $input = $event->getInput();
+        if ($schemaBuilder === null || ($command === self::PLATFORM_SQL && !$input->getOption('compare'))) {
+            return;
+        }
+
+        $names = $this->getNames($schemaBuilder->buildSchema());
+        $expression = $command === self::PLATFORM_DIFF ? $input->getOption('filter-expression') : null;
+        if ($expression !== null) {
+            if ($this->areOtherTablesCompared($names, $command, $input, $expression)) {
+                (new SymfonyStyle($input, $event->getOutput()))->getErrorStyle()->warning(
+                    'The option --filter-expression matches tables that do not belong to the platform. They can be in the '
+                    . 'migration, up to DROP TABLE. Read it before you run it.'
+                );
+            }
+
+            return;
+        }
+
+        $file = $command === self::PLATFORM_SQL ? $input->getArgument('file') : null;
+        if ($file !== null) {
+            try {
+                // Compared instead of the tables of the platform
+                $names = array_merge($names, $this->getNames($schemaBuilder->importSchemaFromFile($file)));
+            } catch (Throwable) {
+                // The command itself tells best what is wrong
+            }
+        }
+
+        $this->filter->showOnly($names);
+    }
+
     /**
      * What an entity of the project describes has to stay visible: Doctrine would create it again.
      *
@@ -134,12 +179,23 @@ final readonly class PlatformTablesCommandListener implements EventSubscriberInt
         $entityManager = $this->getCommandConnection()->getEntityManager($command, $input);
         $entityTables = $entityManager !== null ? $this->getEntityTables($entityManager) : [];
 
-        $names = [self::MIGRATIONS_TABLE];
+        return [self::MIGRATIONS_TABLE, ...$this->getNames($schemaBuilder->buildSchema(), $entityTables)];
+    }
+
+    /**
+     * @param string[] $ignoredTables
+     *
+     * @return string[] of the tables and sequences
+     */
+    private function getNames(
+        Schema $schema,
+        array $ignoredTables = []
+    ): array {
+        $names = [];
         $exponentialNames = new ExponentialNames();
-        $schema = $schemaBuilder->buildSchema();
         foreach ($schema->getTables() as $table) {
             $tableName = self::getUnqualifiedName($table->getObjectName());
-            if (in_array($tableName, $entityTables, true)) {
+            if (in_array($tableName, $ignoredTables, true)) {
                 continue;
             }
             $names[] = $tableName;
@@ -192,11 +248,8 @@ final readonly class PlatformTablesCommandListener implements EventSubscriberInt
         ?string $expression
     ): bool {
         try {
-            $connection = $this->getCommandConnection()->get($command, $input);
-            $tables = $expression === null
-                ? $this->getTableNames($connection)
-                : @preg_grep($expression, $this->getAllTableNames($connection));
-            if ($tables === false || $tables === []) {
+            $tables = $this->getComparedTables($command, $input, $expression);
+            if ($tables === []) {
                 return false;
             }
 
@@ -210,6 +263,38 @@ final readonly class PlatformTablesCommandListener implements EventSubscriberInt
             // The command itself tells best what is wrong
             return false;
         }
+    }
+
+    /**
+     * @param string[] $platformNames
+     */
+    private function areOtherTablesCompared(
+        array $platformNames,
+        string $command,
+        InputInterface $input,
+        string $expression
+    ): bool {
+        try {
+            return array_diff($this->getComparedTables($command, $input, $expression), $platformNames) !== [];
+        } catch (Throwable) {
+            // The command itself tells best what is wrong
+            return false;
+        }
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getComparedTables(
+        string $command,
+        InputInterface $input,
+        ?string $expression
+    ): array {
+        $connection = $this->getCommandConnection()->get($command, $input);
+
+        return $expression === null
+            ? $this->getTableNames($connection)
+            : (@preg_grep($expression, $this->getAllTableNames($connection)) ?: []);
     }
 
     /**

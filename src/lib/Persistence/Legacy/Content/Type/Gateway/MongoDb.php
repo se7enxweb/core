@@ -243,6 +243,11 @@ final class MongoDb extends Gateway
                 + $this->getFieldValues($fieldDefinition, $storageFieldDef)
         );
         foreach ($storageFieldDef->multilingualData as $translation) {
+            if ($translation->languageId === 0) {
+                // A language without a bit: its name and description are in the lists of the field definition
+                continue;
+            }
+
             $this->storeTranslation($id, $status, $translation, false);
         }
 
@@ -273,6 +278,11 @@ final class MongoDb extends Gateway
             $this->getFieldValues($fieldDefinition, $storageFieldDef)
         );
         foreach ($storageFieldDef->multilingualData as $translation) {
+            if ($translation->languageId === 0) {
+                // A language without a bit: its name and description are in the lists of the field definition
+                continue;
+            }
+
             $this->storeTranslation($fieldDefinition->id, $status, $translation, true);
         }
     }
@@ -843,13 +853,19 @@ final class MongoDb extends Gateway
             if ($languageCode === 'always-available') {
                 continue;
             }
+            $languageId = $this->languageMaskGenerator->generateLanguageIndicator(
+                $languageCode,
+                $this->languageMaskGenerator->isLanguageAlwaysAvailable($languageCode, $names)
+            );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
             $rows[] = [
                 'content_type_id' => $typeId,
                 'content_type_status' => $status,
-                'language_id' => $this->languageMaskGenerator->generateLanguageIndicator(
-                    $languageCode,
-                    $this->languageMaskGenerator->isLanguageAlwaysAvailable($languageCode, $names)
-                ),
+                'language_id' => $languageId,
                 'language_locale' => $languageCode,
                 'name' => $name,
             ];

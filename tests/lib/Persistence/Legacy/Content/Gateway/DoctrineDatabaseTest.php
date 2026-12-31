@@ -27,11 +27,9 @@ use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
 use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
-use RuntimeException;
 
 #[CoversClass(DoctrineDatabase::class)]
 class DoctrineDatabaseTest extends LanguageAwareTestCase
@@ -926,38 +924,74 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     }
 
     /**
-     * Its id is not a bit: the statements would change the bits of other languages.
+     * Its id is not a bit: rows in such a language have 0, and the bits of other languages stay.
      */
-    public function testNothingIsSavedForALanguageWithoutABit(): void
+    public function testALanguageWithoutABitChangesNoMask(): void
     {
-        $language = new Language();
-        $language->id = 1000000001;
-        $language->languageCode = 'gsw-CH';
-        $languageHandler = self::createStub(LanguageHandler::class);
-        $languageHandler->method('loadByLanguageCode')->willReturn($language);
-        $this->languageHandler = $languageHandler;
+        $this->insertDatabaseFixture(__DIR__ . '/../_fixtures/contentobjects.php');
+        $this->languageHandler = $this->createLanguageHandlerWithExtraLanguage($this->getLanguageHandler());
         $gateway = $this->getDatabaseGateway();
+        $masks = $this->loadMasks(226);
+        $this->getDatabaseConnection()->executeStatement(
+            'UPDATE ibexa_content_version SET initial_language_id = 1000000001 WHERE contentobject_id = 226 AND version = 1'
+        );
 
-        foreach (
-            [
-                static function () use ($gateway): void {
-                    $gateway->setName(149, 1, 'Name', 'gsw-CH');
-                },
-                static function () use ($gateway): void {
-                    $gateway->deleteTranslationFromContent(149, 'gsw-CH');
-                },
-                static function () use ($gateway): void {
-                    $gateway->deleteTranslationFromVersion(149, 1, 'gsw-CH');
-                },
-            ] as $save
-        ) {
-            try {
-                $save();
-                self::fail('Saved for a language without a bit');
-            } catch (RuntimeException $e) {
-                self::assertSame(ExtraLanguagesGuard::MESSAGE, $e->getMessage());
-            }
-        }
+        $gateway->setName(226, 2, 'Name', 'gsw-CH');
+        $gateway->setName(226, 2, 'Another name', 'gsw-CH');
+        self::assertSame([['Another name', 0]], $this->loadNames(226, 'gsw-CH'));
+        $gateway->updateAlwaysAvailableFlag(226, true);
+        self::assertSame([['Another name', 0]], $this->loadNames(226, 'gsw-CH'));
+        $gateway->updateAlwaysAvailableFlag(226, false);
+        self::assertSame([['Another name', 0]], $this->loadNames(226, 'gsw-CH'));
+
+        $gateway->deleteTranslationFromVersion(226, 2, 'gsw-CH');
+        self::assertSame([], $this->loadNames(226, 'gsw-CH'));
+        $gateway->setName(226, 1, 'Name', 'gsw-CH');
+        $gateway->deleteTranslationFromContent(226, 'gsw-CH');
+        self::assertSame([], $this->loadNames(226, 'gsw-CH'));
+        self::assertSame($masks, $this->loadMasks(226));
+    }
+
+    private function createLanguageHandlerWithExtraLanguage(LanguageHandler $others): LanguageHandler
+    {
+        $languageHandler = self::createStub(LanguageHandler::class);
+        $languageHandler->method('loadByLanguageCode')->willReturnCallback(
+            static fn (string $code): Language => $code === 'gsw-CH'
+                ? new Language(['id' => 1000000001, 'languageCode' => $code])
+                : $others->loadByLanguageCode($code)
+        );
+
+        return $languageHandler;
+    }
+
+    /**
+     * @return list<array{int, int}> mask without "always available" and initial language of each version
+     */
+    private function loadMasks(int $contentId): array
+    {
+        return array_map(
+            static fn (array $row): array => [(int)$row[0] & ~1, (int)$row[1]],
+            $this->getDatabaseConnection()->fetchAllNumeric(
+                'SELECT language_mask, initial_language_id FROM ibexa_content_version WHERE contentobject_id = ? ORDER BY version',
+                [$contentId]
+            )
+        );
+    }
+
+    /**
+     * @return list<array{string, int}> name and language id
+     */
+    private function loadNames(
+        int $contentId,
+        string $languageCode
+    ): array {
+        return array_map(
+            static fn (array $row): array => [(string)$row[0], (int)$row[1]],
+            $this->getDatabaseConnection()->fetchAllNumeric(
+                'SELECT name, language_id FROM ibexa_content_name WHERE contentobject_id = ? AND content_translation = ?',
+                [$contentId, $languageCode]
+            )
+        );
     }
 
     public function testDeleteRelationsTo(): void

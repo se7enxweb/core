@@ -54,6 +54,65 @@ final class CheckDatabaseTest extends TestCase
         self::assertStringContainsString('ibexa_user_preference', $this->describe($report));
     }
 
+    /**
+     * The platform must not take this for a database without the table, or it would lose languages from the 63rd on.
+     */
+    #[DataProvider('provideEngines')]
+    public function testMissingRightToReadTheDataOfTheSite(string $engine): void
+    {
+        $database = $this->createDatabase($engine, 'check');
+        if ($database->isSqlite() || $database->isOracle()) {
+            // A user can read the whole file or nothing. On Oracle the tables belong to the user of the platform
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+
+        $this->useDatabase($database->url);
+        $this->install();
+        $administrator = $database->connectAsAdministrator();
+        $connection = $database->connect();
+        $password = $administrator->quote(self::PASSWORD);
+        $isMySql = !$database->isPostgreSql() && !$database->isSqlServer();
+        $user = $isMySql ? self::USER . '@' . $administrator->quote('%') : self::USER;
+        try {
+            if ($database->isSqlServer()) {
+                $administrator->executeStatement("CREATE LOGIN $user WITH PASSWORD = $password, CHECK_POLICY = OFF");
+                $connection->executeStatement("CREATE USER $user FOR LOGIN $user");
+            } else {
+                $administrator->executeStatement(
+                    "CREATE USER $user " . ($isMySql ? 'IDENTIFIED BY ' : 'PASSWORD ') . $password
+                );
+            }
+            foreach ($connection->createSchemaManager()->introspectTableNames() as $name) {
+                $table = $name->getUnqualifiedName()->getValue();
+                if ($table !== 'ibexa_site_data') {
+                    $connection->executeStatement("GRANT SELECT ON $table TO $user");
+                }
+            }
+
+            $this->useDatabase($database->withUser(self::USER, self::PASSWORD));
+            $this->assertProblem('right to read ibexa_site_data', $this->check(false));
+        } finally {
+            self::ensureKernelShutdown();
+            if ($database->isPostgreSql()) {
+                $connection->executeStatement('DROP OWNED BY ' . $user);
+            }
+            $connection->close();
+            if ($database->isSqlServer()) {
+                // It keeps a login that is still connected
+                foreach ($administrator->fetchFirstColumn(
+                    'SELECT session_id FROM sys.dm_exec_sessions WHERE login_name = ?',
+                    [self::USER]
+                ) as $session) {
+                    $administrator->executeStatement('KILL ' . (int)$session);
+                }
+            }
+            $administrator->executeStatement(($database->isSqlServer() ? 'DROP LOGIN ' : 'DROP USER ') . $user);
+            $administrator->close();
+        }
+    }
+
     #[DataProvider('provideEngines')]
     public function testMissingRights(string $engine): void
     {

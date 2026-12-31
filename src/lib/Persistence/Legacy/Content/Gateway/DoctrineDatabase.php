@@ -23,7 +23,6 @@ use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\Handler;
-use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
@@ -44,7 +43,6 @@ use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMask
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
 use LogicException;
 use RuntimeException;
@@ -389,7 +387,9 @@ final class DoctrineDatabase extends Gateway
                     'content_version',
                     $query->createNamedParameter($versionNo, ParameterType::INTEGER, ':versionNo')
                 )
-            );
+            )
+            // 0 stands for a language without a bit, and stays
+            ->andWhere($expr->neq('language_id', '0'));
         $query->executeStatement();
     }
 
@@ -415,9 +415,11 @@ final class DoctrineDatabase extends Gateway
                     'version',
                     $query->createNamedParameter($versionNo, ParameterType::INTEGER, ':versionNo')
                 )
-            );
+            )
+            // 0 stands for a language without a bit, and stays
+            ->andWhere($expr->neq('language_id', '0'));
 
-        // If there is only a single language, update all fields and return
+        // If there is only a single language with a bit, update all its fields and return
         if (!$this->languageMaskGenerator->isLanguageMaskComposite($languageMask)) {
             $this->setLanguageMaskForUpdateQuery($alwaysAvailable, $query, 'language_id');
 
@@ -1462,7 +1464,7 @@ final class DoctrineDatabase extends Gateway
         string $name,
         string $languageCode
     ): void {
-        $language = $this->loadLanguageWithBit($languageCode);
+        $language = $this->languageHandler->loadByLanguageCode($languageCode);
 
         $query = $this->connection->createQueryBuilder();
 
@@ -1471,7 +1473,7 @@ final class DoctrineDatabase extends Gateway
             ->setParameter('name', $name, ParameterType::STRING)
             ->setParameter('content_id', $contentId, ParameterType::INTEGER)
             ->setParameter('version_no', $version, ParameterType::INTEGER)
-            ->setParameter('language_id', $language->id, ParameterType::INTEGER)
+            ->setParameter('language_id', LanguageSet::isExtraId($language->id) ? 0 : $language->id, ParameterType::INTEGER)
             ->setParameter('language_code', $language->languageCode, ParameterType::STRING)
         ;
 
@@ -1985,7 +1987,14 @@ final class DoctrineDatabase extends Gateway
         int $contentId,
         string $languageCode
     ): void {
-        $language = $this->loadLanguageWithBit($languageCode);
+        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        if (LanguageSet::isExtraId($language->id)) {
+            // It has no bit in the masks
+            $this->replaceInitialLanguage($contentId, $language->id);
+            $this->deleteTranslationFromContentNames($contentId, $languageCode);
+
+            return;
+        }
 
         $this->connection->beginTransaction();
         try {
@@ -2038,7 +2047,14 @@ final class DoctrineDatabase extends Gateway
         int $versionNo,
         string $languageCode
     ): void {
-        $language = $this->loadLanguageWithBit($languageCode);
+        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        if (LanguageSet::isExtraId($language->id)) {
+            // It has no bit in the masks
+            $this->replaceInitialLanguage($contentId, $language->id, $versionNo);
+            $this->deleteTranslationFromContentNames($contentId, $languageCode, $versionNo);
+
+            return;
+        }
 
         $this->connection->beginTransaction();
         try {
@@ -2050,6 +2066,24 @@ final class DoctrineDatabase extends Gateway
             $this->connection->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Gives versions that were made for a language the main language instead. Imports of Exponential write the id of a
+     * language without a bit there.
+     */
+    private function replaceInitialLanguage(
+        int $contentId,
+        int $languageId,
+        ?int $versionNo = null
+    ): void {
+        $this->connection->update(
+            Gateway::CONTENT_VERSION_TABLE,
+            ['initial_language_id' => (int)$this->loadContentInfo($contentId)['initial_language_id']],
+            ['contentobject_id' => $contentId, 'initial_language_id' => $languageId]
+                + ($versionNo === null ? [] : ['version' => $versionNo]),
+            array_fill_keys(['initial_language_id', 'contentobject_id', 'version'], ParameterType::INTEGER)
+        );
     }
 
     /**
@@ -2244,20 +2278,5 @@ final class DoctrineDatabase extends Gateway
         } catch (Exception $e) {
             throw DatabaseException::wrap($e);
         }
-    }
-
-    /**
-     * The statements that save with the id of a language would change the bits of other languages with an id that has none.
-     *
-     * @throws RuntimeException for a language beyond the 62 with a bit
-     */
-    private function loadLanguageWithBit(string $languageCode): Language
-    {
-        $language = $this->languageHandler->loadByLanguageCode($languageCode);
-        if (LanguageSet::isExtraId($language->id)) {
-            throw new RuntimeException(ExtraLanguagesGuard::MESSAGE);
-        }
-
-        return $language;
     }
 }

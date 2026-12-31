@@ -16,7 +16,6 @@ use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\Handler;
-use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
@@ -33,7 +32,6 @@ use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMask
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use RuntimeException;
 use Throwable;
 
@@ -45,6 +43,9 @@ use Throwable;
 final class MongoDb extends Gateway
 {
     private const int ALWAYS_AVAILABLE = 1;
+
+    /** The bits of all languages: a "language_id" with none of them is that of a language without a bit, and stays 0 */
+    private const int LANGUAGE_BITS = PHP_INT_MAX & ~self::ALWAYS_AVAILABLE;
 
     private const array CONTENT_COLUMNS = [
         'id', 'content_type_id', 'section_id', 'owner_id', 'remote_id', 'current_version', 'initial_language_id',
@@ -218,14 +219,15 @@ final class MongoDb extends Gateway
         $this->setAlwaysAvailable(self::CONTENT_ITEM_TABLE, ['id' => $contentId], 'language_mask', $isAlwaysAvailable);
         $this->setAlwaysAvailable(
             self::CONTENT_NAME_TABLE,
-            ['contentobject_id' => $contentId, 'content_version' => $versionNo],
+            ['contentobject_id' => $contentId, 'content_version' => $versionNo, 'language_id' => ['bits' => self::LANGUAGE_BITS]],
             'language_id',
             $isAlwaysAvailable
         );
 
         $fields = ['contentobject_id' => $contentId, 'version' => $versionNo];
+        $fieldsWithBit = $fields + ['language_id' => ['bits' => self::LANGUAGE_BITS]];
         if (!$this->languageMaskGenerator->isLanguageMaskComposite($content['language_mask'])) {
-            $this->setAlwaysAvailable(self::CONTENT_FIELD_TABLE, $fields, 'language_id', $isAlwaysAvailable);
+            $this->setAlwaysAvailable(self::CONTENT_FIELD_TABLE, $fieldsWithBit, 'language_id', $isAlwaysAvailable);
 
             return;
         }
@@ -644,11 +646,12 @@ final class MongoDb extends Gateway
         string $name,
         string $languageCode
     ): void {
-        $language = $this->loadLanguageWithBit($languageCode);
+        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        $languageId = LanguageSet::isExtraId($language->id) ? 0 : $language->id;
         $content = $this->storage->findOne(self::CONTENT_ITEM_TABLE, ['id' => $contentId]);
         $isMainLanguage = $content !== null
-            && $content['initial_language_id'] === $language->id
-            && ($content['language_mask'] & $language->id) !== 0;
+            && $content['initial_language_id'] === $languageId
+            && ($content['language_mask'] & $languageId) !== 0;
 
         $key = [
             'contentobject_id' => $contentId,
@@ -660,8 +663,8 @@ final class MongoDb extends Gateway
             // Without the content there is no language, and the name is refused
             'language_id' => match (true) {
                 $content === null => null,
-                $isMainLanguage => $language->id | self::ALWAYS_AVAILABLE,
-                default => $language->id,
+                $isMainLanguage => $languageId | self::ALWAYS_AVAILABLE,
+                default => $languageId,
             },
             'real_translation' => $language->languageCode,
         ];
@@ -860,7 +863,14 @@ final class MongoDb extends Gateway
         int $contentId,
         string $languageCode
     ): void {
-        $languageId = $this->loadLanguageWithBit($languageCode)->id;
+        $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+        if (LanguageSet::isExtraId($languageId)) {
+            // It has no bit in the masks
+            $this->replaceInitialLanguage($contentId, $languageId);
+            $this->deleteTranslationFromNames($contentId, $languageCode);
+
+            return;
+        }
         $this->inTransaction(function () use ($contentId, $languageCode, $languageId): void {
             $this->deleteTranslationFromVersions($contentId, $languageId);
             $this->deleteTranslationFromNames($contentId, $languageCode);
@@ -893,7 +903,14 @@ final class MongoDb extends Gateway
         int $versionNo,
         string $languageCode
     ): void {
-        $languageId = $this->loadLanguageWithBit($languageCode)->id;
+        $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+        if (LanguageSet::isExtraId($languageId)) {
+            // It has no bit in the masks
+            $this->replaceInitialLanguage($contentId, $languageId, $versionNo);
+            $this->deleteTranslationFromNames($contentId, $languageCode, $versionNo);
+
+            return;
+        }
         $this->inTransaction(function () use ($contentId, $versionNo, $languageCode, $languageId): void {
             $this->deleteTranslationFromVersions($contentId, $languageId, $versionNo);
             $this->deleteTranslationFromNames($contentId, $languageCode, $versionNo);
@@ -924,6 +941,23 @@ final class MongoDb extends Gateway
         }
         $this->assertLanguageRemains($updates === [] ? 0 : PHP_INT_MAX);
         $this->storage->updateEach(self::CONTENT_VERSION_TABLE, $updates);
+    }
+
+    /**
+     * Gives versions that were made for a language the main language instead. Imports of Exponential write the id of a
+     * language without a bit there.
+     */
+    private function replaceInitialLanguage(
+        int $contentId,
+        int $languageId,
+        ?int $versionNo = null
+    ): void {
+        $this->storage->update(
+            self::CONTENT_VERSION_TABLE,
+            ['contentobject_id' => $contentId, 'initial_language_id' => $languageId]
+                + ($versionNo === null ? [] : ['version' => $versionNo]),
+            ['initial_language_id' => $this->loadContentInfo($contentId)['initial_language_id']]
+        );
     }
 
     private function deleteTranslationFromNames(
@@ -1435,20 +1469,5 @@ final class MongoDb extends Gateway
         }
 
         return $values;
-    }
-
-    /**
-     * The id of any other language would be taken for the bits of several ones.
-     *
-     * @throws RuntimeException for a language beyond the 62 with a bit
-     */
-    private function loadLanguageWithBit(string $languageCode): Language
-    {
-        $language = $this->languageHandler->loadByLanguageCode($languageCode);
-        if (LanguageSet::isExtraId($language->id)) {
-            throw new RuntimeException(ExtraLanguagesGuard::MESSAGE);
-        }
-
-        return $language;
     }
 }

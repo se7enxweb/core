@@ -12,6 +12,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Ibexa\Core\Persistence\Legacy\Content;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\MissingRightException;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
@@ -42,21 +44,87 @@ final class ExtraLanguagesGuardTest extends TestCase
         $this->assertRefuses(new ExtraLanguagesGuard(new DoctrineDatabase($this->createDatabase('pending'))));
     }
 
-    public function testSavingGoesOnWhenTheStateCannotBeRead(): void
+    /**
+     * The database never had such languages, or an installer is still creating it.
+     */
+    public function testSavingGoesOnWithoutTheTable(): void
     {
-        $this->assertSaves(new ExtraLanguagesGuard(
-            new DoctrineDatabase(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]))
-        ));
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $logger = new BufferingLogger();
+        foreach ([false, true] as $isSavingSupported) {
+            $guard = new ExtraLanguagesGuard(new DoctrineDatabase($connection), null, $logger, $isSavingSupported);
+            self::assertFalse($guard->hasExtraLanguages());
+            $this->assertSaves($guard);
+        }
+        self::assertSame([], $logger->cleanLogs());
+    }
 
-        $connection = $this->createMock(Connection::class);
-        $connection->method('createSchemaManager')->willThrowException(new RuntimeException('No connection'));
-        $this->assertSaves(new ExtraLanguagesGuard(new DoctrineDatabase($connection)));
+    /**
+     * @dataProvider provideFailures
+     */
+    public function testSavingStopsWhileTheStateCannotBeRead(
+        RuntimeException $failure,
+        string $message
+    ): void {
+        foreach ([false, true] as $isSavingSupported) {
+            $siteData = $this->createMock(SiteData::class);
+            $siteData->method('getValue')->willReturnOnConsecutiveCalls(
+                $this->throwException($failure),
+                $this->throwException($failure),
+                null
+            );
+            $guard = new ExtraLanguagesGuard($siteData, new ArrayAdapter(), null, $isSavingSupported);
+
+            // A version that never saves such languages shows the others; the one that does must not read half of them
+            self::assertSame($isSavingSupported ? $message : null, $this->getMessage($guard->hasExtraLanguages(...)));
+            self::assertSame($message, $this->getMessage($guard->refuseSaving(...)));
+
+            // The next attempt asks the database again
+            $this->assertSaves($guard);
+            self::assertFalse($guard->hasExtraLanguages());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{RuntimeException, string}>
+     */
+    public static function provideFailures(): iterable
+    {
+        yield 'no connection' => [new RuntimeException('No connection'), ExtraLanguagesGuard::UNREADABLE_MESSAGE];
+        yield 'no right' => [new MissingRightException('Denied'), ExtraLanguagesGuard::MISSING_RIGHT_MESSAGE];
+    }
+
+    private function getMessage(callable $call): ?string
+    {
+        try {
+            $call();
+        } catch (RuntimeException $e) {
+            return $e->getMessage();
+        }
+
+        return null;
+    }
+
+    public function testAnAnswerInTheCacheIsUsedWhileTheDatabaseFails(): void
+    {
+        $cache = new ArrayAdapter();
+        $working = $this->createMock(SiteData::class);
+        $working->method('getDatabaseId')->willReturn('one');
+        $working->method('getValue')->willReturn('enabled');
+        $this->assertRefuses(new ExtraLanguagesGuard($working, $cache));
+
+        $broken = $this->createMock(SiteData::class);
+        $broken->method('getDatabaseId')->willReturn('one');
+        $broken->expects($this->never())->method('getValue');
+        $this->assertRefuses(new ExtraLanguagesGuard($broken, $cache));
+        self::assertTrue((new ExtraLanguagesGuard($broken, $cache, null, true))->hasExtraLanguages());
     }
 
     public function testAFailureIsLoggedOnce(): void
     {
         $logger = new BufferingLogger();
-        $siteData = new DoctrineDatabase(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]));
+        $siteData = $this->createMock(SiteData::class);
+        $siteData->method('getValue')->willThrowException(new RuntimeException('No connection'));
         $guard = new ExtraLanguagesGuard($siteData, null, $logger);
         self::assertFalse($guard->hasExtraLanguages());
         (new ReflectionProperty($guard, 'validUntil'))->setValue($guard, 0);
