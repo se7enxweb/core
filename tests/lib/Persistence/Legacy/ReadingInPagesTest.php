@@ -99,7 +99,7 @@ final class ReadingInPagesTest extends TestCase
     }
 
     /**
-     * Offset and limit count translations.
+     * Offset and limit count groups: a page has one group with all its translations.
      */
     public function testObjectStateGroups(): void
     {
@@ -129,7 +129,8 @@ final class ReadingInPagesTest extends TestCase
                 ['ibexa_object_state_group_id', 'ibexa_object_state_group_language_real_language_id'],
                 static function (int $offset) use ($gateway): array {
                     return array_merge([], ...$gateway->loadObjectStateGroupListData($offset, 1));
-                }
+                },
+                'ibexa_object_state_group_id'
             )
         );
     }
@@ -180,12 +181,15 @@ final class ReadingInPagesTest extends TestCase
     /**
      * @param list<string> $columns
      * @param Closure(int): array<array<string, mixed>> $readPage
+     * @param string|null $entryColumn the id of an entry that has several rows, all of them on its page. Without it,
+     *        each row is an entry.
      *
      * @return list<list<string>>
      */
     private function readPages(
         array $columns,
-        Closure $readPage
+        Closure $readPage,
+        ?string $entryColumn = null
     ): array {
         $connection = $this->getDatabaseConnection();
         $isSqlite = $connection->getDatabasePlatform() instanceof SQLitePlatform;
@@ -196,8 +200,16 @@ final class ReadingInPagesTest extends TestCase
 
         try {
             $entries = [];
+            $earlierIds = [];
             for ($offset = 0; ($rows = $readPage($offset)) !== []; ++$offset) {
-                self::assertCount(1, $rows);
+                if ($entryColumn === null) {
+                    self::assertCount(1, $rows);
+                } else {
+                    $ids = array_values(array_unique(array_map('strval', array_column($rows, $entryColumn))));
+                    self::assertCount(1, $ids, 'A page has more than one entry.');
+                    self::assertNotContains($ids[0], $earlierIds, 'The rows of an entry are on two pages.');
+                    $earlierIds[] = $ids[0];
+                }
                 foreach ($rows as $row) {
                     $entries[] = array_map(static function (string $column) use ($row): string {
                         return (string)$row[$column];

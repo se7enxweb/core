@@ -13,6 +13,7 @@ use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\TagAccessAdvice;
@@ -31,8 +32,17 @@ final class DatabaseContentInspector
 
     public function __construct(
         private readonly Connection $connection,
-        private readonly int $anonymousUserId = 10
+        private readonly int $anonymousUserId = 10,
+        private readonly ConnectionProvider $mongoDbConnections = new ConnectionProvider()
     ) {}
+
+    /**
+     * MongoDB has the collections of Exponential and no tables: only the content items can be counted there.
+     */
+    public function isMongoDb(): bool
+    {
+        return ConnectionProvider::isMongoDb($this->connection);
+    }
 
     public function isEmpty(): bool
     {
@@ -84,6 +94,10 @@ final class DatabaseContentInspector
      */
     public function countContentItems(): int
     {
+        if ($this->isMongoDb()) {
+            return $this->mongoDbConnections->getConnection($this->connection)->count(self::EXPONENTIAL_CONTENT_TABLE);
+        }
+
         $count = 0;
         if ($this->hasExponentialContentTable()) {
             $count += (int)$this->connection->fetchOne('SELECT COUNT(*) FROM ' . self::EXPONENTIAL_CONTENT_TABLE);

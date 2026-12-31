@@ -19,6 +19,7 @@ services:
         arguments:
             $connection: '@ibexa.persistence.connection'
             $anonymousUserId: '%ibexa.site_access.config.default.anonymous_user_id%'
+            $mongoDbConnections: '@Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider'
 
     Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector:
         public: false
@@ -50,6 +51,8 @@ services:
     Ibexa\Bundle\RepositoryInstaller\Migration\SchemaBuilderEventSchemaProvider:
         autowire: true
         public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
 
     Ibexa\Bundle\RepositoryInstaller\Installer\DbBasedInstaller:
         abstract: true
@@ -92,6 +95,19 @@ services:
         tags:
             - { name: ibexa.installer, type: exponential-media }
 
+    Ibexa\Bundle\RepositoryInstaller\Installer\MongoDbInstaller:
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+            - '@Ibexa\DoctrineSchema\MongoDb\IdGenerator'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller' }
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller' }
+
+    Ibexa\Bundle\RepositoryInstaller\Installer\MongoDbMediaInstaller:
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller' }
+
     Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand:
         arguments:
             $connection: '@ibexa.persistence.connection'
@@ -101,6 +117,7 @@ services:
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
             $databaseContentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
             $isUsedByExponential: '%ibexa.shared_database.used_by_exponential%'
+            $databaseReadiness: '@Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness'
         tags:
             - { name: console.command }
 
@@ -127,5 +144,34 @@ services:
         arguments:
             $userStorage: '@Ibexa\Core\FieldType\User\UserStorage'
             $passwordHashService: '@Ibexa\Contracts\Core\Repository\PasswordHashService'
+        tags:
+            - { name: console.command }
+
+    Ibexa\Bundle\RepositoryInstaller\Database\SqlDatabaseCheck:
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $contentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
+            $schemaAdopter: '@Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter'
+        tags:
+            - { name: ibexa.database.check }
+
+    Ibexa\Bundle\RepositoryInstaller\Database\MongoDbCheck:
+        public: false
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $connections: '@Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider'
+            $definitions: '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+        tags:
+            - { name: ibexa.database.check }
+
+    Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness:
+        public: false
+        arguments:
+            $checks: !tagged_iterator ibexa.database.check
+
+    Ibexa\Bundle\RepositoryInstaller\Command\CheckDatabaseCommand:
+        arguments:
+            $databaseReadiness: '@Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness'
         tags:
             - { name: console.command }
