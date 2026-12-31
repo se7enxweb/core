@@ -238,6 +238,7 @@ parameters:
     # Siteaccess aware Entity Manager
     ##
     ibexa.orm.entity_mappings: []
+    ibexa.orm.hide_platform_tables: false
 
     # fallback for existing project configuration, should be overridden
     dfs_nfs_path: '%ibexa.io.dir.storage%'
