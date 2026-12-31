@@ -62,13 +62,13 @@ final class DropBookmarkLocationForeignKeyMigrationTest extends TestCase
                 new MySQL84Platform(),
                 $table,
                 true,
-                ["ALTER TABLE $table DROP FOREIGN KEY another_name"],
+                ["ALTER TABLE $table DROP FOREIGN KEY `another_name`"],
             ];
             yield "PostgreSQL, $table" => [
                 new PostgreSQLPlatform(),
                 $table,
                 true,
-                ["ALTER TABLE $table DROP CONSTRAINT another_name"],
+                ['ALTER TABLE ' . $table . ' DROP CONSTRAINT "another_name"'],
             ];
             yield "MySQL, $table, key absent" => [new MySQL84Platform(), $table, false, []];
             yield "PostgreSQL, $table, key absent" => [new PostgreSQLPlatform(), $table, false, []];
