@@ -17,6 +17,8 @@ changes are listed in the `ibexa/core` release notes.
 - Fixed: Content loads on MySQL and MariaDB with more than 62 languages switched
   on, also if the tables of the site do not have the collation
   `utf8mb4_unicode_520_ci`. Loading stopped with "Illegal mix of collations".
+- Fixed: Content keeps its other languages when the platform publishes a draft that was made in Exponential, for example
+  through REST or GraphQL.
 
 ## 6.x, up to 6.0.0.7
 
