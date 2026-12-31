@@ -14,6 +14,7 @@ use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
 use Ibexa\Bundle\RepositoryInstaller\Database\DatabaseReadiness;
 use Ibexa\Bundle\RepositoryInstaller\Database\ReadinessReport;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialDatabaseCheck;
+use Ibexa\Bundle\RepositoryInstaller\Installer\HasFollowUpCommands;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Bundle\RepositoryInstaller\Installer\KeepsExistingContent;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
@@ -212,7 +213,35 @@ final class InstallPlatformCommand extends Command
             $this->indexData($output, $siteaccess);
         }
 
-        return self::SUCCESS;
+        return $installer instanceof HasFollowUpCommands
+            ? $this->runFollowUpCommands($installer, $io, $siteaccess)
+            : self::SUCCESS;
+    }
+
+    private function runFollowUpCommands(
+        HasFollowUpCommands $installer,
+        SymfonyStyle $io,
+        ?string $siteaccess
+    ): int {
+        $failed = [];
+        foreach ($installer->getFollowUpCommands() as $command) {
+            if ($siteaccess) {
+                $command .= ' --siteaccess=' . escapeshellarg($siteaccess);
+            }
+            try {
+                // With debug, the process notices settings the installation wrote, and leaves the cache of this one alone
+                $this->executeCommand($io, $command, 600, [], ['APP_DEBUG' => '1']);
+            } catch (\RuntimeException) {
+                $failed[] = 'php bin/console ' . $command;
+            }
+        }
+        if ($failed === []) {
+            return self::SUCCESS;
+        }
+        $io->error('The content is installed, but a later step did not finish, see above. Clear the cache and run it again:');
+        $io->listing($failed);
+
+        return self::FAILURE;
     }
 
     /**
@@ -377,12 +406,14 @@ final class InstallPlatformCommand extends Command
      *               Escape any user provided arguments, like: 'assets:install '.escapeshellarg($webDir)
      * @param int $timeout
      * @param int[] $acceptedExitCodes apart from 0
+     * @param array<string, string> $environmentVariables added to those of this process
      */
     private function executeCommand(
         OutputInterface $output,
         $cmd,
         $timeout = 300,
-        array $acceptedExitCodes = []
+        array $acceptedExitCodes = [],
+        array $environmentVariables = []
     ): int {
         $phpFinder = new PhpExecutableFinder();
         if (!$phpPath = $phpFinder->find(false)) {
@@ -418,7 +449,7 @@ final class InstallPlatformCommand extends Command
         $process = Process::fromShellCommandline(
             implode(' ', [$php, $console, $cmd]),
             null,
-            null,
+            $environmentVariables,
             null,
             $timeout
         );

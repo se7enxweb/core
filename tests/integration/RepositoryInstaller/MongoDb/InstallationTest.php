@@ -143,13 +143,13 @@ final class InstallationTest extends IbexaKernelTestCase
         self::assertSame($before, $after);
     }
 
-    public function testMediaSiteIsRefusedBeforeAnythingIsWritten(): void
+    public function testMediaSiteWithoutItsPackagesIsRefusedBeforeAnythingIsWritten(): void
     {
         $process = $this->runInstaller('exponential-media');
 
         self::assertNotSame(0, $process->getExitCode());
         self::assertStringContainsString(
-            'not available on MongoDB yet',
+            'needs versions of the packages for layouts, tags and field types that can use MongoDB',
             $this->normalize($process->getOutput() . $process->getErrorOutput())
         );
         self::assertSame([], $this->connection->listCollections());
