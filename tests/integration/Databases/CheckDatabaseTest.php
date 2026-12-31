@@ -61,8 +61,8 @@ final class CheckDatabaseTest extends TestCase
     public function testMissingRightToReadTheDataOfTheSite(string $engine): void
     {
         $database = $this->createDatabase($engine, 'check');
-        if ($database->isSqlite()) {
-            // A user can read the whole file or nothing
+        if ($database->isSqlite() || $database->isOracle()) {
+            // A user can read the whole file or nothing. On Oracle the tables belong to the user of the platform
             $this->expectNotToPerformAssertions();
 
             return;
