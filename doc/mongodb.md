@@ -40,9 +40,10 @@ completely or not at all, and that reads that belong together, such as a policy 
 one moment. Without a replica set, saving is refused, and so are signing in, checking permissions, searching and loading
 content.
 
-Reading at one moment takes some time: in a comparison on a busy test server, a page with permission checks took about a
-third longer with a cold cache and a fifth longer with a warm one, a search 10% and 5% longer, and signing in 22% longer
-with a cold cache and no longer with a warm one.
+Reading at one moment takes some time. In two comparisons on busy test servers, a page with permission checks took a
+third to a half longer with a cold cache (34% and 47%) and 13% to 20% longer with a warm one, a search 10% and 11%
+longer with a cold cache and 5% and 18% with a warm one, and signing in 22% and 39% longer with a cold cache and no
+longer with a warm one.
 
 One server is enough: start it as a replica set with one member.
 
