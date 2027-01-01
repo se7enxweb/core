@@ -799,6 +799,52 @@ class HandlerContentTest extends AbstractTestCase
         );
     }
 
+    public function testLanguageTheDatabaseDoesNotHaveIsLeftOut(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $query = new Query([
+            'filter' => new Criterion\Field('name', Criterion\Operator::EQ, 'members'),
+            'limit' => 10,
+        ]);
+
+        $known = $handler->findContent($query, ['languages' => ['eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+        $other = $handler->findContent($query, ['languages' => ['pol-PL', 'eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+
+        self::assertSame(1, $known->totalCount);
+        $this->assertSearchResults($this->getIds($known), $other);
+    }
+
+    public function testNothingIsFoundWhenTheDatabaseHasNoneOfTheLanguages(): void
+    {
+        $result = $this->getContentSearchHandler()->findContent(
+            new Query(['filter' => new Criterion\MatchAll(), 'limit' => 10]),
+            ['languages' => ['pol-PL'], 'useAlwaysAvailable' => false]
+        );
+
+        self::assertSame(0, $result->totalCount);
+        self::assertSame([], $result->searchHits);
+    }
+
+    /**
+     * As in Exponential: without a language that exists, only content that is always available is left.
+     */
+    public function testOnlyAlwaysAvailableContentIsFoundWhenTheDatabaseHasNoneOfTheLanguages(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $languages = ['languages' => ['pol-PL', 'fre-FR'], 'useAlwaysAvailable' => true];
+        $alwaysAvailable = [
+            4, 10, 11, 12, 13, 14, 41, 42, 45, 49, 50, 51, 56, 57, 65, 68, 70, 74, 76, 80, 85, 86,
+            91, 92, 93, 101, 103, 104, 105, 131, 154, 155, 158, 162, 163, 165, 188, 189, 190, 220, 221, 224, 225, 226,
+        ];
+
+        $all = $handler->findContent(new Query(['filter' => new Criterion\MatchAll(), 'limit' => 300]), $languages);
+        self::assertSame(count($alwaysAvailable), $all->totalCount);
+        $this->assertSearchResults($alwaysAvailable, $all);
+
+        $members = new Criterion\Field('name', Criterion\Operator::EQ, 'members');
+        $this->assertSearchResults([11], $handler->findContent(new Query(['filter' => $members, 'limit' => 10]), $languages));
+    }
+
     public function testFieldFilterIn()
     {
         $this->assertSearchResults(
@@ -935,6 +981,18 @@ class HandlerContentTest extends AbstractTestCase
                 )
             )
         );
+    }
+
+    public function testFullTextSearchLeavesOutALanguageTheDatabaseDoesNotHave(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $query = new Query(['filter' => new Criterion\FullText('applied webpage'), 'limit' => 10]);
+
+        $known = $handler->findContent($query, ['languages' => ['eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+        $other = $handler->findContent($query, ['languages' => ['pol-PL', 'eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+
+        self::assertGreaterThan(0, $known->totalCount);
+        $this->assertSearchResults($this->getIds($known), $other);
     }
 
     public function testFullTextWildcardFilter()

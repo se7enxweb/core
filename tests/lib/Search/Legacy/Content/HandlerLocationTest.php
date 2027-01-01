@@ -1062,6 +1062,18 @@ class HandlerLocationTest extends AbstractTestCase
         );
     }
 
+    public function testFullTextSearchLeavesOutALanguageTheDatabaseDoesNotHave(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $query = new LocationQuery(['filter' => new Criterion\FullText('applied webpage'), 'limit' => 10]);
+
+        $known = $handler->findLocations($query, ['languages' => ['eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+        $other = $handler->findLocations($query, ['languages' => ['pol-PL', 'eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+
+        self::assertGreaterThan(0, $known->totalCount);
+        $this->assertSearchResults($this->getIds($known), $other);
+    }
+
     public function testFullTextWildcardFilter()
     {
         $this->assertSearchResults(
@@ -1280,6 +1292,52 @@ class HandlerLocationTest extends AbstractTestCase
                 )
             )
         );
+    }
+
+    public function testLanguageTheDatabaseDoesNotHaveIsLeftOut(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $query = new LocationQuery([
+            'filter' => new Criterion\Field('name', Criterion\Operator::EQ, 'members'),
+            'limit' => 10,
+        ]);
+
+        $known = $handler->findLocations($query, ['languages' => ['eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+        $other = $handler->findLocations($query, ['languages' => ['pol-PL', 'eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+
+        self::assertSame(1, $known->totalCount);
+        $this->assertSearchResults($this->getIds($known), $other);
+    }
+
+    public function testNothingIsFoundWhenTheDatabaseHasNoneOfTheLanguages(): void
+    {
+        $result = $this->getContentSearchHandler()->findLocations(
+            new LocationQuery(['filter' => new Criterion\MatchAll(), 'limit' => 10]),
+            ['languages' => ['pol-PL'], 'useAlwaysAvailable' => false]
+        );
+
+        self::assertSame(0, $result->totalCount);
+        self::assertSame([], $result->searchHits);
+    }
+
+    /**
+     * As in Exponential: without a language that exists, only content that is always available is left.
+     */
+    public function testOnlyAlwaysAvailableContentIsFoundWhenTheDatabaseHasNoneOfTheLanguages(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $languages = ['languages' => ['pol-PL', 'fre-FR'], 'useAlwaysAvailable' => true];
+        $alwaysAvailable = [
+            2, 5, 12, 13, 14, 15, 43, 44, 45, 48, 51, 52, 53, 58, 59, 70, 72, 76, 78, 82, 87, 88,
+            93, 94, 95, 103, 105, 106, 107, 133, 156, 157, 160, 164, 165, 167, 190, 191, 192, 222, 223, 226, 227, 228,
+        ];
+
+        $all = $handler->findLocations(new LocationQuery(['filter' => new Criterion\MatchAll(), 'limit' => 300]), $languages);
+        self::assertSame(count($alwaysAvailable), $all->totalCount);
+        $this->assertSearchResults($alwaysAvailable, $all);
+
+        $members = new Criterion\Field('name', Criterion\Operator::EQ, 'members');
+        $this->assertSearchResults([12], $handler->findLocations(new LocationQuery(['filter' => $members, 'limit' => 10]), $languages));
     }
 
     public function testFieldFilterIn()

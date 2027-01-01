@@ -17,6 +17,7 @@ use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\LanguageIds;
 
 /**
  * Base criterion handler for field criteria.
@@ -75,6 +76,7 @@ abstract class FieldBase extends CriterionHandler
         }
 
         // 2. Otherwise use prioritized languages
+        $languageIds = LanguageIds::get($this->languageHandler, $languageSettings['languages']);
         $leftSide = $this->dbPlatform->getBitAndComparisonExpression(
             sprintf(
                 'c.language_mask - %s',
@@ -91,13 +93,12 @@ abstract class FieldBase extends CriterionHandler
         );
 
         for (
-            $index = count($languageSettings['languages']) - 1,
+            $index = count($languageIds) - 1,
             $multiplier = 2;
             $index >= 0;
             --$index
         ) {
-            $languageId = $this->languageHandler
-                ->loadByLanguageCode($languageSettings['languages'][$index])->id;
+            $languageId = $languageIds[$index];
             // It has no bit that could be compared, and takes no place in the order of those that have one
             if (LanguageSet::isExtraId($languageId)) {
                 continue;
