@@ -20,7 +20,6 @@ use Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway\DoctrineDatabase;
 use Ibexa\Core\Search\Legacy\Content\WordIndexer\Repository\SearchIndex;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
 use Throwable;
 
@@ -62,7 +61,9 @@ final class SearchIndexDeadlockTest extends TestCase
             $gateway->index(self::createItem(1, 'aaa zzz'));
         });
 
-        self::assertNull($error, 'The item is not in the index: ' . $error?->getMessage());
+        if ($error !== null) {
+            self::fail('The item is not in the index: ' . $error->getMessage());
+        }
         self::assertSame(2, $searchIndex->readings, 'Without a deadlock the test shows nothing.');
         self::assertSame(0, $connection->getTransactionNestingLevel());
         $this->assertIndex($connection, [1 => ['aaa', 'zzz']]);
@@ -89,7 +90,8 @@ final class SearchIndexDeadlockTest extends TestCase
             $gateway->index(self::createItem(1, 'aaa zzz'));
         });
 
-        self::assertInstanceOf(DeadlockException::class, $error, 'Another error hides the one of the database.');
+        self::assertNotNull($error);
+        self::assertSame(DeadlockException::class, $error::class, 'Another error hides the one of the database: ' . $error->getMessage());
         self::assertSame(1, $searchIndex->readings);
         self::assertSame(1, $connection->getTransactionNestingLevel(), 'Only the transaction of the caller is left.');
         $database = TestDatabase::get($engine, self::PURPOSE);
@@ -148,15 +150,11 @@ final class SearchIndexDeadlockTest extends TestCase
     ): ?Throwable {
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; ++$attempt) {
             $this->resetWords($this->reconnect($engine));
-            $input = new InputStream();
             $other = new Process([PHP_BINARY, __DIR__ . '/hold-search-word.php', $engine, self::PURPOSE]);
-            $other->setInput($input);
             $other->setTimeout(120);
             $other->start();
             $other->waitUntil(static fn (string $type, string $text): bool => str_contains($text, 'holds zzz'));
             self::assertTrue($other->isRunning(), $other->getErrorOutput() . $other->getOutput());
-            $input->write("now\n");
-            $input->close();
 
             $error = null;
             try {

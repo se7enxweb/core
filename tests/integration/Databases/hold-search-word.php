@@ -15,7 +15,7 @@ use Ibexa\Tests\Integration\Databases\TestDatabase;
 
 require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
 
-const SECONDS_UNTIL_THE_OTHER_WAITS = 2;
+const SECONDS_UNTIL_THE_OTHER_WAITS = 3;
 
 $database = TestDatabase::get($argv[1], $argv[2]);
 $connection = $database->connect();
@@ -30,7 +30,6 @@ $connection->beginTransaction();
 $connection->executeStatement("UPDATE ibexa_search_word SET object_count = 2 WHERE word LIKE 'filler%'");
 $connection->executeStatement("UPDATE ibexa_search_word SET object_count = object_count + 100 WHERE word = 'zzz'");
 echo "holds zzz\n";
-fgets(STDIN);
 sleep(SECONDS_UNTIL_THE_OTHER_WAITS);
 try {
     $connection->executeStatement("UPDATE ibexa_search_word SET object_count = object_count + 100 WHERE word = 'aaa'");
