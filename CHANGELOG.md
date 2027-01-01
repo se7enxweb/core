@@ -5,6 +5,9 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `exponential:settings:show` and `exponential:database:adopt` name the
+  languages Exponential uses for a siteaccess and the project leaves out. Content
+  only in such a language answers with the status 404, also the start page.
 - Added: `exponential:database:switch` copies to and from Oracle (test version).
   A database that Exponential uses as well is not copied to or from it.
 - Added: `exponential:database:switch` copies a database shared with Exponential

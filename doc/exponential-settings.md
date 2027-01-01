@@ -71,6 +71,11 @@ The same goes for `languages`. When the project names languages that no siteacce
 pages are not found and the administration shows no content. Without the setting, the platform takes the languages of
 Exponential.
 
+It also counts when the project names too few. The project template can have `languages: [eng-GB]` for the siteaccess
+`site`, while Exponential uses `eng-GB` and `eng-US` there. Content that is only in `eng-US`, and not always available,
+then answers with the status 404, also the start page. Remove the line, or add the language.
+`exponential:settings:show` and `exponential:database:adopt` name the languages that are left out.
+
 ## Siteaccesses that are left out
 
 - **Protected with a login** (`RequireUserLogin`, which is Exponential's default). The platform does not ask for a
