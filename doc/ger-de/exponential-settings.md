@@ -74,6 +74,11 @@ Dasselbe gilt für `languages`. Nennt das Projekt Sprachen, die kein Siteaccess 
 vor, werden ihre Seiten nicht gefunden, und die Administration zeigt keine Inhalte. Ohne die Einstellung übernimmt die
 Plattform die Sprachen von Exponential.
 
+Auch zu wenige Sprachen im Projekt zählen. Die Projektvorlage kann `languages: [eng-GB]` für den Siteaccess `site`
+setzen, während Exponential dort `eng-GB` und `eng-US` verwendet. Inhalte, die es nur in `eng-US` gibt und die nicht
+immer verfügbar sind, antworten dann mit dem Status 404, auch die Startseite. Entfernen Sie die Zeile, oder ergänzen Sie
+die Sprache. `exponential:settings:show` und `exponential:database:adopt` nennen die fehlenden Sprachen.
+
 ## Siteaccesses, die ausgelassen werden
 
 - **Mit einer Anmeldung geschützt** (`RequireUserLogin`, die Voreinstellung von Exponential). Die Plattform verlangt keine
