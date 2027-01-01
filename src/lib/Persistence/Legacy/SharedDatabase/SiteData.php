@@ -18,7 +18,7 @@ interface SiteData
     /**
      * @return string|null null when there is no such entry, or no table for the entries
      *
-     * @throws MissingRightException if the database user must not read the table
+     * @throws MissingRightException if the database user is not allowed to read the table
      */
     public function getValue(string $name): ?string;
 

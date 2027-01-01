@@ -69,13 +69,14 @@ gehört.
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
 | [SQL Server](database-sqlserver.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Die Änderungen am Kern, ab Version 6.0.0.7. Die Tests von beiden laufen auf SQL Server 2022 | Eine vollständige Installation, siehe unten. Tests einer vollständigen Website |
-| [Oracle](database-oracle.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Seine Tests laufen auf Oracle 18c XE und 23ai Free. Die Tests des Kerns laufen auf 23ai Free, im Branch `6.x` | Eine veröffentlichte Version: Bis 6.0.0.7 wurde keine auf Oracle getestet. Eine vollständige Installation, siehe unten. Tests einer vollständigen Website |
+| [Oracle](database-oracle.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Seine Tests laufen auf Oracle 18c XE und 23ai Free. Die Tests des Kerns laufen auf 23ai Free, im Branch `6.x` | Eine veröffentlichte Version: Die Korrekturen für Oracle kommen nach 6.0.0.8. Eine vollständige Installation, siehe unten. Tests einer vollständigen Website |
 | [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation. Sie braucht eine neuere Version als 6.0.0.6. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank, und [es gibt Grenzen](mongodb.md#grenzen) |
 
-Eine vollständige Installation auf SQL Server und Oracle ist noch nicht möglich: Die Pakete `user` und `messenger` kennen
-diese Datenbanken nicht, und `exponential:install` hält dort an. Eine Korrektur ist in Vorbereitung. Die Tests des Kerns
-decken weniger ab: Sie führen die Migrationen des Kerns aus, auf SQL Server ab 6.0.0.7 und auf Oracle im Branch `6.x`, nicht
-die anderer Pakete.
+Eine vollständige Installation auf SQL Server und Oracle ist mit einer veröffentlichten Version noch nicht möglich. Sie
+braucht `se7enxweb/user` ab Version 6.0.0.4 und `se7enxweb/messenger` ab Version 6.0.0.3, die veröffentlicht sind, und eine
+Version der Plattform, die neuer als 6.0.0.8 ist und noch nicht veröffentlicht ist. Die Tests des Kerns decken weniger ab:
+Sie führen die Migrationen des Kerns aus, auf SQL Server ab 6.0.0.7 und auf Oracle im Branch `6.x`, nicht die anderer
+Pakete.
 
 ## Andere Linien
 
@@ -170,6 +171,9 @@ und eine Adresse, die mit `oci8://` beginnt. Eine Datenbank ist dort ein Benutze
   `UNDO_RETENTION` und die Größe des Undo-Tablespace erhöhen.
 - **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von
   Oracle.
+- **Nicht mit Triggern, die Zeilen nummerieren:** Nummerieren auf Oracle ein Trigger und eine Sequenz eine Tabelle Ihres
+  Projekts, hält der Befehl vor dem Kopieren an und nennt die Tabelle. Eine Option, Tabellen auszulassen, hat er nicht: Die
+  Website bleibt vorerst auf Oracle. Tabellen mit einer Identity-Spalte werden mit ihrem Zähler kopiert.
 
 ## Tabellen des eigenen Projekts
 

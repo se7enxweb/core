@@ -10,6 +10,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Doctrine\DBAL\Schema\Index\IndexedColumn;
 use Doctrine\DBAL\Schema\Table;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\LanguageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
@@ -126,6 +127,10 @@ EOT
         $advice = StorageAdvice::get($this->exponentialSettings);
         if ($result === self::SUCCESS && $advice !== []) {
             $io->note($advice);
+        }
+        $missingLanguages = LanguageAdvice::getMissing($this->exponentialSettings);
+        if ($result === self::SUCCESS && $missingLanguages !== []) {
+            $io->note($missingLanguages);
         }
         $tagAdvice = $result === self::SUCCESS ? $this->databaseContentInspector->getTagAccessAdvice() : [];
         if ($tagAdvice !== []) {

@@ -34,8 +34,9 @@ could lose translations.
 
 - **The database fails for a moment:** the message says that this is usually temporary. The answer is kept in the cache
   for five minutes, and it is used in that time.
-- **The database user must not read the table:** the message names the table. Give the user the right to read it. The
-  command `php bin/console exponential:database:check` reports this too. A user of an ordinary installation has the right.
+- **The database user is not allowed to read the table:** the message names the table. Give the user the right to read it.
+  The command `php bin/console exponential:database:check` reports this too. A user of an ordinary installation has the
+  right.
 - **There is no such table:** the website has no more than 62 languages, and everything works. Oracle gives the same
   answer for a missing table and for a missing right. There the tables belong to the database user, who can read them.
 

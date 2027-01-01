@@ -9,12 +9,16 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Ibexa\Core\Persistence\Legacy\Content;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\MissingRightException;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
 use ReflectionClass;
@@ -31,6 +35,30 @@ use Symfony\Component\ErrorHandler\BufferingLogger;
 final class ExtraLanguagesGuardTest extends TestCase
 {
     private const TABLE = 'ibexa_site_data';
+
+    /**
+     * After the refused query, the transaction can read nothing else, so the second name of the table is not tried.
+     */
+    public function testTheMissingRightIsNamedOnPostgreSql(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $isAborted = false;
+        $connection->method('fetchOne')->willReturnCallback(static function (string $sql) use (&$isAborted): string {
+            if ($isAborted) {
+                throw new LogicException('The transaction is aborted');
+            }
+            if (str_contains($sql, 'to_regclass')) {
+                return 'ezsite_data';
+            }
+            $isAborted = true;
+
+            throw new DriverException(new class('permission denied', '42501', 7) extends AbstractException {}, null);
+        });
+
+        $this->expectExceptionMessage(ExtraLanguagesGuard::MISSING_RIGHT_MESSAGE);
+        (new ExtraLanguagesGuard(new DoctrineDatabase($connection)))->refuseSaving();
+    }
 
     public function testOrdinaryDatabase(): void
     {

@@ -11,7 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\SharedDatabase;
 use RuntimeException;
 
 /**
- * The database user must not read the table with the data of the website.
+ * The database user is not allowed to read the table with the data of the website.
  *
  * @internal
  */

@@ -98,6 +98,10 @@ final class ShowExponentialSettingsCommand extends Command
         if ($advice !== []) {
             $io->warning($advice);
         }
+        $missing = LanguageAdvice::getMissing($report);
+        if ($missing !== []) {
+            $io->note($missing);
+        }
 
         if ($report['left_out'] !== []) {
             $io->section('Siteaccesses that are left out');

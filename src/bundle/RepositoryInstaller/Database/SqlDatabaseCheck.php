@@ -323,7 +323,7 @@ final class SqlDatabaseCheck implements DatabaseCheck
         } catch (MissingRightException) {
             yield CheckResult::error(
                 'right to read ibexa_site_data',
-                'The database user must not read the table ibexa_site_data (ezsite_data on a database of Exponential).',
+                'The database user is not allowed to read the table ibexa_site_data (ezsite_data on a database of Exponential).',
                 'Give the user the right to read it. Without it the platform does not save anything.'
             );
         }

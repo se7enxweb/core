@@ -66,12 +66,13 @@ A live site cannot use these databases yet, with any release. The table shows wh
 | Database | What is there | What is missing |
 | --- | --- | --- |
 | [SQL Server](database-sqlserver.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.5 or later. The changes to the core, from version 6.0.0.7 on. The tests of both run on SQL Server 2022 | A complete installation, see below. Tests of a complete site |
-| [Oracle](database-oracle.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.5 or later. Its tests run on Oracle 18c XE and 23ai Free. The tests of the core run on 23ai Free, in the branch `6.x` | A release: no version up to 6.0.0.7 was tested on Oracle. A complete installation, see below. Tests of a complete site |
+| [Oracle](database-oracle.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.5 or later. Its tests run on Oracle 18c XE and 23ai Free. The tests of the core run on 23ai Free, in the branch `6.x` | A release: the corrections for Oracle come after 6.0.0.8. A complete installation, see below. Tests of a complete site |
 | [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. Tested on MongoDB 5.0 and 8.0 | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
 
-A complete installation on SQL Server and Oracle is not possible yet: the packages `user` and `messenger` do not know these
-databases, and `exponential:install` stops there. A correction is being prepared. The tests of the core cover less: they run
-the migrations of the core, on SQL Server from 6.0.0.7 on and on Oracle in the branch `6.x`, and not those of other packages.
+A complete installation on SQL Server and Oracle is not possible with a released version yet. It needs `se7enxweb/user` 6.0.0.4
+and `se7enxweb/messenger` 6.0.0.3 or later, which are released, and a version of the platform newer than 6.0.0.8, which is not.
+The tests of the core cover less: they run the migrations of the core, on SQL Server from 6.0.0.7 on and on Oracle in the
+branch `6.x`, and not those of other packages.
 
 ## Other lines
 
@@ -161,6 +162,9 @@ starts with `oci8://`. A database is a user with its tables there.
   same database save much meanwhile, the copy stops with the error ORA-01555. Run it again with `--resume` when less is
   saved, or have an administrator raise `UNDO_RETENTION` and the size of the undo tablespace.
 - **Not with Exponential:** the command refuses to copy a database shared with Exponential to or from Oracle.
+- **Not with triggers that number rows:** if a trigger and a sequence number a table of your project on Oracle, the command
+  stops before it copies anything, and names the table. It has no option to leave a table out, so the site stays on Oracle
+  for now. Tables with an identity column are copied with their counter.
 
 ## Tables of your own project
 

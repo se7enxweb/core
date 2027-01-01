@@ -83,6 +83,17 @@ jobs:
                     EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
                     TEST_DATABASES: |
                         MariaDB-11.8 mysql://root:test@127.0.0.1:33308/?serverVersion=11.8.0-MariaDB
+            # Every row, compared with import-data.yaml. SQL Server and Oracle have jobs of their own for it.
+            -   name: Data of a new installation
+                if: ${{ !cancelled() }}
+                run: |
+                    set -e
+                    for url in \
+                        'mysql://root:test@127.0.0.1:33306/installation?serverVersion=8.4.0' \
+                        'mysql://root:test@127.0.0.1:33307/installation?serverVersion=11.4.0-MariaDB' \
+                        'pgsql://postgres:test@127.0.0.1:35432/installation?serverVersion=18'; do
+                        DATABASE_URL="$url" vendor/bin/phpunit -c phpunit-integration-new-installation.xml --fail-on-skipped
+                    done
             # The databases of the suite are made on one server, copied to another, and the suite runs on the copy
             -   name: Integration suite on a copy
                 if: ${{ !cancelled() }}

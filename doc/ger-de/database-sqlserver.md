@@ -6,8 +6,10 @@ English: [SQL Server](../database-sqlserver.md)
 nicht auf einer öffentlichen Website. Die Tests der Plattform laufen auf SQL Server 2022. Den Stand aller Datenbanken finden
 Sie unter [Datenbanken](databases.md).
 
-**Eine vollständige Installation ist noch nicht möglich.** Die Pakete `user` und `messenger` kennen SQL Server nicht, und
-`exponential:install` hält dort an. Eine Korrektur ist in Vorbereitung.
+**Eine vollständige Installation ist mit einer veröffentlichten Version noch nicht möglich.** Sie braucht
+`se7enxweb/user` ab Version 6.0.0.4 und `se7enxweb/messenger` ab Version 6.0.0.3, die veröffentlicht sind, und eine Version
+der Plattform, die neuer als 6.0.0.8 ist und noch nicht veröffentlicht ist. Damit wurde in einem Test eine neue Website der
+Edition DXP auf SQL Server installiert und im Browser benutzt.
 
 Noch nicht getestet:
 
@@ -15,6 +17,7 @@ Noch nicht getestet:
 - Azure SQL Database und Azure SQL Managed Instance
 - die Suche mit Solr auf einer Website mit SQL Server
 - eine gemeinsame Datenbank für die Plattform und Exponential
+- eine neue Website der Edition Nexus und eine neue Website mit Demo-Inhalten
 - verschlüsselte Verbindungen mit geprüftem Zertifikat und das Lesen von Replikaten
 
 ## Voraussetzungen
@@ -22,7 +25,8 @@ Noch nicht getestet:
 - SQL Server 2022.
 - Die PHP-Erweiterung `sqlsrv`. Die Erweiterung `pdo_sqlsrv` genügt nicht.
 - Der ODBC-Treiber von Microsoft. Die Tests verwenden Version 18 (`msodbcsql18`).
-- Die Plattform ab Version **6.0.0.7**, `se7enxweb/doctrine-schema` ab Version **6.0.0.5** und
+- Die Plattform ab Version **6.0.0.7**, für eine neue Installation **neuer als 6.0.0.8**,
+  `se7enxweb/doctrine-schema` ab Version **6.0.0.5** und
   `se7enxweb/doctrine-migrations` ab Version **6.0.0.2**. Die letzten beiden aktualisieren Sie mit
   `composer update se7enxweb/doctrine-schema se7enxweb/doctrine-migrations`.
 
