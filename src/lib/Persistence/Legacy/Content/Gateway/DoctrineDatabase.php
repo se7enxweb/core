@@ -24,6 +24,7 @@ use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\CreateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\Handler;
+use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
@@ -37,8 +38,10 @@ use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase\QueryBuilder;
 use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedGateway\Gateway as SharedGateway;
 use LogicException;
 use RuntimeException;
@@ -1467,7 +1470,7 @@ final class DoctrineDatabase extends Gateway
         string $name,
         string $languageCode
     ): void {
-        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        $language = $this->loadLanguageWithBit($languageCode);
 
         $query = $this->connection->createQueryBuilder();
 
@@ -1988,7 +1991,7 @@ final class DoctrineDatabase extends Gateway
         int $contentId,
         string $languageCode
     ): void {
-        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        $language = $this->loadLanguageWithBit($languageCode);
 
         $this->connection->beginTransaction();
         try {
@@ -2041,7 +2044,7 @@ final class DoctrineDatabase extends Gateway
         int $versionNo,
         string $languageCode
     ): void {
-        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        $language = $this->loadLanguageWithBit($languageCode);
 
         $this->connection->beginTransaction();
         try {
@@ -2237,6 +2240,21 @@ final class DoctrineDatabase extends Gateway
             );
 
         return $queryBuilder->execute()->fetchAllAssociative();
+    }
+
+    /**
+     * The statements that save with the id of a language would change the bits of other languages with an id that has none.
+     *
+     * @throws RuntimeException for a language beyond the 62 with a bit
+     */
+    private function loadLanguageWithBit(string $languageCode): Language
+    {
+        $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        if (LanguageSet::isExtraId($language->id)) {
+            throw new RuntimeException(ExtraLanguagesGuard::MESSAGE);
+        }
+
+        return $language;
     }
 }
 

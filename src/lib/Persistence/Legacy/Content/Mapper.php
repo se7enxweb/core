@@ -22,6 +22,7 @@ use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\Exception\NotFound;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry as Registry;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -57,6 +58,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  *     >
  * >
  * @phpstan-type TRawContentRow array<string, scalar>
+ *
+ * @phpstan-import-type TContentTranslations from ExtraLanguages
  */
 class Mapper
 {
@@ -68,12 +71,16 @@ class Mapper
 
     private EventDispatcherInterface $eventDispatcher;
 
+    private ?ExtraLanguages $extraLanguages;
+
     public function __construct(
         Registry $converterRegistry,
         LanguageHandler $languageHandler,
         ContentTypeHandler $contentTypeHandler,
-        EventDispatcherInterface $eventDispatcher
+        EventDispatcherInterface $eventDispatcher,
+        ?ExtraLanguages $extraLanguages = null
     ) {
+        $this->extraLanguages = $extraLanguages;
         $this->converterRegistry = $converterRegistry;
         $this->languageHandler = $languageHandler;
         $this->contentTypeHandler = $contentTypeHandler;
@@ -237,10 +244,12 @@ class Mapper
         $versionInfos = [];
         $fields = [];
 
+        $extraTranslations = $this->loadExtraTranslations($rows, "{$prefix}id");
         $fieldDefinitions = $this->loadCachedVersionFieldDefinitionsPerLanguage(
             $rows,
             $prefix,
-            $translations
+            $translations,
+            $extraTranslations
         );
 
         foreach ($rows as $row) {
@@ -256,7 +265,10 @@ class Mapper
             }
 
             if (!isset($versionInfos[$contentId][$versionId])) {
-                $versionInfos[$contentId][$versionId] = $this->extractVersionInfoFromRow($row);
+                $versionInfos[$contentId][$versionId] = $this->extractVersionInfoFromRow(
+                    $row,
+                    $extraTranslations[$contentId][(int)$row['ezcontentobject_version_version']] ?? null
+                );
             }
 
             $fieldId = (int)$row["{$prefix}attribute_id"];
@@ -341,6 +353,8 @@ class Mapper
      *
      * @param string[]|null $translations
      *
+     * @phpstan-param array<int, array<int, TContentTranslations>> $extraTranslations
+     *
      * @phpstan-return TVersionedLanguageFieldDefinitionsMap
      *
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException
@@ -348,7 +362,8 @@ class Mapper
     private function loadCachedVersionFieldDefinitionsPerLanguage(
         array $rows,
         string $prefix,
-        ?array $translations = null
+        ?array $translations = null,
+        array $extraTranslations = []
     ): array {
         $fieldDefinitions = [];
         $contentTypes = [];
@@ -365,6 +380,12 @@ class Mapper
             }
 
             $allLanguagesCodes = $this->extractLanguageCodesFromMask($languageMask, $allLanguages);
+            if ($extraTranslations !== []) {
+                $versionNo = (int)$row['ezcontentobject_version_version'];
+                $allLanguagesCodes = array_unique(
+                    array_merge($allLanguagesCodes, $extraTranslations[$contentId][$versionNo]['languageCodes'] ?? [])
+                );
+            }
             $languageCodes = empty($translations) ? $allLanguagesCodes : array_intersect($translations, $allLanguagesCodes);
             $contentTypes[$contentTypeId] = $contentTypes[$contentTypeId] ?? $this->contentTypeHandler->load($contentTypeId);
             $contentType = $contentTypes[$contentTypeId];
@@ -446,10 +467,13 @@ class Mapper
      * @param array $row
      * @param array $names
      *
+     * @phpstan-param TContentTranslations|null $extraTranslations
+     *
      * @return VersionInfo
      */
     private function extractVersionInfoFromRow(
         array $row,
+        ?array $extraTranslations = null,
         array $names = []
     ) {
         $versionInfo = new VersionInfo();
@@ -482,6 +506,7 @@ class Mapper
                 implode(', ', $missing) . "' when building content '" . $row['ezcontentobject_id']
             );
         }
+        $this->addExtraLanguages($versionInfo, $extraTranslations);
 
         return $versionInfo;
     }
@@ -505,6 +530,7 @@ class Mapper
         }
 
         $allLanguages = $this->loadAllLanguagesWithIdKey();
+        $extraTranslations = $this->loadExtraTranslations($rows, 'ezcontentobject_id');
         $versionInfoList = [];
         foreach ($rows as $row) {
             $versionId = $row['ezcontentobject_id'] . '_' . $row['ezcontentobject_version_version'];
@@ -539,10 +565,51 @@ class Mapper
                         implode(', ', $missing) . "' when building content '" . $row['ezcontentobject_id']
                     );
                 }
+                $this->addExtraLanguages(
+                    $versionInfo,
+                    $extraTranslations[(int)$row['ezcontentobject_id']][$versionInfo->versionNo] ?? null
+                );
             }
         }
 
         return array_values($versionInfoList);
+    }
+
+    /**
+     * @param array<array<string, scalar|null>> $rows
+     *
+     * @phpstan-return array<int, array<int, TContentTranslations>>
+     */
+    private function loadExtraTranslations(
+        array $rows,
+        string $contentIdColumn
+    ): array {
+        if ($this->extraLanguages === null) {
+            return [];
+        }
+
+        return $this->extraLanguages->loadContentTranslations(
+            array_map('intval', array_unique(array_column($rows, $contentIdColumn)))
+        );
+    }
+
+    /**
+     * Adds the languages that have no bit in the language mask.
+     *
+     * @phpstan-param TContentTranslations|null $translations
+     */
+    private function addExtraLanguages(
+        VersionInfo $versionInfo,
+        ?array $translations
+    ): void {
+        if ($translations === null) {
+            return;
+        }
+
+        $versionInfo->languageCodes = array_values(array_unique(
+            array_merge($versionInfo->languageCodes, $translations['languageCodes'])
+        ));
+        $versionInfo->initialLanguageCode = $translations['initialLanguageCode'] ?? $versionInfo->initialLanguageCode;
     }
 
     /**

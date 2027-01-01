@@ -16,6 +16,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\Target\FieldTarget;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\LanguageIds;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler;
 
@@ -190,8 +191,12 @@ class Field extends SortClauseHandler
             $query->createNamedParameter(1, ParameterType::INTEGER)
         );
 
-        for ($index = count($languageIds) - 1, $multiplier = 2; $index >= 0; $index--, $multiplier *= 2) {
+        for ($index = count($languageIds) - 1, $multiplier = 2; $index >= 0; --$index) {
             $languageId = $languageIds[$index];
+            // It has no bit that could be compared, and takes no place in the order of those that have one
+            if (LanguageSet::isExtraId($languageId)) {
+                continue;
+            }
 
             $addToLeftSide = $this->dbPlatform->getBitAndComparisonExpression(
                 sprintf(
@@ -224,6 +229,7 @@ class Field extends SortClauseHandler
 
             $leftSide = "$leftSide + ($addToLeftSide)";
             $rightSide = "$rightSide + ($addToRightSide)";
+            $multiplier *= 2;
         }
 
         return $query->expr()->andX(

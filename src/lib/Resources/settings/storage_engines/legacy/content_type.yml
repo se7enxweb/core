@@ -34,6 +34,7 @@ services:
             - '@Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry'
             - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
             - '@Ibexa\Core\Persistence\Legacy\Content\Type\StorageDispatcherInterface'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
 
     Ibexa\Core\Persistence\Legacy\Content\Type\ContentUpdater:
         class: Ibexa\Core\Persistence\Legacy\Content\Type\ContentUpdater
