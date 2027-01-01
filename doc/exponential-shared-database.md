@@ -55,6 +55,8 @@ the server answers both cases in the same way. Give the user the right to read t
 GRANT SELECT ON `database`.* TO 'user'@'host';
 ```
 
+How a website gets more than 62 languages: [More than 62 content languages](content-languages.md).
+
 ## Drafts made in Exponential
 
 A draft made in Exponential holds only the language that is edited. When the platform publishes such a draft, for example

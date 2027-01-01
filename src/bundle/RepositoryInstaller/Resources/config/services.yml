@@ -71,6 +71,7 @@ services:
             $environment: "%kernel.environment%"
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
             $isUsedByExponential: '%ibexa.shared_database.used_by_exponential%'
+            $extraLanguagesSupport: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport'
         tags:
             - { name: console.command }
 

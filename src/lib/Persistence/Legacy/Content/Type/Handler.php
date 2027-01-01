@@ -20,6 +20,7 @@ use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Update\Handler as UpdateHandler;
 use Ibexa\Core\Persistence\Legacy\Exception;
@@ -57,7 +58,8 @@ class Handler implements BaseContentTypeHandler
         Mapper $mapper,
         UpdateHandler $updateHandler,
         StorageDispatcherInterface $storageDispatcher,
-        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver
+        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver,
+        private readonly ?ExtraLanguages $extraLanguages = null
     ) {
         $this->contentTypeGateway = $contentTypeGateway;
         $this->mapper = $mapper;
@@ -347,10 +349,14 @@ class Handler implements BaseContentTypeHandler
             $createStruct
         );
 
+        $this->requireMainLanguage($contentType);
+        $this->refuseOptionsOfExtraLanguages($contentType->fieldDefinitions);
+
         $contentType->id = $this->contentTypeGateway->insertType(
             $contentType,
             $contentTypeId
         );
+        $this->extraLanguages?->saveContentTypeNames($contentType->id, $contentType->status, $contentType->name);
 
         foreach ($contentType->groupIds as $groupId) {
             $this->contentTypeGateway->insertGroupAssignment(
@@ -391,7 +397,9 @@ class Handler implements BaseContentTypeHandler
         $contentType = $this->mapper->createTypeFromUpdateStruct(
             $updateStruct
         );
+        $this->requireMainLanguage($contentType);
         $this->contentTypeGateway->updateType($typeId, $status, $contentType);
+        $this->extraLanguages?->saveContentTypeNames((int)$typeId, $status, $contentType->name);
 
         return $this->load($typeId, $status);
     }
@@ -426,6 +434,7 @@ class Handler implements BaseContentTypeHandler
         }
 
         $this->contentTypeGateway->delete($contentTypeId, $status);
+        $this->extraLanguages?->deleteContentTypeNames((int)$contentTypeId, $status);
 
         // @todo FIXME: Return true only if deletion happened
         return true;
@@ -604,6 +613,8 @@ class Handler implements BaseContentTypeHandler
         $status,
         FieldDefinition $fieldDefinition
     ) {
+        $this->refuseOptionsOfExtraLanguages([$fieldDefinition]);
+
         $storageFieldDef = new StorageFieldDefinition();
         $this->mapper->toStorageFieldDefinition($fieldDefinition, $storageFieldDef);
         $fieldDefinition->id = $this->contentTypeGateway->insertFieldDefinition(
@@ -662,6 +673,8 @@ class Handler implements BaseContentTypeHandler
         $status,
         FieldDefinition $fieldDefinition
     ) {
+        $this->refuseOptionsOfExtraLanguages([$fieldDefinition]);
+
         $storageFieldDef = new StorageFieldDefinition();
         $this->mapper->toStorageFieldDefinition($fieldDefinition, $storageFieldDef);
         $this->contentTypeGateway->updateFieldDefinition($contentTypeId, $status, $fieldDefinition, $storageFieldDef);
@@ -683,6 +696,8 @@ class Handler implements BaseContentTypeHandler
     public function publish($contentTypeId)
     {
         $toType = $this->load($contentTypeId, Type::STATUS_DRAFT);
+        $this->requireMainLanguage($toType);
+        $this->refuseOptionsOfExtraLanguages($toType->fieldDefinitions);
 
         try {
             $fromType = $this->load($contentTypeId, Type::STATUS_DEFINED);
@@ -692,6 +707,7 @@ class Handler implements BaseContentTypeHandler
         }
 
         $this->updateHandler->publishNewType($toType, Type::STATUS_DEFINED);
+        $this->extraLanguages?->publishContentTypeNames($toType->id, Type::STATUS_DRAFT, Type::STATUS_DEFINED);
 
         foreach ($toType->fieldDefinitions as $fieldDefinition) {
             $this->storageDispatcher->publishFieldConstraintsData($fieldDefinition);
@@ -765,5 +781,49 @@ class Handler implements BaseContentTypeHandler
         int $status
     ): void {
         $this->contentTypeGateway->removeByUserAndVersion($userId, $status);
+        $this->extraLanguages?->deleteNamesWithoutContentType();
+    }
+
+    private function requireMainLanguage(Type $contentType): void
+    {
+        $this->extraLanguages?->requireMainLanguage(
+            'mainLanguageCode',
+            'content type',
+            (int)$contentType->initialLanguageId
+        );
+    }
+
+    /**
+     * What a field definition has for each language besides name and description, such as the options of a selection,
+     * can only be saved for a language with a bit. The others use that of the main language.
+     *
+     * @param FieldDefinition[] $fieldDefinitions
+     *
+     * @throws InvalidArgumentException if an extra language has something else than the main language
+     */
+    private function refuseOptionsOfExtraLanguages(array $fieldDefinitions): void
+    {
+        $extraCodes = array_column($this->extraLanguages?->loadLanguages() ?? [], 'locale');
+        foreach ($extraCodes === [] ? [] : $fieldDefinitions as $fieldDefinition) {
+            $storage = new StorageFieldDefinition();
+            $this->mapper->toStorageFieldDefinition($fieldDefinition, $storage);
+            $main = $storage->multilingualData[$fieldDefinition->mainLanguageCode] ?? null;
+            foreach ($extraCodes as $languageCode) {
+                $data = $storage->multilingualData[$languageCode] ?? null;
+                if (
+                    isset($data->dataText) && $data->dataText !== ($main->dataText ?? $storage->dataText5)
+                    || isset($data->dataJson) && $data->dataJson !== ($main->dataJson ?? null)
+                ) {
+                    throw new InvalidArgumentException('fieldSettings', sprintf(
+                        'the field "%s" has options of its own in the language %s, which only the first 62 languages of a '
+                        . 'website can have. Nothing was saved. Use the options of the main language (%s) there, or give '
+                        . '%2$s one of the 62 places',
+                        $fieldDefinition->identifier,
+                        $languageCode,
+                        $fieldDefinition->mainLanguageCode
+                    ));
+                }
+            }
+        }
     }
 }

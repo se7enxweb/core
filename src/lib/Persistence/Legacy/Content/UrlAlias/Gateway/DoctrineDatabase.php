@@ -242,7 +242,7 @@ final class DoctrineDatabase extends Gateway
 
         $row = $statement->fetch(FetchMode::ASSOCIATIVE);
 
-        return strlen($row['text']) == 0 && $row['parent'] == 0;
+        return $row !== false && strlen($row['text']) == 0 && $row['parent'] == 0;
     }
 
     public function cleanupAfterPublish(

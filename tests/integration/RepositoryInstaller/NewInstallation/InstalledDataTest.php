@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\RepositoryInstaller\NewInstallation;
 
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -29,6 +31,10 @@ final class InstalledDataTest extends RepositoryTestCase
         $expected = $installed = [];
         foreach (self::getData() as $table => $rows) {
             $columns = array_keys($rows[0]);
+            if ($table === 'ibexa_site_data') {
+                // Added by the migration that notes the support of more than 62 languages
+                $rows[] = ['name' => ExtraLanguagesGuard::PLATFORM_NAME, 'value' => ExtraLanguagesSupport::getEntry()];
+            }
             $expected[$table] = self::normalize($rows);
             $installedRows = $connection->createQueryBuilder()->select(...$columns)->from($table)->fetchAllAssociative();
             if ($table === 'ibexa_role') {

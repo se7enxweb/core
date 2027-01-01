@@ -84,7 +84,7 @@ final class DoctrineDatabase extends Gateway
             }
         }
         if (empty($freeIds)) {
-            throw new RuntimeException('Maximum number of languages reached.');
+            throw new NoFreePlaceException('Maximum number of languages reached.');
         }
 
         $leftovers = $this->countRowsByLanguageId($freeIds);
@@ -105,7 +105,7 @@ final class DoctrineDatabase extends Gateway
             $tables[] = sprintf('%s (%d)', $tableName, $rows);
         }
 
-        throw new RuntimeException(
+        throw new NoFreePlaceException(
             sprintf(
                 'There is no place for another language: %d languages exist, and content of removed languages is left in the other places (%d). Tables and rows: %s.%s',
                 count($languageIds),

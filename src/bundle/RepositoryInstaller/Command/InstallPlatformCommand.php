@@ -15,6 +15,7 @@ use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use LogicException;
 use Psr\Cache\CacheItemPoolInterface;
 use Sensio\Bundle\DistributionBundle\Composer\ScriptHandler;
@@ -65,7 +66,8 @@ final class InstallPlatformCommand extends Command
         CacheItemPoolInterface $cachePool,
         string $environment,
         RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
-        private readonly bool $isUsedByExponential = false
+        private readonly bool $isUsedByExponential = false,
+        private readonly ?ExtraLanguagesSupport $extraLanguagesSupport = null
     ) {
         $this->connection = $connection;
         $this->installers = $installers;
@@ -123,6 +125,7 @@ final class InstallPlatformCommand extends Command
         $installer->importSchema();
         $installer->importData();
         $installer->importBinaries();
+        $this->extraLanguagesSupport?->register();
 
         if ($input->isInteractive()) {
             $io->warning(

@@ -297,6 +297,15 @@ final class DoctrineDatabase extends Gateway
         }
 
         foreach ($tmpLanguages as $language => $name) {
+            $languageId = $this->languageMaskGenerator->generateLanguageIndicator(
+                $language,
+                $this->languageMaskGenerator->isLanguageAlwaysAvailable($language, $languages)
+            );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
             $query = $this->connection->createQueryBuilder();
             $query
                 ->insert(self::CONTENT_TYPE_NAME_TABLE)
@@ -311,13 +320,7 @@ final class DoctrineDatabase extends Gateway
                             ParameterType::INTEGER
                         ),
                         'language_id' => $query->createPositionalParameter(
-                            $this->languageMaskGenerator->generateLanguageIndicator(
-                                $language,
-                                $this->languageMaskGenerator->isLanguageAlwaysAvailable(
-                                    $language,
-                                    $languages
-                                )
-                            ),
+                            $languageId,
                             ParameterType::INTEGER
                         ),
                         'language_locale' => $query->createPositionalParameter(
@@ -645,6 +648,11 @@ final class DoctrineDatabase extends Gateway
         );
 
         foreach ($storageFieldDef->multilingualData as $multilingualData) {
+            if ($multilingualData->languageId === 0) {
+                // A language without a bit: its name and description are in the lists of the field definition
+                continue;
+            }
+
             $this->insertFieldDefinitionMultilingualData(
                 $fieldDefinitionId,
                 $multilingualData,
@@ -863,6 +871,11 @@ final class DoctrineDatabase extends Gateway
         $query->executeStatement();
 
         foreach ($storageFieldDef->multilingualData as $data) {
+            if ($data->languageId === 0) {
+                // A language without a bit: its name and description are in the lists of the field definition
+                continue;
+            }
+
             $dataExists = $this->fieldDefinitionMultilingualDataExist(
                 $fieldDefinition,
                 $data->languageId,
