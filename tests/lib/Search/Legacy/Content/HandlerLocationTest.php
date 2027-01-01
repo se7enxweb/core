@@ -1069,6 +1069,18 @@ class HandlerLocationTest extends AbstractTestCase
         );
     }
 
+    public function testFullTextSearchLeavesOutALanguageTheDatabaseDoesNotHave(): void
+    {
+        $handler = $this->getContentSearchHandler();
+        $query = new LocationQuery(['filter' => new Criterion\FullText('applied webpage'), 'limit' => 10]);
+
+        $known = $handler->findLocations($query, ['languages' => ['eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+        $other = $handler->findLocations($query, ['languages' => ['pol-PL', 'eng-US', 'eng-GB'], 'useAlwaysAvailable' => false]);
+
+        self::assertGreaterThan(0, $known->totalCount);
+        $this->assertSearchResults($this->getIds($known), $other);
+    }
+
     public function testFullTextWildcardFilter(): void
     {
         $this->assertSearchResults(
