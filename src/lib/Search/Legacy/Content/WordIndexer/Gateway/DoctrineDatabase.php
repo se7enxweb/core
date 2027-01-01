@@ -7,7 +7,9 @@
 
 namespace Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway;
 
+use Closure;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DeadlockException;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as SPITypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\TransformationProcessor;
@@ -28,6 +30,11 @@ class DoctrineDatabase extends Gateway
      * Note: 2^31-1 seems to be the most reasonable value that should work in any setup.
      */
     public const DB_INT_MAX = 2147483647;
+
+    /** How often an item is written when the database keeps choosing this process to give up */
+    private const int MAX_ATTEMPTS = 5;
+
+    private const string SAVEPOINT = 'SEARCH_INDEX';
 
     /** @var Connection */
     protected $connection;
@@ -96,15 +103,14 @@ class DoctrineDatabase extends Gateway
      */
     public function index(FullTextData $fullTextData)
     {
-        $indexArray = [];
-        $indexArrayOnlyWords = [];
-        $wordCount = 0;
-        $placement = 0;
+        $this->inTransaction(function () use ($fullTextData): void {
+            $indexArray = [];
+            $indexArrayOnlyWords = [];
+            $wordCount = 0;
+            $placement = 0;
 
-        $this->connection->beginTransaction();
-        try {
             // Remove previously indexed content if exists to avoid keeping in index removed field values
-            $this->remove($fullTextData->id);
+            $this->removeWords($fullTextData->id);
             foreach ($fullTextData->values as $fullTextValue) {
                 /** @var FullTextValue $fullTextValue */
                 if (is_numeric(trim($fullTextValue->value))) {
@@ -168,12 +174,7 @@ class DoctrineDatabase extends Gateway
                     $placement
                 );
             }
-            $this->connection->commit();
-        } catch (Throwable $e) {
-            $this->connection->rollBack();
-
-            throw $e;
-        }
+        });
     }
 
     /**
@@ -208,27 +209,24 @@ class DoctrineDatabase extends Gateway
         $contentId,
         $versionId = null
     ): bool {
-        $doDelete = false;
-        $this->connection->beginTransaction();
-        try {
-            // fetch all the words and decrease the object count on all the words
-            $wordIDList = $this->searchIndex->getContentObjectWords($contentId);
-            if (count($wordIDList) > 0) {
-                $this->searchIndex->decrementWordObjectCount($wordIDList);
-                $doDelete = true;
-            }
-            if ($doDelete) {
-                $this->searchIndex->deleteWordsWithoutObjects();
-                $this->searchIndex->deleteObjectWordsLink($contentId);
-            }
-            $this->connection->commit();
-        } catch (Throwable $e) {
-            $this->connection->rollBack();
-
-            throw $e;
-        }
+        $this->inTransaction(function () use ($contentId): void {
+            $this->removeWords((int)$contentId);
+        });
 
         return true;
+    }
+
+    private function removeWords(int $contentId): void
+    {
+        // fetch all the words and decrease the object count on all the words
+        $wordIDList = $this->searchIndex->getContentObjectWords($contentId);
+        if (count($wordIDList) === 0) {
+            return;
+        }
+
+        $this->searchIndex->decrementWordObjectCount($wordIDList);
+        $this->searchIndex->deleteWordsWithoutObjects();
+        $this->searchIndex->deleteObjectWordsLink($contentId);
     }
 
     /**
@@ -325,46 +323,120 @@ class DoctrineDatabase extends Gateway
         $wordArray = [];
 
         // store the words in the index and remember the ID
-        $this->connection->beginTransaction();
-        try {
-            for ($arrayCount = 0; $arrayCount < $wordCount; $arrayCount += 500) {
-                // Fetch already indexed words from database
-                $wordArrayChuck = array_slice($indexArrayOnlyWords, $arrayCount, 500);
-                $wordRes = $this->searchIndex->getWords($wordArrayChuck);
+        for ($arrayCount = 0; $arrayCount < $wordCount; $arrayCount += 500) {
+            // Fetch already indexed words from database
+            $wordArrayChuck = array_slice($indexArrayOnlyWords, $arrayCount, 500);
+            $wordRes = $this->searchIndex->getWords($wordArrayChuck);
 
-                // Build a has of the existing words
-                $wordResCount = count($wordRes);
-                $existingWordArray = [];
-                for ($i = 0; $i < $wordResCount; ++$i) {
-                    $wordIDArray[] = $wordRes[$i]['id'];
-                    $existingWordArray[] = $wordRes[$i]['word'];
-                    $wordArray[$wordRes[$i]['word']] = $wordRes[$i]['id'];
-                }
+            // Build a has of the existing words
+            $wordResCount = count($wordRes);
+            $existingWordArray = [];
+            for ($i = 0; $i < $wordResCount; ++$i) {
+                $wordIDArray[] = $wordRes[$i]['id'];
+                $existingWordArray[] = $wordRes[$i]['word'];
+                $wordArray[$wordRes[$i]['word']] = $wordRes[$i]['id'];
+            }
 
-                // Update the object count of existing words by one
-                if (count($wordIDArray) > 0) {
-                    $this->searchIndex->incrementWordObjectCount($wordIDArray);
-                }
+            // Update the object count of existing words by one
+            if (count($wordIDArray) > 0) {
+                $this->searchIndex->incrementWordObjectCount($wordIDArray);
+            }
 
-                // Insert if there is any news words
-                $newWordArray = array_diff($wordArrayChuck, $existingWordArray);
-                if (count($newWordArray) > 0) {
-                    $this->searchIndex->addWords($newWordArray);
-                    $newWordRes = $this->searchIndex->getWords($newWordArray);
-                    $newWordCount = count($newWordRes);
-                    for ($i = 0; $i < $newWordCount; ++$i) {
-                        $wordLowercase = $this->transformationProcessor->transformByGroup($newWordRes[$i]['word'], 'lowercase');
-                        $wordArray[$wordLowercase] = $newWordRes[$i]['id'];
-                    }
+            // Insert if there is any news words
+            $newWordArray = array_diff($wordArrayChuck, $existingWordArray);
+            if (count($newWordArray) > 0) {
+                $this->searchIndex->addWords($newWordArray);
+                $newWordRes = $this->searchIndex->getWords($newWordArray);
+                $newWordCount = count($newWordRes);
+                for ($i = 0; $i < $newWordCount; ++$i) {
+                    $wordLowercase = $this->transformationProcessor->transformByGroup($newWordRes[$i]['word'], 'lowercase');
+                    $wordArray[$wordLowercase] = $newWordRes[$i]['id'];
                 }
             }
-            $this->connection->commit();
-        } catch (Throwable $e) {
-            $this->connection->rollBack();
-
-            throw $e;
         }
 
         return $wordArray;
+    }
+
+    /**
+     * Two processes that write to the index at the same time can wait for each other, and the database makes one of them
+     * give up. Everything since the beginning of the transaction is undone then, so the change runs again. It does not
+     * when the transaction is the one of the caller: only the caller knows what else has to be repeated.
+     */
+    private function inTransaction(Closure $change): void
+    {
+        if ($this->connection->isTransactionActive()) {
+            $this->inTransactionOfCaller($change);
+
+            return;
+        }
+
+        for ($attempt = 1; ; ++$attempt) {
+            $this->connection->beginTransaction();
+            try {
+                $change();
+                $this->connection->commit();
+
+                return;
+            } catch (Throwable $e) {
+                $this->endTransaction();
+                if (!$e instanceof DeadlockException || $attempt === self::MAX_ATTEMPTS) {
+                    throw $e;
+                }
+            }
+            usleep(random_int(1000, 20000) * $attempt);
+        }
+    }
+
+    /**
+     * The savepoint is not one of Doctrine, which counts its own: after a deadlock MySQL, MariaDB and SQL Server have
+     * ended the whole transaction, the savepoint is gone, and Doctrine would go on counting it.
+     */
+    private function inTransactionOfCaller(Closure $change): void
+    {
+        // A setting of the connection: without savepoints nothing of the caller can be saved after an error
+        $usesSavepoints = $this->connection->getNestTransactionsWithSavepoints();
+        if ($usesSavepoints) {
+            $this->connection->createSavepoint(self::SAVEPOINT);
+        }
+        try {
+            $change();
+            if ($usesSavepoints) {
+                $this->connection->releaseSavepoint(self::SAVEPOINT);
+            }
+        } catch (Throwable $e) {
+            if (!$usesSavepoints) {
+                $this->connection->setRollbackOnly();
+
+                throw $e;
+            }
+            try {
+                $this->connection->rollbackSavepoint(self::SAVEPOINT);
+            } catch (Throwable) {
+                // What the caller changed before is gone as well, so the rest must not be saved without it
+                $this->connection->setRollbackOnly();
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Throws nothing, because that would hide why the transaction has to end.
+     */
+    private function endTransaction(): void
+    {
+        try {
+            // A COMMIT that failed has ended it for Doctrine, but perhaps not for the database
+            if ($this->connection->isTransactionActive()) {
+                $this->connection->rollBack();
+
+                return;
+            }
+        } catch (Throwable) {
+        }
+
+        // The database gives up what is open, and the next statement connects again
+        $this->connection->close();
     }
 }
