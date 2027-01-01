@@ -54,7 +54,7 @@ final class RemoveStateAssignLocationLimitationsMigrationTest extends TestCase
         $before = $this->getRows();
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('warning')->with(self::stringContains(': Location, Subtree and Section. '));
+        $logger->expects($this->once())->method('warning')->with(self::stringContains(': Location, Subtree and Section. '));
         $this->migrate($logger);
 
         self::assertSame($before, $this->getRows());
@@ -66,7 +66,7 @@ final class RemoveStateAssignLocationLimitationsMigrationTest extends TestCase
         $this->connection->executeStatement("INSERT INTO ezpolicy_limitation_value VALUES (9, 9, '2')");
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::never())->method('warning');
+        $logger->expects($this->never())->method('warning');
         $this->migrate($logger);
 
         self::assertSame($before, $this->getRows());
