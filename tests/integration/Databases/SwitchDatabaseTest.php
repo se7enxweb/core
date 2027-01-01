@@ -13,6 +13,7 @@ use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
+use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
 use Ibexa\Bundle\RepositoryInstaller\Database\Copy\CopyRefusedException;
 use Ibexa\Bundle\RepositoryInstaller\Database\Copy\OracleCopyEngine;
 use Ibexa\Contracts\Core\Repository\ContentService;
@@ -245,6 +246,60 @@ final class SwitchDatabaseTest extends TestCase
         [$status, $display] = $this->switchDatabase(['--with-exponential' => true]);
         self::assertSame(1, $status);
         self::assertStringContainsString('cannot be copied to or from Oracle yet', $display);
+    }
+
+    /**
+     * As Exponential numbers its tables on Oracle, and projects that are older than identity columns do too.
+     */
+    #[DataProvider('provideEngines')]
+    public function testRefusesTablesNumberedByATriggerOnOracle(string $engine): void
+    {
+        $source = $this->createDatabase($engine, 'source');
+        if (!$source->isOracle()) {
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+
+        $target = $this->createDatabase('SQLite', 'target');
+        $this->useDatabase($source->url);
+        $this->install();
+        $administrator = $source->connectAsAdministrator();
+        $administrator->executeStatement("GRANT CREATE TRIGGER TO $source->name");
+        $administrator->close();
+        $withoutNumber = 'gets no number of its own';
+        // The command itself refuses a database that has the names of the platform
+        $getDifferences = static function (): string {
+            $adopter = self::getContainer()->get(SchemaAdopter::class);
+            self::assertInstanceOf(SchemaAdopter::class, $adopter);
+
+            return json_encode($adopter->plan()->getDifferences(), JSON_THROW_ON_ERROR);
+        };
+        self::assertStringNotContainsString($withoutNumber, $getDifferences());
+        $this->execute($source, 'ALTER TABLE ibexa_section MODIFY (id DROP IDENTITY)');
+        self::assertStringContainsString($withoutNumber, $getDifferences());
+
+        $this->execute($source, 'CREATE TABLE of_the_project (id INTEGER NOT NULL PRIMARY KEY, amount INTEGER)');
+        foreach (['ibexa_section', 'of_the_project'] as $table) {
+            $this->execute($source, "CREATE SEQUENCE s_$table START WITH 1000");
+            $this->execute($source, <<<SQL
+                BEGIN
+                    EXECUTE IMMEDIATE 'CREATE OR REPLACE TRIGGER {$table}_tr
+                        BEFORE INSERT ON $table FOR EACH ROW WHEN (new.id IS NULL)
+                        BEGIN SELECT s_$table.nextval INTO :new.id FROM dual; END;';
+                END;
+                SQL);
+        }
+        $this->execute($source, 'INSERT INTO of_the_project (amount) VALUES (1)');
+        self::assertSame(1000, (int)$this->fetchOne($source, 'SELECT id FROM of_the_project'));
+        self::assertStringNotContainsString($withoutNumber, $getDifferences());
+
+        $_ENV[self::TARGET] = $target->url;
+        foreach ([[], ['--dry-run' => true]] as $options) {
+            [$status, $display] = $this->switchDatabase($options);
+            self::assertSame(1, $status, $display);
+            self::assertStringContainsString('ibexa_section, of_the_project', $display);
+        }
     }
 
     /**

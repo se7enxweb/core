@@ -36,6 +36,7 @@ use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesRes
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\TriggerNumbering;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Ibexa\DoctrineSchema\Database\Oracle\OracleMiddleware;
 use Ibexa\DoctrineSchema\Database\SqlServer\SqlServerMiddleware;
@@ -65,6 +66,9 @@ final class DatabaseCopier
 
     /** Values that do not fit, named by a dry run for each table */
     private const int NAMED_PROBLEMS = 10;
+
+    /** Exponential has more than 200 tables with a trigger on Oracle */
+    private const int NAMED_TABLES = 20;
 
     /**
      * @param bool $isUsedByExponential what the project says about its database, which may not show it
@@ -108,6 +112,17 @@ final class DatabaseCopier
             throw new CopyRefusedException(
                 'A database that an Exponential installation uses too cannot be copied to or from Oracle yet.'
             );
+        }
+        $numberedTables = array_keys(TriggerNumbering::find($source));
+        if ($numberedTables !== []) {
+            throw new CopyRefusedException(sprintf(
+                'Triggers with a sequence number the rows of %d tables in the old database, and this command cannot copy '
+                . 'that yet: %s. New rows would get no id in the new database. Nothing was copied: the site can stay on '
+                . 'Oracle as it is. The command has no option to leave tables out.',
+                count($numberedTables),
+                implode(', ', array_slice($numberedTables, 0, self::NAMED_TABLES))
+                    . (count($numberedTables) > self::NAMED_TABLES ? ', and others' : '')
+            ));
         }
         $rowSource = $this->connectReader($sourceEngine, $sourceParams);
         // Refuses a driver that cannot read the new tables for the comparison

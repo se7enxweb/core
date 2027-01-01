@@ -51,6 +51,10 @@ final class DoctrineDatabase implements SiteData
                 }
                 // MySQL says the same of a table that does not exist when the user has rights on single tables only
                 $missingRight = new MissingRightException($e->getMessage(), 0, $e);
+                if ($this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+                    // The table is there for certain, and the transaction can read no other one
+                    throw $missingRight;
+                }
                 continue;
             }
 
@@ -65,7 +69,7 @@ final class DoctrineDatabase implements SiteData
     }
 
     /**
-     * MySQL, SQL Server and PostgreSQL leave a table out of their lists that the user must not read.
+     * MySQL, SQL Server and PostgreSQL leave a table out of their lists that the user is not allowed to read.
      */
     private function canExist(string $table): bool
     {

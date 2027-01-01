@@ -76,6 +76,9 @@ final class SettingsMapper
     /** @var array<string, string[]> languages Exponential does not use, by the setting of the project that names them */
     private $languageSettings = [];
 
+    /** @var array<string, array{languages: string[], settings: string[]}> languages the project leaves out, by siteaccess */
+    private $missingLanguages = [];
+
     /** @var array<string, string[]> groups of the project by siteaccess */
     private $groups = [];
 
@@ -139,7 +142,8 @@ final class SettingsMapper
      *     left_out: array<string, string>,
      *     notes: string[],
      *     storage_settings: string[],
-     *     language_settings: array<string, string[]>
+     *     language_settings: array<string, string[]>,
+     *     missing_languages: array<string, array{languages: string[], settings: string[]}>
      * }
      */
     public function getReport(): array
@@ -153,6 +157,7 @@ final class SettingsMapper
             'notes' => array_values(array_unique($this->notes)),
             'storage_settings' => array_values(array_unique($this->storageSettings)),
             'language_settings' => $this->languageSettings,
+            'missing_languages' => $this->missingLanguages,
         ];
     }
 
@@ -183,6 +188,7 @@ final class SettingsMapper
 
         foreach ($siteAccesses as $siteAccess) {
             $this->mapLanguages($siteAccess, $this->getLanguages($siteAccess));
+            $this->findMissingLanguages($siteAccess);
             $this->mapTreeRoot($siteAccess);
             $this->mapStorage($siteAccess, $siteAccess);
             $this->mapImageVariations($siteAccess, $this->getImageVariations($siteAccess), $defaultVariations);
@@ -387,19 +393,45 @@ final class SettingsMapper
         string $siteAccess,
         array $languages
     ): void {
-        foreach ($this->getScopes($siteAccess) as $origin) {
-            $parameter = self::PARAMETER_PREFIX . $origin . '.languages';
-            $values = [
-                sprintf('ibexa.system.%s.languages', $origin) => $this->getFromProject(['system', $origin, 'languages']),
-                'parameters: ' . $parameter => $this->projectParameters[$parameter] ?? null,
-            ];
-            foreach ($values as $setting => $value) {
-                $others = array_values(array_diff(array_filter((array)$value, 'is_string'), $languages));
-                if ($others !== []) {
-                    $this->languageSettings[$setting] = $others;
-                }
+        foreach ($this->getLanguagesOfProject($siteAccess) as $setting => $values) {
+            $others = array_values(array_diff($values, $languages));
+            if ($others !== []) {
+                $this->languageSettings[$setting] = $others;
             }
         }
+    }
+
+    /**
+     * Finds the languages Exponential uses for one of its siteaccesses and the project leaves out.
+     */
+    private function findMissingLanguages(string $siteAccess): void
+    {
+        $settings = $this->getLanguagesOfProject($siteAccess);
+        if ($settings === []) {
+            return;
+        }
+        // The platform adds the languages of a wider scope to the ones of a siteaccess
+        $missing = array_values(array_diff($this->getLanguages($siteAccess), ...array_values($settings)));
+        if ($missing !== []) {
+            $this->missingLanguages[$siteAccess] = ['languages' => $missing, 'settings' => array_keys($settings)];
+        }
+    }
+
+    /**
+     * @return array<string, string[]> the languages the project names for a siteaccess, by setting
+     */
+    private function getLanguagesOfProject(string $siteAccess): array
+    {
+        $settings = [];
+        foreach ($this->getScopes($siteAccess) as $origin) {
+            $parameter = self::PARAMETER_PREFIX . $origin . '.languages';
+            $settings[sprintf('ibexa.system.%s.languages', $origin)] = $this->getFromProject(['system', $origin, 'languages']);
+            $settings['parameters: ' . $parameter] = $this->projectParameters[$parameter] ?? null;
+        }
+
+        return array_filter(array_map(static function ($value): array {
+            return array_values(array_filter((array)$value, 'is_string'));
+        }, $settings));
     }
 
     private function mapTreeRoot(string $siteAccess): void

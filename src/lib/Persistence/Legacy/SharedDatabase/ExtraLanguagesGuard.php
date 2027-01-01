@@ -44,7 +44,7 @@ class ExtraLanguagesGuard
         'languages. Going on without knowing it could lose translations, so nothing was saved. This is usually ' .
         'temporary: try again in a moment. If it stays, the log of the website names the reason.';
 
-    public const MISSING_RIGHT_MESSAGE = 'The database user must not read the table ibexa_site_data (ezsite_data on a ' .
+    public const MISSING_RIGHT_MESSAGE = 'The database user is not allowed to read the table ibexa_site_data (ezsite_data on a ' .
         'database of Exponential). It says whether this website uses more than 62 languages, and going on without ' .
         'knowing it could lose translations, so nothing was saved. Give the database user the right to read this table.';
 

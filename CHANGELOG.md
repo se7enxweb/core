@@ -5,8 +5,15 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `exponential:settings:show` and `exponential:database:adopt` name the
+  languages Exponential uses for a siteaccess and the project leaves out. Content
+  only in such a language answers with the status 404, also the start page.
 - Added: `exponential:database:switch` copies to and from Oracle (test version).
-  A database that Exponential uses as well is not copied to or from it.
+  A database that Exponential uses as well is not copied to or from it, and
+  neither is one from Oracle in which triggers number the rows of a table: the
+  command stops and names the tables.
+- Fixed: On Oracle, `exponential:database:adopt` said of the tables of
+  Exponential that they get "no number of its own". A trigger numbers them.
 - Added: `exponential:database:switch` copies a database shared with Exponential
   to and from SQL Server too (test version).
 - Fixed: `exponential:database:adopt` stopped on SQL Server in a database of
@@ -63,6 +70,10 @@ changes are listed in the `ibexa/core` release notes.
   `ibexa_site_data` (`ezsite_data` on a database of Exponential), as the one of
   an ordinary installation has; `exponential:database:check` reports it when it
   is missing. See `doc/content-languages.md`.
+- Fixed: In a new installation on MySQL, MariaDB, SQLite, SQL Server, Oracle and
+  MongoDB, the title of an article has the values for its position and for
+  "thumbnail" it always had on PostgreSQL and in Exponential. They were swapped.
+  Existing sites need no change: the title is the first field either way.
 - Fixed: The path above a custom URL alias, such as `/team` for `/team/people`,
   can be looked up when it has no destination of its own: a visitor gets the
   start page and not an error. `URLAlias::$destination` is null then.
