@@ -3,13 +3,12 @@
 English: [Oracle](../database-oracle.md)
 
 **Oracle ist in Vorbereitung und wird noch nicht unterstützt.** Sie können es mit einer Kopie Ihrer Daten ausprobieren,
-nicht auf einer öffentlichen Website. Die Tests der Plattform laufen auf Oracle 23ai Free, die des Treibers auch auf Oracle
-18c XE. Den Stand aller Datenbanken
-finden Sie unter [Datenbanken](databases.md).
+nicht auf einer öffentlichen Website. Getestet ist die Plattform mit Oracle AI Database 26ai Free (23.26.4),
+der Treiber auch mit Oracle 18c XE. Den Stand aller Datenbanken finden Sie unter [Datenbanken](databases.md).
 
 **Ab Version 6.0.0.9 der Plattform lässt sich eine neue Website installieren.** Sie braucht `se7enxweb/user` ab Version
-6.0.0.4 und `se7enxweb/messenger` ab Version 6.0.0.3. In einem Test wurde eine neue Website der Edition DXP auf Oracle
-23ai Free installiert und im Browser benutzt.
+6.0.0.4 und `se7enxweb/messenger` ab Version 6.0.0.3. In einem Test wurde eine neue Website der Edition DXP auf
+Oracle AI Database 26ai Free (23.26.4) installiert und im Browser benutzt.
 
 **Eine gemeinsame Datenbank für die Plattform und Exponential** ist ab 6.0.0.9 ebenfalls getestet: eine neue
 Installation von Exponential, danach `exponential:database:adopt --apply`, danach Speichern und Lesen abwechselnd auf

@@ -2,13 +2,13 @@
 
 Deutsch: [Oracle](ger-de/database-oracle.md)
 
-**Oracle is in preparation and not supported yet.** You can try it with a copy of your data, not on a public site. The tests
-of the platform run on Oracle 23ai Free, those of the driver also on Oracle 18c XE. For the state of all databases see
-[Databases](databases.md).
+**Oracle is in preparation and not supported yet.** You can try it with a copy of your data, not on a public site. The
+platform is tested with Oracle AI Database 26ai Free (23.26.4), the driver also with Oracle 18c XE. For the state of all
+databases see [Databases](databases.md).
 
 **A new site can be installed from version 6.0.0.9 of the platform on.** It needs `se7enxweb/user` 6.0.0.4 or later and
-`se7enxweb/messenger` 6.0.0.3 or later. In a test, a new site of the edition DXP was installed on Oracle 23ai Free and
-used in a browser.
+`se7enxweb/messenger` 6.0.0.3 or later. In a test, a new site of the edition DXP was installed on Oracle AI Database
+26ai Free (23.26.4) and used in a browser.
 
 **One database for the platform and Exponential** was tested too, from 6.0.0.9 on: a new installation of Exponential,
 then `exponential:database:adopt --apply`, then saving and reading on both sides in turns. It needs the main branch of

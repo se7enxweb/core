@@ -322,8 +322,8 @@ Exponential 6.0.14 und früher kennen drei Dinge nicht, die die Plattform speich
 Im Hauptzweig (`main`) von Exponential ist das ab dem Commit `eeb5148414c8` korrigiert. Bis Ihr Exponential die Korrektur
 enthält, bearbeiten Sie Inhalte mit Stichwort-Feldern nur auf einer Seite.
 
-Gesehen wurde es auf PostgreSQL, MySQL 8.4, MariaDB 11.4, SQL Server 2022 und Oracle 23ai Free. Die Korrektur lief in den
-Tests auf MySQL, PostgreSQL und MongoDB, nicht auf MariaDB, SQL Server und Oracle.
+Gesehen wurde es auf PostgreSQL, MySQL 8.4, MariaDB 11.4, SQL Server 2022 und Oracle AI Database 26ai Free. Die
+Korrektur lief in den Tests auf MySQL, PostgreSQL und MongoDB, nicht auf MariaDB, SQL Server und Oracle.
 
 ## Was keine Entsprechung hat
 

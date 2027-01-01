@@ -69,14 +69,15 @@ gehört.
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
 | [SQL Server](database-sqlserver.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.6 oder neuer. Die Änderungen am Kern, für eine neue Installation ab Version 6.0.0.9. Die Tests von beiden laufen auf SQL Server 2022 | Tests einer Website mit Demo-Inhalten, mit Exponential Platform Layouts oder der Edition Nexus |
-| [Oracle](database-oracle.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.6 oder neuer. Seine Tests laufen auf Oracle 18c XE und 23ai Free. Die Änderungen am Kern, ab Version 6.0.0.9. Die Tests des Kerns laufen auf 23ai Free | Tests einer Website mit Demo-Inhalten, mit Exponential Platform Layouts oder der Edition Nexus |
+| [Oracle](database-oracle.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.6 oder neuer. Getestet mit Oracle 18c XE und Oracle AI Database 26ai Free (23.26.4). Die Änderungen am Kern, ab Version 6.0.0.9. Der Kern ist mit Oracle AI Database 26ai Free (23.26.4) getestet | Tests einer Website mit Demo-Inhalten, mit Exponential Platform Layouts oder der Edition Nexus |
 | [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation. Sie braucht eine neuere Version als 6.0.0.6. Die vollständigen Tests laufen mit MongoDB 8.0. Mit 5.0 sind die Speicherung, die Installation und vollständige Websites getestet | Einige Teile einer Website brauchen noch eine SQL-Datenbank, und [es gibt Grenzen](mongodb.md#grenzen) |
 
 Ab Version 6.0.0.9 der Plattform lässt sich eine neue Website auf SQL Server und Oracle installieren. Sie braucht
 `se7enxweb/user` ab Version 6.0.0.4 und `se7enxweb/messenger` ab Version 6.0.0.3. Getestet ist das auf SQL Server 2022
-und Oracle 23ai Free, auch mit einer neuen gemeinsamen Datenbank für die Plattform und Exponential. Eine gemeinsame
-Datenbank braucht den Hauptzweig (`main`) von Exponential. Das waren einzelne Tests. Die Tests des Kerns, die bei jeder
-Änderung laufen, decken weniger ab: Sie führen die Migrationen des Kerns aus, nicht die anderer Pakete.
+und Oracle AI Database 26ai Free (23.26.4), auch mit einer neuen gemeinsamen Datenbank für die Plattform und
+Exponential. Eine gemeinsame Datenbank braucht den Hauptzweig (`main`) von Exponential. Das waren einzelne Tests. Die
+Tests des Kerns, die bei jeder Änderung laufen, decken weniger ab: Sie führen die Migrationen des Kerns aus, nicht die
+anderer Pakete.
 
 ## Andere Linien
 

@@ -305,8 +305,8 @@ Exponential 6.0.14 and earlier do not know three things that the platform stores
 This is corrected in the main branch of Exponential from commit `eeb5148414c8` on. Until your Exponential contains the
 correction, edit content with keyword fields only on one side.
 
-It was seen on PostgreSQL, MySQL 8.4, MariaDB 11.4, SQL Server 2022 and Oracle 23ai Free. The correction ran in the tests on
-MySQL, PostgreSQL and MongoDB, not on MariaDB, SQL Server and Oracle.
+It was seen on PostgreSQL, MySQL 8.4, MariaDB 11.4, SQL Server 2022 and Oracle AI Database 26ai Free. The correction
+ran in the tests on MySQL, PostgreSQL and MongoDB, not on MariaDB, SQL Server and Oracle.
 
 ## What has no counterpart
 
