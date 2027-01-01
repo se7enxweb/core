@@ -1,0 +1,48 @@
+name: Both sets of tables, trial
+on:
+    push:
+        branches: [both-sets-of-tables-check]
+env:
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+jobs:
+    check:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 40
+        env:
+            TEST_DATABASES: |
+                SQLite sqlite:
+                MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
+                MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
+                PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
+            EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+        steps:
+            -   uses: actions/checkout@v4
+                with: { fetch-depth: 2 }
+            -   run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
+            -   uses: ./.github/actions/composer-install
+                with: { php-version: '8.5' }
+            -   name: Start the servers
+                run: |
+                    docker run -d --name mysql -p 33306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test mysql:8.4
+                    docker run -d --name mariadb -p 33307:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test mariadb:11.4
+                    docker run -d --name postgresql -p 35432:5432 -e POSTGRES_PASSWORD=test postgres:18 -c lock_timeout=60000
+                    wait_for() { for i in $(seq 60); do docker exec "$@" > /dev/null 2>&1 && return; sleep 2; done; docker logs "$1"; exit 1; }
+                    wait_for mysql mysqladmin ping -h 127.0.0.1 -uroot -ptest
+                    wait_for mariadb healthcheck.sh --connect --innodb_initialized
+                    wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
+            -   uses: actions/checkout@v4
+                with: { repository: se7enxweb/exponential, ref: main, path: exponential }
+            -   name: Unit tests
+                run: vendor/bin/phpunit -c phpunit.xml --testsuite bundle_installer
+            -   name: With the change
+                if: ${{ !cancelled() }}
+                run: composer run-script test-integration-databases -- --filter BothSetsOfTablesTest --testdox --fail-on-skipped
+            -   name: Without the change each of them has to fail
+                if: ${{ !cancelled() }}
+                run: |
+                    git checkout HEAD~1 -- src
+                    composer run-script test-integration-databases -- --filter BothSetsOfTablesTest --testdox > out.txt 2>&1 || true
+                    cat out.txt
+                    grep -qE 'Tests: 4,.*(Errors|Failures): ' out.txt
+                    test "$(grep -cE '^ +✘' out.txt)" = 4
+                    ! vendor/bin/phpunit -c phpunit.xml --filter testTablesOfThePlatformBesideThoseOfExponentialDoNotCount

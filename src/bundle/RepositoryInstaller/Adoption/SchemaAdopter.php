@@ -67,6 +67,11 @@ final class SchemaAdopter
     /** The length of a string column without one of its own */
     private const int DEFAULT_STRING_LENGTH = 255;
 
+    private const string INDEX_NAME_ENDING = '_exp';
+
+    /** PostgreSQL has the shortest names */
+    private const int LONGEST_INDEX_NAME = 63;
+
     private const int SQL_SERVER_INDEXED_TEXT_LENGTH = 840;
 
     private const int ORACLE_INDEXED_TEXT_LENGTH = 3000;
@@ -120,15 +125,27 @@ final class SchemaAdopter
     public function plan(): AdoptionPlan
     {
         $schemaManager = $this->connection->createSchemaManager();
+        $unreachableTables = ExponentialDatabase::getUnreachableTableNames($this->connection);
+        $namesToSkip = array_flip($unreachableTables);
         $existingTables = [];
         foreach (ExponentialDatabase::getTableNames($this->connection) as $name) {
-            $existingTables[strtolower($name)] = $name;
+            $key = strtolower($name);
+            // The name is listed once for each of the two tables, and only the one of Exponential counts
+            if (isset($namesToSkip[$key])) {
+                unset($namesToSkip[$key]);
+
+                continue;
+            }
+            $existingTables[$key] = $name;
         }
 
         $plan = new AdoptionPlan();
         $numberedColumns = TriggerNumbering::find($this->connection);
         foreach ($this->schemaBuilder->buildSchema()->getTables() as $table) {
             $table = $this->adjustClusterTable($table);
+            if (in_array(strtolower($this->getName($table)), $unreachableTables, true)) {
+                $table = $this->renameIndexes($table);
+            }
             $existingName = $existingTables[strtolower($this->getName($table))] ?? null;
             if ($existingName === null) {
                 $plan->addTable($table);
@@ -552,6 +569,42 @@ final class SchemaAdopter
         }
 
         return $editor->create();
+    }
+
+    /**
+     * The table of the platform beside it has the names already, and PostgreSQL, SQLite and Oracle allow an index name
+     * only once in a database. On MySQL and MariaDB that is so for foreign keys.
+     */
+    private function renameIndexes(Table $table): Table
+    {
+        $indexes = [];
+        foreach ($table->getIndexes() as $index) {
+            if (!$this->isPrimaryKey($index, $table)) {
+                $indexes[] = $index->edit()->setName($this->getOtherName($index->getObjectName()))->create();
+            }
+        }
+        $foreignKeys = [];
+        foreach ($table->getForeignKeys() as $foreignKey) {
+            $name = $foreignKey->getObjectName();
+            $foreignKeys[] = $name === null
+                ? $foreignKey
+                : $foreignKey->edit()->setName($this->getOtherName($name))->create();
+        }
+
+        return $table->edit()->setIndexes(...$indexes)->setForeignKeyConstraints(...$foreignKeys)->create();
+    }
+
+    private function getOtherName(UnqualifiedName $name): UnqualifiedName
+    {
+        $value = $name->getIdentifier()->getValue();
+        $length = self::LONGEST_INDEX_NAME - strlen(self::INDEX_NAME_ENDING);
+        if (strlen($value) > $length) {
+            // Names that differ only at the end stay different
+            $hash = '_' . substr(hash('sha256', $value), 0, 8);
+            $value = substr($value, 0, $length - strlen($hash)) . $hash;
+        }
+
+        return UnqualifiedName::unquoted($value . self::INDEX_NAME_ENDING);
     }
 
     private function getLength(Column $column): int

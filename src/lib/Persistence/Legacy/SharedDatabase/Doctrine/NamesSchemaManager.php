@@ -139,6 +139,25 @@ final class NamesSchemaManager extends AbstractSchemaManager
         );
     }
 
+    /**
+     * The tables a statement on this connection cannot reach: they have a name of the platform that stands for a table of
+     * Exponential here. The other methods list them as well.
+     *
+     * @return list<string> lower-case names
+     */
+    public function introspectUnreachableTableNames(): array
+    {
+        $names = array_map(
+            static fn (OptionallyQualifiedName $name): string => strtolower($name->getUnqualifiedName()->getValue()),
+            array_values($this->innerManager->introspectTableNames())
+        );
+
+        return array_values(array_filter(
+            $names,
+            fn (string $name): bool => $this->names->getStoredTable($name) !== $name
+        ));
+    }
+
     public function introspectTables(): array
     {
         return array_map(

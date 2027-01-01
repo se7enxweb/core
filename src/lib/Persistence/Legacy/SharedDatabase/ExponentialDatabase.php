@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManager;
 
 /**
  * Tells a database that belongs to an Exponential installation from one of the platform.
@@ -90,6 +91,28 @@ final class ExponentialDatabase
         $configuration->setSchemaAssetsFilter(static fn (): bool => true);
         try {
             return $connection->createSchemaManager()->tablesExist($tables);
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
+    }
+
+    /**
+     * Tables of the platform beside those of Exponential, when the platform is set to use those of Exponential.
+     *
+     * @return list<string> lower-case names
+     */
+    public static function getUnreachableTableNames(Connection $connection): array
+    {
+        $schemaManager = $connection->createSchemaManager();
+        if (!$schemaManager instanceof NamesSchemaManager) {
+            return [];
+        }
+
+        $configuration = $connection->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(static fn (): bool => true);
+        try {
+            return $schemaManager->introspectUnreachableTableNames();
         } finally {
             $configuration->setSchemaAssetsFilter($filter);
         }
