@@ -57,16 +57,16 @@ jobs:
             - name: Green with the change, red when the refusal is taken out
               run: |
                   I=tests/integration/RepositoryInstaller/Installer
-                  M=src/bundle/RepositoryInstaller/Installer/ExponentialMediaInstaller.php
+                  M=src/bundle/RepositoryInstaller/Installer/CoreInstaller.php
                   U="vendor/bin/phpunit -c phpunit.xml tests/bundle/RepositoryInstaller/Installer"
                   L="vendor/bin/phpunit -c phpunit-integration.xml $I/RepeatedLayoutsSchemaImportTest.php"
                   $U; $L; vendor/bin/phpunit -c phpunit-integration.xml $I/RepeatedLegacySchemaImportTest.php
                   cp $M ../kept.php
                   python3 -c "
-                  p='$M'; t=open(p).read(); a='        \$this->stopIfUsedByExponential();\n\n        // The demo data'
-                  assert t.count(a) == 1; t=t.replace(a, '        // The demo data')
-                  open(p, 'w').write(t)"
-                  echo "=== without the refusal in importSchema()"
+                  p='$M'; t=open(p).read(); a='if (\$this->isDatabaseChecked) {'
+                  assert t.count(a) == 1
+                  open(p, 'w').write(t.replace(a, 'if (true) {'))"
+                  echo "=== without the refusal"
                   if [ ${{ matrix.database }} = sqlite ]; then T="$U"; else T="$L"; fi
                   if $T; then echo "the test does not see it"; exit 1; fi
                   cp ../kept.php $M
