@@ -286,6 +286,7 @@ final class MediaDemoTest extends TestCase
 
     /**
      * Without the tables that record migrations: the schema file of Layouts for MySQL brings rows of its own there.
+     * And without the search index, which exponential:reindex builds after the installation.
      *
      * @return array<string, int>
      */
@@ -295,7 +296,7 @@ final class MediaDemoTest extends TestCase
         $counts = [];
         foreach ($connection->createSchemaManager()->listTableNames() as $name) {
             $table = strtolower(trim($name, '"[]`'));
-            if (!str_ends_with($table, 'migration_versions')) {
+            if (!str_ends_with($table, 'migration_versions') && !str_starts_with($table, 'ibexa_search_')) {
                 $counts[$table] = (int)$connection->fetchOne(
                     'SELECT COUNT(*) FROM ' . $platform->quoteSingleIdentifier($table)
                 );
@@ -311,16 +312,19 @@ final class MediaDemoTest extends TestCase
      */
     private static function getData(): array
     {
-        $data = [];
+        $columns = $rows = $data = [];
         $table = '';
         foreach (file(self::DATA_FILE, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
             $values = json_decode($line, true, 8, JSON_THROW_ON_ERROR);
             if (isset($values['table'])) {
                 $table = $values['table'];
-                $data[$table] = ['columns' => $values['columns'], 'rows' => []];
+                $columns[$table] = $values['columns'];
             } else {
-                $data[$table]['rows'][] = $values;
+                $rows[$table][] = $values;
             }
+        }
+        foreach ($rows as $table => $rowsOfTable) {
+            $data[$table] = ['columns' => $columns[$table], 'rows' => $rowsOfTable];
         }
 
         return $data;

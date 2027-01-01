@@ -85,8 +85,11 @@ class ExponentialMediaInstaller extends CoreInstaller
         $this->stopIfUsedByExponential();
 
         // both stop here if there is no schema for this database
-        $this->getLayoutsSchemaFile();
         $this->getLegacySchemaFile();
+        if ($this->getMediaFile('media_schema.sql') === null) {
+            // an older package has none for it
+            $this->getLayoutsSchemaFile();
+        }
         // The migrations rename the tables of a site of version 4.6, and can refuse to: nothing is dropped before that
         $hasTablesOfOldVersion = $this->tableExists('ezcontentobject') && !$this->tableExists('ibexa_content');
         if (!$hasTablesOfOldVersion) {
@@ -173,20 +176,20 @@ class ExponentialMediaInstaller extends CoreInstaller
         try {
             $this->db->transactional(function (): void {
                 $statement = '';
-                foreach ($this->readPortableData() as $line) {
-                    if (isset($line['table'], $line['columns'])) {
-                        $statement = $this->getInsertStatement($line['table'], $line['columns']);
-
-                        continue;
+                $current = [];
+                foreach ($this->readPortableData() as ['table' => $table, 'columns' => $columns, 'values' => $values]) {
+                    if ($current !== [$table, $columns]) {
+                        $current = [$table, $columns];
+                        $statement = $this->getInsertStatement($table, $columns);
                     }
 
-                    $this->db->executeStatement($statement, $line, array_map(
+                    $this->db->executeStatement($statement, $values, array_map(
                         static fn (string | int | null $value): ParameterType => match (true) {
                             $value === null => ParameterType::NULL,
                             is_int($value) => ParameterType::INTEGER,
                             default => ParameterType::STRING,
                         },
-                        $line
+                        $values
                     ));
                 }
             });
@@ -213,7 +216,7 @@ class ExponentialMediaInstaller extends CoreInstaller
     }
 
     /**
-     * @return iterable<array{table: string, columns: list<string>}|list<string|int|null>>
+     * @return iterable<array{table: string, columns: list<string>, values: list<string|int|null>}> one for each row
      */
     private function readPortableData(): iterable
     {
@@ -223,12 +226,17 @@ class ExponentialMediaInstaller extends CoreInstaller
             throw new RuntimeException(sprintf('The media site demo data cannot be read: %s', $filePath));
         }
 
+        $table = '';
+        /** @var list<string> $columns */
+        $columns = [];
         try {
             while (($line = fgets($file)) !== false) {
-                /** @var array{table: string, columns: list<string>}|list<string|int|null> $values */
                 $values = json_decode($line, true, 8, JSON_THROW_ON_ERROR);
-
-                yield $values;
+                if (isset($values['table'], $values['columns'])) {
+                    ['table' => $table, 'columns' => $columns] = $values;
+                } else {
+                    yield ['table' => $table, 'columns' => $columns, 'values' => $values];
+                }
             }
         } finally {
             fclose($file);
@@ -241,13 +249,11 @@ class ExponentialMediaInstaller extends CoreInstaller
     private function getTablesOfPortableData(): array
     {
         $tables = [];
-        foreach ($this->readPortableData() as $line) {
-            if (isset($line['table'])) {
-                $tables[] = $line['table'];
-            }
+        foreach ($this->readPortableData() as ['table' => $table]) {
+            $tables[$table] = $table;
         }
 
-        return $tables;
+        return array_values($tables);
     }
 
     /**
@@ -394,11 +400,6 @@ class ExponentialMediaInstaller extends CoreInstaller
             DatabasePlatformName::PostgreSQL => 'resources/data/schema.pgsql.sql',
             DatabasePlatformName::SQLite => 'tests/_fixtures/schema/schema.sqlite.sql',
             DatabasePlatformName::SQLServer, DatabasePlatformName::Oracle => self::LAYOUTS_TABLES_FILE,
-            default => throw new RuntimeException(sprintf(
-                'This installer has no schema of Exponential Layouts for the database "%1$s" (expected as resources/data/schema.%1$s.sql in %2$s).',
-                $platformName->value,
-                implode(' or ', self::LAYOUTS_CORE_PACKAGES)
-            )),
         };
 
         $candidateFiles = [];
