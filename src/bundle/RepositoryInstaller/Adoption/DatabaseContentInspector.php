@@ -10,7 +10,6 @@ namespace Ibexa\Bundle\RepositoryInstaller\Adoption;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
-use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\TagAccessAdvice;
 
@@ -81,8 +80,8 @@ final class DatabaseContentInspector
     }
 
     /**
-     * The roles whose "state/assign" policies are limited to a part of the content tree. The platform's migration
-     * {@see RemoveStateAssignLocationLimitationsMigration} removes these limitations, which Exponential does honor.
+     * The roles whose "state/assign" policies are limited to a part of the content tree. The platform does not support
+     * these limitations: such a policy gives no right there.
      *
      * @return list<string>
      */

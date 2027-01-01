@@ -16,7 +16,6 @@ use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
-use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Console\Command\Command;
@@ -147,6 +146,16 @@ EOT
         $tagAdvice = $result === self::SUCCESS ? $this->databaseContentInspector->getTagAccessAdvice() : [];
         if ($tagAdvice !== []) {
             $io->note($tagAdvice);
+        }
+        $limitedRoles = $result === self::SUCCESS
+            ? $this->databaseContentInspector->getRolesWithStateAssignLocationLimitations()
+            : [];
+        if ($limitedRoles !== []) {
+            $io->warning(sprintf(
+                'These roles have a "state/assign" policy with a Location or Subtree limitation: %s. The platform does not '
+                . 'support this limitation, and the policy gives no right there. It is left as it is.',
+                implode(', ', $limitedRoles)
+            ));
         }
 
         return $result;
@@ -305,18 +314,6 @@ EOT
                 'then run ibexa:doctrine:migrations:migrate, or record one you do not want with',
                 'ibexa:doctrine:migrations:version --add.',
             ]);
-
-            $roles = isset($pending[RemoveStateAssignLocationLimitationsMigration::class])
-                ? $this->databaseContentInspector->getRolesWithStateAssignLocationLimitations()
-                : [];
-            if ($roles !== []) {
-                $io->warning(sprintf(
-                    'RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the '
-                    . 'whole content tree of Exponential, not only in the part they are limited to: %s. '
-                    . 'Record it instead of running it to keep the limitations.',
-                    implode(', ', $roles)
-                ));
-            }
         }
     }
 
