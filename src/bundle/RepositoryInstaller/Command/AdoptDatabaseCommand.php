@@ -226,7 +226,18 @@ EOT
                 : 'The database has tables, but no "ezcontentobject": it does not belong to an Exponential installation. '
                     . 'Check the configured connection, or use exponential:install on an empty database.';
         }
-        if (!$this->databaseContentInspector->usesExponentialNames()) {
+        $usesExponentialNames = $this->databaseContentInspector->usesExponentialNames();
+        $usesEmptyTables = $this->databaseContentInspector->usesEmptyOneOfBothContentTables();
+        if (!$usesExponentialNames && !$usesEmptyTables && $this->databaseContentInspector->hasBothContentTables()) {
+            return 'The platform uses its own tables ("ibexa_content"), and those of the Exponential kernel are beside them: '
+                . 'there is nothing to adopt. Do not set "ibexa.shared_database.names".';
+        }
+        if ($usesExponentialNames && $usesEmptyTables) {
+            return 'The platform is set to use the tables of Exponential, which have no content. The database has tables of '
+                . 'the platform too. If the content is in those, remove "ibexa.shared_database.names" from '
+                . 'config/packages/ibexa.yaml and clear the cache. Do not run exponential:install.';
+        }
+        if (!$usesExponentialNames) {
             return 'The database has the table names of Exponential ("ezcontentobject"), and the platform is not set to use them. '
                 . 'Set "ibexa.shared_database.names: exponential" in config/packages/ibexa.yaml, or "exponential_root" there '
                 . 'to use the settings of the installation too, then run this command again.';

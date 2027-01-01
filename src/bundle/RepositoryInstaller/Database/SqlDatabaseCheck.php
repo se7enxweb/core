@@ -284,7 +284,18 @@ final class SqlDatabaseCheck implements DatabaseCheck
         }
 
         $usesExponentialNames = $this->contentInspector->usesExponentialNames();
-        if ($hasExponentialNames !== $usesExponentialNames) {
+        $hasBothTables = $this->contentInspector->hasBothContentTables();
+        $usesEmptyTables = $this->contentInspector->usesEmptyOneOfBothContentTables();
+        if ($usesExponentialNames && $usesEmptyTables) {
+            yield CheckResult::error(
+                'shared',
+                'The platform is set to use the tables of Exponential, which have no content. The database has tables of the platform too.',
+                'If the content is in those, remove "ibexa.shared_database.names" from config/packages/ibexa.yaml and clear the cache.'
+            );
+
+            return;
+        }
+        if ($hasBothTables ? $usesEmptyTables : $hasExponentialNames !== $usesExponentialNames) {
             yield $hasExponentialNames
                 ? CheckResult::error(
                     'shared',
@@ -300,9 +311,11 @@ final class SqlDatabaseCheck implements DatabaseCheck
             return;
         }
 
-        yield CheckResult::ok('shared', ExponentialDatabase::isUsedBy($this->connection)
-            ? 'The database belongs to an Exponential installation, which shares it with the platform.'
-            : 'The database belongs to the platform alone.');
+        yield CheckResult::ok('shared', match (true) {
+            ExponentialDatabase::isUsedBy($this->connection) => 'The database belongs to an Exponential installation, which shares it with the platform.',
+            $hasBothTables && !$usesExponentialNames => 'The platform uses its own tables. Those of the Exponential kernel are beside them.',
+            default => 'The database belongs to the platform alone.',
+        });
 
         yield from $this->checkSiteData();
         yield from $this->checkSchema($usesExponentialNames);
