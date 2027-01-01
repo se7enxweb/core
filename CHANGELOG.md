@@ -16,9 +16,9 @@ changes are listed in the `ibexa/core` release notes.
 - Fixed: `exponential:reindex` and the installation of the media demo could
   leave content out of the search index on MySQL and SQL Server. Several
   processes fill the index, and the database sometimes makes one of them give up
-  (a deadlock). Every item that process had left was then missing. Now the item
-  is written again. Versions before this one fill the index with
-  `exponential:reindex --processes=1`.
+  (a deadlock). The item was then missing, on MySQL also every other one that
+  process had left. Now it is written again. Versions before this one fill the
+  index with `exponential:reindex --processes=1`.
 - Changed: `exponential:install` ends with the exit status 3 when the search index
   lacks content items, like `exponential:reindex`. Before, it ended with 0. The
   installation is complete then, and the command names the items as before. **A
