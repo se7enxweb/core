@@ -85,7 +85,7 @@ final class RemoveStateAssignLocationLimitationsMigrationTest extends TestCase
     }
 
     /**
-     * @return list<list<array<string, mixed>>>
+     * @return array<int, array<int, array<string, mixed>>>
      */
     private function getRows(): array
     {
