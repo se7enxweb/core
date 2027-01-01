@@ -226,7 +226,7 @@ final class SearchIndexDeadlockTest extends TestCase
             }
 
             /**
-             * @return list<mixed>
+             * @return mixed[]
              */
             public function getContentObjectWords(int $contentId): array
             {

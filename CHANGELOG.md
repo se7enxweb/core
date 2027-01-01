@@ -19,8 +19,10 @@ changes are listed in the `ibexa/core` release notes.
   process had left was then missing. Now the item is written again. Versions
   before this one fill the index with `exponential:reindex --processes=1`.
 - Changed: `exponential:install` ends with the exit status 3 when the search index
-  lacks content items, like `exponential:reindex`. The installation is complete
-  then, and the command names the items as before.
+  lacks content items, like `exponential:reindex`. Before, it ended with 0. The
+  installation is complete then, and the command names the items as before. **A
+  script that goes on with `&&` stops there now.** Run `exponential:reindex
+  --processes=1` and go on, or accept the exit status 3 in the script.
 - Fixed: `exponential:database:check` and `exponential:database:adopt` work in a
   database that has the tables of the platform beside those of Exponential when
   the platform is set to use those of Exponential. `check` could not look at it,
