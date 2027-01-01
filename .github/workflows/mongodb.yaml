@@ -67,9 +67,13 @@ jobs:
                     vendor/bin/phpunit -c phpunit.xml --fail-on-skipped --exclude-filter testSortFieldNumeric
                     tests/lib/Persistence/Legacy/MongoDb
 
-            -   name: Test that the address of the database chooses the services
+            -   name: Test the choice of the services, and parallel, repeated and interrupted changes
                 if: always()
-                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/integration/Core/Persistence/MongoDb
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/changes
+                run: >-
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --fail-on-skipped
+                    tests/integration/Core/Persistence/MongoDb
 
     integration:
         name: Repository tests on MongoDB 8.0
