@@ -63,6 +63,10 @@ changes are listed in the `ibexa/core` release notes.
   `ibexa_site_data` (`ezsite_data` on a database of Exponential), as the one of
   an ordinary installation has; `exponential:database:check` reports it when it
   is missing. See `doc/content-languages.md`.
+- Fixed: In a new installation on MySQL, MariaDB, SQLite, SQL Server, Oracle and
+  MongoDB, the title of an article has the values for its position and for
+  "thumbnail" it always had on PostgreSQL and in Exponential. They were swapped.
+  Existing sites need no change: the title is the first field either way.
 - Fixed: The path above a custom URL alias, such as `/team` for `/team/people`,
   can be looked up when it has no destination of its own: a visitor gets the
   start page and not an error. `URLAlias::$destination` is null then.
