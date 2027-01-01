@@ -5,6 +5,8 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: `exponential:reindex` shows the number, the exit code and the error output
+  of a process that failed. So far the error output was only in the log.
 - Added: `exponential:database:switch` copies to and from Oracle (test version).
   A database that Exponential uses as well is not copied to or from it.
 - Added: `exponential:database:switch` copies a database shared with Exponential
