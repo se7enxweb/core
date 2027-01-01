@@ -79,6 +79,24 @@ final class InstallPlatformCommandTest extends TestCase
     }
 
     /**
+     * A "schema_filter" of the project hides the tables of the platform from Doctrine.
+     */
+    public function testAsksBeforeItDeletesTablesTheProjectHides(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER)');
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static function (): bool {
+            return false;
+        });
+        $installer = $this->createMock(CoreInstaller::class);
+        $installer->expects(self::never())->method('importSchema');
+        $tester = new CommandTester($this->createCommand($installer));
+        $tester->setInputs(['no']);
+
+        self::assertSame(Command::SUCCESS, $tester->execute(['type' => 'exponential-oss']));
+        self::assertStringContainsString('will delete data', $tester->getDisplay());
+    }
+
+    /**
      * @param string[] $tables
      */
     private function installWithTables(array $tables): void
@@ -89,6 +107,16 @@ final class InstallPlatformCommandTest extends TestCase
                 $this->connection->executeStatement("CREATE TABLE $table (name TEXT, value TEXT)");
             }
         });
+        $tester = new CommandTester($this->createCommand($installer));
+
+        self::assertSame(
+            Command::SUCCESS,
+            $tester->execute(['type' => 'exponential-oss', '--skip-indexing' => true], ['interactive' => false])
+        );
+    }
+
+    private function createCommand(CoreInstaller $installer): InstallPlatformCommand
+    {
         $command = new InstallPlatformCommand(
             $this->connection,
             new ServiceLocator(['exponential-oss' => static function () use ($installer): CoreInstaller {
@@ -101,12 +129,8 @@ final class InstallPlatformCommandTest extends TestCase
         );
         // An option of the console application
         $command->addOption('siteaccess', null, InputOption::VALUE_OPTIONAL);
-        $tester = new CommandTester($command);
 
-        self::assertSame(
-            Command::SUCCESS,
-            $tester->execute(['type' => 'exponential-oss', '--skip-indexing' => true], ['interactive' => false])
-        );
+        return $command;
     }
 
     private function getNote(): ?string

@@ -106,9 +106,8 @@ class ExponentialMediaInstaller extends CoreInstaller
     {
         \preg_match_all('/CREATE TABLE IF NOT EXISTS\s+[`"]?(\w+)[`"]?/i', (string) \file_get_contents($mediaSchemaFile), $matches);
         $platform = $this->db->getDatabasePlatform();
-        $schemaManager = $this->db->createSchemaManager();
         foreach (\array_diff(\array_unique($matches[1]), self::TABLES_TO_KEEP) as $table) {
-            if ($schemaManager->tablesExist([$table])) {
+            if (ExponentialDatabase::hasTables($this->db, [$table])) {
                 $this->db->executeStatement('DROP TABLE ' . $platform->quoteIdentifier($table));
             }
         }

@@ -111,8 +111,8 @@ final class InstallPlatformCommand extends Command
             return self::EXIT_DATABASE_USED_BY_EXPONENTIAL;
         }
 
-        $schemaManager = $this->connection->getSchemaManager();
-        if (!empty($schemaManager->listTables())) {
+        // Also when the project hides the tables from Doctrine with a "schema_filter"
+        if (ExponentialDatabase::getTableNames($this->connection) !== []) {
             if (!$io->confirm('Running this command will delete data in all Ibexa generated tables. Continue?')) {
                 return self::SUCCESS;
             }
