@@ -32,6 +32,8 @@ final class MediaDemoTest extends TestCase
 
     private const string LAYOUTS_TABLES = 'Netgen\\Layouts\\Persistence\\Doctrine\\Schema\\LayoutsTables';
 
+    private const array SEARCH_TABLES = ['ibexa_search_object_word_link', 'ibexa_search_word'];
+
     private const int ADMINISTRATOR_ID = 14;
 
     private const int USER_GROUP_ID = 4;
@@ -89,7 +91,9 @@ final class MediaDemoTest extends TestCase
         self::assertSame('Answer', $connection->fetchOne('SELECT data_text FROM ezinfocollection_attribute WHERE id = 9'));
         $connection->executeStatement('DELETE FROM ezinfocollection_attribute');
         $connection->executeStatement('DELETE FROM ezinfocollection');
-        $this->assertDemoIsComplete($database, $connection);
+        // The search index still has the words of the content this test made: the installer does not touch the index,
+        // exponential:reindex builds it anew
+        $this->assertDemoIsComplete($database, $connection, self::SEARCH_TABLES);
     }
 
     /**
@@ -150,15 +154,23 @@ final class MediaDemoTest extends TestCase
         return $connection;
     }
 
+    /**
+     * @param list<string> $tablesNotCounted
+     */
     private function assertDemoIsComplete(
         TestDatabase $database,
-        Connection $connection
+        Connection $connection,
+        array $tablesNotCounted = []
     ): void {
         $counts = $this->countRows($connection);
         foreach ($counts as $table => $count) {
             $this->report(sprintf('%s: %s %d, MySQL %s', $database->engine, $table, $count, self::$expectedCounts[$table] ?? 'none'));
         }
-        self::assertSame(self::$expectedCounts, $counts);
+        $tablesNotCounted = array_flip($tablesNotCounted);
+        self::assertSame(
+            array_diff_key(self::$expectedCounts, $tablesNotCounted),
+            array_diff_key($counts, $tablesNotCounted)
+        );
 
         $platform = $connection->getDatabasePlatform();
         $differences = [];
@@ -285,9 +297,6 @@ final class MediaDemoTest extends TestCase
     }
 
     /**
-     * Without the tables that record migrations: the schema file of Layouts for MySQL brings rows of its own there.
-     * And without the search index, which exponential:reindex builds after the installation.
-     *
      * @return array<string, int>
      */
     private function countRows(Connection $connection): array
@@ -296,11 +305,9 @@ final class MediaDemoTest extends TestCase
         $counts = [];
         foreach ($connection->createSchemaManager()->listTableNames() as $name) {
             $table = strtolower(trim($name, '"[]`'));
-            if (!str_ends_with($table, 'migration_versions') && !str_starts_with($table, 'ibexa_search_')) {
-                $counts[$table] = (int)$connection->fetchOne(
-                    'SELECT COUNT(*) FROM ' . $platform->quoteSingleIdentifier($table)
-                );
-            }
+            $counts[$table] = (int)$connection->fetchOne(
+                'SELECT COUNT(*) FROM ' . $platform->quoteSingleIdentifier($table)
+            );
         }
         ksort($counts);
 
