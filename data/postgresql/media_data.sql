@@ -11428,9 +11428,13 @@ INSERT INTO "nglayouts_collection_item" ("id", "status", "uuid", "collection_id"
 INSERT INTO "nglayouts_collection_item" ("id", "status", "uuid", "collection_id", "position", "value", "value_type", "view_type", "config") VALUES (138,1,'39308b99-a4c7-4b0d-994b-44533a78717a',85,1,'260','ibexa_location',NULL,'[]');
 INSERT INTO "nglayouts_collection_item" ("id", "status", "uuid", "collection_id", "position", "value", "value_type", "view_type", "config") VALUES (139,1,'491676f8-f95b-47cd-9336-1f7e3b7bb217',86,0,'180','ibexa_location',NULL,'[]');
 
--- Table: nglayouts_rule
+-- Table: nglayouts_rule_group
 INSERT INTO "nglayouts_collection_item" ("id", "status", "uuid", "collection_id", "position", "value", "value_type", "view_type", "config") VALUES (140,1,'7d518ede-3219-463e-a5ba-c135ecad8470',91,0,'271','ibexa_location',NULL,'[]');
+
+-- Table: nglayouts_rule_group_data
 INSERT INTO "nglayouts_collection_item" ("id", "status", "uuid", "collection_id", "position", "value", "value_type", "view_type", "config") VALUES (141,1,'deb5c7e6-52d5-47c4-805e-4952ddab9b69',91,1,'331','ibexa_location',NULL,'[]');
+
+-- Table: nglayouts_rule
 INSERT INTO "nglayouts_collection_item" ("id", "status", "uuid", "collection_id", "position", "value", "value_type", "view_type", "config") VALUES (142,1,'96d26ff5-f3dd-4a72-9430-08d458ca7252',91,2,'180','ibexa_location',NULL,'[]');
 INSERT INTO "nglayouts_collection_item" ("id", "status", "uuid", "collection_id", "position", "value", "value_type", "view_type", "config") VALUES (143,1,'f759f675-0e12-4b34-9948-edca9034af28',94,0,'276','ibexa_location',NULL,'[]');
 INSERT INTO "nglayouts_collection_item" ("id", "status", "uuid", "collection_id", "position", "value", "value_type", "view_type", "config") VALUES (144,1,'01477628-eb5a-42d5-916c-7b6a05743989',95,0,'297','ibexa_location',NULL,'[]');
@@ -11447,10 +11451,10 @@ INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (54,1,'64cce1c9-f307-46de-889d-e4f585c5c482',64,'content_by_topic');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (55,1,'3356c26b-dda5-4be3-9f54-d50bf2b77ff9',65,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (56,1,'5c2546e6-4aad-479f-9fb9-a775b4ecce54',66,'content_by_topic');
-
--- Table: nglayouts_rule_condition
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (57,1,'3816a4ee-d8b5-454b-a48a-2bf6b81f8685',68,'content_by_topic');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (58,1,'aa06ea62-1051-4ae2-bd14-0828c656fbbb',69,'content_by_topic');
+
+-- Table: nglayouts_rule_condition
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (59,1,'67dba5f5-2af3-47a3-b2c3-2d48fd48b621',70,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (60,1,'7385d37d-2545-4800-8fdc-0103b8ce6860',72,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (61,1,'88fdbc8b-e354-4124-94e0-5b3d80ef9fe0',73,'content_by_topic');
@@ -11459,18 +11463,18 @@ INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (64,1,'960b0144-13f4-499a-a463-ecbd1675bed9',76,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (65,1,'63f20693-5fe5-4f32-a0ca-817e9a2a4015',77,'content_by_topic');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (66,1,'8aa04cc0-d529-46b0-9443-126d703007a7',78,'ibexa_content_search');
-
--- Table: nglayouts_rule_condition_rule
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (67,1,'619b5a23-e67b-49fe-8d1c-6828902ddc44',83,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (68,1,'0a50cd16-3921-4712-8ba1-7d88a515a133',85,'ibexa_content_search');
+
+-- Table: nglayouts_rule_condition_rule
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (69,1,'2ea4e408-69d7-4cf7-b3c9-868eb6344337',86,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (70,1,'bc4863a0-3105-407f-abaa-31718cd311d5',87,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (71,1,'9e6d196e-ed4d-4316-be15-021701e89a93',88,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (72,1,'1bf6c94d-3501-40eb-ac0b-a4ef6bcd949c',89,'content_by_topic');
-
--- Table: nglayouts_rule_data
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (73,1,'fc46d6ab-b87d-4091-b1b0-4f0542a9249d',90,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (74,1,'69dcd24d-480c-4f5a-8da4-22ce0c2d169c',92,'ibexa_content_search');
+
+-- Table: nglayouts_rule_data
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (75,1,'501b15ab-f311-4073-9313-9f46bbc42f16',93,'content_by_topic');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (76,1,'2a6935a7-9de8-4a64-88f7-2ed81b2bacb0',97,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (77,1,'8ec4c608-5d14-4617-a152-0cc56186764f',98,'ibexa_content_search');
@@ -11487,10 +11491,10 @@ INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (98,1,'c91594e2-af1a-421c-b852-95e62cf6ca47',166,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (100,1,'827f0ba8-df67-4e75-81ee-a03a5ad75779',169,'ibexa_content_search');
 INSERT INTO "nglayouts_collection_query" ("id", "status", "uuid", "collection_id", "type") VALUES (102,1,'4827a467-6fb5-4f3d-9479-36051cee30a5',171,'ibexa_content_search');
-
--- Table: nglayouts_rule_target
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (53,1,'en_GB','{"use_topic_from_current_content":true,"topic_content_id":null,"use_current_location":false,"parent_location_id":385,"sort_type":"date_published","sort_direction":"descending","query_type":"tree","only_main_locations":true,"filter_by_content_type":true,"content_types":["ng_article","ng_news","ng_blog_post"],"content_types_filter":"include","filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (54,1,'en_GB','{"use_topic_from_current_content":true,"topic_content_id":null,"use_current_location":false,"parent_location_id":385,"sort_type":"date_published","sort_direction":"descending","query_type":"tree","only_main_locations":true,"filter_by_content_type":true,"content_types":["ng_video"],"content_types_filter":"include","filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
+
+-- Table: nglayouts_rule_target
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (55,1,'en_GB','{"use_current_location":false,"parent_location_id":198,"sort_type":"date_published","sort_direction":"descending","query_type":"list","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":true,"content_types":["ng_video"],"content_types_filter":"include","filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (56,1,'en_GB','{"use_topic_from_current_content":true,"topic_content_id":null,"use_current_location":false,"parent_location_id":385,"sort_type":"date_published","sort_direction":"descending","query_type":"tree","only_main_locations":true,"filter_by_content_type":true,"content_types":["ng_article","ng_gallery","ng_news","ng_blog_post"],"content_types_filter":"include","filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (57,1,'en_GB','{"use_topic_from_current_content":true,"topic_content_id":null,"use_current_location":false,"parent_location_id":385,"sort_type":"date_published","sort_direction":"descending","query_type":"tree","only_main_locations":true,"filter_by_content_type":true,"content_types":["ng_article","ng_gallery","ng_news","ng_blog_post"],"content_types_filter":"include","filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
@@ -11509,10 +11513,10 @@ INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "loc
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (70,1,'en_GB','{"use_current_location":false,"parent_location_id":168,"sort_type":"date_published","sort_direction":"descending","query_type":"list","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":false,"content_types":null,"content_types_filter":null,"filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (71,1,'en_GB','{"use_current_location":false,"parent_location_id":190,"sort_type":"date_published","sort_direction":"descending","query_type":"list","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":false,"content_types":null,"content_types_filter":null,"filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (72,1,'en_GB','{"use_topic_from_current_content":false,"topic_content_id":203,"use_current_location":false,"parent_location_id":385,"sort_type":"date_published","sort_direction":"descending","query_type":"tree","only_main_locations":true,"filter_by_content_type":true,"content_types":{"0":"ng_article","1":"ng_gallery","2":"ng_news","5":"ng_blog_post"},"content_types_filter":"include","filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
-
--- Table: nglayouts_zone
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (73,1,'en_GB','{"use_current_location":false,"parent_location_id":"198","sort_type":"date_published","sort_direction":"descending","query_type":"tree","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":true,"content_types":["ng_video"],"content_types_filter":"include","filter_by_section":false,"sections":[],"filter_by_object_state":false,"object_states":[]}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (74,1,'en_GB','{"use_current_location":false,"parent_location_id":198,"sort_type":"date_published","sort_direction":"descending","query_type":"tree","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":true,"content_types":["ng_video"],"content_types_filter":"include","filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
+
+-- Table: nglayouts_zone
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (75,1,'en_GB','{"use_topic_from_current_content":false,"topic_content_id":203,"use_current_location":false,"parent_location_id":385,"sort_type":"date_published","sort_direction":"ascending","query_type":"tree","only_main_locations":true,"filter_by_content_type":true,"content_types":["ng_video"],"content_types_filter":"include","filter_by_section":false,"sections":null,"filter_by_object_state":false,"object_states":null}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (76,1,'en_GB','{"use_current_location":true,"parent_location_id":null,"sort_type":"location_priority","sort_direction":"ascending","query_type":"list","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":true,"content_types":["ng_container","ng_component_about","ng_component_features","ng_component_hero","ng_component_lead","ng_component_logos","ng_component_quote"],"content_types_filter":"exclude","filter_by_section":false,"sections":[],"filter_by_object_state":false,"object_states":[]}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (77,1,'en_GB','{"use_current_location":true,"parent_location_id":null,"sort_type":"location_priority","sort_direction":"ascending","query_type":"list","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":true,"content_types":["ng_container","ng_component_about","ng_component_features","ng_component_hero","ng_component_lead","ng_component_logos","ng_component_quote"],"content_types_filter":"exclude","filter_by_section":false,"sections":[],"filter_by_object_state":false,"object_states":[]}');
@@ -11529,12 +11533,8 @@ INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "loc
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (98,1,'en_GB','{"use_current_location":true,"parent_location_id":null,"sort_type":"date_published","sort_direction":"descending","query_type":"list","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":true,"content_types":{"0":"ng_article","2":"ng_banner","3":"ng_blog_post","4":"ng_news","6":"image","7":"ng_video"},"content_types_filter":"include","filter_by_section":false,"sections":[],"filter_by_object_state":false,"object_states":[]}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (100,1,'en_GB','{"use_current_location":true,"parent_location_id":null,"sort_type":"date_published","sort_direction":"descending","query_type":"list","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":true,"content_types":{"0":"ng_article","2":"ng_banner","3":"ng_blog_post","4":"ng_news","6":"image","7":"ng_video"},"content_types_filter":"include","filter_by_section":false,"sections":[],"filter_by_object_state":false,"object_states":[]}');
 INSERT INTO "nglayouts_collection_query_translation" ("query_id", "status", "locale", "parameters") VALUES (102,1,'en_GB','{"use_current_location":false,"parent_location_id":"517","sort_type":"location_priority","sort_direction":"ascending","query_type":"list","only_main_locations":true,"exclude_current_location":true,"filter_by_content_type":false,"content_types":[],"content_types_filter":null,"filter_by_section":false,"sections":[],"filter_by_object_state":false,"object_states":[]}');
--- Table: nglayouts_rule_group
 INSERT INTO "nglayouts_rule_group" ("id", "status", "uuid", "depth", "path", "parent_id", "name", "description") VALUES (1,1,'00000000-0000-0000-0000-000000000000',0,'/1/',NULL,'Root','');
-
--- Table: nglayouts_rule_group_data
 INSERT INTO "nglayouts_rule_group_data" ("rule_group_id", "enabled", "priority") VALUES (1,true,0);
-
 INSERT INTO "nglayouts_rule" ("id", "status", "uuid", "rule_group_id", "layout_uuid", "description") VALUES (16,1,'6106c759-d6c0-571b-a052-1ed8e4b56fa8',1,'df2a8cde-6296-58cc-80f2-fe59cefa77e9','');
 INSERT INTO "nglayouts_rule" ("id", "status", "uuid", "rule_group_id", "layout_uuid", "description") VALUES (17,1,'c8f09704-da94-5cf8-bf51-3415beffaf46',1,'599cec3f-a51b-5cd1-b3a8-64f5b39c9d07','');
 INSERT INTO "nglayouts_rule" ("id", "status", "uuid", "rule_group_id", "layout_uuid", "description") VALUES (18,1,'e3fbf48a-9cab-51c2-a5c2-8a3d36325157',1,'42e00950-eb86-570a-99fc-03dcc545d5d0','');
