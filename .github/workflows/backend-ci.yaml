@@ -201,6 +201,13 @@ jobs:
                     DATABASE: "pgsql://postgres:postgres@localhost:${{ job.services.postgres.ports[5432] }}/testdb"
                     IBEXA_TEST_SCHEMA_BUILDER_EVENT_ENABLED: ${{ matrix.schema_builder_event && '1' || '0' }}
 
+            # Every row, compared with import-data.yaml
+            -   name: Data of a new installation
+                if: ${{ matrix.php == '8.5' && matrix.image == 'postgres:18' }}
+                run: vendor/bin/phpunit -c phpunit-integration-new-installation.xml --fail-on-skipped
+                env:
+                    DATABASE_URL: "pgsql://postgres:postgres@localhost:${{ job.services.postgres.ports[5432] }}/installation?server_version=18"
+
     integration-tests-mysql:
         name: MySQL integration tests (${{ matrix.php }}, ${{ matrix.image }}${{ !matrix.schema_builder_event && ', Doctrine Migrations' || '' }})
         needs: tests

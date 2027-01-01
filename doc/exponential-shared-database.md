@@ -42,6 +42,19 @@ A project that comes from version 4.6 with `ibexa.shared_database.exponential_ro
 This version cannot read the settings of an Exponential installation, as Exponential cannot use its tables. Replace the
 line by `used_by_exponential: true` as long as that Exponential uses the database, otherwise remove it.
 
+## The right to read ibexa_site_data
+
+The platform reads in the table `ibexa_site_data` (`ezsite_data` on a database of Exponential) whether the website has more
+than 62 content languages. While it cannot read that, nothing is saved, because translations could get lost. The message
+says so. The user of an ordinary installation has the right.
+
+On MySQL and MariaDB, a user who has rights only on single tables may get this message although the table does not exist:
+the server answers both cases in the same way. Give the user the right to read the whole database:
+
+```sql
+GRANT SELECT ON `database`.* TO 'user'@'host';
+```
+
 ## Drafts made in Exponential
 
 A draft made in Exponential holds only the language that is edited. When the platform publishes such a draft, for example
