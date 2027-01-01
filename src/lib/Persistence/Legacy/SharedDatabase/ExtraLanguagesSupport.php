@@ -25,6 +25,10 @@ final class ExtraLanguagesSupport
     private const LINE = '4.6';
     private const PACKAGE = 'se7enxweb/exponential-platform-dxp-core';
 
+    /** Other versions of this package lose the keywords that a tag has in such a language */
+    private const TAGS_BUNDLE = 'Netgen\TagsBundle\NetgenTagsBundle';
+    private const TAGS_WITH_EXTRA_LANGUAGES = 'Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages';
+
     private SiteData $siteData;
 
     public function __construct(SiteData $siteData)
@@ -50,10 +54,33 @@ final class ExtraLanguagesSupport
         return strpos((string)$this->siteData->getValue(ExtraLanguagesGuard::PLATFORM_NAME), self::LINE . ' ') === 0;
     }
 
-    public function register(): void
+    /**
+     * @return string|null why nothing was noted
+     */
+    public function register(): ?string
     {
-        if (!$this->isRegistered()) {
+        $obstacle = self::getObstacle();
+        if ($obstacle === null && !$this->isRegistered()) {
             $this->siteData->setValue(ExtraLanguagesGuard::PLATFORM_NAME, self::getEntry());
         }
+
+        return $obstacle;
+    }
+
+    /**
+     * Asks for classes and not for versions, as a branch has a name instead of a version.
+     *
+     * @return string|null why the installed packages cannot be used with more than 62 languages
+     */
+    public static function getObstacle(
+        string $bundle = self::TAGS_BUNDLE,
+        string $requiredClass = self::TAGS_WITH_EXTRA_LANGUAGES
+    ): ?string {
+        if (!class_exists($bundle) || class_exists($requiredClass)) {
+            return null;
+        }
+
+        return 'The installed version of TagsBundle does not support more than 62 languages and would lose keywords. '
+            . 'Update TagsBundle.';
     }
 }

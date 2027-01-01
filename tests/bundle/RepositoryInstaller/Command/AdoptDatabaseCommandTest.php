@@ -18,6 +18,8 @@ use Ibexa\Bundle\RepositoryInstaller\Command\AdoptDatabaseCommand;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Core\FieldType\FieldTypeRegistry;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Console\Command\Command;
@@ -35,6 +37,7 @@ final class AdoptDatabaseCommandTest extends TestCase
         'ezrole (id INTEGER, version INTEGER, name TEXT)',
         'ezpolicy (id INTEGER, role_id INTEGER)',
         'ezpolicy_limitation (policy_id INTEGER, identifier TEXT)',
+        'ezsite_data (name TEXT, value TEXT)',
     ];
 
     /** @var Connection */
@@ -70,6 +73,28 @@ final class AdoptDatabaseCommandTest extends TestCase
     }
 
     /**
+     * @runInSeparateProcess
+     *
+     * @preserveGlobalState disabled
+     */
+    public function testAnOlderTagsBundleIsPointedOut(): void
+    {
+        self::assertStringNotContainsString('TagsBundle', $this->execute(null, []));
+        $this->connection->executeStatement('DELETE FROM ezsite_data');
+
+        // Without the class for these languages, as in a version that does not know them
+        class_alias(self::class, 'Netgen\TagsBundle\NetgenTagsBundle');
+
+        foreach ([[], ['--apply' => true]] as $options) {
+            $display = $this->execute(null, $options);
+
+            self::assertStringContainsString('Update TagsBundle. Then run this command again.', $display);
+            self::assertStringContainsString('Nothing to do', $display);
+        }
+        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM ezsite_data'));
+    }
+
+    /**
      * @param array<string, mixed>|null $settings
      * @param array<string, bool> $options
      */
@@ -89,7 +114,8 @@ final class AdoptDatabaseCommandTest extends TestCase
             ),
             new NullAdapter(),
             null,
-            $settings
+            $settings,
+            new ExtraLanguagesSupport(new DoctrineDatabase($this->connection))
         ));
 
         self::assertSame(Command::SUCCESS, $tester->execute($options, ['interactive' => false]));

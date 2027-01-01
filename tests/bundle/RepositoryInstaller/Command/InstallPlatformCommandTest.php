@@ -13,6 +13,10 @@ use Doctrine\DBAL\DriverManager;
 use Ibexa\Bundle\Core\ApiLoader\RepositoryConfigurationProvider;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Installer\CoreInstaller;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase;
 use PHPUnit\Framework\MockObject\Rule\InvocationOrder;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
@@ -97,6 +101,65 @@ final class InstallPlatformCommandTest extends TestCase
         $this->connection->executeStatement('CREATE TABLE ezcontentobject (id INTEGER)');
 
         self::assertSame(Command::SUCCESS, $this->runInstaller($this->once())->getStatusCode());
+    }
+
+    /**
+     * Also when the project hides the tables of the platform from Doctrine.
+     */
+    public function testNotesThatMoreThan62LanguagesAreSupported(): void
+    {
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static function (): bool {
+            return false;
+        });
+
+        $this->installWithTables(array_merge(['ezsite_data'], Gateway::TABLES));
+
+        self::assertSame(ExtraLanguagesSupport::getEntry(), $this->getNote());
+    }
+
+    public function testNotesNothingWithoutTheTablesOfTheseLanguages(): void
+    {
+        $this->installWithTables(['ezsite_data']);
+
+        self::assertNull($this->getNote());
+    }
+
+    /**
+     * @param string[] $tables
+     */
+    private function installWithTables(array $tables): void
+    {
+        $installer = $this->createMock(CoreInstaller::class);
+        $installer->expects(self::once())->method('importSchema')->willReturnCallback(function () use ($tables): void {
+            foreach ($tables as $table) {
+                $this->connection->executeStatement("CREATE TABLE $table (name TEXT, value TEXT)");
+            }
+        });
+        $command = new InstallPlatformCommand(
+            $this->connection,
+            new ServiceLocator(['exponential-oss' => static function () use ($installer): CoreInstaller {
+                return $installer;
+            }]),
+            $this->createMock(CacheItemPoolInterface::class),
+            'test',
+            $this->createMock(RepositoryConfigurationProvider::class),
+            $this->projectDir,
+            null,
+            new ExtraLanguagesSupport(new DoctrineDatabase($this->connection))
+        );
+        // An option of the console application
+        $command->addOption('siteaccess', null, InputOption::VALUE_OPTIONAL);
+        $tester = new CommandTester($command);
+
+        self::assertSame(
+            Command::SUCCESS,
+            $tester->execute(['type' => 'exponential-oss', '--skip-indexing' => true], ['interactive' => false])
+        );
+    }
+
+    private function getNote(): ?string
+    {
+        return (new DoctrineDatabase($this->connection))->getValue(ExtraLanguagesGuard::PLATFORM_NAME);
     }
 
     private function createContent(string $table): void
