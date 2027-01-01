@@ -159,7 +159,7 @@ VALUES (0,4,1,NULL,NULL,'Ibexa Platform','ezstring',1,'eng-GB',3,0,'ibexa platfo
 ','ezimage',180,'eng-GB',3,0,'',3);
 -- ibexa:sql-statement-separator
 INSERT INTO `ezcontentobject_name` (`content_translation`, `content_version`, `contentobject_id`, `language_id`, `name`, `real_translation`)
-VALUES ('eng-GB',9,1,2,'Ibexa Platform','eng-GB'),
+VALUES ('eng-GB',9,1,3,'Ibexa Platform','eng-GB'),
        ('eng-GB',1,4,3,'Users','eng-GB'),
        ('eng-GB',2,10,3,'Anonymous User','eng-GB'),
        ('eng-GB',1,11,3,'Guest accounts','eng-GB'),
