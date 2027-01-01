@@ -425,6 +425,14 @@ jobs:
             - name: Setup problem matchers for PHPUnit
               run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
 
+            - name: Get the package the kernel of Exponential 6 starts with
+              run: |
+                  mkdir var/packages
+                  cd var/packages
+                  echo '{}' > composer.json
+                  composer require --no-interaction --no-progress "se7enxweb/expcomponents-base:^1.9.6"
+                  mv vendor ../exponential/vendor
+
             - name: Adopt the database of Exponential 6 and use it
               run: |
                   case "${{ matrix.database }}" in

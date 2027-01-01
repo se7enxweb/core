@@ -112,8 +112,8 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
 
         self::assertSame('Plattdeutsch', $languageService->loadLanguage('nds-DE')->getName());
         self::assertSame('gsw-CH', $languageService->loadLanguageById(self::GSW)->getLanguageCode());
-        self::assertCount(2, [...$languageService->loadLanguageListByCode(['eng-GB', 'gsw-CH'])]);
-        self::assertCount(2, [...$languageService->loadLanguageListById([$languages['eng-GB'], self::GSW])]);
+        self::assertCount(2, $languageService->loadLanguageListByCode(['eng-GB', 'gsw-CH']));
+        self::assertCount(2, $languageService->loadLanguageListById([$languages['eng-GB'], self::GSW]));
     }
 
     public function testContent(): void

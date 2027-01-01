@@ -156,7 +156,11 @@ final class ExtraLanguagesGuardTest extends TestCase
         $siteData->method('getValue')->willThrowException(new RuntimeException('No connection'));
         $guard = new ExtraLanguagesGuard($siteData, null, $logger);
         self::assertFalse($guard->hasExtraLanguages());
-        (new ReflectionProperty($guard, 'validUntil'))->setValue($guard, 0);
+        $validUntil = new ReflectionProperty($guard, 'validUntil');
+        if (\PHP_VERSION_ID < 80100) {
+            $validUntil->setAccessible(true);
+        }
+        $validUntil->setValue($guard, 0);
         self::assertFalse($guard->hasExtraLanguages());
         self::assertCount(1, $logger->cleanLogs());
 

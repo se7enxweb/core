@@ -299,7 +299,14 @@ final class ExtraLanguageAliasesTest extends LanguageAwareTestCase
                 // As made by a program that does not know the service
                 $handler = (new ReflectionClass(Handler::class))->newInstance(
                     ...array_map(
-                        static fn (string $name) => (new ReflectionProperty(Handler::class, $name))->getValue($handler),
+                        static function (string $name) use ($handler) {
+                            $property = new ReflectionProperty(Handler::class, $name);
+                            if (\PHP_VERSION_ID < 80100) {
+                                $property->setAccessible(true);
+                            }
+
+                            return $property->getValue($handler);
+                        },
                         [
                             'gateway', 'mapper', 'locationGateway', 'languageHandler', 'slugConverter',
                             'contentGateway', 'maskGenerator', 'transactionHandler',
