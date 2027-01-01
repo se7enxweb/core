@@ -31,6 +31,12 @@ class ExponentialMediaInstaller extends CoreInstaller
         'se7enxweb/media-site-data',
     ];
 
+    /** What visitors sent in forms. It is not part of the demo, so a repeated installation keeps it */
+    private const TABLES_TO_KEEP = [
+        'ezinfocollection',
+        'ezinfocollection_attribute',
+    ];
+
     private string $projectDir;
 
     private string $storagePath;
@@ -91,14 +97,15 @@ class ExponentialMediaInstaller extends CoreInstaller
      * media_schema.sql uses CREATE TABLE IF NOT EXISTS, and the Platform schema drop only
      * covers the tables the schema builder knows. Without this, running the install a second
      * time kept the old rows of these tables and the seed data failed on a duplicate key
-     * (novaseo_meta). Dropping them first gives a repeated install the state of a fresh one.
+     * (novaseo_meta). Dropping them first gives a repeated install the state of a fresh one,
+     * except for {@see self::TABLES_TO_KEEP}.
      */
     private function dropMediaSchemaTables(string $mediaSchemaFile): void
     {
         \preg_match_all('/CREATE TABLE IF NOT EXISTS\s+[`"]?(\w+)[`"]?/i', (string) \file_get_contents($mediaSchemaFile), $matches);
         $platform = $this->db->getDatabasePlatform();
         $schemaManager = $this->db->createSchemaManager();
-        foreach (\array_unique($matches[1]) as $table) {
+        foreach (\array_diff(\array_unique($matches[1]), self::TABLES_TO_KEEP) as $table) {
             if ($schemaManager->tablesExist([$table])) {
                 $this->db->executeStatement('DROP TABLE ' . $platform->quoteIdentifier($table));
             }
