@@ -131,9 +131,11 @@ Missing columns
 | RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Record the migration instead of running it: `ibexa:doctrine:migrations:version --add`. |
 
 `exponential:install` refuses the database of an Exponential installation and names this command. It stops also with the
-option `--delete-existing-content`, before it changes anything. When the database has a release entry of the platform as
-well, it recognizes Exponential only by the settings `exponential_root` or `used_by_exponential`: never use the option on
-a shared database.
+option `--delete-existing-content`, before it changes anything. That includes a database with the version entries of both,
+as long as the content is in the tables of Exponential. When the platform has content tables of its own there
+("ibexa_content"), it recognizes Exponential only by the settings `exponential_root` or `used_by_exponential`: never use
+the option on a shared database. To upgrade a database Exponential does not use any more, run
+`ibexa:doctrine:migrations:migrate` instead of the installation.
 
 ## Commands that are stopped
 
