@@ -16,7 +16,7 @@ use Ibexa\DoctrineSchema\Importer\SchemaImporter;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A new SQLite database gets its tables from the installer or from install-schema-sqlite.sql, with the same columns.
+ * A new SQLite database gets its tables from the installer or from the SQL files, with the same columns.
  *
  * The id of three tables differs from schema.yaml on purpose. Exponential up to 6.0.14 can share the database; it inserts
  * a row without its id and numbers it right after that. It could not store content or classes if the id was mandatory.
@@ -74,10 +74,14 @@ final class InstallSchemaSqliteTest extends TestCase
 
     private function createDatabaseFromFile(): Connection
     {
-        $sql = file_get_contents(self::SOURCE_DIR . '/RepositoryInstaller/Migration/sql/install-schema-sqlite.sql');
-        self::assertIsString($sql);
+        $statements = [];
+        foreach (['install-schema-sqlite.sql', 'add-extra-language-tables-sqlite.sql'] as $file) {
+            $sql = file_get_contents(self::SOURCE_DIR . '/RepositoryInstaller/Migration/sql/' . $file);
+            self::assertIsString($sql);
+            $statements[] = $sql;
+        }
 
-        return $this->createDatabase([$sql]);
+        return $this->createDatabase($statements);
     }
 
     /**

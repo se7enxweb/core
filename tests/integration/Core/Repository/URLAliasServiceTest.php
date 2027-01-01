@@ -17,10 +17,14 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLAlias;
+use Ibexa\Core\MVC\Symfony\Routing\Generator\UrlAliasGenerator;
+use Ibexa\Core\MVC\Symfony\Routing\UrlAliasRouter;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\SlugConverter;
 use Ibexa\Tests\Integration\Core\Repository\Common\SlugConverter as TestSlugConverter;
 use PDO;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\RequestContext;
 
 /**
  * Test case for operations in the URLAliasService using in memory storage.
@@ -946,6 +950,63 @@ class URLAliasServiceTest extends BaseTest
             'content/search?SearchText=Ibexa',
             $loadedAlias->destination
         );
+    }
+
+    /**
+     * The path above a custom URL alias can have no destination of its own.
+     */
+    public function testLookUpOfPathWithoutDestination(): void
+    {
+        $alias = $this->createAliasBelowPathWithoutDestination();
+
+        self::assertSame(URLAlias::VIRTUAL, $alias->type);
+        self::assertNull($alias->destination);
+        self::assertSame('/team', $alias->path);
+        $loaded = $this->getRepository()->getURLAliasService()->load($alias->id);
+        self::assertSame(
+            [$alias->id, $alias->type, $alias->destination, $alias->path],
+            [$loaded->id, $loaded->type, $loaded->destination, $loaded->path]
+        );
+    }
+
+    /**
+     * A visitor of such a path gets the start page.
+     */
+    public function testRouteOfPathWithoutDestination(): void
+    {
+        $this->createAliasBelowPathWithoutDestination();
+        $repository = $this->getRepository();
+        $router = new UrlAliasRouter(
+            $repository->getLocationService(),
+            $repository->getURLAliasService(),
+            $repository->getContentService(),
+            $this->createStub(UrlAliasGenerator::class),
+            new RequestContext()
+        );
+
+        $request = Request::create('/team');
+        $request->attributes->set('semanticPathinfo', '/team');
+        self::assertSame(
+            [
+                '_route' => UrlAliasRouter::URL_ALIAS_ROUTE_NAME,
+                'semanticPathinfo' => '/',
+                'needsForward' => true,
+            ],
+            $router->matchRequest($request)
+        );
+    }
+
+    private function createAliasBelowPathWithoutDestination(): URLAlias
+    {
+        $repository = $this->getRepository();
+        $urlAliasService = $repository->getURLAliasService();
+        $urlAliasService->createUrlAlias(
+            $repository->getLocationService()->loadLocation($this->generateId('location', 5)),
+            '/team/people',
+            'eng-US'
+        );
+
+        return $urlAliasService->lookup('/team');
     }
 
     /**

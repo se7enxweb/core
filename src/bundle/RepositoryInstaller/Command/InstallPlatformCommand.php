@@ -13,6 +13,7 @@ use Ibexa\Bundle\Core\ApiLoader\RepositoryConfigurationProvider;
 use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Psr\Cache\CacheItemPoolInterface;
 use Sensio\Bundle\DistributionBundle\Composer\ScriptHandler;
 use Symfony\Component\Console\Command\Command;
@@ -53,6 +54,8 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
     public const EXIT_MISSING_PERMISSIONS = 7;
     public const EXIT_DATABASE_HAS_CONTENT = 8;
 
+    private ?ExtraLanguagesSupport $extraLanguagesSupport;
+
     public function __construct(
         Connection $connection,
         ServiceLocator $installers,
@@ -60,8 +63,10 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
         string $environment,
         RepositoryConfigurationProvider $repositoryConfigurationProvider,
         string $projectDir = '',
-        ?DatabaseContentInspector $databaseContentInspector = null
+        ?DatabaseContentInspector $databaseContentInspector = null,
+        ?ExtraLanguagesSupport $extraLanguagesSupport = null
     ) {
+        $this->extraLanguagesSupport = $extraLanguagesSupport;
         $this->connection = $connection;
         $this->installers = $installers;
         $this->cachePool = $cachePool;
@@ -136,6 +141,9 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
         $installer->importData();
         $this->importNgLayoutsSchema($output);
         $installer->importBinaries();
+        if ($this->extraLanguagesSupport !== null) {
+            $this->extraLanguagesSupport->register();
+        }
         $this->cacheClear();
 
         if (!$input->getOption('skip-indexing')) {

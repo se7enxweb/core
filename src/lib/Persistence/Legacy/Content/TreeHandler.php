@@ -11,6 +11,7 @@ use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\Location;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
 use Ibexa\Core\Persistence\Legacy\Content\Mapper as ContentMapper;
@@ -62,14 +63,19 @@ class TreeHandler
      * @param ContentGateway $contentGateway
      * @param ContentMapper $contentMapper
      * @param FieldHandler $fieldHandler
+     * @param ExtraLanguages|null $extraLanguages
      */
+    private ?ExtraLanguages $extraLanguages;
+
     public function __construct(
         LocationGateway $locationGateway,
         LocationMapper $locationMapper,
         ContentGateway $contentGateway,
         ContentMapper $contentMapper,
-        FieldHandler $fieldHandler
+        FieldHandler $fieldHandler,
+        ?ExtraLanguages $extraLanguages = null
     ) {
+        $this->extraLanguages = $extraLanguages;
         $this->locationGateway = $locationGateway;
         $this->locationMapper = $locationMapper;
         $this->contentGateway = $contentGateway;
@@ -116,6 +122,9 @@ class TreeHandler
         $this->contentGateway->deleteRelations($contentId);
         $this->contentGateway->deleteVersions($contentId);
         $this->contentGateway->deleteNames($contentId);
+        if ($this->extraLanguages !== null) {
+            $this->extraLanguages->deleteContentTranslations((int)$contentId);
+        }
         $this->contentGateway->deleteContent($contentId);
     }
 

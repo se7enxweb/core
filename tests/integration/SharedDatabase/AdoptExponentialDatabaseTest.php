@@ -110,6 +110,8 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
         self::assertTrue($this->hasColumn('ezuser', 'password_updated_at'));
+        // The note for Exponential that the platform can save in more than 62 languages
+        ++$rows['ezsite_data'];
         self::assertSame($rows, array_intersect_key($this->database->countRows(), $rows));
     }
 

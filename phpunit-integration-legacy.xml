@@ -60,6 +60,7 @@
             <exclude>tests/integration/Core/Command/DeleteContentTranslationCommandTest.php</exclude>
             <exclude>tests/integration/Core/Command/ExpireUserPasswordsCommandTest.php</exclude>
             <exclude>tests/integration/Core/Command/UpdateTimestampsToUTCCommandTest.php</exclude>
+            <exclude>tests/integration/Core/Repository/ExtraLanguagesReadingTest.php</exclude>
         </testsuite>
         <testsuite name="integration_debug">
             <directory>tests/integration/Debug</directory>

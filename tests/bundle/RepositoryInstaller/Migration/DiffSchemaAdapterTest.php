@@ -107,19 +107,19 @@ final class DiffSchemaAdapterTest extends TestCase
     }
 
     /**
-     * The migrations create the tables from this file, with an optional id in the three tables that keep several versions
+     * The migrations create the tables from these files, with an optional id in the three tables that keep several versions
      * of a row. A generated migration leaves them alone, and if it rebuilds them for another change, the id stays optional.
      *
      * @dataProvider providePlatforms
      */
     public function testADatabaseInstalledByMigrationsKeepsItsOptionalIds(SqlitePlatform $platform): void
     {
-        $sql = file_get_contents(
-            dirname(__DIR__, 4) . '/src/bundle/RepositoryInstaller/Migration/sql/install-schema-sqlite.sql'
-        );
-        self::assertIsString($sql);
         $this->connect($platform);
-        $this->connection->executeStatement($sql);
+        foreach (['install-schema-sqlite.sql', 'add-extra-language-tables-sqlite.sql'] as $file) {
+            $sql = file_get_contents(dirname(__DIR__, 4) . '/src/bundle/RepositoryInstaller/Migration/sql/' . $file);
+            self::assertIsString($sql);
+            $this->connection->executeStatement($sql);
+        }
         $this->assertIdsAreOptional();
 
         self::assertSame([], $this->generateMigration(self::getDeclaredSchema()));

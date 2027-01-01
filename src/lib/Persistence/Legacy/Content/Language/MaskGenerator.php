@@ -10,6 +10,7 @@ namespace Ibexa\Core\Persistence\Legacy\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 
 /**
  * Language MaskGenerator.
@@ -81,7 +82,7 @@ class MaskGenerator
         $languageMask = $alwaysAvailable ? 1 : 0;
 
         foreach ($languageIds as $languageId) {
-            $languageMask |= $languageId;
+            $languageMask |= LanguageSet::isExtraId((int)$languageId) ? 0 : $languageId;
         }
 
         return $languageMask;
@@ -101,7 +102,9 @@ class MaskGenerator
         $languageCode,
         $alwaysAvailable
     ) {
-        return $this->languageHandler->loadByLanguageCode($languageCode)->id | ($alwaysAvailable ? 1 : 0);
+        $languageId = (int)$this->languageHandler->loadByLanguageCode($languageCode)->id;
+
+        return (LanguageSet::isExtraId($languageId) ? 0 : $languageId) | ($alwaysAvailable ? 1 : 0);
     }
 
     /**
@@ -266,7 +269,7 @@ class MaskGenerator
 
         $languageList = $this->languageHandler->loadListByLanguageCodes($languageCodes);
         foreach ($languageList as $language) {
-            $mask |= $language->id;
+            $mask |= LanguageSet::isExtraId((int)$language->id) ? 0 : $language->id;
         }
 
         if ($missing = array_diff($languageCodes, array_keys($languageList))) {

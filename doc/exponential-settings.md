@@ -65,6 +65,11 @@ The same goes for `languages`. When the project names languages that no siteacce
 pages are not found and the administration shows no content. Without the setting, the platform takes the languages of
 Exponential.
 
+It also counts when the project names too few. The project template can have `languages: [eng-GB]` for the siteaccess
+`site`, while Exponential uses `eng-GB` and `eng-US` there. Content that is only in `eng-US`, and not always available,
+then answers with the status 404, also the start page. Remove the line, or add the language.
+`exponential:settings:show` and `exponential:database:adopt` name the languages that are left out.
+
 ## Siteaccesses that are left out
 
 - **Protected with a login** (`RequireUserLogin`, which is Exponential's default). The platform does not ask for a
@@ -197,11 +202,17 @@ ibexa:
 | Roles, policies and their assignments | 2 seconds |
 | Sections, object states, languages, content types and tags themselves | 2 seconds |
 | Passwords, and users enabled or disabled | 2 seconds |
+| Content languages beyond the 62nd, once Exponential has switched them on, and names of object states in them | 2 seconds |
 | **Another section, object state or main location for existing content** | **30 seconds** |
 
 > **Sections and object states decide who may see content.** Exponential leaves no trace when it assigns them, so the
 > platform has to compare whole tables, every 30 seconds. Until then it goes on showing the content to visitors who may
 > not see it any more. To take content away from visitors at once, hide it.
+
+Switching on the content languages beyond the 62nd is noticed within six minutes; Exponential's command waits that long.
+Without this check (`change_check_interval: 0`, or no `exponential_root`), clear the cache after adding, renaming or
+removing a language or an object state in Exponential, whichever number the language has:
+`php bin/console cache:pool:clear cache.global_clearer`.
 
 On a large site the second check runs less often: it takes at most 1% of the time, so a comparison of one second is
 made every 100 seconds. It runs after the response was sent. Set `content_check_interval` lower for a shorter delay.
@@ -253,7 +264,12 @@ that calls the address does the same.
 
 A draft made in Exponential holds only the language that is edited. When the platform publishes such a draft, for example
 through REST or GraphQL, it adds the other languages of the published version, as Exponential itself does. A language
-that was removed on purpose from a draft made in the platform stays removed.
+that was removed on purpose from a draft made in the platform stays removed. A field that is not translatable gets the
+value of the published version when the draft is for a translation, in all languages. If that value is empty and the field
+is required, it gets the default value of the content type, or the value in the draft.
+
+Up to 4.6.33.9, the platform cannot publish a draft for a translation when the content type has a field that is not
+translatable, as the folder has. It stops with an error, and nothing is stored. Publish such a draft in Exponential.
 
 The platform recognizes the draft by the locations Exponential stores with it. Content without a location has none, so
 publish a draft of such content in Exponential, or name the languages when the platform publishes it.
