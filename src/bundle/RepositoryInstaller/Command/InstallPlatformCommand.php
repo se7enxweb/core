@@ -44,6 +44,7 @@ final class InstallPlatformCommand extends Command
     public const int EXIT_PARAMETERS_NOT_FOUND = 5;
     public const int EXIT_UNKNOWN_INSTALL_TYPE = 6;
     public const int EXIT_MISSING_PERMISSIONS = 7;
+    public const int EXIT_DATABASE_HAS_CONTENT = 8;
     public const int EXIT_DATABASE_USED_BY_EXPONENTIAL = 9;
 
     private Connection $connection;
@@ -93,6 +94,12 @@ final class InstallPlatformCommand extends Command
             InputOption::VALUE_NONE,
             'Skip indexing (exponential:reindex)'
         );
+        $this->addOption(
+            'delete-existing-content',
+            null,
+            InputOption::VALUE_NONE,
+            'Install even if the database holds content of Exponential. It is lost.'
+        );
     }
 
     protected function execute(
@@ -109,6 +116,19 @@ final class InstallPlatformCommand extends Command
             $io->error($reason);
 
             return self::EXIT_DATABASE_USED_BY_EXPONENTIAL;
+        }
+
+        if (!$input->getOption('delete-existing-content')) {
+            $contentItems = ExponentialDatabaseCheck::countContentItemsOfExponential($this->connection);
+            if ($contentItems > 0) {
+                $io->error([
+                    sprintf('The database holds %d content items and the version entry of Exponential. An installation would delete data of this website. Nothing was changed.', $contentItems),
+                    'If an Exponential in a directory of its own uses the database, set "ibexa.shared_database.used_by_exponential".',
+                    'To delete the content and install again, add --delete-existing-content.',
+                ]);
+
+                return self::EXIT_DATABASE_HAS_CONTENT;
+            }
         }
 
         // Also when the project hides the tables from Doctrine with a "schema_filter"

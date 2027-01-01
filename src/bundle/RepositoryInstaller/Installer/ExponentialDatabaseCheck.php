@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 
 /**
@@ -40,5 +41,36 @@ final class ExponentialDatabaseCheck
         }
 
         return null;
+    }
+
+    /**
+     * The content items in a database Exponential recorded its version in, whether the platform recorded its release as
+     * well or not. The installer of the platform never writes the version of Exponential, so the content is not what an
+     * earlier installation has left: it was made in Exponential, or Exponential works on it.
+     *
+     * @throws Exception
+     */
+    public static function countContentItemsOfExponential(Connection $connection): int
+    {
+        $isVersionRecorded = false;
+        // The migrations of this version give the tables the second name
+        foreach (['ezsite_data', 'ibexa_site_data'] as $table) {
+            $isVersionRecorded = $isVersionRecorded || (
+                ExponentialDatabase::hasTables($connection, [$table])
+                && (int)$connection->fetchOne("SELECT COUNT(*) FROM $table WHERE name = 'ezpublish-version'") > 0
+            );
+        }
+        if (!$isVersionRecorded) {
+            return 0;
+        }
+
+        $contentItems = 0;
+        foreach (['ezcontentobject', 'ibexa_content'] as $table) {
+            if (ExponentialDatabase::hasTables($connection, [$table])) {
+                $contentItems += (int)$connection->fetchOne("SELECT COUNT(*) FROM $table");
+            }
+        }
+
+        return $contentItems;
     }
 }
