@@ -227,12 +227,16 @@ class FullText extends CriterionHandler
             );
 
             $subSelect->andWhere(
-                $expr->gt(
-                    $this->getDatabasePlatform()->getBitAndComparisonExpression(
-                        'ibexa_search_object_word_link.language_mask',
-                        $queryBuilder->createNamedParameter($languageMask, ParameterType::INTEGER)
+                (string)$expr->or(
+                    $expr->gt(
+                        $this->getDatabasePlatform()->getBitAndComparisonExpression(
+                            'ibexa_search_object_word_link.language_mask',
+                            $queryBuilder->createNamedParameter($languageMask, ParameterType::INTEGER)
+                        ),
+                        $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
                     ),
-                    $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
+                    // Words without a language: indexed by Exponential, or in a language beyond the 62 of the mask
+                    'ibexa_search_object_word_link.language_mask = 0'
                 )
             );
         }
