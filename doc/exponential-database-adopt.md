@@ -103,7 +103,7 @@ Missing columns
 | The database has the table names of version 5.0 ("ibexa_content"), which this version cannot use. | The database belongs to a newer platform. |
 | Nothing was changed. Add --backup-exists to confirm that a backup of the database exists. | Make the backup, then add the option. |
 | Images and files are not shared with Exponential | Set [`exponential_root`](exponential-settings.md) and remove `var_dir` from the project. |
-| RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Record the migration instead of running it: `ibexa:doctrine:migrations:version --add`. |
+| These roles have a "state/assign" policy with a Location or Subtree limitation | On the platform such a policy gives no right. The command and the migrations leave it as it is. Without the limitation, the policy would give the right in the whole content tree. |
 
 `exponential:install` refuses the database of an Exponential installation and names this command. Its option
 `--delete-existing-content` would delete the content of Exponential: never use it on a shared database.
