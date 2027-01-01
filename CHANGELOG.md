@@ -13,11 +13,12 @@ changes are listed in the `ibexa/core` release notes.
   of the start page.
 - Fixed: Installing again into a database that has the tables of Exponential works
   on SQLite and PostgreSQL. It stopped at an index or a column that was there.
-- Fixed: `exponential:reindex` and the installation of the media demo could leave
-  content out of the search index on MySQL. Several processes fill the index, and
-  the database sometimes makes one of them give up (a deadlock). Every item that
-  process had left was then missing. Now the item is written again. Versions
-  before this one fill the index with `exponential:reindex --processes=1`.
+- Fixed: `exponential:reindex` and the installation of the media demo could
+  leave content out of the search index on MySQL and SQL Server. Several
+  processes fill the index, and the database sometimes makes one of them give up
+  (a deadlock). Every item that process had left was then missing. Now the item
+  is written again. Versions before this one fill the index with
+  `exponential:reindex --processes=1`.
 - Changed: `exponential:install` ends with the exit status 3 when the search index
   lacks content items, like `exponential:reindex`. Before, it ended with 0. The
   installation is complete then, and the command names the items as before. **A
