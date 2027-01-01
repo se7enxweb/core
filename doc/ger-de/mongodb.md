@@ -42,6 +42,11 @@ ganz oder gar nicht gespeichert wird und dass zusammengehörige Abfragen, etwa e
 die Datenbank in ein und demselben Augenblick sehen. Ohne Replica Set wird das Speichern abgelehnt, ebenso das Anmelden,
 das Prüfen von Berechtigungen, das Suchen und das Laden von Inhalten.
 
+Das Lesen in ein und demselben Augenblick kostet etwas Zeit. In zwei Vergleichen auf ausgelasteten Testservern brauchte
+eine Seite mit Prüfung der Berechtigungen bei leerem Cache ein Drittel bis die Hälfte länger (34 % und 47 %) und bei
+gefülltem 13 % bis 20 %, eine Suche bei leerem Cache 10 % und 11 % und bei gefülltem 5 % und 18 %, das Anmelden bei leerem
+Cache 22 % und 39 % und bei gefülltem nicht länger.
+
 Ein Server genügt: Starten Sie ihn als Replica Set mit einem Mitglied.
 
 1. Setzen Sie `replication.replSetName` in `mongod.conf`, zum Beispiel auf `rs0`.

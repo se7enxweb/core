@@ -99,8 +99,8 @@ final class InstalledDataTest extends RepositoryTestCase
     /**
      * @param array<int, array<string, mixed>> $rows
      *
-     * @return list<string> the rows in an order that does not depend on the database. Oracle stores '' as NULL, and
-     *                      drivers return numbers as texts.
+     * @return list<string> the rows in an order that does not depend on the database. Oracle stores '' as NULL,
+     *                      PostgreSQL returns booleans, and drivers return numbers as texts.
      */
     private static function normalize(array $rows): array
     {
@@ -113,6 +113,9 @@ final class InstalledDataTest extends RepositoryTestCase
                     $value = is_resource($value) ? stream_get_contents($value) : $value;
                     if ($value === null || $value === '') {
                         return null;
+                    }
+                    if (is_bool($value)) {
+                        return $value ? '1' : '0';
                     }
 
                     return is_float($value) || (is_string($value) && preg_match('/^-?\d*\.\d+$/', $value))
