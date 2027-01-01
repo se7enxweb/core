@@ -355,6 +355,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             )
         );
 
+        $this->prepareLayoutsTables($schemaFile);
         $this->runQueriesFromFile($schemaFile);
 
         if ($platform instanceof SqlitePlatform) {
@@ -364,6 +365,14 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             }
         }
     }
+
+    /**
+     * Called before the schema file of Exponential Platform Layouts runs. Its tables can exist from an earlier
+     * installation.
+     *
+     * @throws Exception
+     */
+    protected function prepareLayoutsTables(string $schemaFile): void {}
 
     /**
      * Load the DBMS-specific eZ Publish legacy kernel SQL schema.
@@ -393,7 +402,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         // re-running the installer does not fail on existing tables.
         // A statement that already says IF NOT EXISTS keeps it once.
         $sql = (string)\preg_replace(
-            '/\bCREATE (VIRTUAL )?TABLE (?!IF NOT EXISTS )/i',
+            '/\bCREATE\s+(VIRTUAL\s+)?TABLE\s++(?!IF\s+NOT\s+EXISTS\b)/i',
             'CREATE $1TABLE IF NOT EXISTS ',
             (string)\file_get_contents($schemaFile)
         );
@@ -405,7 +414,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         // MySQL has its indexes in the CREATE TABLE statements, and knows no IF NOT EXISTS for the others.
         if ($platform instanceof PostgreSQLPlatform || $platform instanceof SqlitePlatform) {
             $sql = (string)\preg_replace(
-                '/\bCREATE (UNIQUE INDEX|INDEX|SEQUENCE) (?!IF NOT EXISTS )/i',
+                '/\bCREATE\s+(UNIQUE\s+INDEX|INDEX|SEQUENCE)\s++(?!IF\s+NOT\s+EXISTS\b)/i',
                 'CREATE $1 IF NOT EXISTS ',
                 $sql
             );
@@ -435,7 +444,7 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $tablesBeforeImport = $this->listAllTableNames();
 
         foreach ($queries as $query) {
-            if ($this->addsWhatExists($query)) {
+            if ($this->addsWhatExists($query) || $this->addsColumnThatExists($query)) {
                 continue;
             }
             $this->db->executeStatement($query);
@@ -505,6 +514,68 @@ class CoreInstaller extends DbBasedInstaller implements Installer
             . ($isPrimaryKey ? "c.contype = 'p'" : 'c.conname = ?'),
             $isPrimaryKey ? [$match['table']] : [$match['table'], $match['name']]
         ) > 0;
+    }
+
+    /**
+     * Whether the statement is an ALTER TABLE that adds a column the table has already, with the same definition. The
+     * statement runs on an empty copy of the table, and PostgreSQL tells the definition of both columns. A column
+     * with another definition is not left out: the database refuses the statement, and the installation stops.
+     *
+     * @throws Exception
+     */
+    private function addsColumnThatExists(string $query): bool
+    {
+        if (
+            !$this->db->getDatabasePlatform() instanceof PostgreSQLPlatform
+            || !\preg_match(
+                '/^(?:\s|--[^\n]*\n)*ALTER\s+TABLE\s+(?:ONLY\s+)?(?<table>\w+)\s+ADD\s+COLUMN\s+(?<column>\w+)\s/i',
+                $query,
+                $match,
+                PREG_OFFSET_CAPTURE
+            )
+        ) {
+            return false;
+        }
+
+        [$table, $position] = $match['table'];
+        $column = \strtolower($match['column'][0]);
+        $definition = $this->getPostgreSqlColumnDefinition($table, $column);
+        if ($definition === null) {
+            return false;
+        }
+
+        $probe = self::LEGACY_COLUMN_PROBE_TABLE;
+        $this->db->executeStatement("DROP TABLE IF EXISTS $probe");
+        $this->db->executeStatement("CREATE TABLE $probe (LIKE $table)");
+        try {
+            $this->db->executeStatement("ALTER TABLE $probe DROP COLUMN $column");
+            $this->db->executeStatement(\substr_replace($query, $probe, $position, \strlen($table)));
+
+            return $this->getPostgreSqlColumnDefinition($probe, $column) === $definition;
+        } finally {
+            $this->db->executeStatement("DROP TABLE $probe");
+        }
+    }
+
+    /**
+     * Type, NOT NULL, identity, generated, collation, and the default or the expression. Null when there is no such
+     * column.
+     *
+     * @return list<mixed>|null
+     *
+     * @throws Exception
+     */
+    private function getPostgreSqlColumnDefinition(
+        string $table,
+        string $column
+    ): ?array {
+        return $this->db->fetchNumeric(
+            'SELECT format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, '
+            . 'a.attcollation, pg_get_expr(d.adbin, d.adrelid) FROM pg_attribute a '
+            . 'LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum '
+            . 'WHERE a.attrelid = to_regclass(CAST(? AS text)) AND a.attname = ? AND NOT a.attisdropped',
+            [$table, $column]
+        ) ?: null;
     }
 
     /**
