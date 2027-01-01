@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Core\Repository;
 
+use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
@@ -137,6 +138,29 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
             [...$inOneLanguage->getFields()]
         ))));
         self::assertSame('Text gsw-CH', (string)$inOneLanguage->getFieldValue('name', 'gsw-CH'));
+    }
+
+    /**
+     * Databases that were upgraded over the years have tables with different collations.
+     */
+    public function testContentWithNamesInAnotherCollation(): void
+    {
+        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+        if (!$connection->getDatabasePlatform() instanceof MySqlPlatform) {
+            self::markTestSkipped('Only MySQL and MariaDB refuse to compare texts of different collations.');
+        }
+        $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
+        // In place of the table for this connection. Changing the table itself would end the transaction of the test.
+        $connection->executeStatement(sprintf(
+            'CREATE TEMPORARY TABLE %1$s (content_translation VARCHAR(20) CHARACTER SET utf8mb4'
+            . ' COLLATE utf8mb4_general_ci NOT NULL) SELECT * FROM %1$s',
+            ContentGateway::CONTENT_NAME_TABLE
+        ));
+        try {
+            $this->assertContent($this->getIbexaTestCore()->getContentService()->loadContent($this->contentId));
+        } finally {
+            $connection->executeStatement('DROP TEMPORARY TABLE ' . ContentGateway::CONTENT_NAME_TABLE);
+        }
     }
 
     public function testFilter(): void
