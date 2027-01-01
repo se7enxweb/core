@@ -56,4 +56,37 @@ final class ExponentialDatabase
             $configuration->setSchemaAssetsFilter($filter);
         }
     }
+
+    /**
+     * The names of all tables in lower case, also of those the filter of the project hides from Doctrine.
+     *
+     * @return list<string>
+     */
+    public static function getTableNames(Connection $connection): array
+    {
+        return array_keys(self::getTables($connection));
+    }
+
+    /**
+     * @return array<string, string> the name in lower case => the name as Doctrine knows it
+     */
+    public static function getTables(Connection $connection): array
+    {
+        $configuration = $connection->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(static function (): bool {
+            return true;
+        });
+        try {
+            $tables = [];
+            foreach ($connection->getSchemaManager()->listTableNames() as $name) {
+                // PostgreSQL quotes reserved words and prefixes tables outside the search path
+                $tables[strtolower(trim($name, '"`'))] = $name;
+            }
+
+            return $tables;
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
+    }
 }
