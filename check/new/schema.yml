@@ -1,0 +1,56 @@
+name: Schema for PostgreSQL
+
+on:
+  push:
+    branches:
+      - 'master'
+      - '[0-9].[0-9]+'
+  pull_request: ~
+
+permissions:
+  contents: read
+
+jobs:
+  load-twice:
+    name: Loaded twice
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: 'postgres:latest'
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: testdb
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: testdb
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # An installer loads the file again in a database that has the tables
+      - run: |
+          load() { psql -q -v ON_ERROR_STOP=1 -f resources/data/schema.pgsql.sql > /dev/null; }
+          groups() { psql -At -c 'SELECT g.id, g.uuid, d.enabled, d.priority FROM nglayouts_rule_group g JOIN nglayouts_rule_group_data d ON d.rule_group_id = g.id'; }
+
+          load
+          test "$(groups)" = '1|00000000-0000-0000-0000-000000000000|t|0'
+          psql -c 'UPDATE nglayouts_rule_group_data SET priority = 5'
+          load
+          test "$(groups)" = '1|00000000-0000-0000-0000-000000000000|t|5'
+
+      - name: Another group with the number of the root group stops it
+        run: |
+          psql -c "UPDATE nglayouts_rule_group SET uuid = '11111111-1111-1111-1111-111111111111'"
+          if psql -q -v ON_ERROR_STOP=1 -f resources/data/schema.pgsql.sql > /dev/null; then exit 1; fi

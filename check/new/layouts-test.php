@@ -15,6 +15,7 @@ use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Tests\Integration\RepositoryInstaller\TestCase;
 use ReflectionMethod;
+use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -88,7 +89,36 @@ final class RepeatedLayoutsSchemaImportTest extends TestCase
         self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM exprepeat_zone'));
     }
 
+    public function testTheLayoutsOfADatabaseExponentialUsesStay(): void
+    {
+        $this->importLayoutsSchema();
+        $this->connection->executeStatement('INSERT INTO exprepeat_layout VALUES (2)');
+        $this->connection->executeStatement('CREATE TABLE ezworkflow (id integer NOT NULL)');
+        $installer = $this->getInstaller();
+        $installer->setUsedByExponential(true);
+
+        $reason = '';
+        try {
+            $installer->importSchema();
+        } catch (RuntimeException $e) {
+            $reason = $e->getMessage();
+        } finally {
+            $this->connection->executeStatement('DROP TABLE ezworkflow');
+        }
+
+        self::assertStringEndsWith('Nothing was changed.', $reason);
+        self::assertSame(
+            [1, 2],
+            array_map('intval', $this->connection->fetchFirstColumn('SELECT id FROM exprepeat_layout ORDER BY id'))
+        );
+    }
+
     private function importLayoutsSchema(): void
+    {
+        (new ReflectionMethod(CoreInstaller::class, 'importNetgenLayoutsSchema'))->invoke($this->getInstaller());
+    }
+
+    private function getInstaller(): ExponentialMediaInstaller
     {
         $schemaBuilder = $this->createMock(SchemaBuilderInterface::class);
         $installer = new class($this->connection, $schemaBuilder, false) extends ExponentialMediaInstaller {
@@ -102,6 +132,6 @@ final class RepeatedLayoutsSchemaImportTest extends TestCase
         $installer->layoutsSchemaFile = $this->schemaFile;
         $installer->setOutput(new BufferedOutput());
 
-        (new ReflectionMethod(CoreInstaller::class, 'importNetgenLayoutsSchema'))->invoke($installer);
+        return $installer;
     }
 }

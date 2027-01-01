@@ -1,0 +1,11 @@
+--- x/tests/bundle/RepositoryInstaller/Installer/ExponentialDatabaseCheckTest.php
++++ x/tests/bundle/RepositoryInstaller/Installer/ExponentialDatabaseCheckTest.php
+@@ -42,7 +42,7 @@
+         array $versionEntries,
+         bool $isUsedByExponential
+     ): void {
+-        $connection = $this->createDatabase($versionEntries, ['ezcontentobject', 'ezworkflow', 'eztags']);
++        $connection = $this->createDatabase($versionEntries, ['ezcontentobject', 'ezworkflow', 'eztags', 'nglayouts_layout']);
+         // The project may hide the tables of Exponential from Doctrine
+         $connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
+         $installer = $this->createInstaller($class, $connection);

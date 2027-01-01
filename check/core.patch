@@ -8,7 +8,7 @@
          $this->runQueriesFromFile($schemaFile);
  
          if ($platform instanceof SqlitePlatform) {
-@@ -366,6 +367,16 @@
+@@ -366,6 +367,14 @@
      }
  
      /**
@@ -17,15 +17,13 @@
 +     *
 +     * @throws Exception
 +     */
-+    protected function prepareLayoutsTables(string $schemaFile): void
-+    {
-+    }
++    protected function prepareLayoutsTables(string $schemaFile): void {}
 +
 +    /**
       * Load the DBMS-specific eZ Publish legacy kernel SQL schema.
       *
       * Creates legacy ez_* tables that exist in ezpublish_legacy/kernel/sql but
-@@ -393,7 +404,7 @@
+@@ -393,7 +402,7 @@
          // re-running the installer does not fail on existing tables.
          // A statement that already says IF NOT EXISTS keeps it once.
          $sql = (string)\preg_replace(
@@ -34,7 +32,7 @@
              'CREATE $1TABLE IF NOT EXISTS ',
              (string)\file_get_contents($schemaFile)
          );
-@@ -405,7 +416,7 @@
+@@ -405,7 +414,7 @@
          // MySQL has its indexes in the CREATE TABLE statements, and knows no IF NOT EXISTS for the others.
          if ($platform instanceof PostgreSQLPlatform || $platform instanceof SqlitePlatform) {
              $sql = (string)\preg_replace(
@@ -43,7 +41,7 @@
                  'CREATE $1 IF NOT EXISTS ',
                  $sql
              );
-@@ -435,7 +446,7 @@
+@@ -435,7 +444,7 @@
          $tablesBeforeImport = $this->listAllTableNames();
  
          foreach ($queries as $query) {
@@ -52,7 +50,7 @@
                  continue;
              }
              $this->db->executeStatement($query);
-@@ -508,6 +519,68 @@
+@@ -508,6 +517,68 @@
      }
  
      /**
