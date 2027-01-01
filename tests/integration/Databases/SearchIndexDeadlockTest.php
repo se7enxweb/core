@@ -90,9 +90,22 @@ final class SearchIndexDeadlockTest extends TestCase
             $connection->beginTransaction();
             $connection->insert('ibexa_search_word', ['word' => 'caller', 'object_count' => 1]);
             $gateway->index(self::createItem(1, 'aaa zzz'));
+        }, function (Throwable $error) use ($engine, $connection): void {
+            $this->endTransactionOfCaller($engine, $connection, $error);
         });
-
         self::assertNotNull($error);
+
+        $gateway->index(self::createItem(2, 'aaa new'));
+        $reader = $this->reconnect($engine);
+        $this->assertIndex($reader, [2 => ['aaa', 'new']]);
+        self::assertSame(0, (int)$reader->fetchOne("SELECT COUNT(*) FROM ibexa_search_word WHERE word = 'caller'"));
+    }
+
+    private function endTransactionOfCaller(
+        string $engine,
+        Connection $connection,
+        Throwable $error
+    ): void {
         self::assertSame(DeadlockException::class, $error::class, 'Another error hides the one of the database: ' . $error->getMessage());
         self::assertSame(1, $this->readings);
         self::assertSame(1, $connection->getTransactionNestingLevel(), 'Only the transaction of the caller is left.');
@@ -113,11 +126,6 @@ final class SearchIndexDeadlockTest extends TestCase
             }
         }
         self::assertSame(0, $connection->getTransactionNestingLevel());
-
-        $gateway->index(self::createItem(2, 'aaa new'));
-        $reader = $database->connect();
-        $this->assertIndex($reader, [2 => ['aaa', 'new']]);
-        self::assertSame(0, (int)$reader->fetchOne("SELECT COUNT(*) FROM ibexa_search_word WHERE word = 'caller'"));
     }
 
     private function createIndex(string $engine): Connection
@@ -142,13 +150,16 @@ final class SearchIndexDeadlockTest extends TestCase
 
     /**
      * @param callable(): void $change
+     * @param (callable(Throwable): void)|null $afterError called before the other process is awaited: on Oracle it goes
+     *        on only when the whole transaction of this one has ended, a rollback to a savepoint is not enough
      *
      * @return Throwable|null what the change ended with, when this process was the one to give up
      */
     private function runIntoDeadlock(
         string $engine,
         Connection $connection,
-        callable $change
+        callable $change,
+        ?callable $afterError = null
     ): ?Throwable {
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; ++$attempt) {
             $this->resetWords($this->reconnect($engine));
@@ -163,6 +174,9 @@ final class SearchIndexDeadlockTest extends TestCase
                 $change();
             } catch (Throwable $e) {
                 $error = $e;
+            }
+            if ($error !== null && $afterError !== null) {
+                $afterError($error);
             }
             $status = $other->wait();
             if ($status === 0) {
@@ -226,7 +240,7 @@ final class SearchIndexDeadlockTest extends TestCase
             }
 
             /**
-             * @return list<mixed>
+             * @return mixed[]
              */
             public function getContentObjectWords(int $contentId): array
             {
