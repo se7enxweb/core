@@ -18,6 +18,13 @@ use Symfony\Component\Console\Input\ArgvInput;
 
 require_once dirname(__DIR__, 6) . '/vendor/autoload.php';
 
+// The kernel of the tests has a cache for each environment. A running command sets these variables, so the processes it
+// starts would not find the container that was built before, and two of them would build it at the same moment.
+foreach (['COLUMNS', 'LINES', 'SHELL_VERBOSITY'] as $name) {
+    putenv($name);
+    unset($_ENV[$name], $_SERVER[$name]);
+}
+
 $input = new ArgvInput();
 $class = (string)getenv('KERNEL_CLASS');
 $kernel = new $class($input->getParameterOption('--env', 'test'), !$input->hasParameterOption('--no-debug'));
