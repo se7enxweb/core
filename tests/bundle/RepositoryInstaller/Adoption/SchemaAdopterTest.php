@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Adoption;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
@@ -18,6 +20,8 @@ use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Contracts\DoctrineSchema\Database\Collation\SiteCollationReaderInterface;
 use Ibexa\Contracts\DoctrineSchema\Database\Collation\TableCollation;
 use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFactory;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -139,6 +143,65 @@ final class SchemaAdopterTest extends TestCase
         self::assertCount(1, $statements);
         self::assertStringContainsString('ezcontentobject', $statements[0]);
         self::assertStringNotContainsString('ibexa_content', $statements[0]);
+    }
+
+    /**
+     * The platform is set to use the tables of Exponential, and the database also has tables with its own names.
+     */
+    public function testTablesOfThePlatformBesideThoseOfExponentialDoNotCount(): void
+    {
+        $names = new ExponentialNames();
+        $path = sys_get_temp_dir() . '/' . uniqid('adopt', true) . '.db';
+        $plain = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $path]);
+        $plain->executeStatement('CREATE TABLE ezcontentobject (id INTEGER PRIMARY KEY, section_id INTEGER)');
+        $plain->executeStatement('CREATE TABLE ibexa_content (id INTEGER PRIMARY KEY, section_id INTEGER)');
+        $plain->executeStatement('CREATE INDEX content_by_section ON ibexa_content (section_id)');
+        $plain->executeStatement('CREATE TABLE ibexa_section (id INTEGER PRIMARY KEY, name VARCHAR(10))');
+        $plain->executeStatement('CREATE INDEX section_by_name ON ibexa_section (name)');
+        $plain->executeStatement("INSERT INTO ibexa_section VALUES (1, 'kept')");
+
+        $schema = new Schema();
+        $content = $schema->createTable('ibexa_content');
+        $content->addColumn('id', 'integer');
+        $content->addColumn('section_id', 'integer', ['notnull' => false]);
+        $content->setPrimaryKey(['id']);
+        $content->addIndex(['section_id'], 'content_by_section');
+        $section = $schema->createTable('ibexa_section');
+        $section->addColumn('id', 'integer');
+        $section->addColumn('name', 'string', ['length' => 10, 'notnull' => false]);
+        $section->setPrimaryKey(['id']);
+        $section->addIndex(['name'], 'section_by_name');
+        $longName = str_repeat('section_', 7) . 'by_';
+        $section->addIndex(['name', 'id'], $longName . 'name');
+        $section->addIndex(['id', 'name'], $longName . 'number');
+        $builder = $this->createMock(SchemaBuilderInterface::class);
+        $builder->method('buildSchema')->willReturn($schema);
+
+        $configuration = (new Configuration())->setMiddlewares([new NamesMiddleware($names)]);
+        $configuration->setSchemaManagerFactory(new NamesSchemaManagerFactory(new DefaultSchemaManagerFactory(), $names));
+        $connect = static fn (): Connection => DriverManager::getConnection(
+            ['driver' => 'pdo_sqlite', 'path' => $path],
+            $configuration
+        );
+        $createAdopter = static fn (): SchemaAdopter => new SchemaAdopter($connect(), $builder, $names);
+        $adopter = $createAdopter();
+
+        try {
+            $plan = $adopter->plan();
+            self::assertSame(['ibexa_section'], array_keys($plan->getTables()));
+            self::assertCount(1, $plan->getIndexes());
+
+            $adopter->apply($plan);
+
+            self::assertTrue($adopter->plan()->isEmpty());
+            self::assertTrue($createAdopter()->plan()->isEmpty());
+            // The migrations read the whole schema
+            self::assertCount(2, $connect()->createSchemaManager()->introspectSchema()->getTables());
+            self::assertSame(0, (int)$plain->fetchOne('SELECT COUNT(*) FROM ezsection'));
+            self::assertSame('kept', $plain->fetchOne('SELECT name FROM ibexa_section'));
+        } finally {
+            unlink($path);
+        }
     }
 
     public function testNothingIsLeftAfterApply(): void
