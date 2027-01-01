@@ -42,7 +42,7 @@ final class ExponentialDatabaseCheckTest extends TestCase
         array $versionEntries,
         bool $isUsedByExponential
     ): void {
-        $connection = $this->createDatabase($versionEntries, ['ezcontentobject', 'ezworkflow', 'eztags']);
+        $connection = $this->createDatabase($versionEntries, ['ezcontentobject', 'ezworkflow', 'eztags', 'nglayouts_layout']);
         // The project may hide the tables of Exponential from Doctrine
         $connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
         $installer = $this->createInstaller($class, $connection);

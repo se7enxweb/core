@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use RuntimeException;
 use Symfony\Component\Filesystem\Filesystem;
@@ -60,6 +61,7 @@ class ExponentialMediaInstaller extends CoreInstaller
      *
      * @throws \Doctrine\DBAL\Exception
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
+     * @throws RuntimeException before the first change of the database, if Exponential uses it or Layouts is missing
      */
     public function importSchema(): void
     {
@@ -110,6 +112,29 @@ class ExponentialMediaInstaller extends CoreInstaller
                 $this->db->executeStatement('DROP TABLE ' . $platform->quoteIdentifier($table));
             }
         }
+    }
+
+    /**
+     * The schema files of Exponential Platform Layouts for MySQL and SQLite drop their tables first, the one for
+     * PostgreSQL keeps them. The demo data has the same layouts every time, and would fail on a duplicate key.
+     */
+    protected function prepareLayoutsTables(string $schemaFile): void
+    {
+        $platform = $this->db->getDatabasePlatform();
+        if (!$platform instanceof PostgreSQLPlatform) {
+            return;
+        }
+
+        \preg_match_all('/CREATE TABLE IF NOT EXISTS\s+"?(\w+)"?/i', (string) \file_get_contents($schemaFile), $matches);
+        if ($matches[1] === []) {
+            return;
+        }
+
+        // In one statement, because the tables reference each other. A project can hide them from Doctrine, so the
+        // database is asked with IF EXISTS
+        $this->db->executeStatement(
+            'DROP TABLE IF EXISTS ' . \implode(', ', \array_map($platform->quoteIdentifier(...), $matches[1]))
+        );
     }
 
     public function importData(): void
