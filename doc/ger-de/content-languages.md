@@ -10,7 +10,11 @@ Exponential geteilt wird, kann eine Website mehr Sprachen haben. Eingeschaltet w
 Sie liest und speichert Inhalte, Namen, URL-Aliase, Inhaltstypen, Objektzustände und die Liste der Sprachen in allen
 Sprachen. Die Nummern der Sprachen ohne Platz beginnen bei 1000000001. Die Plattform und Exponential speichern sie gleich.
 
-Versionen bis 4.6.33.9 speichern auf einer solchen Website nichts. Das steht dann in der Meldung, und nichts wird geändert.
+Die Versionen 4.6.33.8 und 4.6.33.9 speichern auf einer solchen Website nichts. Das steht dann in der Meldung, und nichts wird
+geändert.
+
+**Version 4.6.33.7 und ältere kennen diese Sprachen nicht.** Sie speichern trotzdem, und Übersetzungen gehen verloren.
+Schalten Sie die Sprachen nicht ein, solange eine solche Version die Datenbank benutzt.
 
 ## Einschalten
 
