@@ -99,7 +99,7 @@ VALUES (1,9,1,2,3,1448889046,'Exponential Platform',14,1448889046,'9459d3c29e150
        (1,1,51,2,3,1080220233,'Multimedia',14,1080220233,'09082deb98662a104f325aaa8c4933d3',3,1);
 
 INSERT INTO "ibexa_content_field" ("attribute_original_id", "content_type_field_definition_id", "contentobject_id", "data_float", "data_int", "data_text", "data_type_string", "id", "language_code", "language_id", "sort_key_int", "sort_key_string", "version")
-VALUES (0,4,1,NULL,NULL,'Exponential Platform','ibexa_string',1,'eng-GB',3,0,'ibexa platform',9),
+VALUES (0,4,1,NULL,NULL,'Exponential Platform','ibexa_string',1,'eng-GB',3,0,'exponential platform',9),
        (0,119,1,NULL,NULL,E'<?xml version="1.0" encoding="UTF-8"?><section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"><para><emphasis role="strong">You are now ready to start your project.</emphasis></para></section>','ibexa_richtext',2,'eng-GB',3,0,'',9),
        (0,7,4,NULL,NULL,'Main group','ibexa_string',7,'eng-GB',3,0,'',1),
        (0,6,4,NULL,NULL,'Users','ibexa_string',8,'eng-GB',3,0,'',1),
@@ -119,7 +119,7 @@ VALUES (0,4,1,NULL,NULL,'Exponential Platform','ibexa_string',1,'eng-GB',3,0,'ib
        (0,119,41,0,1045487555,E'<?xml version="1.0" encoding="UTF-8"?>\n<section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>\n','ibexa_richtext',99,'eng-GB',3,0,'',1),
        (0,6,42,0,0,'Anonymous users','ibexa_string',100,'eng-GB',3,0,'anonymous users',1),
        (0,7,42,0,0,'User group for the anonymous user','ibexa_string',101,'eng-GB',3,0,'user group for the anonymous user',1),
-       (0,155,1,NULL,NULL,'Exponential Platform','ibexa_string',102,'eng-GB',3,0,'ibexa platform',9),
+       (0,155,1,NULL,NULL,'Exponential Platform','ibexa_string',102,'eng-GB',3,0,'exponential platform',9),
        (0,155,41,0,0,'','ibexa_string',103,'eng-GB',3,0,'',1),
        (0,156,1,NULL,NULL,E'<?xml version="1.0" encoding="UTF-8"?><section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"><para>This is the clean installation coming with Exponential Platform.</para><para>It''s a bare-bones setup of the Platform, an excellent foundation to build upon if you want to start your project from scratch.</para></section>','ibexa_richtext',104,'eng-GB',3,0,'',9),
        (0,156,41,0,1045487555,E'<?xml version="1.0" encoding="UTF-8"?>\n<section xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ezxhtml="http://ibexa.co/xmlns/dxp/docbook/xhtml" xmlns:ezcustom="http://ibexa.co/xmlns/dxp/docbook/custom" version="5.0-variant ezpublish-1.0"/>\n','ibexa_richtext',105,'eng-GB',3,0,'',1),
@@ -141,7 +141,7 @@ VALUES (0,4,1,NULL,NULL,'Exponential Platform','ibexa_string',1,'eng-GB',3,0,'ib
        (0,180,14,0,0,E'<?xml version="1.0" encoding="utf-8"?>\n<ezimage serial_number="1" is_valid="" filename="" suffix="" basename="" dirpath="" url="" original_filename="" mime_type="" width="" height="" alternative_text="" alias_key="1293033771" timestamp="1301057722"><original attribute_id="180" attribute_version="3" attribute_language="eng-GB"/></ezimage>\n','ibexa_image',180,'eng-GB',3,0,'',3);
 
 INSERT INTO "ibexa_content_name" ("content_translation", "content_version", "contentobject_id", "language_id", "name", "real_translation")
-VALUES ('eng-GB',9,1,2,'Exponential Platform','eng-GB'),
+VALUES ('eng-GB',9,1,3,'Exponential Platform','eng-GB'),
        ('eng-GB',1,4,3,'Users','eng-GB'),
        ('eng-GB',2,10,3,'Anonymous User','eng-GB'),
        ('eng-GB',1,11,3,'Guest accounts','eng-GB'),
