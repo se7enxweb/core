@@ -34,7 +34,7 @@ final class TagAccessAdvice
         int $anonymousUserId
     ): array {
         // A failed query would end the transaction on PostgreSQL
-        if (!$connection->getSchemaManager()->tablesExist(self::TABLES) || !ExponentialDatabase::isUsedBy($connection)) {
+        if (!ExponentialDatabase::hasTables($connection, self::TABLES) || !ExponentialDatabase::isUsedBy($connection)) {
             return [];
         }
 
