@@ -19,7 +19,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 /**
  * The platform with the settings exponential:database:adopt recommends.
  */
-final class TestKernel extends IbexaTestKernel
+class TestKernel extends IbexaTestKernel
 {
     public function registerBundles(): iterable
     {

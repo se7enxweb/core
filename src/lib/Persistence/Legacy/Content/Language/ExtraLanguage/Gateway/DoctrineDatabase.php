@@ -50,7 +50,7 @@ final class DoctrineDatabase extends Gateway
             ->execute()
             ->fetchAllAssociative();
 
-        return array_map(
+        return array_values(array_map(
             static fn (array $row): array => [
                 'id' => (int)$row['id'],
                 'locale' => (string)$row['locale'],
@@ -58,7 +58,7 @@ final class DoctrineDatabase extends Gateway
                 'disabled' => (int)$row['disabled'],
             ],
             $rows
-        );
+        ));
     }
 
     public function loadContentTranslations(array $contentIds): array

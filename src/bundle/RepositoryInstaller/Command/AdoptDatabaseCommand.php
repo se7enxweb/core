@@ -16,6 +16,7 @@ use Ibexa\Bundle\RepositoryInstaller\Adoption\FieldTypeInspector;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -43,6 +44,8 @@ final class AdoptDatabaseCommand extends Command implements BackwardCompatibleCo
     /** @var array<string, mixed>|null */
     private ?array $exponentialSettings;
 
+    private ?ExtraLanguagesSupport $extraLanguagesSupport;
+
     /**
      * @param array<string, mixed>|null $exponentialSettings what is read from the Exponential installation, if anything
      */
@@ -52,7 +55,8 @@ final class AdoptDatabaseCommand extends Command implements BackwardCompatibleCo
         FieldTypeInspector $fieldTypeInspector,
         CacheItemPoolInterface $cachePool,
         ?MigrationRecorder $migrationRecorder = null,
-        ?array $exponentialSettings = null
+        ?array $exponentialSettings = null,
+        ?ExtraLanguagesSupport $extraLanguagesSupport = null
     ) {
         parent::__construct();
 
@@ -62,6 +66,7 @@ final class AdoptDatabaseCommand extends Command implements BackwardCompatibleCo
         $this->cachePool = $cachePool;
         $this->migrationRecorder = $migrationRecorder;
         $this->exponentialSettings = $exponentialSettings;
+        $this->extraLanguagesSupport = $extraLanguagesSupport;
     }
 
     protected function configure(): void
@@ -184,6 +189,9 @@ EOT
         }
 
         $this->schemaAdopter->apply($plan);
+        if ($this->extraLanguagesSupport !== null) {
+            $this->extraLanguagesSupport->register();
+        }
         $this->recordMigrations($io);
         $this->cachePool->clear();
 
@@ -221,8 +229,9 @@ EOT
         SymfonyStyle $io,
         bool $apply
     ): int {
+        $isNoted = $this->extraLanguagesSupport === null ? true : $this->extraLanguagesSupport->isRegistered();
         $recordable = $this->migrationRecorder === null ? [] : $this->migrationRecorder->getRecordable();
-        if ($recordable === []) {
+        if ($recordable === [] && $isNoted) {
             $io->success('Nothing to do: the database has every table, column and index the platform needs.');
 
             return self::SUCCESS;
@@ -230,14 +239,22 @@ EOT
 
         // Only rows of the platform's own migration table are added, so this needs no backup
         if ($apply) {
+            if ($this->extraLanguagesSupport !== null) {
+                $this->extraLanguagesSupport->register();
+            }
             $this->recordMigrations($io);
             $io->success('The database has every table, column and index the platform needs.');
 
             return self::SUCCESS;
         }
 
-        $io->section('Migrations with nothing left to do, to be recorded as executed');
-        $io->listing($recordable);
+        if ($recordable !== []) {
+            $io->section('Migrations with nothing left to do, to be recorded as executed');
+            $io->listing($recordable);
+        }
+        if (!$isNoted) {
+            $io->text('To be noted for Exponential: this version can save in more than 62 content languages.');
+        }
         $io->note('Nothing was changed. Run the command again with --apply.');
 
         return self::SUCCESS;

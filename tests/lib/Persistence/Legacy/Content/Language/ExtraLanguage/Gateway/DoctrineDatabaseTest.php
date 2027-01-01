@@ -414,7 +414,7 @@ final class DoctrineDatabaseTest extends TestCase
         array $rows
     ): void {
         foreach ($rows as $row) {
-            $this->getDatabaseConnection()->insert($table, array_combine($columns, $row));
+            $this->getDatabaseConnection()->insert($table, array_combine($columns, $row) ?: []);
         }
     }
 }

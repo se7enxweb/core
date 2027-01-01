@@ -26,4 +26,5 @@ services:
         arguments:
             - '@ibexa.persistence.legacy.object_state.gateway'
             - '@Ibexa\Core\Persistence\Legacy\Content\ObjectState\Mapper'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
         lazy: true

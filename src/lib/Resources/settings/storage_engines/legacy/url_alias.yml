@@ -16,6 +16,23 @@ services:
     ibexa.persistence.legacy.url_alias.gateway:
         alias: Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway\ExceptionConversion
 
+    # The URL aliases in languages beyond the 62 with a bit in the language masks
+    Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\Gateway\DoctrineDatabase:
+        class: Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\Gateway\DoctrineDatabase
+        arguments:
+            - '@ibexa.api.storage_engine.legacy.connection'
+
+    Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\Gateway:
+        alias: Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\Gateway\DoctrineDatabase
+
+    Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\ExtraLanguageAliases:
+        class: Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\ExtraLanguageAliases
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
+            - '@Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\Gateway'
+            - '@ibexa.persistence.legacy.url_alias.gateway'
+
     Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Mapper:
         class: Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Mapper
         arguments:
@@ -32,4 +49,5 @@ services:
             - '@ibexa.persistence.legacy.content.gateway'
             - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
             - '@Ibexa\Core\Persistence\Legacy\TransactionHandler'
+            - '@Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\ExtraLanguageAliases'
         lazy: true

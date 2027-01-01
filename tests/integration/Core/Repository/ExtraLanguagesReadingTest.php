@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Filter\Filter;
+use Ibexa\Contracts\Core\Test\IbexaTestKernelInterface;
 use Ibexa\Contracts\Test\Core\IbexaTestCore;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
@@ -160,6 +161,7 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
         $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
         // As in the next process: this one has the answer from before in its memory
         self::ensureKernelShutdown();
+        self::assertInstanceOf(IbexaTestKernelInterface::class, self::$kernel);
         $testCore = new IbexaTestCore(self::getContainer(), self::$kernel);
         $testCore->setAdministratorUser();
         $searchService = $testCore->getSearchService();
@@ -199,6 +201,7 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
         ]);
         $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
         self::ensureKernelShutdown();
+        self::assertInstanceOf(IbexaTestKernelInterface::class, self::$kernel);
         $testCore = new IbexaTestCore(self::getContainer(), self::$kernel);
         $testCore->setAdministratorUser();
         $contentService = $testCore->getContentService();

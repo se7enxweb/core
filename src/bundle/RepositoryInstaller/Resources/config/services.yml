@@ -88,6 +88,7 @@ services:
             $repositoryConfigurationProvider: '@Ibexa\Bundle\Core\ApiLoader\RepositoryConfigurationProvider'
             $projectDir: "%kernel.project_dir%"
             $databaseContentInspector: '@Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector'
+            $extraLanguagesSupport: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport'
         tags:
             - { name: console.command }
 
@@ -99,6 +100,7 @@ services:
             $cachePool: '@ibexa.cache_pool'
             $migrationRecorder: '@?Ibexa\Bundle\RepositoryInstaller\Adoption\MigrationRecorder'
             $exponentialSettings: '%ibexa.shared_database.exponential_settings%'
+            $extraLanguagesSupport: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport'
         tags:
             - { name: console.command }
 

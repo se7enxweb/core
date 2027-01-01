@@ -58,6 +58,7 @@ services:
             - '@ibexa.persistence.legacy.content.gateway'
             - '@Ibexa\Core\Persistence\Legacy\Content\Mapper'
             - '@Ibexa\Core\Persistence\Legacy\Content\FieldHandler'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
 
     Ibexa\Core\Persistence\Legacy\Content\Handler:
         class: Ibexa\Core\Persistence\Legacy\Content\Handler
@@ -72,4 +73,5 @@ services:
             - '@Ibexa\Core\Persistence\Legacy\Content\TreeHandler'
             - '@ibexa.spi.persistence.legacy.language.handler'
             - "@logger"
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
         lazy: true

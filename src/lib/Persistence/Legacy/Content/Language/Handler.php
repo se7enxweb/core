@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as BaseLanguageHan
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
+use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway\NoFreePlaceException;
 use LogicException;
 
 /**
@@ -64,7 +65,14 @@ class Handler implements BaseLanguageHandler
         $language = $this->languageMapper->createLanguageFromCreateStruct(
             $struct
         );
-        $language->id = $this->languageGateway->insertLanguage($language);
+        try {
+            $language->id = $this->languageGateway->insertLanguage($language);
+        } catch (NoFreePlaceException $e) {
+            if ($this->extraLanguages === null || $this->extraLanguages->isEnabled() !== true) {
+                throw $e;
+            }
+            $language->id = $this->extraLanguages->createLanguage($language);
+        }
 
         return $language;
     }
@@ -76,6 +84,12 @@ class Handler implements BaseLanguageHandler
      */
     public function update(Language $language)
     {
+        if ($this->extraLanguages !== null && LanguageSet::isExtraId((int)$language->id)) {
+            $this->extraLanguages->updateLanguage($language);
+
+            return;
+        }
+
         $this->languageGateway->updateLanguage($language);
     }
 
@@ -218,8 +232,17 @@ class Handler implements BaseLanguageHandler
      */
     public function delete($id)
     {
-        if (!$this->languageGateway->canDeleteLanguage($id)) {
+        $extraLanguages = LanguageSet::isExtraId((int)$id) ? $this->extraLanguages : null;
+        $canDelete = $extraLanguages !== null
+            ? !$extraLanguages->isLanguageUsed((int)$id)
+            : $this->languageGateway->canDeleteLanguage($id);
+        if (!$canDelete) {
             throw new LogicException('Cannot delete language: some content still references the language');
+        }
+        if ($extraLanguages !== null) {
+            $extraLanguages->deleteLanguage((int)$id);
+
+            return;
         }
 
         $this->languageGateway->deleteLanguage($id);

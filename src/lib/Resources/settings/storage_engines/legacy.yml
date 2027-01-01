@@ -61,6 +61,12 @@ services:
             - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData'
             - '@?ibexa.cache_pool'
             - '@?logger'
+            - true
+
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport:
+        class: Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData'
 
     ibexa.api.storage_engine.legacy.connection: '@ibexa.persistence.connection'
 

@@ -23,6 +23,8 @@ A project can share the database of an Exponential 6 installation, see
 On SQLite, a database that Exponential up to 6.0.14 uses as well may need a repair, see
 [SQLite: tables that prevent editing](doc/sqlite-keys.md).
 
+With more than 62 content languages, see [More than 62 content languages](doc/content-languages.md).
+
 Issues and pull requests: https://github.com/se7enxweb/core. The upstream README follows unchanged.
 
 ---
