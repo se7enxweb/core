@@ -322,6 +322,19 @@ Exponential 6.0.14 und früher kennen drei Dinge nicht, die die Plattform speich
 Im Hauptzweig (`main`) von Exponential ist das ab dem Commit `eeb5148414c8` korrigiert. Bis Ihr Exponential die Korrektur
 enthält, bearbeiten Sie Inhalte mit Stichwort-Feldern nur auf einer Seite.
 
+Versionen, die ihre Stichwörter verloren haben, können sie zurückbekommen. Führen Sie das einmal aus, direkt nach dem
+Wechsel zu einem Exponential mit der Korrektur und bevor Redakteure dort Stichwörter entfernen. Ein Feld, das in Exponential
+absichtlich geleert wurde, sieht in der Datenbank genauso aus und bekäme seine Stichwörter ebenfalls zurück.
+
+1. `php bin/console exponential:database:repair-keywords` listet die Versionen auf und ändert nichts.
+2. Sichern Sie die Datenbank.
+3. `php bin/console exponential:database:repair-keywords --apply` verknüpft die Stichwörter der vorherigen Version mit ihnen.
+   Der Befehl leert auch den Inhalts-Cache der Plattform, die ersten Seiten danach brauchen deshalb länger.
+4. Mit `php bin/console exponential:reindex` werden die Inhalte wieder über diese Stichwörter gefunden.
+
+Versionen, die nach dem Verlust in der Plattform ohne Stichwörter gespeichert wurden, werden nur aufgelistet. Prüfen Sie sie
+und geben Sie fehlende Stichwörter wieder ein. Der Befehl ist nicht für MongoDB.
+
 Gesehen wurde es auf PostgreSQL, MySQL 8.4, MariaDB 11.4, SQL Server 2022 und Oracle AI Database 26ai Free. Die
 Korrektur lief in den Tests auf MySQL, PostgreSQL und MongoDB, nicht auf MariaDB, SQL Server und Oracle.
 

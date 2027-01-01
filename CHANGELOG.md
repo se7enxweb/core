@@ -5,6 +5,17 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: `exponential:database:repair-keywords` gives versions made in Exponential
+  the keywords back they lost on a shared database. It only lists them without
+  `--apply`. See `doc/exponential-settings.md`.
+- Fixed: A new installation stored the name of the start page without the mark
+  "always available". Exponential found no name on a website without the language
+  of the start page.
+- Fixed: Installing again into a database that has the tables of Exponential works
+  on SQLite and PostgreSQL. It stopped at an index or a column that was there.
+
+## 6.0.0.9
+
 - Fixed: A `schema_filter` of the project that hides the tables of the platform
   hid the languages from the 63rd on as well on SQLite.
 - Fixed: With more than 62 languages and a TagsBundle before 7.0.1, which would

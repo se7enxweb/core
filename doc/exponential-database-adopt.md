@@ -166,7 +166,8 @@ tables with `schema_filter`.
   pool `ibexa.cache_pool` after such edits.
 - **Content with keywords.** Keywords entered in the platform can be missing there after somebody has published a new
   version of the content in Exponential, even if they did not touch the keywords. Edit such content only in the
-  platform, or enter the keywords again there afterwards.
+  platform, or enter the keywords again there afterwards. With an Exponential that keeps the keywords,
+  [a command gives them back](exponential-settings.md#what-exponential-does-not-keep).
 - **Siteaccesses, languages, images and files.** Set
   [`ibexa.shared_database.exponential_root`](exponential-settings.md) to take them from Exponential.
 - **Going back.** Stop using the platform. What the command added does not disturb Exponential and can stay. To
