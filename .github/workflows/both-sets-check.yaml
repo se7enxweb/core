@@ -17,7 +17,7 @@ jobs:
             EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
         steps:
             -   uses: actions/checkout@v4
-                with: { fetch-depth: 2 }
+                with: { fetch-depth: 5 }
             -   run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
             -   uses: ./.github/actions/composer-install
                 with: { php-version: '8.5' }
@@ -37,10 +37,15 @@ jobs:
             -   name: With the change
                 if: ${{ !cancelled() }}
                 run: composer run-script test-integration-databases -- --filter BothSetsOfTablesTest --testdox --fail-on-skipped
+            -   name: Style and static analysis
+                if: ${{ !cancelled() }}
+                run: |
+                    vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff --path-mode=intersection src/bundle/RepositoryInstaller/Adoption/SchemaAdopter.php src/lib/Persistence/Legacy/SharedDatabase/Doctrine/NamesSchemaManager.php src/lib/Persistence/Legacy/SharedDatabase/ExponentialDatabase.php tests/bundle/RepositoryInstaller/Adoption/SchemaAdopterTest.php tests/integration/Databases/BothSetsOfTablesTest.php
+                    vendor/bin/phpstan analyse --memory-limit=-1 --no-progress
             -   name: Without the change each of them has to fail
                 if: ${{ !cancelled() }}
                 run: |
-                    git checkout HEAD~1 -- src
+                    git checkout 2b421d165f59e15583e7a02720cd08daf28624f1 -- src
                     composer run-script test-integration-databases -- --filter BothSetsOfTablesTest --testdox > out.txt 2>&1 || true
                     cat out.txt
                     grep -qE 'Tests: 4,.*(Errors|Failures): ' out.txt

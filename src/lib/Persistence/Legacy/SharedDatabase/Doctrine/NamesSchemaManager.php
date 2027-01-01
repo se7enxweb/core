@@ -86,7 +86,7 @@ final class NamesSchemaManager extends AbstractSchemaManager
     {
         return array_map(
             $this->renameStoredTable(...),
-            $this->withFilter(fn (): array => $this->innerManager->listTables())
+            $this->withoutHiddenTables($this->withFilter(fn (): array => $this->innerManager->listTables()))
         );
     }
 
@@ -162,7 +162,7 @@ final class NamesSchemaManager extends AbstractSchemaManager
     {
         return array_map(
             $this->renameStoredTable(...),
-            $this->withFilter(fn (): array => $this->innerManager->introspectTables())
+            $this->withoutHiddenTables($this->withFilter(fn (): array => $this->innerManager->introspectTables()))
         );
     }
 
@@ -308,6 +308,35 @@ final class NamesSchemaManager extends AbstractSchemaManager
     public function createComparator(/* ComparatorConfig $config = new ComparatorConfig() */): Comparator
     {
         return $this->innerManager->createComparator(func_num_args() > 0 ? func_get_arg(0) : new ComparatorConfig());
+    }
+
+    /**
+     * A table of the platform beside the one of Exponential it stands for would get the same name, and a schema can have
+     * a name only once. The statements reach the one of Exponential.
+     *
+     * @param array<Table> $tables
+     *
+     * @return list<Table>
+     */
+    private function withoutHiddenTables(array $tables): array
+    {
+        $tablesByName = [];
+        foreach ($tables as $table) {
+            $name = $table->getObjectName();
+            $schema = strtolower($name->getQualifier()?->getValue() ?? '');
+            $tablesByName[$schema . '.' . strtolower($name->getUnqualifiedName()->getValue())] = $table;
+        }
+
+        $visibleTables = [];
+        foreach ($tablesByName as $name => $table) {
+            [$schema, $tableName] = self::split($name);
+            $storedName = $this->names->getStoredTable($tableName);
+            if ($storedName === $tableName || !isset($tablesByName[$schema . $storedName])) {
+                $visibleTables[] = $table;
+            }
+        }
+
+        return $visibleTables;
     }
 
     /**

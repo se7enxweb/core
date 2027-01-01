@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\Databases;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\Index;
+use Doctrine\DBAL\Schema\Table;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 use Ibexa\Tests\Integration\SharedDatabase\ExponentialDatabase;
@@ -94,12 +96,26 @@ final class BothSetsOfTablesTest extends TestCase
         foreach ($schemaBuilder->buildSchema()->getTables() as $table) {
             // Exponential and the platform have a few names in common
             if (!in_array($table->getObjectName()->getUnqualifiedName()->getValue(), $existingTables, true)) {
-                $tables[] = $table;
+                $tables[] = $this->withoutCommonIndexes($table);
             }
         }
         $platform = $isSqlite ? new SqliteDbPlatform() : $connection->getDatabasePlatform();
         foreach ($platform->getCreateTablesSQL($tables) as $statement) {
             $connection->executeStatement($statement);
         }
+    }
+
+    /**
+     * Some indexes have the same name in both. PostgreSQL and SQLite allow it once in a database.
+     */
+    private function withoutCommonIndexes(Table $table): Table
+    {
+        return $table->edit()->setIndexes(...array_values(array_filter(
+            $table->getIndexes(),
+            static fn (Index $index): bool => str_starts_with(
+                $index->getObjectName()->getIdentifier()->getValue(),
+                'ibexa_'
+            )
+        )))->create();
     }
 }

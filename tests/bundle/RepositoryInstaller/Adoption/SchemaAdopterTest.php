@@ -179,11 +179,11 @@ final class SchemaAdopterTest extends TestCase
 
         $configuration = (new Configuration())->setMiddlewares([new NamesMiddleware($names)]);
         $configuration->setSchemaManagerFactory(new NamesSchemaManagerFactory(new DefaultSchemaManagerFactory(), $names));
-        $createAdopter = static fn (): SchemaAdopter => new SchemaAdopter(
-            DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $path], $configuration),
-            $builder,
-            $names
+        $connect = static fn (): Connection => DriverManager::getConnection(
+            ['driver' => 'pdo_sqlite', 'path' => $path],
+            $configuration
         );
+        $createAdopter = static fn (): SchemaAdopter => new SchemaAdopter($connect(), $builder, $names);
         $adopter = $createAdopter();
 
         try {
@@ -195,6 +195,8 @@ final class SchemaAdopterTest extends TestCase
 
             self::assertTrue($adopter->plan()->isEmpty());
             self::assertTrue($createAdopter()->plan()->isEmpty());
+            // The migrations read the whole schema
+            self::assertCount(2, $connect()->createSchemaManager()->introspectSchema()->getTables());
             self::assertSame(0, (int)$plain->fetchOne('SELECT COUNT(*) FROM ezsection'));
             self::assertSame('kept', $plain->fetchOne('SELECT name FROM ibexa_section'));
         } finally {
