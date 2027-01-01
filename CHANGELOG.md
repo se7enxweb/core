@@ -17,6 +17,9 @@ changes are listed in the `ibexa/core` release notes.
   database that has the tables of the platform beside those of Exponential when
   the platform is set to use those of Exponential. `check` could not look at it,
   and `adopt` stopped with an error.
+- Fixed: The migration that renames the tables of version 4.6 also finds them when a
+  "schema_filter" of the project hides them. It then checks the database before it
+  changes anything, and leaves renamed tables alone.
 
 ## 6.0.0.10
 
