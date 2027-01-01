@@ -52,6 +52,7 @@ services:
         arguments:
             - '@ibexa.api.storage_engine.legacy.connection'
             - '@?ibexa.cache_pool'
+            - '@?logger'
 
     ibexa.api.storage_engine.legacy.connection: '@ibexa.persistence.connection'
 
