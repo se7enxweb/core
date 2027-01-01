@@ -13,6 +13,7 @@ use Ibexa\Bundle\Core\Command\ShowExponentialSettingsCommand;
 use Ibexa\Bundle\Core\DependencyInjection\Compiler\OpaqueFieldTypesPass;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\ComplexSettings\ComplexSettingParser;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\Parser;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\LanguageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\IbexaCoreExtension;
 use Ibexa\Bundle\Core\EventListener\ExponentialChangeListener;
@@ -30,6 +31,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
  * @covers \Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsMapper
  * @covers \Ibexa\Bundle\Core\DependencyInjection\IbexaCoreExtension
  * @covers \Ibexa\Bundle\Core\Command\ShowExponentialSettingsCommand
+ * @covers \Ibexa\Bundle\Core\DependencyInjection\Exponential\LanguageAdvice
  */
 final class ExponentialSettingsTest extends TestCase
 {
@@ -375,6 +377,54 @@ final class ExponentialSettingsTest extends TestCase
         $display = (string)preg_replace('/\s+/', ' ', $this->show($this->build())->getDisplay());
 
         self::assertStringNotContainsString('names languages that no siteaccess', $display);
+    }
+
+    public function testLanguagesTheProjectLeavesOutArePointedOut(): void
+    {
+        // Exponential: eng has eng-US and ger-DE, ger has ger-DE, shop__fre has fre-FR
+        $container = $this->build(
+            [[
+                'siteaccess' => ['groups' => ['german' => ['ger']]],
+                'system' => ['german' => ['languages' => ['ger-DE']], 'shop__fre' => ['languages' => ['ger-DE']]],
+            ]],
+            [self::PREFIX . 'eng.languages' => ['ger-DE']]
+        );
+
+        self::assertSame(
+            [
+                'eng' => ['languages' => ['eng-US'], 'settings' => ['parameters: ' . self::PREFIX . 'eng.languages']],
+                'shop__fre' => ['languages' => ['fre-FR'], 'settings' => ['ibexa.system.shop__fre.languages']],
+            ],
+            $this->getArray($container, 'ibexa.shared_database.exponential_settings')['missing_languages']
+        );
+        $tester = $this->show($container);
+        $display = (string)preg_replace('/[\s!]+/', ' ', $tester->getDisplay());
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('that the project leaves out: eng: eng-US shop__fre: fre-FR', $display);
+        self::assertStringContainsString('the status 404', $display);
+        self::assertStringContainsString('remove these settings of the project, or add the languages to them: ', $display);
+        self::assertStringNotContainsString('names languages that no siteaccess', $display);
+    }
+
+    public function testNoHintWhenTheProjectLeavesOutNoLanguage(): void
+    {
+        $configs = [
+            'no setting of the project' => [],
+            // The platform joins the languages of all scopes
+            'a wider scope has the others' => [['system' => [
+                'default' => ['languages' => ['fre-FR', 'eng-US', 'ger-DE']],
+                'eng' => ['languages' => ['ger-DE']],
+            ]]],
+        ];
+        foreach ($configs as $name => $config) {
+            $container = $this->build($config);
+            $report = $this->getArray($container, 'ibexa.shared_database.exponential_settings');
+
+            self::assertSame([], $report['missing_languages'], $name);
+            self::assertSame([], LanguageAdvice::getMissing($report), $name);
+            self::assertStringNotContainsString('leaves out', $this->show($container)->getDisplay(), $name);
+        }
+        self::assertSame([], LanguageAdvice::getMissing(null));
     }
 
     public function testCommandTellsThatSettingsHaveChanged(): void

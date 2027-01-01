@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Command;
 
 use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
+use Ibexa\Bundle\Core\DependencyInjection\Exponential\LanguageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\AdoptionPlan;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
@@ -133,6 +134,10 @@ EOT
         $advice = StorageAdvice::get($this->exponentialSettings);
         if ($result === self::SUCCESS && $advice !== []) {
             $io->note($advice);
+        }
+        $missingLanguages = LanguageAdvice::getMissing($this->exponentialSettings);
+        if ($result === self::SUCCESS && $missingLanguages !== []) {
+            $io->note($missingLanguages);
         }
         $tagAdvice = $result === self::SUCCESS ? $this->databaseContentInspector->getTagAccessAdvice() : [];
         if ($tagAdvice !== []) {
