@@ -31,6 +31,29 @@ final class CoreInstallerTest extends TestCase
     }
 
     /**
+     * A "schema_filter" of the project hides the tables from Doctrine.
+     */
+    public function testTablesTheProjectHidesAreCreatedAgain(): void
+    {
+        $this->installer->setOutput(new NullOutput());
+        $this->installer->importSchema();
+        $connection = self::getServiceByClassName(Connection::class);
+        $configuration = $connection->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(static function (): bool {
+            return false;
+        });
+
+        try {
+            $this->installer->importSchema();
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
+
+        self::assertEquals(0, $connection->fetchOne('SELECT COUNT(*) FROM ezcontentobject'));
+    }
+
+    /**
      * Exponential up to 6.0.14 numbers a row after the insert.
      */
     public function testRowsCanBeNumberedAfterTheInsertOnSqlite(): void

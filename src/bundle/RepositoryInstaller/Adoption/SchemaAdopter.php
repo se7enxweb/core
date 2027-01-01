@@ -19,6 +19,7 @@ use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 
 /**
@@ -68,10 +69,7 @@ final class SchemaAdopter
     {
         ForeignColumnTypes::register($this->connection);
         $schemaManager = $this->connection->getSchemaManager();
-        $existingTables = [];
-        foreach ($schemaManager->listTableNames() as $name) {
-            $existingTables[strtolower(trim($name, '"`'))] = $name;
-        }
+        $existingTables = ExponentialDatabase::getTables($this->connection);
 
         $plan = new AdoptionPlan();
         foreach ($this->schemaBuilder->buildSchema()->getTables() as $table) {

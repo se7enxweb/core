@@ -124,9 +124,8 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
             }
         }
 
-        $schemaManager = $this->connection->getSchemaManager();
         // By name only: Doctrine cannot read a column without a type, which Exponential databases on SQLite have
-        if (!empty($schemaManager->listTableNames())) {
+        if (!$this->databaseContentInspector->isEmpty()) {
             $io = new SymfonyStyle($input, $output);
             if (!$io->confirm('Running this command will delete data in all Ibexa generated tables. Continue?')) {
                 return self::SUCCESS;

@@ -259,7 +259,15 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         AbstractPlatform $databasePlatform
     ): array {
         ForeignColumnTypes::register($this->db);
-        $existingSchema = $this->db->getSchemaManager()->createSchema();
+        // Also the tables the project hides from Doctrine, which would be created a second time
+        $configuration = $this->db->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(null);
+        try {
+            $existingSchema = $this->db->getSchemaManager()->createSchema();
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
         $statements = [];
         // reverse table order for clean-up (due to FKs)
         $tables = array_reverse($newSchema->getTables());

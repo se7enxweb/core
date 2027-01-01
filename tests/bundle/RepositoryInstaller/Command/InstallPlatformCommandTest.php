@@ -73,6 +73,36 @@ final class InstallPlatformCommandTest extends TestCase
     }
 
     /**
+     * A "schema_filter" of the project hides the tables of the platform from Doctrine.
+     *
+     * @dataProvider providerForContentTables
+     */
+    public function testRefusesToDeleteContentTheProjectHides(string $table): void
+    {
+        $this->createContent($table);
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static function (): bool {
+            return false;
+        });
+
+        self::assertSame(
+            InstallPlatformCommand::EXIT_DATABASE_HAS_CONTENT,
+            $this->runInstaller($this->never())->getStatusCode()
+        );
+    }
+
+    public function testAsksBeforeItDeletesTablesTheProjectHides(): void
+    {
+        $this->createContent('ezcontentobject');
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static function (): bool {
+            return false;
+        });
+
+        $tester = $this->runInstaller($this->never(), ['--delete-existing-content' => true], ['no']);
+
+        self::assertStringContainsString('will delete data', $tester->getDisplay());
+    }
+
+    /**
      * @return iterable<array{string}>
      */
     public function providerForContentTables(): iterable
@@ -170,10 +200,12 @@ final class InstallPlatformCommandTest extends TestCase
 
     /**
      * @param array<string, mixed> $input
+     * @param string[] $answers
      */
     private function runInstaller(
         InvocationOrder $installations,
-        array $input = []
+        array $input = [],
+        array $answers = []
     ): CommandTester {
         $installer = $this->createMock(CoreInstaller::class);
         $installer->expects($installations)->method('importData');
@@ -190,7 +222,11 @@ final class InstallPlatformCommandTest extends TestCase
         // An option of the console application
         $command->addOption('siteaccess', null, InputOption::VALUE_OPTIONAL);
         $tester = new CommandTester($command);
-        $tester->execute(['type' => 'exponential-oss', '--skip-indexing' => true] + $input, ['interactive' => false]);
+        $tester->setInputs($answers);
+        $tester->execute(
+            ['type' => 'exponential-oss', '--skip-indexing' => true] + $input,
+            ['interactive' => $answers !== []]
+        );
 
         return $tester;
     }

@@ -140,12 +140,6 @@ final class DatabaseContentInspector
             }
         }
 
-        return array_map(
-            static function (string $name): string {
-                // PostgreSQL quotes reserved words and prefixes tables outside the search path
-                return strtolower(trim($name, '"`'));
-            },
-            array_values($this->connection->getSchemaManager()->listTableNames())
-        );
+        return ExponentialDatabase::getTableNames($this->connection);
     }
 }

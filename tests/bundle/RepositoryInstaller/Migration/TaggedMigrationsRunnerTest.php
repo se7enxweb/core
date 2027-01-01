@@ -10,6 +10,7 @@ namespace Ibexa\Tests\Bundle\RepositoryInstaller\Migration;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\Migrations\Configuration\Configuration;
 use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
 use Doctrine\Migrations\Configuration\Migration\ExistingConfiguration;
@@ -20,6 +21,7 @@ use Ibexa\Bundle\RepositoryInstaller\Migration\TaggedMigrationsRunner;
 use Ibexa\Tests\Bundle\RepositoryInstaller\Migration\Fixtures\Migration1CreateTable;
 use Ibexa\Tests\Bundle\RepositoryInstaller\Migration\Fixtures\Migration2InsertRow;
 use Ibexa\Tests\Bundle\RepositoryInstaller\Migration\Fixtures\Migration3Failing;
+use Ibexa\Tests\Bundle\RepositoryInstaller\Migration\Fixtures\Migration4LooksForTable;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -64,6 +66,21 @@ final class TaggedMigrationsRunnerTest extends TestCase
 
         self::assertSame([], $queries);
         self::assertEquals(1, $this->connection->fetchOne('SELECT COUNT(*) FROM runner_test'));
+    }
+
+    public function testMigrationsSeeTheTablesAProjectHides(): void
+    {
+        $filter = static function ($asset): bool {
+            return ($asset instanceof AbstractAsset ? $asset->getName() : $asset) !== 'runner_test';
+        };
+        $this->connection->getConfiguration()->setSchemaAssetsFilter($filter);
+
+        (new TaggedMigrationsRunner(
+            $this->createDependencyFactory(Migration1CreateTable::class, Migration4LooksForTable::class)
+        ))->run();
+
+        self::assertEquals(4, $this->connection->fetchOne('SELECT id FROM runner_test'));
+        self::assertSame($filter, $this->connection->getConfiguration()->getSchemaAssetsFilter());
     }
 
     public function testFailureNamesTheMigrationAndRollsItBack(): void
