@@ -69,7 +69,8 @@ final class RemoveStateAssignLocationLimitationsMigration extends AbstractSqlMig
         $this->warnIf($roles !== [], sprintf(
             'These roles have a "state/assign" policy with a Location or Subtree limitation: %s. The platform does not support '
             . 'this limitation, and the policy gives no right there. It was not changed: without the limitation it would give '
-            . 'the right in the whole content tree. To change that, replace the policy in the administration.',
+            . 'the right in the whole content tree. To change that, delete the policy in the administration and add a new one. '
+            . 'Do not edit it: the platform cannot save a policy with this limitation.',
             implode(', ', $roles)
         ));
 
