@@ -20,6 +20,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\LanguageIds;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
 use Ibexa\Core\Search\Legacy\Content\Location\Gateway;
 use RuntimeException;
@@ -207,8 +208,6 @@ final class DoctrineDatabase extends Gateway
 
     /**
      * Generates a language mask from the given $languageFilter.
-     *
-     * @throws NotFoundException
      */
     private function getLanguageMask(array $languageFilter): int
     {
@@ -225,8 +224,7 @@ final class DoctrineDatabase extends Gateway
             $mask |= 1;
         }
 
-        foreach ($languageFilter['languages'] as $languageCode) {
-            $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+        foreach (LanguageIds::get($this->languageHandler, $languageFilter['languages']) as $languageId) {
             $mask |= LanguageSet::isExtraId($languageId) ? 0 : $languageId;
         }
 
