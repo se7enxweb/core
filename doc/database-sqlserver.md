@@ -5,8 +5,9 @@ Deutsch: [SQL Server](ger-de/database-sqlserver.md)
 **SQL Server is in preparation and not supported yet.** You can try it with a copy of your data, not on a public site. The
 tests of the platform run on SQL Server 2022. For the state of all databases see [Databases](databases.md).
 
-**A complete installation is not possible yet.** The packages `user` and `messenger` do not know SQL Server, and
-`exponential:install` stops there. A correction is being prepared.
+**A complete installation is not possible with a released version yet.** It needs `se7enxweb/user` 6.0.0.4 and
+`se7enxweb/messenger` 6.0.0.3 or later, which are released, and a version of the platform newer than 6.0.0.8, which is not.
+With these, a new site of the edition DXP was installed on SQL Server in a test and used in a browser.
 
 Not tested yet:
 
@@ -14,6 +15,7 @@ Not tested yet:
 - Azure SQL Database and Azure SQL Managed Instance
 - the search with Solr on a site with SQL Server
 - one database for the platform and Exponential
+- a new site of the edition Nexus, and a new site with demo content
 - encrypted connections with a checked certificate, and reading from replicas
 
 ## Requirements
@@ -21,7 +23,8 @@ Not tested yet:
 - SQL Server 2022.
 - The PHP extension `sqlsrv`. The extension `pdo_sqlsrv` is not enough.
 - The ODBC driver of Microsoft. The tests use version 18 (`msodbcsql18`).
-- Version **6.0.0.7 or later** of the platform, `se7enxweb/doctrine-schema` **6.0.0.5 or later** and
+- Version **6.0.0.7 or later** of the platform, for a new installation **newer than 6.0.0.8**,
+  `se7enxweb/doctrine-schema` **6.0.0.5 or later** and
   `se7enxweb/doctrine-migrations` **6.0.0.2 or later**. Update the last two with
   `composer update se7enxweb/doctrine-schema se7enxweb/doctrine-migrations`.
 

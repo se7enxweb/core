@@ -165,6 +165,9 @@ ausführen, oder nehmen Sie die Tabellen mit `schema_filter` aus.
   (nächster Punkt) [bemerkt sie Änderungen aus Exponential](exponential-settings.md#änderungen-in-exponential) von selbst.
   Setzen Sie ohne diese Einstellung `CACHE_POOL=ibexa.cache_pool.none` in der Umgebung, um alle Inhalte aus der Datenbank zu
   lesen, oder leeren Sie nach solchen Änderungen den Cache-Pool `ibexa.cache_pool`.
+- **Inhalte mit Schlüsselwörtern.** In der Plattform eingegebene Schlüsselwörter können dort fehlen, nachdem jemand in
+  Exponential eine neue Version des Inhalts veröffentlicht hat, auch ohne Änderung an den Schlüsselwörtern. Bearbeiten
+  Sie solche Inhalte nur in der Plattform, oder geben Sie die Schlüsselwörter dort danach wieder ein.
 - **Siteaccesses, Sprachen, Bilder und Dateien.** Setzen Sie
   [`ibexa.shared_database.exponential_root`](exponential-settings.md), um sie von Exponential zu übernehmen.
 - **Zurück.** Verwenden Sie die Plattform nicht mehr. Was der Befehl ergänzt hat, stört Exponential nicht und kann bleiben.

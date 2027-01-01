@@ -6,8 +6,9 @@ Deutsch: [Oracle](ger-de/database-oracle.md)
 of the platform run on Oracle 23ai Free, those of the driver also on Oracle 18c XE. For the state of all databases see
 [Databases](databases.md).
 
-**A complete installation is not possible yet.** The packages `user` and `messenger` do not know Oracle, and
-`exponential:install` stops there. A correction is being prepared.
+**A complete installation is not possible with a released version yet.** It needs `se7enxweb/user` 6.0.0.4 and
+`se7enxweb/messenger` 6.0.0.3 or later, which are released, and a version of the platform newer than 6.0.0.8, which is not.
+With these, a new site of the edition DXP was installed on Oracle in a test and used in a browser.
 
 Not tested yet:
 
@@ -15,13 +16,14 @@ Not tested yet:
 - Autonomous Database, Real Application Clusters and Data Guard
 - the search with Solr on a site with Oracle. The search in the database, which is the default, is tested
 - one database for the platform and Exponential
+- a new site of the edition Nexus, and a new site with demo content
 - encrypted connections and reading from replicas
 
 ## Requirements
 
 - An Oracle database with the character set `AL32UTF8`.
 - The PHP extension `oci8`. The extension `pdo_oci` is not enough.
-- A version of the platform **newer than 6.0.0.7**, which is not released yet, `se7enxweb/doctrine-schema` **6.0.0.5 or
+- A version of the platform **newer than 6.0.0.8**, which is not released yet, `se7enxweb/doctrine-schema` **6.0.0.5 or
   later** and `se7enxweb/doctrine-migrations` **6.0.0.2 or later**. Update the last two with
   `composer update se7enxweb/doctrine-schema se7enxweb/doctrine-migrations`.
 
