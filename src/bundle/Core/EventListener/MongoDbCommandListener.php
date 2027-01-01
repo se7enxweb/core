@@ -36,6 +36,7 @@ final class MongoDbCommandListener implements EventSubscriberInterface
     private const string DROP_DATABASE = 'doctrine:database:drop';
     private const string VALIDATE = 'doctrine:schema:validate';
     private const string CONVERT = 'exponential:database:convert';
+    private const string REPAIR_KEYWORDS = 'exponential:database:repair-keywords';
 
     private const array COMMANDS = [
         self::DROP_DATABASE,
@@ -45,6 +46,7 @@ final class MongoDbCommandListener implements EventSubscriberInterface
         'doctrine:schema:update',
         self::VALIDATE,
         self::CONVERT,
+        self::REPAIR_KEYWORDS,
     ];
 
     /** "generate" is not among them: it writes an empty file and needs no database */

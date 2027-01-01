@@ -150,6 +150,13 @@ services:
         tags:
             - { name: console.command }
 
+    Ibexa\Bundle\RepositoryInstaller\Command\RepairKeywordsCommand:
+        arguments:
+            $connection: '@ibexa.persistence.connection'
+            $cachePool: '@ibexa.cache_pool'
+        tags:
+            - { name: console.command }
+
     Ibexa\Bundle\RepositoryInstaller\Command\ValidatePasswordHashesCommand:
         arguments:
             $userStorage: '@Ibexa\Core\FieldType\User\UserStorage'
