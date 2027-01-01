@@ -13,6 +13,18 @@ changes are listed in the `ibexa/core` release notes.
   of the start page.
 - Fixed: Installing again into a database that has the tables of Exponential works
   on SQLite and PostgreSQL. It stopped at an index or a column that was there.
+- Fixed: `exponential:database:check` and `exponential:database:adopt` work in a
+  database that has the tables of the platform beside those of Exponential when
+  the platform is set to use those of Exponential. `check` could not look at it,
+  and `adopt` stopped with an error.
+
+## 6.0.0.10
+
+- Fixed: In a project with the Exponential kernel, `exponential:database:check`
+  and `exponential:database:adopt` no longer advise the setting
+  `ibexa.shared_database.names: exponential` when the content is in the tables of
+  the platform. With it, the platform reads tables without content. If it is set,
+  both name the line to remove.
 
 ## 6.0.0.9
 
