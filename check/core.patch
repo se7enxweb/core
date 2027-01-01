@@ -1,6 +1,31 @@
 --- x/src/bundle/RepositoryInstaller/Installer/CoreInstaller.php
 +++ x/src/bundle/RepositoryInstaller/Installer/CoreInstaller.php
-@@ -393,7 +393,7 @@
+@@ -355,6 +355,7 @@
+             )
+         );
+ 
++        $this->prepareLayoutsTables($schemaFile);
+         $this->runQueriesFromFile($schemaFile);
+ 
+         if ($platform instanceof SqlitePlatform) {
+@@ -366,6 +367,16 @@
+     }
+ 
+     /**
++     * Called before the schema file of Exponential Platform Layouts runs. Its tables can exist from an earlier
++     * installation.
++     *
++     * @throws Exception
++     */
++    protected function prepareLayoutsTables(string $schemaFile): void
++    {
++    }
++
++    /**
+      * Load the DBMS-specific eZ Publish legacy kernel SQL schema.
+      *
+      * Creates legacy ez_* tables that exist in ezpublish_legacy/kernel/sql but
+@@ -393,7 +404,7 @@
          // re-running the installer does not fail on existing tables.
          // A statement that already says IF NOT EXISTS keeps it once.
          $sql = (string)\preg_replace(
@@ -9,7 +34,7 @@
              'CREATE $1TABLE IF NOT EXISTS ',
              (string)\file_get_contents($schemaFile)
          );
-@@ -405,7 +405,7 @@
+@@ -405,7 +416,7 @@
          // MySQL has its indexes in the CREATE TABLE statements, and knows no IF NOT EXISTS for the others.
          if ($platform instanceof PostgreSQLPlatform || $platform instanceof SqlitePlatform) {
              $sql = (string)\preg_replace(
@@ -18,7 +43,7 @@
                  'CREATE $1 IF NOT EXISTS ',
                  $sql
              );
-@@ -435,7 +435,7 @@
+@@ -435,7 +446,7 @@
          $tablesBeforeImport = $this->listAllTableNames();
  
          foreach ($queries as $query) {
@@ -27,7 +52,7 @@
                  continue;
              }
              $this->db->executeStatement($query);
-@@ -508,6 +508,66 @@
+@@ -508,6 +519,68 @@
      }
  
      /**
@@ -79,8 +104,10 @@
 +     *
 +     * @throws Exception
 +     */
-+    private function getPostgreSqlColumnDefinition(string $table, string $column): ?array
-+    {
++    private function getPostgreSqlColumnDefinition(
++        string $table,
++        string $column
++    ): ?array {
 +        return $this->db->fetchNumeric(
 +            'SELECT format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, '
 +            . 'a.attcollation, pg_get_expr(d.adbin, d.adrelid) FROM pg_attribute a '
@@ -94,3 +121,43 @@
       * Give tables that already existed before the legacy schema import the columns the
       * legacy kernel's own CREATE TABLE has and they lack.
       *
+--- x/src/bundle/RepositoryInstaller/Installer/ExponentialMediaInstaller.php
++++ x/src/bundle/RepositoryInstaller/Installer/ExponentialMediaInstaller.php
+@@ -8,6 +8,7 @@
+ 
+ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
+ 
++use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
+ use RuntimeException;
+ use Symfony\Component\Filesystem\Filesystem;
+@@ -112,6 +113,29 @@
+         }
+     }
+ 
++    /**
++     * The schema files of Exponential Platform Layouts for MySQL and SQLite drop their tables first, the one for
++     * PostgreSQL keeps them. The demo data has the same layouts every time, and would fail on a duplicate key.
++     */
++    protected function prepareLayoutsTables(string $schemaFile): void
++    {
++        $platform = $this->db->getDatabasePlatform();
++        if (!$platform instanceof PostgreSQLPlatform) {
++            return;
++        }
++
++        \preg_match_all('/CREATE TABLE IF NOT EXISTS\s+"?(\w+)"?/i', (string) \file_get_contents($schemaFile), $matches);
++        if ($matches[1] === []) {
++            return;
++        }
++
++        // In one statement, because the tables reference each other. A project can hide them from Doctrine, so the
++        // database is asked with IF EXISTS
++        $this->db->executeStatement(
++            'DROP TABLE IF EXISTS ' . \implode(', ', \array_map($platform->quoteIdentifier(...), $matches[1]))
++        );
++    }
++
+     public function importData(): void
+     {
+         $this->stopIfUsedByExponential();

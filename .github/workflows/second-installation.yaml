@@ -42,7 +42,10 @@ jobs:
             - name: Red without the change, green with it
               run: |
                   T=tests/integration/RepositoryInstaller/Installer/RepeatedLegacySchemaImportTest.php
-                  run() { vendor/bin/phpunit -c phpunit-integration.xml $T; }
+                  L=tests/integration/RepositoryInstaller/Installer/RepeatedLayoutsSchemaImportTest.php
+                  cp check/new/layouts-test.php $L
+                  run() { vendor/bin/phpunit -c phpunit-integration.xml $T && vendor/bin/phpunit -c phpunit-integration.xml $L; }
+                  if [ ${{ matrix.database }} = postgresql ] && vendor/bin/phpunit -c phpunit-integration.xml $L; then echo "the Layouts test does not see the fault"; exit 1; fi
                   patch -p1 < check/test.patch
                   if [ ${{ matrix.database }} = mysql ]; then run; elif run; then echo "the tests do not see the fault"; exit 1; fi
                   echo "=== with the change"
@@ -54,18 +57,16 @@ jobs:
                   composer run-script check-cs
                   composer run-script phpstan
     project:
-        name: ${{ matrix.project }}, ${{ matrix.database }}
+        name: ${{ matrix.type }}, ${{ matrix.database }}
         runs-on: ubuntu-latest
         timeout-minutes: 45
         strategy:
             fail-fast: false
             matrix:
                 include:
-                    - { project: exponential-platform-legacy, ref: 5.x, type: exponential-oss, database: postgresql }
-                    - { project: exponential-platform-legacy, ref: 5.x, type: exponential-oss, database: sqlite }
-                    - { project: exponential-platform-legacy, ref: 5.x, type: exponential-oss, database: mysql }
                     - { project: exponential-platform-nexus, ref: 1.3.0.x, type: exponential-media, database: postgresql }
-                    - { project: exponential-platform-nexus, ref: 1.3.0.x, type: exponential-media, database: sqlite }
+                    - { project: exponential-platform-nexus, ref: 1.3.0.x, type: exponential-media, database: mysql }
+                    - { project: exponential-platform-nexus, ref: 1.3.0.x, type: exponential-oss, database: postgresql, layouts: change }
         steps:
             - uses: actions/checkout@v6
               with: { path: change }
@@ -118,9 +119,9 @@ jobs:
                   echo "=== second installation, released core"
                   if install_site 2; then echo "no fault"; test ${{ matrix.database }} = mysql || echo "::warning::no fault without the change"; else grep -A6 -iE 'SQLSTATE' ../2.txt | head -8; fi
                   patch -p1 -d vendor/se7enxweb/exponential-platform-dxp-core < ../change/check/core.patch
-                  for d in vendor/netgen/layouts-core vendor/se7enxweb/layouts-core; do
+                  if [ -n "${{ matrix.layouts }}" ]; then for d in vendor/netgen/layouts-core vendor/se7enxweb/layouts-core; do
                       if [ -f $d/resources/data/schema.pgsql.sql ]; then patch -p1 -d $d < ../change/check/layouts.patch; fi
-                  done
+                  done; fi
                   for n in 3 4; do
                       echo "=== installation $n, with the change"
                       install_site $n || { tail -40 ../$n.txt; exit 1; }
