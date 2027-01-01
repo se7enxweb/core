@@ -48,6 +48,13 @@ final class RegisterExtraLanguagesSupportMigration extends AbstractSqlMigration 
             return;
         }
 
+        $obstacle = ExtraLanguagesSupport::getObstacle();
+        if ($obstacle !== null) {
+            $this->warnIf(true, sprintf('%s Then run: doctrine:migrations:execute --up "%s"', $obstacle, self::class));
+
+            return;
+        }
+
         $this->addSql('DELETE FROM ibexa_site_data WHERE name = ?', [ExtraLanguagesGuard::PLATFORM_NAME]);
         $this->addSql(
             'INSERT INTO ibexa_site_data (name, value) VALUES (?, ?)',

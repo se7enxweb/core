@@ -5,6 +5,13 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: A `schema_filter` of the project that hides the tables of the platform
+  hid the languages from the 63rd on as well on SQLite.
+- Fixed: With more than 62 languages and a TagsBundle before 7.0.1, which would
+  lose keywords, nothing is saved. The message asks to update TagsBundle.
+- Fixed: Installing the media demo again keeps what visitors sent in forms.
+- Fixed: `exponential:install` left the website without its data when a
+  `schema_filter` of the project hides the tables of the platform.
 - Fixed: `exponential:reindex` shows the number, the exit code and the error output
   of a process that failed. So far the error output was only in the log.
 - Added: `exponential:settings:show` and `exponential:database:adopt` name the

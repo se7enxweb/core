@@ -19,6 +19,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use RuntimeException;
 
 /**
@@ -62,17 +63,15 @@ final class DoctrineDatabase extends Gateway
 
     private function findFreeLanguageId(): int
     {
-        $schemaManager = $this->connection->createSchemaManager();
-
         return LanguagePlaces::findFree(
             array_map('intval', array_column($this->loadAllLanguagesData(), 'id')),
             function (
                 string $tableName,
                 string $column
-            ) use ($schemaManager): array {
+            ): array {
                 if (
                     in_array($tableName, self::OPTIONAL_LANGUAGE_TABLES, true)
-                    && !$schemaManager->tablesExist([$tableName])
+                    && !ExponentialDatabase::hasTables($this->connection, [$tableName])
                 ) {
                     return [];
                 }
@@ -89,7 +88,7 @@ final class DoctrineDatabase extends Gateway
                     ))
                 );
             },
-            $schemaManager->tablesExist([self::EXPONENTIAL_TABLE])
+            ExponentialDatabase::hasTables($this->connection, [self::EXPONENTIAL_TABLE])
         );
     }
 

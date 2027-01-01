@@ -8,8 +8,10 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Command;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
 use Ibexa\Bundle\RepositoryInstaller\Database\CheckResult;
@@ -22,6 +24,13 @@ use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialMediaInstaller;
 use Ibexa\Bundle\RepositoryInstaller\Installer\ExponentialOssInstaller;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFactory;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -221,6 +230,88 @@ final class InstallPlatformCommandTest extends TestCase
             $this->createMock(RepositoryConfigurationProviderInterface::class),
             databaseReadiness: $check === null ? null : new DatabaseReadiness([$check])
         );
+    }
+
+    /**
+     * Also when the project hides the tables of the platform from Doctrine.
+     */
+    public function testNotesThatMoreThan62LanguagesAreSupported(): void
+    {
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static function (): bool {
+            return false;
+        });
+
+        $this->installWithTables(array_merge(['ibexa_site_data'], Gateway::TABLES));
+
+        self::assertSame(ExtraLanguagesSupport::getEntry(), $this->getNote());
+    }
+
+    public function testNotesNothingWithoutTheTablesOfTheseLanguages(): void
+    {
+        $this->installWithTables(['ibexa_site_data']);
+
+        self::assertNull($this->getNote());
+    }
+
+    /**
+     * With "ibexa.shared_database.names: exponential" the database has the table names of Exponential.
+     */
+    public function testNotesItInADatabaseWithTheNamesOfExponential(): void
+    {
+        $names = new ExponentialNames();
+        $configuration = new Configuration();
+        $configuration->setMiddlewares([new NamesMiddleware($names)]);
+        $configuration->setSchemaManagerFactory(
+            new NamesSchemaManagerFactory(new DefaultSchemaManagerFactory(), $names)
+        );
+        $this->connection = DriverManager::getConnection(
+            ['driver' => 'pdo_sqlite', 'path' => $this->projectDir . '/content.db'],
+            $configuration
+        );
+
+        $this->installWithTables(array_merge(['ibexa_site_data'], Gateway::TABLES));
+
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->projectDir . '/content.db']);
+        self::assertSame(
+            ExtraLanguagesSupport::getEntry(),
+            $connection->fetchOne('SELECT value FROM ezsite_data WHERE name = ?', [ExtraLanguagesGuard::PLATFORM_NAME])
+        );
+    }
+
+    /**
+     * @param string[] $tables
+     */
+    private function installWithTables(array $tables): void
+    {
+        $installer = $this->createMock(CoreInstaller::class);
+        $installer->expects($this->once())->method('importSchema')->willReturnCallback(function () use ($tables): void {
+            foreach ($tables as $table) {
+                $this->connection->executeStatement("CREATE TABLE $table (name TEXT, value TEXT)");
+            }
+        });
+        $command = new InstallPlatformCommand(
+            $this->connection,
+            new ServiceLocator(['exponential-oss' => static function () use ($installer): CoreInstaller {
+                return $installer;
+            }]),
+            $this->createMock(CacheItemPoolInterface::class),
+            'test',
+            $this->createMock(RepositoryConfigurationProviderInterface::class),
+            extraLanguagesSupport: new ExtraLanguagesSupport(new DoctrineDatabase($this->connection))
+        );
+        // An option of the console application
+        $command->addOption('siteaccess', null, InputOption::VALUE_OPTIONAL);
+        $tester = new CommandTester($command);
+
+        self::assertSame(
+            Command::SUCCESS,
+            $tester->execute(['type' => 'exponential-oss', '--skip-indexing' => true], ['interactive' => false])
+        );
+    }
+
+    private function getNote(): ?string
+    {
+        return (new DoctrineDatabase($this->connection))->getValue(ExtraLanguagesGuard::PLATFORM_NAME);
     }
 
     private function createContent(string $table): void
