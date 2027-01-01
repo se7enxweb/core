@@ -20,6 +20,8 @@ use Ibexa\Contracts\Core\Repository\UserService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Test\IbexaKernelTestCase;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -129,6 +131,9 @@ final class InstallationTest extends IbexaKernelTestCase
             ['key' => ['remote_id' => 1], 'name' => 'ezcontentobject_remote_id', 'unique' => true],
         ]]);
         $this->connection->runOutsideTransaction(['drop' => 'ibexa_token']);
+        // A site of a version that could not save in more than 62 languages
+        $note = ['name' => ExtraLanguagesGuard::PLATFORM_NAME];
+        self::assertSame(1, $this->connection->delete('ezsite_data', $note));
         $before = $this->readDatabase();
 
         $output = $this->install();
@@ -137,6 +142,11 @@ final class InstallationTest extends IbexaKernelTestCase
         self::assertStringContainsString('accepts only one document without a value in "remote_id"', $output);
         self::assertStringContainsString('6.0.15-mongodb-corrections', $output);
         self::assertStringContainsString('bin/mongodb/create_indexes.js', $output);
+        self::assertSame(
+            ExtraLanguagesSupport::getEntry(),
+            $this->connection->findOne('ezsite_data', $note)['value'] ?? null
+        );
+        $this->connection->delete('ezsite_data', $note);
         $after = $this->readDatabase();
         self::assertSame([], $after['ibexa_token']['documents'], 'The missing collection was added');
         unset($after['ibexa_token']);
