@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Migration;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\AbstractSqlMigration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationInterface;
@@ -41,6 +43,10 @@ final class AddExtraLanguageTablesMigration extends AbstractSqlMigration impleme
 
     public function up(Schema $schema): void
     {
+        // An installation on these databases starts with the current schema, which has the tables
+        if ($this->platform instanceof OraclePlatform || $this->platform instanceof SQLServerPlatform) {
+            return;
+        }
         $this->abortIfUnsupportedPlatform(SqlPlatform::MYSQL, SqlPlatform::MARIADB, SqlPlatform::POSTGRESQL, SqlPlatform::SQLITE);
 
         $this->abortIfUsedByExponential();

@@ -11833,12 +11833,6 @@ parameters:
 			path: src/lib/Persistence/Legacy/Content/Language/Handler.php
 
 		-
-			message: '#^Parameter \#1 \$rows of method Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\Mapper\:\:extractLanguagesFromRows\(\) expects array, iterable\<array\<string\>\> given\.$#'
-			identifier: argument.type
-			count: 4
-			path: src/lib/Persistence/Legacy/Content/Language/Handler.php
-
-		-
 			message: '#^Method Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\Mapper\:\:extractLanguagesFromRows\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -46808,12 +46802,6 @@ parameters:
 
 		-
 			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Gateway\\DoctrineDatabaseTest\:\:testDeleteRelationsFrom\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: tests/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabaseTest.php
-
-		-
-			message: '#^Method Ibexa\\Tests\\Core\\Persistence\\Legacy\\Content\\Gateway\\DoctrineDatabaseTest\:\:testDeleteRelationsTo\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
 			path: tests/lib/Persistence/Legacy/Content/Gateway/DoctrineDatabaseTest.php

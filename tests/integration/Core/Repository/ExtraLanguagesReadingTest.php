@@ -141,25 +141,28 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
     }
 
     /**
-     * Databases that were upgraded over the years have tables with different collations.
+     * Databases that were upgraded over the years have tables with different collations. MySQL and MariaDB refuse to
+     * compare their texts, the other databases have nothing to change here.
      */
     public function testContentWithNamesInAnotherCollation(): void
     {
         $connection = $this->getIbexaTestCore()->getDoctrineConnection();
-        if (!$connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
-            self::markTestSkipped('Only MySQL and MariaDB refuse to compare texts of different collations.');
-        }
+        $hasCollations = $connection->getDatabasePlatform() instanceof AbstractMySQLPlatform;
         $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
-        // In place of the table for this connection. Changing the table itself would end the transaction of the test.
-        $connection->executeStatement(sprintf(
-            'CREATE TEMPORARY TABLE %1$s (content_translation VARCHAR(20) CHARACTER SET utf8mb4'
-            . ' COLLATE utf8mb4_general_ci NOT NULL) SELECT * FROM %1$s',
-            ContentGateway::CONTENT_NAME_TABLE
-        ));
+        if ($hasCollations) {
+            // In place of the table for this connection. Changing the table itself would end the transaction of the test.
+            $connection->executeStatement(sprintf(
+                'CREATE TEMPORARY TABLE %1$s (content_translation VARCHAR(20) CHARACTER SET utf8mb4'
+                . ' COLLATE utf8mb4_general_ci NOT NULL) SELECT * FROM %1$s',
+                ContentGateway::CONTENT_NAME_TABLE
+            ));
+        }
         try {
             $this->assertContent($this->getIbexaTestCore()->getContentService()->loadContent($this->contentId));
         } finally {
-            $connection->executeStatement('DROP TEMPORARY TABLE ' . ContentGateway::CONTENT_NAME_TABLE);
+            if ($hasCollations) {
+                $connection->executeStatement('DROP TEMPORARY TABLE ' . ContentGateway::CONTENT_NAME_TABLE);
+            }
         }
     }
 

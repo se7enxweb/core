@@ -8,8 +8,13 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Migration;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
+use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Migration\AddExtraLanguageTablesMigration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\MigrationRunContext;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
@@ -54,6 +59,32 @@ final class AddExtraLanguageTablesMigrationTest extends TestCase
         self::assertTrue($connection->createSchemaManager()->tablesExist([Gateway::URL_ALIAS_TABLE]));
         self::assertSame('gsw-CH', $connection->fetchOne('SELECT locale FROM ' . Gateway::LANGUAGE_TABLE));
         self::assertSame(0, $this->migrate($connection));
+    }
+
+    /**
+     * A new installation on these databases runs the migration after the schema made the tables.
+     *
+     * @dataProvider providePlatformsWithCurrentSchema
+     */
+    public function testInstallationWithTheCurrentSchemaGoesOn(AbstractPlatform $platform): void
+    {
+        $connection = self::createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($platform);
+        $connection->method('getConfiguration')->willReturn(new Configuration());
+
+        $migration = new AddExtraLanguageTablesMigration($connection, new NullLogger(), new MigrationRunContext());
+        $migration->up(new Schema());
+
+        self::assertSame([], $migration->getSql());
+    }
+
+    /**
+     * @return iterable<string, array{AbstractPlatform}>
+     */
+    public static function providePlatformsWithCurrentSchema(): iterable
+    {
+        yield 'Oracle' => [new OraclePlatform()];
+        yield 'SQL Server' => [new SQLServerPlatform()];
     }
 
     private function createConnection(): Connection

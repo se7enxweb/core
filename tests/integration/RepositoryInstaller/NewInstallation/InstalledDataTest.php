@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\RepositoryInstaller\NewInstallation;
 
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
@@ -49,6 +50,22 @@ final class InstalledDataTest extends RepositoryTestCase
 
         self::assertNotEmpty($expected);
         self::assertSame($expected, $installed);
+    }
+
+    /**
+     * On Oracle and SQL Server they come from the current schema, on the other databases from a migration.
+     */
+    public function testTablesForMoreThan62LanguagesAreThereAndEmpty(): void
+    {
+        $connection = $this->getRawDatabaseConnection();
+
+        $rows = [];
+        foreach (Gateway::TABLES as $table) {
+            $rows[$table] = (int)$connection->fetchOne('SELECT COUNT(*) FROM ' . $table);
+        }
+
+        self::assertCount(5, $rows);
+        self::assertSame([0], array_values(array_unique($rows)));
     }
 
     public function testNewRowsGetIdsBehindTheImportedOnes(): void
