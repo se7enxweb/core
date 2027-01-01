@@ -40,6 +40,10 @@ completely or not at all, and that reads that belong together, such as a policy 
 one moment. Without a replica set, saving is refused, and so are signing in, checking permissions, searching and loading
 content.
 
+Reading at one moment takes some time: in a comparison on a busy test server, a page with permission checks took about a
+third longer with a cold cache and a fifth longer with a warm one, a search 10% and 5% longer, and signing in 22% longer
+with a cold cache and no longer with a warm one.
+
 One server is enough: start it as a replica set with one member.
 
 1. Set `replication.replSetName` in `mongod.conf`, for example to `rs0`.
