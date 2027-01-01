@@ -18,6 +18,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Language;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use RuntimeException;
 
 /**
@@ -111,7 +112,7 @@ final class DoctrineDatabase extends Gateway
                 count($languageIds),
                 count($freeIds),
                 implode(', ', $tables),
-                $this->connection->createSchemaManager()->tablesExist([self::EXPONENTIAL_TABLE])
+                ExponentialDatabase::hasTables($this->connection, [self::EXPONENTIAL_TABLE])
                     ? ' In Exponential, "./console exp:language:purge-leftovers" shows these rows, and with --apply removes them.'
                     : ''
             )
@@ -130,7 +131,7 @@ final class DoctrineDatabase extends Gateway
         $optionalTables = array_filter(
             self::OPTIONAL_LANGUAGE_TABLES,
             function (string $tableName): bool {
-                return $this->connection->createSchemaManager()->tablesExist([$tableName]);
+                return ExponentialDatabase::hasTables($this->connection, [$tableName]);
             }
         );
 
