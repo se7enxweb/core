@@ -8,8 +8,10 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Database;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\SchemaAdopter;
@@ -23,6 +25,9 @@ use Ibexa\Bundle\RepositoryInstaller\Database\SqliteCheck;
 use Ibexa\Bundle\RepositoryInstaller\Database\SupportLevel;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Contracts\DoctrineSchema\Database\Collation\CollationCheckInterface;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFactory;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -110,6 +115,50 @@ final class SqlDatabaseCheckTest extends TestCase
         self::assertStringContainsString('ibexa.shared_database.names', (string)$errors[0]->remedy);
     }
 
+    public function testDatabaseOfThePlatformWithTheSetting(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER PRIMARY KEY, name VARCHAR(10))');
+        $this->useNamesOfExponential();
+
+        $errors = $this->check(CheckPurpose::Use)->getErrors();
+
+        self::assertSame(['shared'], array_column($errors, 'name'));
+        self::assertStringContainsString('Remove "ibexa.shared_database.names"', (string)$errors[0]->remedy);
+    }
+
+    public function testProjectWithTheKernelOfExponential(): void
+    {
+        $this->createBothContentTables('ibexa_content');
+
+        $report = $this->check(CheckPurpose::Use);
+
+        self::assertSame([], $this->getErrors($report));
+        self::assertSame([], $report->getWarnings());
+    }
+
+    public function testProjectWithTheKernelOfExponentialAndTheSetting(): void
+    {
+        $this->createBothContentTables('ibexa_content');
+        $this->useNamesOfExponential();
+
+        $errors = $this->check(CheckPurpose::Use)->getErrors();
+
+        self::assertSame(['shared'], array_column($errors, 'name'));
+        self::assertStringContainsString('remove "ibexa.shared_database.names"', (string)$errors[0]->remedy);
+    }
+
+    public function testContentOfExponentialBesideEmptyTablesOfThePlatform(): void
+    {
+        $this->createBothContentTables('ezcontentobject');
+
+        $errors = $this->check(CheckPurpose::Use)->getErrors();
+        self::assertSame(['shared'], array_column($errors, 'name'));
+        self::assertStringContainsString('names: exponential', (string)$errors[0]->remedy);
+
+        $this->useNamesOfExponential();
+        self::assertSame([], $this->getErrors($this->check(CheckPurpose::Use)));
+    }
+
     public function testDatabaseOfOtherSoftware(): void
     {
         $this->connection->executeStatement('CREATE TABLE customer (id INTEGER PRIMARY KEY)');
@@ -180,6 +229,23 @@ final class SqlDatabaseCheckTest extends TestCase
         self::assertSame(CheckStatus::Warning, $warnings[0]->status);
         self::assertSame(['ibexa_content: utf8mb4_general_ci, utf8mb4_unicode_ci'], $warnings[0]->details);
         self::assertTrue($report->isReady());
+    }
+
+    private function createBothContentTables(string $tableWithContent): void
+    {
+        foreach (['ibexa_content', 'ezcontentobject'] as $table) {
+            $this->connection->executeStatement("CREATE TABLE $table (id INTEGER PRIMARY KEY, name VARCHAR(10))");
+        }
+        $this->connection->executeStatement("INSERT INTO $tableWithContent (id) VALUES (1)");
+    }
+
+    private function useNamesOfExponential(): void
+    {
+        $this->connection->close();
+        $names = new ExponentialNames();
+        $configuration = (new Configuration())->setMiddlewares([new NamesMiddleware($names)]);
+        $configuration->setSchemaManagerFactory(new NamesSchemaManagerFactory(new DefaultSchemaManagerFactory(), $names));
+        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->file], $configuration);
     }
 
     private function check(CheckPurpose $purpose): ReadinessReport

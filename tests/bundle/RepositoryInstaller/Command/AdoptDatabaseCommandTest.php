@@ -75,6 +75,30 @@ final class AdoptDatabaseCommandTest extends TestCase
         }
     }
 
+    public function testProjectWithTheKernelOfExponentialHasNothingToAdopt(): void
+    {
+        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->connection->executeStatement('CREATE TABLE ezcontentobject (id INTEGER)');
+        $this->connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER)');
+        $this->connection->executeStatement('INSERT INTO ibexa_content VALUES (1)');
+
+        $display = $this->execute(null, [], Command::FAILURE);
+
+        self::assertStringContainsString('there is nothing to adopt. Do not set', $display);
+    }
+
+    public function testEmptyTablesOfExponentialAreNoReasonForAnInstallation(): void
+    {
+        $this->connection->executeStatement('DELETE FROM ezcontentobject');
+        self::assertStringContainsString('use exponential:install', $this->execute(null, [], Command::FAILURE));
+
+        $this->executeWithoutNames('CREATE TABLE ibexa_content (id INTEGER)');
+        $display = $this->execute(null, ['--apply' => true], Command::FAILURE);
+
+        self::assertStringContainsString('remove "ibexa.shared_database.names"', $display);
+        self::assertStringContainsString('Do not run exponential:install', $display);
+    }
+
     public function testNoHintWhenTheProjectLeavesOutNoLanguage(): void
     {
         self::assertStringNotContainsString('leaves out', $this->execute(['missing_languages' => []], []));
@@ -101,12 +125,23 @@ final class AdoptDatabaseCommandTest extends TestCase
     }
 
     /**
+     * The platform cannot name a table of its own on this connection.
+     */
+    private function executeWithoutNames(string $sql): void
+    {
+        $connection = $this->connection->getNativeConnection();
+        self::assertInstanceOf(\PDO::class, $connection);
+        $connection->exec($sql);
+    }
+
+    /**
      * @param array<string, mixed>|null $settings
      * @param array<string, bool> $options
      */
     private function execute(
         ?array $settings,
-        array $options
+        array $options,
+        int $expectedStatus = Command::SUCCESS
     ): string {
         $schemaBuilder = self::createStub(SchemaBuilderInterface::class);
         $schemaBuilder->method('buildSchema')->willReturn(new Schema());
@@ -124,7 +159,7 @@ final class AdoptDatabaseCommandTest extends TestCase
             extraLanguagesSupport: new ExtraLanguagesSupport(new DoctrineDatabase($this->connection))
         ));
 
-        self::assertSame(Command::SUCCESS, $tester->execute($options, ['interactive' => false]));
+        self::assertSame($expectedStatus, $tester->execute($options, ['interactive' => false]));
 
         return (string)preg_replace('/[\s!]+/', ' ', $tester->getDisplay());
     }

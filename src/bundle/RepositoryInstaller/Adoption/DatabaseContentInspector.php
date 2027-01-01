@@ -89,6 +89,38 @@ final class DatabaseContentInspector
     }
 
     /**
+     * True when the platform and Exponential have a content table each. A project with the Exponential kernel has the
+     * tables of that kernel as well, and its content is in those of the platform.
+     */
+    public function hasBothContentTables(): bool
+    {
+        $tables = $this->getTableNames();
+
+        // With the names of Exponential, Doctrine shows both under the name of the platform
+        return $this->usesExponentialNames()
+            ? count(array_keys($tables, self::PLATFORM_CONTENT_TABLE, true)) > 1
+            : in_array(self::PLATFORM_CONTENT_TABLE, $tables, true) && in_array(self::EXPONENTIAL_CONTENT_TABLE, $tables, true);
+    }
+
+    /**
+     * True when the database has both content tables, and the setting "ibexa.shared_database.names" selects the one
+     * without content.
+     */
+    public function usesEmptyOneOfBothContentTables(): bool
+    {
+        if (!$this->hasBothContentTables()) {
+            return false;
+        }
+        // The setting decides which of the two this name stands for
+        if ((int)$this->connection->fetchOne('SELECT COUNT(*) FROM ' . self::PLATFORM_CONTENT_TABLE) !== 0) {
+            return false;
+        }
+
+        // With the names of Exponential the platform cannot look into the other table
+        return $this->usesExponentialNames() || $this->countContentItems() !== 0;
+    }
+
+    /**
      * The number of content items the platform or Exponential can lose, under either table name.
      */
     public function countContentItems(): int

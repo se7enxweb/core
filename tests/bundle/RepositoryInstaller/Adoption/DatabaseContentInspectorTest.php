@@ -63,6 +63,8 @@ final class DatabaseContentInspectorTest extends TestCase
         self::assertSame($isPlatform, $this->inspector->hasPlatformContentTable());
         self::assertSame(!$isPlatform, $this->inspector->hasExponentialContentTable());
         self::assertSame(2, $this->inspector->countContentItems());
+        self::assertFalse($this->inspector->hasBothContentTables());
+        self::assertFalse($this->inspector->usesEmptyOneOfBothContentTables());
     }
 
     /**
@@ -99,6 +101,52 @@ final class DatabaseContentInspectorTest extends TestCase
         } finally {
             unlink($path);
         }
+    }
+
+    #[DataProvider('providerForBothContentTables')]
+    public function testTellsWhichOfBothContentTablesHasTheContent(
+        string $tableWithContent,
+        bool $isWithExponentialNames,
+        bool $usesEmptyTable
+    ): void {
+        $path = sys_get_temp_dir() . '/' . uniqid('both', true) . '.db';
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $path]);
+        $connection->executeStatement('CREATE TABLE ezcontentobject (id INTEGER)');
+        $connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER)');
+        if ($tableWithContent !== '') {
+            $connection->executeStatement("INSERT INTO $tableWithContent VALUES (1), (2)");
+        }
+        $names = new ExponentialNames();
+        $configuration = new Configuration();
+        if ($isWithExponentialNames) {
+            $configuration->setMiddlewares([new NamesMiddleware($names)]);
+            $configuration->setSchemaManagerFactory(
+                new NamesSchemaManagerFactory(new DefaultSchemaManagerFactory(), $names)
+            );
+        }
+        $inspector = new DatabaseContentInspector(
+            DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $path], $configuration)
+        );
+
+        try {
+            self::assertSame($isWithExponentialNames, $inspector->usesExponentialNames());
+            self::assertTrue($inspector->hasBothContentTables());
+            self::assertSame($usesEmptyTable, $inspector->usesEmptyOneOfBothContentTables());
+        } finally {
+            unlink($path);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, bool}>
+     */
+    public static function providerForBothContentTables(): iterable
+    {
+        yield 'content of the platform, names of the platform' => ['ibexa_content', false, false];
+        yield 'content of the platform, names of Exponential' => ['ibexa_content', true, true];
+        yield 'content of Exponential, names of the platform' => ['ezcontentobject', false, true];
+        yield 'content of Exponential, names of Exponential' => ['ezcontentobject', true, false];
+        yield 'no content, names of the platform' => ['', false, false];
     }
 
     /**
