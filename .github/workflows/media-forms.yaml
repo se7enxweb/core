@@ -14,7 +14,7 @@ jobs:
             matrix:
                 include:
                     - { line: 5, ref: main, php: '8.3', test: ExponentialMediaInstallerTest }
-                    - { line: 6, ref: 6.x, php: '8.4', test: ExponentialMediaInstallerFormsTest }
+                    - { line: 6, ref: 6.x, php: '8.5', test: ExponentialMediaInstallerFormsTest }
         steps:
             - uses: actions/checkout@v6
               with: { path: change }
