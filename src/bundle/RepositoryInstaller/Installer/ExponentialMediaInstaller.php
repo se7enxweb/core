@@ -61,6 +61,12 @@ class ExponentialMediaInstaller extends CoreInstaller
         'netgen/layouts-core',
     ];
 
+    /** What visitors sent in forms. It is not part of the demo, so a repeated installation keeps it */
+    private const array TABLES_TO_KEEP = [
+        'ezinfocollection',
+        'ezinfocollection_attribute',
+    ];
+
     private const string LAYOUTS_MIGRATIONS_TABLE = 'nglayouts_migration_versions';
 
     private const string LAYOUTS_MIGRATIONS_NAMESPACE = 'Netgen\\Layouts\\Migrations\\Doctrine\\';
@@ -118,7 +124,8 @@ class ExponentialMediaInstaller extends CoreInstaller
     }
 
     /**
-     * Drops the tables a CREATE TABLE IF NOT EXISTS file creates, so that it creates them anew.
+     * Drops the tables a CREATE TABLE IF NOT EXISTS file creates, so that it creates them anew, except for
+     * {@see self::TABLES_TO_KEEP}.
      */
     private function dropTablesCreatedBy(string $schemaFile): void
     {
@@ -129,7 +136,7 @@ class ExponentialMediaInstaller extends CoreInstaller
         );
 
         $platform = $this->db->getDatabasePlatform();
-        foreach (array_unique($matches[1]) as $table) {
+        foreach (array_diff(array_unique($matches[1]), self::TABLES_TO_KEEP) as $table) {
             if ($this->tableExists($table)) {
                 $this->db->executeStatement('DROP TABLE ' . $platform->quoteIdentifier($table));
             }
