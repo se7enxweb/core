@@ -1,0 +1,128 @@
+name: Second installation
+on:
+    push:
+        branches: [second-installation-check]
+permissions:
+    contents: read
+env:
+    COMPOSER_NO_INTERACTION: 1
+jobs:
+    tests:
+        name: tests, ${{ matrix.database }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
+        strategy:
+            fail-fast: false
+            matrix:
+                database: [sqlite, postgresql, mysql]
+        steps:
+            - uses: actions/checkout@v6
+            - uses: shivammathur/setup-php@v2
+              with: { php-version: '8.3', coverage: none, extensions: 'pdo_sqlite, pdo_pgsql, pdo_mysql, gd, intl, xsl', ini-values: 'memory_limit=-1' }
+            - name: Install
+              run: |
+                  echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"; export COMPOSER_NO_AUDIT=0
+                  composer config -g github-oauth.github.com "${{ github.token }}"
+                  export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+                  composer update --no-progress
+            - name: Database
+              run: |
+                  case ${{ matrix.database }} in
+                      postgresql)
+                          docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb postgres:14
+                          for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Upostgres -c 'SELECT 1' testdb >/dev/null 2>&1 && break; sleep 2; done
+                          url='pgsql://postgres:postgres@127.0.0.1:5432/testdb?server_version=10' ;;
+                      mysql)
+                          docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=testdb mysql:8.4
+                          for i in $(seq 1 90); do docker exec db mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' testdb >/dev/null 2>&1 && break; sleep 2; done
+                          url='mysql://root:root@127.0.0.1:3306/testdb' ;;
+                      sqlite) exit 0 ;;
+                  esac
+                  echo "DATABASE_URL=$url" >> "$GITHUB_ENV"; echo "DATABASE=$url" >> "$GITHUB_ENV"
+            - name: Red without the change, green with it
+              run: |
+                  T=tests/integration/RepositoryInstaller/Installer/RepeatedLegacySchemaImportTest.php
+                  run() { vendor/bin/phpunit -c phpunit-integration.xml $T; }
+                  patch -p1 < check/test.patch
+                  if [ ${{ matrix.database }} = mysql ]; then run; elif run; then echo "the tests do not see the fault"; exit 1; fi
+                  echo "=== with the change"
+                  patch -p1 < check/core.patch
+                  run
+            - name: Code style and PHPStan
+              if: matrix.database == 'sqlite'
+              run: |
+                  composer run-script check-cs
+                  composer run-script phpstan
+    project:
+        name: ${{ matrix.project }}, ${{ matrix.database }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { project: exponential-platform-legacy, ref: 5.x, type: exponential-oss, database: postgresql }
+                    - { project: exponential-platform-legacy, ref: 5.x, type: exponential-oss, database: sqlite }
+                    - { project: exponential-platform-legacy, ref: 5.x, type: exponential-oss, database: mysql }
+                    - { project: exponential-platform-nexus, ref: 1.3.0.x, type: exponential-media, database: postgresql }
+                    - { project: exponential-platform-nexus, ref: 1.3.0.x, type: exponential-media, database: sqlite }
+        steps:
+            - uses: actions/checkout@v6
+              with: { path: change }
+            - uses: actions/checkout@v6
+              with: { repository: 'se7enxweb/${{ matrix.project }}', ref: '${{ matrix.ref }}', path: project }
+            - uses: shivammathur/setup-php@v2
+              with: { php-version: '8.4', coverage: none, extensions: 'gd, intl, xsl, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1' }
+            - name: Database and settings
+              working-directory: project
+              run: |
+                  echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+                  case ${{ matrix.database }} in
+                      postgresql)
+                          docker run -d --name db -p 5432:5432 -e POSTGRES_USER=site -e POSTGRES_PASSWORD=site -e POSTGRES_DB=first postgres:17
+                          for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Usite -c 'SELECT 1' first >/dev/null 2>&1 && break; sleep 2; done
+                          url='postgresql://site:site@127.0.0.1:5432/first?serverVersion=17&charset=utf8' ;;
+                      mysql)
+                          docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=first mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+                          for i in $(seq 1 90); do docker exec db mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' first >/dev/null 2>&1 && break; sleep 2; done
+                          url='mysql://root:root@127.0.0.1:3306/first?serverVersion=8.4.0&charset=utf8mb4' ;;
+                      sqlite) url='sqlite:///%kernel.project_dir%/var/first.db' ;;
+                  esac
+                  {
+                      echo APP_ENV=dev
+                      echo SERVER_ENVIRONMENT=dev
+                      echo "APP_SECRET=$(openssl rand -hex 16)"
+                      echo "DATABASE_URL=\"${url}\""
+                      echo MESSENGER_TRANSPORT_DSN=sync://
+                      echo MAILER_DSN=null://null
+                      echo SEARCH_ENGINE=legacy
+                  } > .env.local
+                  composer config -g github-oauth.github.com "${{ github.token }}"
+            - name: Composer
+              working-directory: project
+              run: composer install --no-progress --no-scripts
+            - name: Install again and again
+              working-directory: project
+              run: |
+                  install_site() { php bin/console exponential:install --no-interaction --skip-indexing ${{ matrix.type }} > "../$1.txt" 2>&1; }
+                  schema() {
+                      case ${{ matrix.database }} in
+                          postgresql) docker exec db pg_dump -Usite --schema-only first | grep -vE '^\\(un)?restrict' ;;
+                          mysql) docker exec db mysqldump -uroot -proot --no-data --skip-comments first 2>/dev/null | sed 's/ AUTO_INCREMENT=[0-9]*//' ;;
+                          sqlite) python3 -c "import sqlite3; [print(r[0]) for r in sqlite3.connect('var/first.db').execute('SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type, name')]" ;;
+                      esac
+                  }
+                  php bin/console cache:clear
+                  install_site 1 || { tail -30 ../1.txt; exit 1; }
+                  schema > ../first.sql; wc -l ../first.sql
+                  echo "=== second installation, released core"
+                  if install_site 2; then echo "no fault"; test ${{ matrix.database }} = mysql || echo "::warning::no fault without the change"; else grep -A6 -iE 'SQLSTATE' ../2.txt | head -8; fi
+                  patch -p1 -d vendor/se7enxweb/exponential-platform-dxp-core < ../change/check/core.patch
+                  for d in vendor/netgen/layouts-core vendor/se7enxweb/layouts-core; do
+                      if [ -f $d/resources/data/schema.pgsql.sql ]; then patch -p1 -d $d < ../change/check/layouts.patch; fi
+                  done
+                  for n in 3 4; do
+                      echo "=== installation $n, with the change"
+                      install_site $n || { tail -40 ../$n.txt; exit 1; }
+                      schema > ../again.sql; diff ../first.sql ../again.sql && echo "the same schema"
+                  done

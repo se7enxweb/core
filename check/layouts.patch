@@ -1,0 +1,17 @@
+--- x/resources/data/schema.pgsql.sql
++++ x/resources/data/schema.pgsql.sql
+@@ -324,8 +324,12 @@
+ CREATE INDEX IF NOT EXISTS idx_ngl_parent_rule_group ON nglayouts_rule_group (parent_id);
+ CREATE UNIQUE INDEX IF NOT EXISTS idx_ngl_rule_group_uuid ON nglayouts_rule_group (uuid, status);
+ 
+-INSERT INTO nglayouts_rule_group VALUES (1, 1, '00000000-0000-0000-0000-000000000000', 0, '/1/', NULL, 'Root', '');
+-INSERT INTO nglayouts_rule_group_data VALUES (1, TRUE, 0);
++INSERT INTO nglayouts_rule_group
++SELECT 1, 1, '00000000-0000-0000-0000-000000000000', 0, '/1/', NULL, 'Root', ''
++WHERE NOT EXISTS (SELECT 1 FROM nglayouts_rule_group WHERE id = 1 AND status = 1 AND uuid = '00000000-0000-0000-0000-000000000000' AND path = '/1/' AND parent_id IS NULL);
++INSERT INTO nglayouts_rule_group_data
++SELECT 1, TRUE, 0
++WHERE NOT EXISTS (SELECT 1 FROM nglayouts_rule_group_data WHERE rule_group_id = 1);
+ 
+ SELECT setval('nglayouts_layout_id_seq', max(id)) FROM nglayouts_layout;
+ SELECT setval('nglayouts_block_id_seq', max(id)) FROM nglayouts_block;
