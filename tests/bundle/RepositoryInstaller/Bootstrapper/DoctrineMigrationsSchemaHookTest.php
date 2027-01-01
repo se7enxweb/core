@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Bootstrapper;
 
+use Doctrine\DBAL\Configuration;
+use Doctrine\DBAL\Connection;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\Metadata\AvailableMigrationsList;
 use Doctrine\Migrations\Metadata\Storage\MetadataStorage;
@@ -62,11 +64,14 @@ final class DoctrineMigrationsSchemaHookTest extends TestCase
     private function createRunner(MockObject $metadataStorage): TaggedMigrationsRunner
     {
         // An empty migration list makes run() stop right after ensureInitialized(), so no
-        // connection, executor or plan is needed to tell "ran" from "didn't run" apart.
+        // executor or plan is needed to tell "ran" from "didn't run" apart.
         $planCalculator = self::createStub(MigrationPlanCalculator::class);
         $planCalculator->method('getMigrations')->willReturn(new AvailableMigrationsList([]));
 
+        $connection = self::createStub(Connection::class);
+        $connection->method('getConfiguration')->willReturn(new Configuration());
         $dependencyFactory = self::createStub(DependencyFactory::class);
+        $dependencyFactory->method('getConnection')->willReturn($connection);
         $dependencyFactory->method('getMetadataStorage')->willReturn($metadataStorage);
         $dependencyFactory->method('getMigrationPlanCalculator')->willReturn($planCalculator);
 
