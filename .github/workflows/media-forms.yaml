@@ -1,0 +1,39 @@
+name: Forms after another installation
+on:
+    push:
+        branches: [media-forms-check]
+permissions:
+    contents: read
+jobs:
+    forms:
+        name: line ${{ matrix.line }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { line: 5, ref: main, php: '8.3', test: ExponentialMediaInstallerTest }
+                    - { line: 6, ref: 6.x, php: '8.4', test: ExponentialMediaInstallerFormsTest }
+        steps:
+            - uses: actions/checkout@v6
+              with: { path: change }
+            - uses: actions/checkout@v6
+              with: { path: core, ref: '${{ matrix.ref }}' }
+            - uses: shivammathur/setup-php@v2
+              with: { php-version: '${{ matrix.php }}', coverage: none, extensions: 'pdo_sqlite, gd, intl, xsl', ini-values: 'memory_limit=-1' }
+            - name: Install
+              working-directory: core
+              env: { COMPOSER_NO_INTERACTION: 1, COMPOSER_NO_AUDIT: 0 }
+              run: |
+                  composer config -g github-oauth.github.com "${{ github.token }}"
+                  composer update --no-progress --no-scripts
+            - name: Red without the change, green with it
+              working-directory: core
+              run: |
+                  T=tests/bundle/RepositoryInstaller/Installer/${{ matrix.test }}.php
+                  I=src/bundle/RepositoryInstaller/Installer/ExponentialMediaInstaller.php
+                  cp ../change/check/${{ matrix.line }}/test.php $T
+                  if vendor/bin/phpunit -c phpunit.xml $T; then echo "the test does not see the fault"; exit 1; fi
+                  cp ../change/check/${{ matrix.line }}/installer.php $I
+                  vendor/bin/phpunit -c phpunit.xml $T
