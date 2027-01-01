@@ -3,7 +3,7 @@
 Changes specific to the Exponential 6.x line of this repository. Upstream
 changes are listed in the `ibexa/core` release notes.
 
-## 6.x (unreleased)
+## 6.0.0.11
 
 - Added: `exponential:database:repair-keywords` gives versions made in Exponential
   the keywords back they lost on a shared database. It only lists them without

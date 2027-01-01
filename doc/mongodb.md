@@ -22,8 +22,8 @@ This page is for people who try the test version or plan with it. For databases 
 
 ## Requirements
 
-- MongoDB as a replica set, see the next section. The complete tests run on MongoDB 8.0. On 5.0, the storage, the
-  installation and complete sites are tested.
+- MongoDB as a replica set, see the next section. The complete tests run on MongoDB 5.0 and 8.0,
+  those with Solr as the search server only on 8.0.
 - The PHP extension `mongodb`.
 - If Exponential uses the same database: the PHP library `mongodb/mongodb`. Install it with
   `composer require mongodb/mongodb`. Without it, the pages of Exponential fail; those of the platform work.

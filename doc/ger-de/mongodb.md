@@ -23,8 +23,8 @@ verwenden kann, finden Sie unter [Datenbanken](databases.md).
 
 ## Voraussetzungen
 
-- MongoDB als Replica Set, siehe den nächsten Abschnitt. Die vollständigen Tests laufen mit MongoDB 8.0. Mit 5.0 sind die
-  Speicherung, die Installation und vollständige Websites getestet.
+- MongoDB als Replica Set, siehe den nächsten Abschnitt. Die vollständigen Tests laufen mit MongoDB 5.0 und
+  8.0, die mit Solr als Suchserver nur mit 8.0.
 - Die PHP-Erweiterung `mongodb`.
 - Wenn Exponential dieselbe Datenbank verwendet: die PHP-Bibliothek `mongodb/mongodb`. Sie installieren sie mit
   `composer require mongodb/mongodb`. Ohne sie schlagen die Seiten von Exponential fehl; die der Plattform funktionieren.
