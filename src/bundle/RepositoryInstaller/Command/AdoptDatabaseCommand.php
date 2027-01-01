@@ -148,6 +148,7 @@ EOT
         $plan = $this->schemaAdopter->plan();
         $this->showDifferences($io, $plan);
         $this->showSettings($io);
+        $this->warnAboutPackages($io);
 
         if ($plan->isEmpty()) {
             return $this->finishCompleteSchema($io, (bool)$input->getOption('apply'));
@@ -238,11 +239,20 @@ EOT
         return null;
     }
 
+    private function warnAboutPackages(SymfonyStyle $io): void
+    {
+        $obstacle = $this->extraLanguagesSupport === null ? null : ExtraLanguagesSupport::getObstacle();
+        if ($obstacle !== null) {
+            $io->warning($obstacle . ' Then run this command again.');
+        }
+    }
+
     private function finishCompleteSchema(
         SymfonyStyle $io,
         bool $apply
     ): int {
-        $isNoted = $this->extraLanguagesSupport?->isRegistered() ?? true;
+        $isNoted = $this->extraLanguagesSupport === null || $this->extraLanguagesSupport->isRegistered()
+            || ExtraLanguagesSupport::getObstacle() !== null;
         $recordable = $this->migrationRecorder === null ? [] : $this->migrationRecorder->getRecordable();
         if ($recordable === [] && $isNoted) {
             $io->success('Nothing to do: the database has every table, column and index the platform needs.');

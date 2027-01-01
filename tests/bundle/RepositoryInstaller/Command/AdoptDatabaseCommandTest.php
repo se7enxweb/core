@@ -24,7 +24,11 @@ use Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesSchemaManagerFactory;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Console\Command\Command;
@@ -40,6 +44,7 @@ final class AdoptDatabaseCommandTest extends TestCase
         'ezrole (id INTEGER, version INTEGER, name TEXT)',
         'ezpolicy (id INTEGER, role_id INTEGER)',
         'ezpolicy_limitation (policy_id INTEGER, identifier TEXT)',
+        'ezsite_data (name TEXT, value TEXT)',
     ];
 
     private Connection $connection;
@@ -76,6 +81,25 @@ final class AdoptDatabaseCommandTest extends TestCase
         self::assertStringNotContainsString('leaves out', $this->execute(null, []));
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testAnOlderTagsBundleIsPointedOut(): void
+    {
+        self::assertStringNotContainsString('TagsBundle', $this->execute(null, []));
+        $this->connection->executeStatement('DELETE FROM ezsite_data');
+
+        // Without the class for these languages, as in a version that does not know them
+        class_alias(self::class, 'Netgen\TagsBundle\NetgenTagsBundle');
+
+        foreach ([[], ['--apply' => true]] as $options) {
+            $display = $this->execute(null, $options);
+
+            self::assertStringContainsString('Update TagsBundle. Then run this command again.', $display);
+            self::assertStringContainsString('Nothing to do', $display);
+        }
+        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM ezsite_data'));
+    }
+
     /**
      * @param array<string, mixed>|null $settings
      * @param array<string, bool> $options
@@ -96,7 +120,8 @@ final class AdoptDatabaseCommandTest extends TestCase
                 self::createStub(FieldTypeAliasResolverInterface::class)
             ),
             new NullAdapter(),
-            exponentialSettings: $settings
+            exponentialSettings: $settings,
+            extraLanguagesSupport: new ExtraLanguagesSupport(new DoctrineDatabase($this->connection))
         ));
 
         self::assertSame(Command::SUCCESS, $tester->execute($options, ['interactive' => false]));
