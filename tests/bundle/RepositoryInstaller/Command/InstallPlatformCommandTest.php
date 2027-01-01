@@ -96,6 +96,78 @@ final class InstallPlatformCommandTest extends TestCase
         self::assertStringContainsString('will delete data', $tester->getDisplay());
     }
 
+    public function testTheContentOfADatabaseWithBothVersionEntriesIsNotDeleted(): void
+    {
+        $this->createContent(['ezpublish-version', 'ibexa-release']);
+
+        $tester = $this->install(false);
+
+        self::assertSame(InstallPlatformCommand::EXIT_DATABASE_HAS_CONTENT, $tester->getStatusCode());
+        self::assertStringContainsString('--delete-existing-content', $tester->getDisplay());
+    }
+
+    public function testTheOptionInstallsAllTheSame(): void
+    {
+        $this->createContent(['ezpublish-version', 'ibexa-release']);
+
+        self::assertSame(Command::SUCCESS, $this->install(true, ['--delete-existing-content' => true])->getStatusCode());
+    }
+
+    public function testTheOptionDoesNotOverruleTheRefusalOfADatabaseOfExponential(): void
+    {
+        $this->createContent(['ezpublish-version'], 'ezsite_data', 'ezcontentobject');
+
+        self::assertSame(
+            InstallPlatformCommand::EXIT_DATABASE_USED_BY_EXPONENTIAL,
+            $this->install(false, ['--delete-existing-content' => true])->getStatusCode()
+        );
+    }
+
+    public function testAProjectThePlatformInstalledIsInstalledAgainWithoutTheOption(): void
+    {
+        $this->createContent(['ibexa-release']);
+
+        self::assertSame(Command::SUCCESS, $this->install(true)->getStatusCode());
+    }
+
+    /**
+     * The project hides the tables from Doctrine.
+     *
+     * @param list<string> $versionEntries
+     */
+    private function createContent(
+        array $versionEntries,
+        string $siteDataTable = 'ibexa_site_data',
+        string $contentTable = 'ibexa_content'
+    ): void {
+        $this->connection->executeStatement("CREATE TABLE $contentTable (id INTEGER PRIMARY KEY)");
+        $this->connection->insert($contentTable, ['id' => 1]);
+        $this->connection->executeStatement("CREATE TABLE $siteDataTable (name TEXT PRIMARY KEY, value TEXT)");
+        foreach ($versionEntries as $name) {
+            $this->connection->insert($siteDataTable, ['name' => $name, 'value' => '6']);
+        }
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
+    }
+
+    /**
+     * @param array<string, bool> $options
+     */
+    private function install(
+        bool $isInstalled,
+        array $options = []
+    ): CommandTester {
+        $installer = $this->createMock(CoreInstaller::class);
+        $installer->expects($isInstalled ? self::once() : self::never())->method('importSchema');
+
+        $tester = new CommandTester($this->createCommand($installer));
+        $tester->execute(
+            ['type' => 'exponential-oss', '--skip-indexing' => true] + $options,
+            ['interactive' => false]
+        );
+
+        return $tester;
+    }
+
     /**
      * @param string[] $tables
      */

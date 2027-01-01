@@ -38,6 +38,14 @@ ibexa:
 The migrations, the installer and the commands above then stop as long as the database has tables only Exponential creates. The setting
 changes nothing else. Remove it when that Exponential does not use the database any more.
 
+Without the setting, `exponential:install` still looks for the entry `ezpublish-version`. The installer never writes it, so
+a website with that entry was made in Exponential or is shared with it. As long as the database holds content items,
+`exponential:install` stops with exit code 8 and changes nothing; `--delete-existing-content` installs all the same, and
+the content is lost.
+
+A project the platform installed itself has no such entry, and can be installed again without the option. If a separate
+Exponential works on the database of such a project, nothing in the database tells. Add the setting there.
+
 A project that comes from version 4.6 with `ibexa.shared_database.exponential_root` gets an error about an unknown option.
 This version cannot read the settings of an Exponential installation, as Exponential cannot use its tables. Replace the
 line by `used_by_exponential: true` as long as that Exponential uses the database, otherwise remove it.
