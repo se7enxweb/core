@@ -18,6 +18,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as ContentTypeGateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use RuntimeException;
 
@@ -206,7 +207,7 @@ final class DoctrineDatabase extends Gateway
                 return true;
             }
         }
-        if (!$this->connection->getSchemaManager()->tablesExist([self::TAG_TABLE])) {
+        if (!ExponentialDatabase::hasTables($this->connection, [self::TAG_TABLE])) {
             return false;
         }
 

@@ -13,6 +13,7 @@ use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\MissingRightException;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use RuntimeException;
@@ -87,16 +88,15 @@ final class DoctrineDatabase implements SiteData
             return $this->connection->fetchOne('SELECT to_regclass(?)', [$table]) !== null;
         }
 
-        return $this->connection->getSchemaManager()->tablesExist([$table]);
+        return ExponentialDatabase::hasTables($this->connection, [$table]);
     }
 
     public function setValue(
         string $name,
         string $value
     ): void {
-        $schemaManager = $this->connection->getSchemaManager();
         foreach (self::TABLES as $table) {
-            if ($schemaManager->tablesExist([$table])) {
+            if (ExponentialDatabase::hasTables($this->connection, [$table])) {
                 $this->connection->transactional(static function (Connection $connection) use ($table, $name, $value): void {
                     $connection->delete($table, ['name' => $name]);
                     $connection->insert($table, ['name' => $name, 'value' => $value]);

@@ -107,7 +107,7 @@ class ChangeReader
         $tables = array_merge(self::OPTIONAL_TABLES, $hasExtraLanguages ? self::EXTRA_LANGUAGE_TABLES : []);
 
         return array_values(array_filter($tables, function (string $table): bool {
-            return $this->connection->getSchemaManager()->tablesExist([explode('.', $table)[0]]);
+            return ExponentialDatabase::hasTables($this->connection, [explode('.', $table)[0]]);
         }));
     }
 

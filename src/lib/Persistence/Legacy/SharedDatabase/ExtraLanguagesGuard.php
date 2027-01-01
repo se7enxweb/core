@@ -111,6 +111,20 @@ class ExtraLanguagesGuard
         if (!$this->isSavingSupported && $hasExtraLanguages) {
             throw new RuntimeException(self::MESSAGE);
         }
+        if ($hasExtraLanguages) {
+            $obstacle = $this->getObstacle();
+            if ($obstacle !== null) {
+                throw new RuntimeException('Nothing was saved. This website uses more than 62 languages. ' . $obstacle);
+            }
+        }
+    }
+
+    /**
+     * The note in the database can be older than the packages. Looks at classes only, and only on such a website.
+     */
+    protected function getObstacle(): ?string
+    {
+        return ExtraLanguagesSupport::getObstacle();
     }
 
     /**

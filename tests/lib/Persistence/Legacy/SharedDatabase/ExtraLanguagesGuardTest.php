@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Persistence\Legacy\SharedDatabase;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DriverException;
@@ -41,6 +42,7 @@ final class ExtraLanguagesGuardTest extends TestCase
     public function testTheMissingRightIsNamedOnPostgreSql(): void
     {
         $connection = $this->createMock(Connection::class);
+        $connection->method('getConfiguration')->willReturn(new Configuration());
         $connection->method('getDatabasePlatform')->willReturn(new PostgreSqlPlatform());
         $denied = $this->createMock(DriverException::class);
         $denied->method('getSQLState')->willReturn('42501');
@@ -378,6 +380,7 @@ final class ExtraLanguagesGuardTest extends TestCase
     ): Connection {
         $database = $this->createDatabase($state);
         $connection = $this->createMock(Connection::class);
+        $connection->method('getConfiguration')->willReturn(new Configuration());
         $connection->method('getParams')->willReturn($params);
         $connection->method('getSchemaManager')->willReturn($database->getSchemaManager());
         $connection->method('fetchOne')->willReturnCallback([$database, 'fetchOne']);

@@ -13,6 +13,8 @@ use Ibexa\Bundle\Core\ApiLoader\RepositoryConfigurationProvider;
 use Ibexa\Bundle\Core\Command\BackwardCompatibleCommand;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Psr\Cache\CacheItemPoolInterface;
 use Sensio\Bundle\DistributionBundle\Composer\ScriptHandler;
@@ -141,8 +143,11 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
         $installer->importData();
         $this->importNgLayoutsSchema($output);
         $installer->importBinaries();
-        if ($this->extraLanguagesSupport !== null) {
-            $this->extraLanguagesSupport->register();
+        if ($this->extraLanguagesSupport !== null && $this->hasTablesOfExtraLanguages()) {
+            $obstacle = $this->extraLanguagesSupport->register();
+            if ($obstacle !== null) {
+                $output->writeln('<comment>' . $obstacle . '</comment>');
+            }
         }
         $this->cacheClear();
 
@@ -157,6 +162,14 @@ final class InstallPlatformCommand extends Command implements BackwardCompatible
         $this->executeCommand($output, 'bazinga:js-translation:dump public/assets --merge-domains');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * An installer of a project can have a schema of its own, without these tables.
+     */
+    private function hasTablesOfExtraLanguages(): bool
+    {
+        return ExponentialDatabase::hasTables($this->connection, array_merge(['ezsite_data'], Gateway::TABLES));
     }
 
     private function checkPermissions(): void
