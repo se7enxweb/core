@@ -76,8 +76,7 @@
         "phpunit/phpunit": "8.4.0",
         "twig/twig": "<3.11.7 || >=3.12 <3.19.4 || >=3.20 <3.32.1",
         "league/flysystem": "<2.5.1 || >=2.6 <3.36",
-        "php-http/client-common": "<2.7.5 || 2.8.0",
-        "se7enxweb/tagsbundle": "<5.3.5"
+        "php-http/client-common": "<2.7.5 || 2.8.0"
     },
     "replace": {
         "ezsystems/ezplatform-kernel": "*",
