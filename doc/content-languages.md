@@ -10,7 +10,10 @@ a website can have more languages than that. They are switched on in Exponential
 It reads and saves content, names, URL aliases, content types, object states and the list of languages in all languages.
 The number of a language without a place starts at 1000000001. The platform and Exponential store them in the same way.
 
-Versions up to 4.6.33.9 do not save anything on such a website. They say so in the message, and nothing is changed.
+Versions 4.6.33.8 and 4.6.33.9 do not save anything on such a website. They say so in the message, and nothing is changed.
+
+**Version 4.6.33.7 and older do not know these languages.** They do save, and translations are lost. Do not switch the
+languages on while such a version uses the database.
 
 ## Switching them on
 
