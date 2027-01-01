@@ -147,6 +147,9 @@ und folgen Sie [Die Datenbank einer Exponential-Installation verwenden](exponent
 Linie 6 hat den Befehl dafür nur in Versionen, die neuer als 6.0.0.6 sind, siehe
 [Datenbanken](databases.md#eine-datenbank-mit-exponential-nur-mit-der-richtigen-version).
 
+Exponential 6.0.14 und früher behalten nicht alles, was die Plattform speichert, zum Beispiel Stichwörter: Lesen Sie zuerst
+[Was Exponential nicht behält](exponential-settings.md#was-exponential-nicht-behält).
+
 - Getestet sind MariaDB 11.4 und PostgreSQL 18.
 - MySQL und MariaDB speichern jeden Schritt von `exponential:database:adopt --apply` für sich. Bricht ein Lauf auf halbem
   Weg ab, führen Sie ihn noch einmal aus. PostgreSQL nimmt den ganzen Lauf zurück.

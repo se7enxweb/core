@@ -294,6 +294,20 @@ translatable, as the folder has. It stops with an error, and nothing is stored. 
 The platform recognizes the draft by the locations Exponential stores with it. Content without a location has none, so
 publish a draft of such content in Exponential, or name the languages when the platform publishes it.
 
+## What Exponential does not keep
+
+Exponential 6.0.14 and earlier do not know three things that the platform stores. If you save in Exponential:
+
+- a new version of the content loses the keywords that the platform had stored in its keyword fields (`ezkeyword`)
+- the mark for the thumbnail field of a content type is switched off
+- the date of a password change is not updated
+
+This is corrected in the main branch of Exponential from commit `eeb5148414c8` on. Until your Exponential contains the
+correction, edit content with keyword fields only on one side.
+
+It was seen on PostgreSQL, MySQL 8.4, MariaDB 11.4, SQL Server 2022 and Oracle 23ai Free. The correction ran in the tests on
+MySQL, PostgreSQL and MongoDB, not on MariaDB, SQL Server and Oracle.
+
 ## What has no counterpart
 
 `exponential:settings:show` lists it: host matching by a part of the name (`HostMatchMethod` other than `strict`) or

@@ -18,6 +18,8 @@ ibexa:
         names: exponential
 ```
 
+After this change, run `php bin/console cache:clear`. Until then the platform in production does not see the setting.
+
 [`exponential_root`](exponential-settings.md) sets this as well. The platform then translates the names of tables,
 columns and field types in every statement. Statements of your own code can use either name.
 

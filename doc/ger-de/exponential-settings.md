@@ -310,6 +310,21 @@ Die Plattform erkennt den Entwurf an den Orten, die Exponential mit ihm speicher
 Veröffentlichen Sie einen Entwurf solcher Inhalte deshalb in Exponential, oder geben Sie beim Veröffentlichen durch die
 Plattform die Sprachen an.
 
+## Was Exponential nicht behält
+
+Exponential 6.0.14 und früher kennen drei Dinge nicht, die die Plattform speichert. Wenn Sie in Exponential speichern:
+
+- verliert eine neue Version des Inhalts die Stichwörter, die die Plattform in ihren Stichwort-Feldern (`ezkeyword`)
+  gespeichert hatte
+- wird die Markierung für das Vorschaubild-Feld eines Inhaltstyps ausgeschaltet
+- wird das Datum einer Passwortänderung nicht aktualisiert
+
+Im Hauptzweig (`main`) von Exponential ist das ab dem Commit `eeb5148414c8` korrigiert. Bis Ihr Exponential die Korrektur
+enthält, bearbeiten Sie Inhalte mit Stichwort-Feldern nur auf einer Seite.
+
+Gesehen wurde es auf PostgreSQL, MySQL 8.4, MariaDB 11.4, SQL Server 2022 und Oracle 23ai Free. Die Korrektur lief in den
+Tests auf MySQL, PostgreSQL und MongoDB, nicht auf MariaDB, SQL Server und Oracle.
+
 ## Was keine Entsprechung hat
 
 `exponential:settings:show` listet es auf: Host-Zuordnung über einen Teil des Namens (`HostMatchMethod` anders als `strict`)

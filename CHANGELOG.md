@@ -87,6 +87,11 @@ changes are listed in the `ibexa/core` release notes.
   MongoDB, the title of an article has the values for its position and for
   "thumbnail" it always had on PostgreSQL and in Exponential. They were swapped.
   Existing sites need no change: the title is the first field either way.
+- Fixed: On a database shared with Exponential, Exponential can bookmark the pages
+  of its administration. A foreign key from the bookmarks to the locations refused
+  that. A migration drops it, and the platform removes the bookmarks of a deleted
+  location itself. SQLite keeps the key in an existing database.
+- Fixed: When content is deleted, the cache forgets the content below it too.
 - Fixed: The path above a custom URL alias, such as `/team` for `/team/people`,
   can be looked up when it has no destination of its own: a visitor gets the
   start page and not an error. `URLAlias::$destination` is null then.

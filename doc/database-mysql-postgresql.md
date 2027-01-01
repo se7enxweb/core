@@ -145,6 +145,9 @@ The platform can use the database of an Exponential 6 installation. Set the addr
 Line 6 has the command for it only in versions newer than 6.0.0.6, see
 [Databases](databases.md#one-database-with-exponential-only-with-the-right-version).
 
+Exponential 6.0.14 and earlier do not keep everything that the platform stores, such as keywords: read
+[What Exponential does not keep](exponential-settings.md#what-exponential-does-not-keep) first.
+
 - Tested are MariaDB 11.4 and PostgreSQL 18.
 - MySQL and MariaDB save each step of `exponential:database:adopt --apply` on its own. If a run stops half way, run it
   again. PostgreSQL takes the whole run back.

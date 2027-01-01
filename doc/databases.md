@@ -65,14 +65,15 @@ A live site cannot use these databases yet, with any release. The table shows wh
 
 | Database | What is there | What is missing |
 | --- | --- | --- |
-| [SQL Server](database-sqlserver.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.5 or later. The changes to the core, from version 6.0.0.7 on. The tests of both run on SQL Server 2022 | A complete installation, see below. Tests of a complete site |
-| [Oracle](database-oracle.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.5 or later. Its tests run on Oracle 18c XE and 23ai Free. The tests of the core run on 23ai Free, in the branch `6.x` | A release: the corrections for Oracle come after 6.0.0.8. A complete installation, see below. Tests of a complete site |
-| [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. Tested on MongoDB 5.0 and 8.0 | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
+| [SQL Server](database-sqlserver.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.6 or later. The changes to the core, for a new installation from version 6.0.0.9 on. The tests of both run on SQL Server 2022 | Tests of a site with demo content, with Exponential Platform Layouts or of the edition Nexus |
+| [Oracle](database-oracle.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.6 or later. Its tests run on Oracle 18c XE and 23ai Free. The changes to the core, from version 6.0.0.9 on. The tests of the core run on 23ai Free | Tests of a site with demo content, with Exponential Platform Layouts or of the edition Nexus |
+| [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. The complete tests run on MongoDB 8.0. On 5.0, the storage, the installation and complete sites are tested | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
 
-A complete installation on SQL Server and Oracle is not possible with a released version yet. It needs `se7enxweb/user` 6.0.0.4
-and `se7enxweb/messenger` 6.0.0.3 or later, which are released, and a version of the platform newer than 6.0.0.8, which is not.
-The tests of the core cover less: they run the migrations of the core, on SQL Server from 6.0.0.7 on and on Oracle in the
-branch `6.x`, and not those of other packages.
+From version 6.0.0.9 of the platform on, a new site can be installed on SQL Server and Oracle. It needs `se7enxweb/user`
+6.0.0.4 or later and `se7enxweb/messenger` 6.0.0.3 or later. This was tested on SQL Server 2022 and Oracle 23ai Free,
+also with one new database for the platform and Exponential. Sharing a database needs the main branch of Exponential.
+These were single tests. The tests of the core, which run with every change, cover less: they run the migrations of the
+core, not those of other packages.
 
 ## Other lines
 

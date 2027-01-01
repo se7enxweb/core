@@ -18,6 +18,9 @@ ibexa:
         names: exponential
 ```
 
+Führen Sie nach dieser Änderung `php bin/console cache:clear` aus. Bis dahin sieht die Plattform in Produktion die
+Einstellung nicht.
+
 [`exponential_root`](exponential-settings.md) setzt das ebenfalls. Die Plattform übersetzt dann die Namen von Tabellen,
 Spalten und Feldtypen in jeder Anweisung. Anweisungen in Ihrem eigenen Code können beide Namen verwenden.
 

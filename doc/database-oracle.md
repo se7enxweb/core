@@ -6,25 +6,29 @@ Deutsch: [Oracle](ger-de/database-oracle.md)
 of the platform run on Oracle 23ai Free, those of the driver also on Oracle 18c XE. For the state of all databases see
 [Databases](databases.md).
 
-**A complete installation is not possible with a released version yet.** It needs `se7enxweb/user` 6.0.0.4 and
-`se7enxweb/messenger` 6.0.0.3 or later, which are released, and a version of the platform newer than 6.0.0.8, which is not.
-With these, a new site of the edition DXP was installed on Oracle in a test and used in a browser.
+**A new site can be installed from version 6.0.0.9 of the platform on.** It needs `se7enxweb/user` 6.0.0.4 or later and
+`se7enxweb/messenger` 6.0.0.3 or later. In a test, a new site of the edition DXP was installed on Oracle 23ai Free and
+used in a browser.
+
+**One database for the platform and Exponential** was tested too, from 6.0.0.9 on: a new installation of Exponential,
+then `exponential:database:adopt --apply`, then saving and reading on both sides in turns. It needs the main branch of
+Exponential.
 
 Not tested yet:
 
 - Oracle 19c and 21c themselves. The driver is written for 19c and later
 - Autonomous Database, Real Application Clusters and Data Guard
 - the search with Solr on a site with Oracle. The search in the database, which is the default, is tested
-- one database for the platform and Exponential
-- a new site of the edition Nexus, and a new site with demo content
+- a database shared with Exponential that already has older content, or more than 62 languages
+- a new site of the edition Nexus, one with demo content, and one with Exponential Platform Layouts
 - encrypted connections and reading from replicas
 
 ## Requirements
 
 - An Oracle database with the character set `AL32UTF8`.
 - The PHP extension `oci8`. The extension `pdo_oci` is not enough.
-- A version of the platform **newer than 6.0.0.8**, which is not released yet, `se7enxweb/doctrine-schema` **6.0.0.5 or
-  later** and `se7enxweb/doctrine-migrations` **6.0.0.2 or later**. Update the last two with
+- Version **6.0.0.9 or later** of the platform, `se7enxweb/doctrine-schema` **6.0.0.6 or later** and
+  `se7enxweb/doctrine-migrations` **6.0.0.2 or later**. Update the last two with
   `composer update se7enxweb/doctrine-schema se7enxweb/doctrine-migrations`.
 
 Check the extension on the command line and for the web server:
@@ -92,7 +96,11 @@ are off by default, see the [settings of MySQL and PostgreSQL](database-mysql-po
 
 ## Sharing the database with Exponential
 
-This is not tested. Do not run `exponential:database:adopt --apply` on the Oracle database of a site you need.
+From version 6.0.0.9 on, this was tested with a new installation of Exponential only. It needs the main branch of
+Exponential. Do not run `exponential:database:adopt --apply` on the Oracle database of a site you need.
+
+Exponential 6.0.14 and earlier do not keep everything that the platform stores, such as keywords: read
+[What Exponential does not keep](exponential-settings.md#what-exponential-does-not-keep) first.
 
 What is there: the driver knows the columns that have another name in the tables of Exponential on Oracle. For new rows it
 uses the trigger and the sequence that Exponential created for a table.
