@@ -131,7 +131,7 @@ Missing columns
 | Nothing was changed. These columns have no type, and the platform cannot read their tables | Nur auf SQLite. Legen Sie jede genannte Tabelle neu an, mit einem Typ für jede Spalte, und kopieren Sie ihre Zeilen. Tabellen, die die Plattform nicht verwendet, können bleiben, wie sie sind. |
 | Nothing was changed. Add --backup-exists to confirm that a backup of the database exists. | Machen Sie die Sicherung und ergänzen Sie dann die Option. |
 | Images and files are not shared with Exponential | Setzen Sie [`exponential_root`](exponential-settings.md) und entfernen Sie `var_dir` aus dem Projekt. |
-| RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Tragen Sie die Migration als ausgeführt ein, statt sie auszuführen: `ibexa:doctrine:migrations:version --add`. |
+| These roles have a "state/assign" policy with a Location or Subtree limitation | In der Plattform gibt eine solche Richtlinie kein Recht. Der Befehl und die Migrationen ändern sie nicht. Ohne die Einschränkung würde die Richtlinie das Recht im ganzen Inhaltsbaum geben. |
 
 `exponential:install` lehnt die Datenbank einer Exponential-Installation ab und nennt diesen Befehl. Es hält auch mit der
 Option `--delete-existing-content` an, bevor es etwas ändert. Hat die Datenbank auch einen Versionseintrag der Plattform,

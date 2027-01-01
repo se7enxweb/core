@@ -9,6 +9,9 @@ changes are listed in the `ibexa/core` release notes.
   SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
   tables have ids of their own there, newer than 2.0.2. An older one is named
   before anything is changed.
+
+## 6.0.0.11
+
 - Added: `exponential:database:repair-keywords` gives versions made in Exponential
   the keywords back they lost on a shared database. It only lists them without
   `--apply`. See `doc/exponential-settings.md`.
