@@ -13,6 +13,11 @@ changes are listed in the `ibexa/core` release notes.
   of the start page.
 - Fixed: Installing again into a database that has the tables of Exponential works
   on SQLite and PostgreSQL. It stopped at an index or a column that was there.
+- Fixed: `exponential:reindex` and the installation of the media demo could leave
+  content out of the search index, on MySQL, MariaDB and SQL Server. Several
+  processes fill the index, and the database sometimes makes one of them give up
+  (a deadlock). Every item that process had left was then missing. Now the item is
+  written again. Until then, `exponential:reindex --processes=1` fills the index.
 - Fixed: `exponential:database:check` and `exponential:database:adopt` work in a
   database that has the tables of the platform beside those of Exponential when
   the platform is set to use those of Exponential. `check` could not look at it,

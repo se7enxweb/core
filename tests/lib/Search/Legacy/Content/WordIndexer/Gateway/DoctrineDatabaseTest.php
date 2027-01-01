@@ -9,7 +9,10 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Search\Legacy\Content\WordIndexer\Gateway;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception as DoctrineException;
+use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Error;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
@@ -92,6 +95,86 @@ final class DoctrineDatabaseTest extends TestCase
         }
 
         self::assertFalse($this->connection->isTransactionActive());
+    }
+
+    public function testItemIsWrittenAgainAfterDeadlock(): void
+    {
+        $attempts = 0;
+        $searchIndex = $this->createSearchIndexWithDeadlocks(2, $attempts);
+
+        $this->createGateway($searchIndex)->index(self::createFullTextData());
+
+        self::assertSame(3, $attempts);
+        self::assertSame(0, $this->connection->getTransactionNestingLevel());
+    }
+
+    public function testItemIsGivenUpAfterFiveDeadlocks(): void
+    {
+        $attempts = 0;
+        $searchIndex = $this->createSearchIndexWithDeadlocks(100, $attempts);
+
+        try {
+            $this->createGateway($searchIndex)->index(self::createFullTextData());
+            self::fail('Expected the deadlock to be told');
+        } catch (DeadlockException) {
+        }
+
+        self::assertSame(5, $attempts);
+        self::assertSame(0, $this->connection->getTransactionNestingLevel());
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function providerForTestTransactionOfCallerCannotBeSavedAfterDeadlock(): iterable
+    {
+        yield 'one transaction' => [1];
+        yield 'a transaction in another one' => [2];
+    }
+
+    #[DataProvider('providerForTestTransactionOfCallerCannotBeSavedAfterDeadlock')]
+    public function testTransactionOfCallerCannotBeSavedAfterDeadlock(int $level): void
+    {
+        $attempts = 0;
+        $gateway = $this->createGateway($this->createSearchIndexWithDeadlocks(1, $attempts));
+        for ($i = 0; $i < $level; ++$i) {
+            $this->connection->beginTransaction();
+        }
+
+        try {
+            $gateway->index(self::createFullTextData());
+            self::fail('Expected the deadlock to be told');
+        } catch (DeadlockException) {
+        }
+
+        self::assertSame(1, $attempts);
+        self::assertSame($level, $this->connection->getTransactionNestingLevel());
+        $this->expectException(DoctrineException::class);
+        $this->connection->commit();
+    }
+
+    /**
+     * Like MySQL, MariaDB and SQL Server it ends the whole transaction, and Doctrine does not know.
+     */
+    private function createSearchIndexWithDeadlocks(
+        int $deadlocks,
+        int &$attempts
+    ): SearchIndex {
+        $searchIndex = self::createStub(SearchIndex::class);
+        $searchIndex->method('getContentObjectWords')->willReturnCallback(
+            function () use ($deadlocks, &$attempts): array {
+                if (++$attempts <= $deadlocks) {
+                    $this->connection->executeStatement('ROLLBACK');
+
+                    throw new DeadlockException(new class('Deadlock found') extends AbstractException {}, null);
+                }
+
+                return [];
+            }
+        );
+        $searchIndex->method('getWords')->willReturn([['id' => 1, 'word' => 'foo']]);
+
+        return $searchIndex;
     }
 
     public function testPurgeFailureRollsBackTransaction(): void
