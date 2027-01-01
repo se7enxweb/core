@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
 
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
 use Ibexa\Core\FieldType\BinaryBase\Value;
 use Ibexa\Core\FieldType\BinaryBase\Value as BinaryBaseValue;
 use Ibexa\Core\FieldType\BinaryFile\Value as BinaryFileValue;
@@ -158,7 +157,7 @@ final class BinaryFileIntegrationTest extends BaseBinaryFileIntegrationTestCaseC
      */
     protected function checkSearchEngineSupport(): void
     {
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if (self::isLegacySearchEngineSetup()) {
             self::markTestSkipped(
                 "'ibexa_binaryfile' field type is not searchable with Legacy Search Engine"
             );

@@ -11,7 +11,6 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Field;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalNot;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Depends;
 
@@ -117,7 +116,7 @@ abstract class SearchMultivaluedBaseIntegrationTestCase extends SearchBaseIntegr
     {
         if (
             isset($this->legacyUnsupportedOperators[$operator])
-            && $this->getSetupFactory() instanceof Legacy
+            && self::isLegacySearchEngineSetup()
         ) {
             self::markTestSkipped(
                 'Legacy Search Engine does not properly support multivalued fields ' .
