@@ -96,6 +96,16 @@ final class SchemaAdopterTest extends TestCase
         self::assertSame('item_hidden', $plan->getIndexes()[0]['index']->getObjectName()->toString());
     }
 
+    /**
+     * A "schema_filter" of the project hides the tables from Doctrine.
+     */
+    public function testPlanKnowsTheTablesTheProjectHides(): void
+    {
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
+
+        self::assertSame(['setting'], array_keys($this->adopter->plan()->getTables()));
+    }
+
     public function testPlanReportsWhatIsNotAdded(): void
     {
         self::assertSame(

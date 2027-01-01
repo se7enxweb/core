@@ -11,7 +11,6 @@ namespace Ibexa\Bundle\RepositoryInstaller\Adoption;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
-use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
@@ -178,9 +177,6 @@ final class DatabaseContentInspector
             }
         }
 
-        return array_map(
-            static fn (OptionallyQualifiedName $name): string => strtolower($name->getUnqualifiedName()->getValue()),
-            array_values($this->connection->createSchemaManager()->introspectTableNames())
-        );
+        return array_map(strtolower(...), ExponentialDatabase::getTableNames($this->connection));
     }
 }

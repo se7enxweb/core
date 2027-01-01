@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Core\Persistence\Legacy\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 
@@ -89,6 +90,26 @@ final class ExponentialDatabase
         $configuration->setSchemaAssetsFilter(static fn (): bool => true);
         try {
             return $connection->createSchemaManager()->tablesExist($tables);
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
+    }
+
+    /**
+     * Without the filter of the project, which may hide tables from Doctrine.
+     *
+     * @return list<non-empty-string> as they are named in the database
+     */
+    public static function getTableNames(Connection $connection): array
+    {
+        $configuration = $connection->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(static fn (): bool => true);
+        try {
+            return array_map(
+                static fn (OptionallyQualifiedName $name): string => $name->getUnqualifiedName()->getValue(),
+                array_values($connection->createSchemaManager()->introspectTableNames())
+            );
         } finally {
             $configuration->setSchemaAssetsFilter($filter);
         }

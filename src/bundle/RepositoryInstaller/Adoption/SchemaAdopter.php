@@ -27,6 +27,7 @@ use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\SqlLexicalRules;
 use Ibexa\Contracts\DoctrineSchema\Database\Collation\SiteCollationReaderInterface;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\SqlTranslator;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\GeneratedColumn;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\TriggerNumbering;
@@ -120,8 +121,7 @@ final class SchemaAdopter
     {
         $schemaManager = $this->connection->createSchemaManager();
         $existingTables = [];
-        foreach ($schemaManager->introspectTableNames() as $name) {
-            $name = $name->getUnqualifiedName()->getValue();
+        foreach (ExponentialDatabase::getTableNames($this->connection) as $name) {
             $existingTables[strtolower($name)] = $name;
         }
 

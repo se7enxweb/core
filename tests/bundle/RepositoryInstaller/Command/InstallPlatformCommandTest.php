@@ -94,6 +94,55 @@ final class InstallPlatformCommandTest extends TestCase
         yield ['ibexa_content'];
     }
 
+    /**
+     * A "schema_filter" of the project hides the tables of the platform from Doctrine.
+     *
+     * @param class-string<CoreInstaller> $installer
+     */
+    #[DataProvider('providerForInstallers')]
+    public function testRefusesWhenTheProjectHidesTheTables(
+        string $type,
+        string $installer
+    ): void {
+        $this->createContent('ibexa_content');
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
+
+        $tester = new CommandTester($this->createCommand([$type => fn (): Installer => new $installer($this->connection)]));
+        $tester->execute(['type' => $type], ['interactive' => false]);
+
+        self::assertSame(InstallPlatformCommand::EXIT_DATABASE_HAS_CONTENT, $tester->getStatusCode());
+        self::assertStringContainsString('holds 1 content items', $tester->getDisplay());
+    }
+
+    /**
+     * @param class-string<CoreInstaller> $installer
+     */
+    #[DataProvider('providerForInstallers')]
+    public function testAsksWhenTheProjectHidesTheTables(
+        string $type,
+        string $installer
+    ): void {
+        $this->createContent('ibexa_content');
+        $this->connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
+
+        $tester = new CommandTester($this->createCommand([$type => fn (): Installer => new $installer($this->connection)]));
+        $tester->setInputs(['no']);
+        $tester->execute(['type' => $type, '--delete-existing-content' => true]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('The database is not empty.', $tester->getDisplay());
+        self::assertSame(1, $this->connection->fetchOne('SELECT COUNT(*) FROM ibexa_content'));
+    }
+
+    /**
+     * @return iterable<array{string, class-string<CoreInstaller>}>
+     */
+    public static function providerForInstallers(): iterable
+    {
+        yield ['exponential-oss', ExponentialOssInstaller::class];
+        yield ['exponential-media', ExponentialMediaInstaller::class];
+    }
+
     public function testInstallsWhenToldToDeleteContent(): void
     {
         $this->createContent('ezcontentobject');
