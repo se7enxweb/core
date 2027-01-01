@@ -125,14 +125,14 @@ already gone. Repeat the removal, or build the index again with `exponential:rei
 
 ## Searching very large sites
 
-The search on MongoDB is made for up to about 50,000 content items. For larger sites, use Solr or Elasticsearch.
+The search on MongoDB is made for up to about 50,000 content items. For larger sites, use Solr.
 
 Some criteria, for example for fields, object states or user groups, first read the ids of all content items that fit.
 These ids become a list in the next query, and MongoDB refuses a query of more than 16 MB. The platform therefore allows
 1,000,000 ids in one query. A search that needs more is refused:
 
-> The query needs a list of 1200000 ids, MongoDB takes up to 1000000 in one query. Use narrower criteria, or a search
-> engine such as Solr or Elasticsearch.
+> The query needs a list of 1200000 ids, MongoDB takes up to 1000000 in one query. Use narrower criteria, or Solr as
+> the search engine.
 
 PHP can reach its own limit earlier: such a list takes tens of megabytes for every 100,000 items while it is read. If PHP
 stops with "Allowed memory size exhausted" during a search, the ways out are the same.

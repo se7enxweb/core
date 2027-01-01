@@ -160,9 +160,18 @@ class Legacy extends SetupFactory
      */
     public function insertData(): void
     {
-        $connection = $this->getDatabaseConnection();
         $this->cleanupVarDir($this->getInitialVarDir());
 
+        if ($this->isMongoDb()) {
+            LegacyTestContainerBuilder::importMongoDbData(
+                $this->getServiceContainer(),
+                $this->getInitialDataFixture()
+            );
+
+            return;
+        }
+
+        $connection = $this->getDatabaseConnection();
         $fixtureImporter = LegacyTestContainerBuilder::createFixtureImporter($connection);
         $fixtureImporter->import($this->getInitialDataFixture());
     }
@@ -223,6 +232,12 @@ class Legacy extends SetupFactory
      */
     protected function initializeSchema(): void
     {
+        if (!self::$schemaInitialized && $this->isMongoDb()) {
+            LegacyTestContainerBuilder::importMongoDbSchema($this->getServiceContainer());
+
+            self::$schemaInitialized = true;
+        }
+
         if (!self::$schemaInitialized) {
             $schemaImporter = new LegacySchemaImporter(
                 $this->getDatabaseConnection(),
@@ -253,6 +268,11 @@ class Legacy extends SetupFactory
         }
 
         return $this->connection;
+    }
+
+    private function isMongoDb(): bool
+    {
+        return str_starts_with(self::$db, 'mongodb');
     }
 
     /**

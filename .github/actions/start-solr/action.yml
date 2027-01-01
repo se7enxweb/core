@@ -1,0 +1,48 @@
+name: Start Solr
+description: >-
+    Starts Solr with the six cores of the test suite phpunit-integration-legacy-solr.xml on port 8983. The package
+    se7enxweb/solr has to be installed; it brings the configuration.
+
+inputs:
+    solr-version:
+        description: Tag of the public image "solr"
+        required: false
+        default: '10.0.0'
+
+runs:
+    using: composite
+    steps:
+        -   name: Start Solr
+            shell: bash
+            env:
+                SOLR_VERSION: ${{ inputs.solr-version }}
+                ALLOW_URLS: localhost:8983/solr
+            run: |
+                home=$RUNNER_TEMP/solr
+                mkdir -p "$home/image"
+                docker create --name solr-files "solr:$SOLR_VERSION"
+                docker cp -q solr-files:/opt/solr/server "$home/image/server"
+                docker rm solr-files > /dev/null
+                bash vendor/se7enxweb/solr/bin/generate-solr-config.sh \
+                    --solr-install-dir="$home/image" --solr-version="$SOLR_VERSION" \
+                    --destination-dir="$home/data/template/conf"
+                for core in core0 core1 core2 core3 core4 core5; do
+                    mkdir "$home/data/$core"
+                    cp -r "$home/data/template/conf" "$home/data/$core/conf"
+                    echo "name=$core" > "$home/data/$core/core.properties"
+                done
+                chmod -R a+rwX "$home/data"
+                docker run -d --name solr -p 8983:8983 -v "$home/data:/var/solr/data" \
+                    "solr:$SOLR_VERSION" solr-foreground --user-managed
+                for try in $(seq 1 60); do
+                    status=$(curl -s 'http://localhost:8983/solr/admin/cores?action=STATUS&wt=json' || true)
+                    if [ "$(jq '.status | length' <<< "$status" 2> /dev/null)" = 6 ]; then
+                        echo "SOLR_VERSION=$SOLR_VERSION" >> "$GITHUB_ENV"
+                        exit 0
+                    fi
+                    sleep 2
+                done
+                echo "$status"
+                docker logs solr | tail -50
+                echo "::error::Solr has not loaded its six cores"
+                exit 1

@@ -1,0 +1,39 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * @copyright Copyright (C) Ibexa AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+/*
+ * The console of a project, with the kernel of the tests: the command for reindexing starts it for each portion.
+ * Content that cannot be indexed is an error here, so that the test hears of it.
+ */
+
+use Ibexa\Tests\Integration\SolrSearch\IndexingErrors;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Input\ArgvInput;
+
+require_once dirname(__DIR__, 6) . '/vendor/autoload.php';
+
+// The kernel of the tests has a cache for each environment. A running command sets these variables, so the processes it
+// starts would not find the container that was built before, and two of them would build it at the same moment.
+foreach (['COLUMNS', 'LINES', 'SHELL_VERBOSITY'] as $name) {
+    putenv($name);
+    unset($_ENV[$name], $_SERVER[$name]);
+}
+
+$input = new ArgvInput();
+$class = (string)getenv('KERNEL_CLASS');
+$kernel = new $class($input->getParameterOption('--env', 'test'), !$input->hasParameterOption('--no-debug'));
+$application = new Application($kernel);
+$application->setAutoExit(false);
+$errors = IndexingErrors::collect($application);
+$status = $application->run($input);
+if ($errors->getErrors() !== []) {
+    fwrite(STDERR, implode("\n", $errors->getErrors()) . "\n");
+    $status = 1;
+}
+exit($status);

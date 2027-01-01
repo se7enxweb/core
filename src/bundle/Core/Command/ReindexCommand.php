@@ -55,6 +55,9 @@ class ReindexCommand extends Command
     /** After so many errors without a single success, the search engine is at fault and not the content. */
     private const int MAX_ERRORS_AT_START = 3;
 
+    /** So much of what a failed process wrote is shown, the log has all of it. */
+    private const int MAX_LINES_OF_A_FAILED_PROCESS = 40;
+
     /** @var Indexer|IncrementalIndexer */
     private $searchIndexer;
 
@@ -323,6 +326,7 @@ class ReindexCommand extends Command
         $failedContentIds = [];
         if ($processCount > 1) {
             $failedContentIds = $this->runParallelProcess(
+                $output,
                 $progress,
                 $batchList,
                 (int)$processCount,
@@ -441,6 +445,7 @@ class ReindexCommand extends Command
      * @throws \Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException
      */
     private function runParallelProcess(
+        OutputInterface $output,
         ProgressBar $progress,
         iterable $batchList,
         int $processCount,
@@ -449,6 +454,8 @@ class ReindexCommand extends Command
         $failedContentIds = [];
         /** @var array<int, int[]> $portions */
         $portions = [];
+        /** @var array<int, int|null> $processIds */
+        $processIds = [];
         $generator = $this->buildGenerator($batchList);
         /** @var Process[]|null[] $processes */
         $processes = array_fill(0, $processCount, null);
@@ -465,13 +472,9 @@ class ReindexCommand extends Command
 
                     if (!$process->isSuccessful()) {
                         array_push($failedContentIds, ...$this->getFailedContentIds($process, $portions[$key]));
-                        $this->logger->error(
-                            sprintf(
-                                'Child indexer process returned: %s - %s',
-                                $process->getExitCodeText(),
-                                $process->getErrorOutput()
-                            )
-                        );
+                        $progress->clear();
+                        $this->reportFailedProcess($output, $process, $processIds[$key]);
+                        $progress->display();
                     }
                 }
 
@@ -483,6 +486,7 @@ class ReindexCommand extends Command
                 $portions[$key] = $generator->current();
                 $processes[$key] = $this->getPhpProcess($portions[$key], $commit);
                 $processes[$key]->start();
+                $processIds[$key] = $processes[$key]->getPid();
                 $generator->next();
             }
 
@@ -492,6 +496,33 @@ class ReindexCommand extends Command
         } while (!empty($processes));
 
         return $failedContentIds;
+    }
+
+    /**
+     * A process can end before it has a log, so what it wrote is shown here as well.
+     */
+    private function reportFailedProcess(
+        OutputInterface $output,
+        Process $process,
+        ?int $processId
+    ): void {
+        $exitCode = (int)$process->getExitCode();
+        $message = sprintf(
+            'Process %s ended with exit code %d%s',
+            $processId ?? '(number unknown)',
+            $exitCode,
+            isset(Process::$exitCodes[$exitCode]) ? ' (' . Process::$exitCodes[$exitCode] . ')' : ''
+        );
+        // PHP writes a fatal error to either of them, depending on its settings
+        $text = trim(trim($process->getErrorOutput()) . "\n" . trim($process->getOutput()));
+        $this->logger->error($message . ($text === '' ? '' : ': ' . $text));
+
+        $output->writeln('');
+        $output->writeln('<error>' . $message . ($text === '' ? ' and wrote nothing.' : ':') . '</error>');
+        if ($text !== '') {
+            $lines = array_slice(explode("\n", $text), -self::MAX_LINES_OF_A_FAILED_PROCESS);
+            $output->writeln($lines, OutputInterface::OUTPUT_RAW);
+        }
     }
 
     /**

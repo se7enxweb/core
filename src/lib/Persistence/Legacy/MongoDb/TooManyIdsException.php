@@ -20,8 +20,8 @@ final class TooManyIdsException extends RuntimeException
         int $limit
     ): self {
         return new self(sprintf(
-            'The query needs a list of %d ids, MongoDB takes up to %d in one query. Use narrower criteria, or a search'
-                . ' engine such as Solr or Elasticsearch.',
+            'The query needs a list of %d ids, MongoDB takes up to %d in one query. Use narrower criteria, or Solr'
+                . ' as the search engine.',
             $number,
             $limit
         ));

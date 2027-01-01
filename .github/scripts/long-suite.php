@@ -16,9 +16,11 @@ declare(strict_types=1);
  *       compares the results of all parts with the output of
  *       "phpunit -c phpunit-integration-legacy.xml --list-tests", and the number of skipped tests with SKIPPED
  *   long-suite.php skipped <suite> <junit.xml>   compares the number of skipped tests of another suite with SKIPPED
+ *
+ * LONG_SUITE=phpunit-integration-legacy-solr does the same with the suite for Solr.
  */
 
-const SUITE = 'phpunit-integration-legacy';
+define('SUITE', getenv('LONG_SUITE') ?: 'phpunit-integration-legacy');
 
 /** Files below tests/integration, about 11 to 16 minutes each on SQL Server, without the setup. */
 const PARTS = [
@@ -34,6 +36,10 @@ const PARTS = [
  */
 const SKIPPED = [
     'phpunit-integration-legacy.xml' => 5262,
+    // Searches in fields with several values, about 1,230, are skipped here too: the condition for them was made for the
+    // search in the database and also applies to Solr. So they say nothing about Solr yet. Most of the others are searches in
+    // binary files, media, images and addresses.
+    'phpunit-integration-legacy-solr.xml' => 3250,
     'phpunit-integration-new-installation.xml' => 0,
     // One of them needs MySQL or MariaDB: only these refuse to compare texts with different collations
     'phpunit-integration.xml' => 27,
@@ -192,7 +198,7 @@ function check(string $list, array $reports): void
         fail('The parts are not the whole suite');
     }
 
-    checkSkipped('phpunit-integration-legacy.xml', $skipped);
+    checkSkipped(SUITE . '.xml', $skipped);
 }
 
 function countSkipped(string $report): int

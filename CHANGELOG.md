@@ -5,6 +5,8 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: `exponential:reindex` shows the number, the exit code and the error output
+  of a process that failed. So far the error output was only in the log.
 - Added: `exponential:settings:show` and `exponential:database:adopt` name the
   languages Exponential uses for a siteaccess and the project leaves out. Content
   only in such a language answers with the status 404, also the start page.
