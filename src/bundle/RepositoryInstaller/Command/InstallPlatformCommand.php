@@ -15,6 +15,8 @@ use Ibexa\Bundle\RepositoryInstaller\Installer\Installer;
 use Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface;
 use Ibexa\Contracts\Core\Repository\Exceptions\ContentFieldValidationException;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use LogicException;
 use Psr\Cache\CacheItemPoolInterface;
@@ -125,7 +127,12 @@ final class InstallPlatformCommand extends Command
         $installer->importSchema();
         $installer->importData();
         $installer->importBinaries();
-        $this->extraLanguagesSupport?->register();
+        $obstacle = $this->extraLanguagesSupport !== null && $this->hasTablesOfExtraLanguages()
+            ? $this->extraLanguagesSupport->register()
+            : null;
+        if ($obstacle !== null) {
+            $io->note($obstacle);
+        }
 
         if ($input->isInteractive()) {
             $io->warning(
@@ -144,6 +151,18 @@ final class InstallPlatformCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * An installer of a project can have a schema of its own, without these tables.
+     */
+    private function hasTablesOfExtraLanguages(): bool
+    {
+        return ExponentialDatabase::hasTables($this->connection, Gateway::TABLES)
+            && (
+                ExponentialDatabase::hasTables($this->connection, ['ibexa_site_data'])
+                || ExponentialDatabase::hasTables($this->connection, ['ezsite_data'])
+            );
     }
 
     private function checkPermissions(): void
