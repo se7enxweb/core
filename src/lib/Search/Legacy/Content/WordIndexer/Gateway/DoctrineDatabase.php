@@ -35,6 +35,8 @@ class DoctrineDatabase extends Gateway
     /** How often an item is written when the database keeps choosing this process to give up */
     private const int MAX_ATTEMPTS = 5;
 
+    private const string SAVEPOINT = 'SEARCH_INDEX';
+
     /** @var Connection */
     protected $connection;
 
@@ -360,22 +362,26 @@ class DoctrineDatabase extends Gateway
     /**
      * Two processes that write to the index at the same time can wait for each other, and the database makes one of them
      * give up. Everything since the beginning of the transaction is undone then, so the change runs again. It does not
-     * when the transaction is a part of another one: only who began that one knows what else has to be repeated.
+     * when the transaction is the one of the caller: only the caller knows what else has to be repeated.
      */
     private function inTransaction(Closure $change): void
     {
-        $isOwnTransaction = !$this->connection->isTransactionActive();
+        if ($this->connection->isTransactionActive()) {
+            $this->inTransactionOfCaller($change);
+
+            return;
+        }
+
         for ($attempt = 1; ; ++$attempt) {
             $this->connection->beginTransaction();
-            $level = $this->connection->getTransactionNestingLevel();
             try {
                 $change();
                 $this->connection->commit();
 
                 return;
             } catch (Throwable $e) {
-                $this->undo($level);
-                if (!$isOwnTransaction || !$e instanceof DeadlockException || $attempt === self::MAX_ATTEMPTS) {
+                $this->endTransaction();
+                if (!$e instanceof DeadlockException || $attempt === self::MAX_ATTEMPTS) {
                     throw $e;
                 }
             }
@@ -384,15 +390,35 @@ class DoctrineDatabase extends Gateway
     }
 
     /**
-     * Ends the transaction of the given level. Throws nothing, because that would hide why it has to end.
-     *
-     * After a deadlock MySQL, MariaDB and SQL Server have ended the whole transaction already, and ROLLBACK TO SAVEPOINT
-     * fails. Doctrine would count the transaction as open for ever, and later changes would be saved one by one.
+     * The savepoint is not one of Doctrine, which counts its own: after a deadlock MySQL, MariaDB and SQL Server have
+     * ended the whole transaction, the savepoint is gone, and Doctrine would go on counting it.
      */
-    private function undo(int $level): void
+    private function inTransactionOfCaller(Closure $change): void
+    {
+        $this->connection->createSavepoint(self::SAVEPOINT);
+        try {
+            $change();
+            $this->connection->releaseSavepoint(self::SAVEPOINT);
+        } catch (Throwable $e) {
+            try {
+                $this->connection->rollbackSavepoint(self::SAVEPOINT);
+            } catch (DoctrineException) {
+                // What the caller changed before is gone as well, so the rest must not be saved without it
+                $this->connection->setRollbackOnly();
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Throws nothing, because that would hide why the transaction has to end.
+     */
+    private function endTransaction(): void
     {
         try {
-            if ($this->connection->getTransactionNestingLevel() === $level) {
+            // A COMMIT that failed has ended it for Doctrine, but perhaps not for the database
+            if ($this->connection->isTransactionActive()) {
                 $this->connection->rollBack();
 
                 return;
@@ -400,21 +426,7 @@ class DoctrineDatabase extends Gateway
         } catch (DoctrineException) {
         }
 
-        if ($level === 1) {
-            // Nothing of it can be saved any more, and the next statement connects again
-            $this->connection->close();
-
-            return;
-        }
-
-        if ($this->connection->getTransactionNestingLevel() === $level) {
-            try {
-                // Only releases the savepoint, which is gone. Doctrine counts down here also when that fails.
-                $this->connection->commit();
-            } catch (DoctrineException) {
-            }
-        }
-        // What the caller changed before can be gone too, so the rest must not be saved without it
-        $this->connection->setRollbackOnly();
+        // The database gives up what is open, and the next statement connects again
+        $this->connection->close();
     }
 }

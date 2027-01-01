@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\Databases;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DoctrineException;
 use Doctrine\DBAL\Exception\DeadlockException;
@@ -36,6 +37,9 @@ final class SearchIndexDeadlockTest extends TestCase
 
     private const int STATUS_OTHER_PROCESS_GAVE_UP = 2;
 
+    /** One for each time the item is indexed: its old words are read first */
+    private int $readings = 0;
+
     /**
      * @return iterable<string, array{string}>
      */
@@ -53,18 +57,17 @@ final class SearchIndexDeadlockTest extends TestCase
     public function testItemIsIndexedInSpiteOfDeadlock(string $engine): void
     {
         $connection = $this->createIndex($engine);
-        $searchIndex = $this->createSearchIndex($connection);
-        $gateway = $this->createGateway($connection, $searchIndex);
+        $gateway = $this->createGateway($connection);
 
-        $error = $this->runIntoDeadlock($engine, $connection, static function () use ($gateway, $searchIndex): void {
-            $searchIndex->readings = 0;
+        $error = $this->runIntoDeadlock($engine, $connection, function () use ($gateway): void {
+            $this->readings = 0;
             $gateway->index(self::createItem(1, 'aaa zzz'));
         });
 
         if ($error !== null) {
             self::fail('The item is not in the index: ' . $error->getMessage());
         }
-        self::assertSame(2, $searchIndex->readings, 'Without a deadlock the test shows nothing.');
+        self::assertSame(2, $this->readings, 'Without a deadlock the test shows nothing.');
         self::assertSame(0, $connection->getTransactionNestingLevel());
         $this->assertIndex($connection, [1 => ['aaa', 'zzz']]);
 
@@ -80,11 +83,10 @@ final class SearchIndexDeadlockTest extends TestCase
     public function testItemInTransactionOfCallerIsNotRepeated(string $engine): void
     {
         $connection = $this->createIndex($engine);
-        $searchIndex = $this->createSearchIndex($connection);
-        $gateway = $this->createGateway($connection, $searchIndex);
+        $gateway = $this->createGateway($connection);
 
-        $error = $this->runIntoDeadlock($engine, $connection, static function () use ($connection, $gateway, $searchIndex): void {
-            $searchIndex->readings = 0;
+        $error = $this->runIntoDeadlock($engine, $connection, function () use ($connection, $gateway): void {
+            $this->readings = 0;
             $connection->beginTransaction();
             $connection->insert('ibexa_search_word', ['word' => 'caller', 'object_count' => 1]);
             $gateway->index(self::createItem(1, 'aaa zzz'));
@@ -92,7 +94,7 @@ final class SearchIndexDeadlockTest extends TestCase
 
         self::assertNotNull($error);
         self::assertSame(DeadlockException::class, $error::class, 'Another error hides the one of the database: ' . $error->getMessage());
-        self::assertSame(1, $searchIndex->readings);
+        self::assertSame(1, $this->readings);
         self::assertSame(1, $connection->getTransactionNestingLevel(), 'Only the transaction of the caller is left.');
         $database = TestDatabase::get($engine, self::PURPOSE);
         if ($database->isMySql() || $database->isSqlServer()) {
@@ -180,7 +182,7 @@ final class SearchIndexDeadlockTest extends TestCase
         $connection->executeStatement('DELETE FROM ibexa_search_object_word_link');
         $connection->executeStatement('DELETE FROM ibexa_search_word');
         // In this order: the indexer changes "aaa" before it waits for "zzz"
-        foreach (['aaa', 'zzz', ...array_map(static fn (int $number): string => 'filler' . $number, range(1, 200))] as $word) {
+        foreach (['aaa', 'zzz'] as $word) {
             $connection->insert('ibexa_search_word', ['word' => $word, 'object_count' => 1]);
         }
         $connection->close();
@@ -211,28 +213,28 @@ final class SearchIndexDeadlockTest extends TestCase
         }
     }
 
-    /**
-     * @return SearchIndex&object{readings: int}
-     */
-    private function createSearchIndex(Connection $connection): SearchIndex
+    private function createGateway(Connection $connection): DoctrineDatabase
     {
-        return new class($connection) extends SearchIndex {
-            /** One for each time the item is indexed: its old words are read first */
-            public int $readings = 0;
+        $searchIndex = new class($connection, function (): void {
+            ++$this->readings;
+        }) extends SearchIndex {
+            public function __construct(
+                Connection $connection,
+                private readonly Closure $onReading
+            ) {
+                parent::__construct($connection);
+            }
 
+            /**
+             * @return list<mixed>
+             */
             public function getContentObjectWords(int $contentId): array
             {
-                ++$this->readings;
+                ($this->onReading)();
 
                 return parent::getContentObjectWords($contentId);
             }
         };
-    }
-
-    private function createGateway(
-        Connection $connection,
-        SearchIndex $searchIndex
-    ): DoctrineDatabase {
         $transformationProcessor = self::createStub(TransformationProcessor::class);
         $transformationProcessor->method('transform')->willReturnArgument(0);
         $transformationProcessor->method('transformByGroup')->willReturnArgument(0);

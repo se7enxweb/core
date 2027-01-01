@@ -17,7 +17,7 @@ require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
 
 const SECONDS_UNTIL_THE_OTHER_WAITS = 3;
 
-$database = TestDatabase::get($argv[1], $argv[2]);
+$database = TestDatabase::get($_SERVER['argv'][1], $_SERVER['argv'][2]);
 $connection = $database->connect();
 if ($database->isPostgreSql()) {
     // Who waits this long looks for a deadlock, and gives up. The other process does so after four seconds.
@@ -26,8 +26,10 @@ if ($database->isPostgreSql()) {
     $connection->executeStatement('SET DEADLOCK_PRIORITY HIGH');
 }
 $connection->beginTransaction();
-// MySQL and MariaDB let the process give up that has changed less
-$connection->executeStatement("UPDATE ibexa_search_word SET object_count = 2 WHERE word LIKE 'filler%'");
+// MySQL and MariaDB let the process give up that has changed less. New rows: an UPDATE could hold "aaa" as well.
+for ($number = 1; $number <= 200; ++$number) {
+    $connection->insert('ibexa_search_word', ['word' => 'filler' . $number, 'object_count' => 1]);
+}
 $connection->executeStatement("UPDATE ibexa_search_word SET object_count = object_count + 100 WHERE word = 'zzz'");
 echo "holds zzz\n";
 sleep(SECONDS_UNTIL_THE_OTHER_WAITS);

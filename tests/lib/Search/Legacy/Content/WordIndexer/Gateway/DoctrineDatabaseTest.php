@@ -124,21 +124,28 @@ final class DoctrineDatabaseTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{int}>
+     * @return iterable<string, array{int, bool}>
      */
     public static function providerForTestTransactionOfCallerCannotBeSavedAfterDeadlock(): iterable
     {
-        yield 'one transaction' => [1];
-        yield 'a transaction in another one' => [2];
+        yield 'one transaction' => [1, false];
+        yield 'a transaction in another one' => [2, false];
+        yield 'the caller has decided not to save it' => [1, true];
+        yield 'a transaction in another one, decided not to save it' => [2, true];
     }
 
     #[DataProvider('providerForTestTransactionOfCallerCannotBeSavedAfterDeadlock')]
-    public function testTransactionOfCallerCannotBeSavedAfterDeadlock(int $level): void
-    {
+    public function testTransactionOfCallerCannotBeSavedAfterDeadlock(
+        int $level,
+        bool $isRollbackOnly
+    ): void {
         $attempts = 0;
         $gateway = $this->createGateway($this->createSearchIndexWithDeadlocks(1, $attempts));
         for ($i = 0; $i < $level; ++$i) {
             $this->connection->beginTransaction();
+        }
+        if ($isRollbackOnly) {
+            $this->connection->setRollbackOnly();
         }
 
         try {
@@ -151,6 +158,33 @@ final class DoctrineDatabaseTest extends TestCase
         self::assertSame($level, $this->connection->getTransactionNestingLevel());
         $this->expectException(DoctrineException::class);
         $this->connection->commit();
+    }
+
+    /**
+     * An error that leaves the transaction open undoes the item only.
+     */
+    public function testTransactionOfCallerCanBeSavedAfterAnotherError(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE change (name TEXT)');
+        $searchIndex = self::createStub(SearchIndex::class);
+        $searchIndex->method('getContentObjectWords')->willReturnCallback(function (): array {
+            $this->connection->executeStatement("INSERT INTO change VALUES ('item')");
+
+            throw new Error('Search index failed');
+        });
+        $gateway = $this->createGateway($searchIndex);
+
+        $this->connection->beginTransaction();
+        $this->connection->executeStatement("INSERT INTO change VALUES ('caller')");
+        try {
+            $gateway->index(self::createFullTextData());
+            self::fail('Expected the search index failure to be rethrown');
+        } catch (Error) {
+        }
+        $this->connection->commit();
+
+        self::assertSame(['caller'], $this->connection->fetchFirstColumn('SELECT name FROM change'));
+        self::assertSame(0, $this->connection->getTransactionNestingLevel());
     }
 
     /**
