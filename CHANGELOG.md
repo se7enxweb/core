@@ -6,7 +6,11 @@ changes are listed in the `ibexa/core` release notes.
 ## 6.x (unreleased)
 
 - Added: `exponential:database:switch` copies to and from Oracle (test version).
-  A database that Exponential uses as well is not copied to or from it.
+  A database that Exponential uses as well is not copied to or from it, and
+  neither is one from Oracle in which triggers number the rows of a table: the
+  command stops and names the tables.
+- Fixed: On Oracle, `exponential:database:adopt` said of the tables of
+  Exponential that they get "no number of its own". A trigger numbers them.
 - Added: `exponential:database:switch` copies a database shared with Exponential
   to and from SQL Server too (test version).
 - Fixed: `exponential:database:adopt` stopped on SQL Server in a database of

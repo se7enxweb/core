@@ -29,6 +29,7 @@ use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\SqlTranslator;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\GeneratedColumn;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\TriggerNumbering;
 use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
 
 /**
@@ -125,6 +126,7 @@ final class SchemaAdopter
         }
 
         $plan = new AdoptionPlan();
+        $numberedColumns = TriggerNumbering::find($this->connection);
         foreach ($this->schemaBuilder->buildSchema()->getTables() as $table) {
             $table = $this->adjustClusterTable($table);
             $existingName = $existingTables[strtolower($this->getName($table))] ?? null;
@@ -134,7 +136,12 @@ final class SchemaAdopter
                 continue;
             }
 
-            $this->compareTable($plan, $table, $schemaManager->introspectTableByQuotedName($existingName));
+            $this->compareTable(
+                $plan,
+                $table,
+                $schemaManager->introspectTableByQuotedName($existingName),
+                $numberedColumns
+            );
         }
 
         return $plan;
@@ -269,10 +276,14 @@ final class SchemaAdopter
         return $platform;
     }
 
+    /**
+     * @param array<string, list<string>> $numberedColumns see {@see TriggerNumbering::find()}
+     */
     private function compareTable(
         AdoptionPlan $plan,
         Table $table,
-        Table $existingTable
+        Table $existingTable,
+        array $numberedColumns
     ): void {
         $existingColumns = $this->getColumnsByName($existingTable);
         $columns = $this->getColumnsByName($table);
@@ -290,7 +301,8 @@ final class SchemaAdopter
                 continue;
             }
 
-            foreach ($this->getProblems($column, $existingColumns[$name]) as $problem) {
+            $isNumberedByTrigger = $this->isNumberedByTrigger($table, $column, $numberedColumns);
+            foreach ($this->getProblems($column, $existingColumns[$name], $isNumberedByTrigger) as $problem) {
                 $plan->addDifference($this->getName($table), $this->getColumnName($column), $problem);
             }
         }
@@ -311,6 +323,24 @@ final class SchemaAdopter
         }
 
         $this->compareIndexes($plan, $table, $existingTable);
+    }
+
+    /**
+     * @param array<string, list<string>> $numberedColumns with the names in the database
+     */
+    private function isNumberedByTrigger(
+        Table $table,
+        Column $column,
+        array $numberedColumns
+    ): bool {
+        $tableName = strtolower($this->getName($table));
+        $columnName = strtolower($this->getColumnName($column));
+
+        return in_array(
+            $this->names?->getStoredColumn($tableName, $columnName) ?? $columnName,
+            $numberedColumns[$this->names?->getStoredTable($tableName) ?? $tableName] ?? [],
+            true
+        );
     }
 
     /**
@@ -418,7 +448,8 @@ final class SchemaAdopter
      */
     private function getProblems(
         Column $column,
-        Column $existingColumn
+        Column $existingColumn,
+        bool $isNumberedByTrigger
     ): array {
         $type = $column->getTypeName();
         $existingType = $existingColumn->getTypeName();
@@ -451,7 +482,7 @@ final class SchemaAdopter
         if (!$column->getNotnull() && $existingColumn->getNotnull()) {
             $problems[] = 'is NOT NULL, expected to accept NULL';
         }
-        if ($column->getAutoincrement() && !GeneratedColumn::isGenerated($existingColumn)) {
+        if ($column->getAutoincrement() && !$isNumberedByTrigger && !GeneratedColumn::isGenerated($existingColumn)) {
             $problems[] = 'gets no number of its own (no auto-increment or sequence)';
         }
 
