@@ -61,6 +61,25 @@ final class TaggedMigrationsRunner
      */
     public function run(): array
     {
+        // A "schema_filter" of the project hides tables of the platform, and the migrations have to see them
+        $configuration = $this->dependencyFactory->getConnection()->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(null);
+
+        try {
+            return $this->runMigrations();
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
+    }
+
+    /**
+     * @return Query[]
+     *
+     * @throws MigrationFailedException
+     */
+    private function runMigrations(): array
+    {
         $metadataStorage = $this->dependencyFactory->getMetadataStorage();
         // Mirrors what the "doctrine:migrations:migrate" console command does before migrating.
         $metadataStorage->ensureInitialized();
