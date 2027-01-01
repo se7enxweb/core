@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\RepositoryInstaller\Command;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
@@ -36,7 +37,7 @@ final class AdoptDatabaseCommandTest extends TestCase
         'ezpolicy_limitation (policy_id INTEGER, identifier TEXT)',
     ];
 
-    /** @var \Doctrine\DBAL\Connection */
+    /** @var Connection */
     private $connection;
 
     protected function setUp(): void
