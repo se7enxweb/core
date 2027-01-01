@@ -67,7 +67,7 @@ A live site cannot use these databases yet, with any release. The table shows wh
 | --- | --- | --- |
 | [SQL Server](database-sqlserver.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.6 or later. The changes to the core, for a new installation from version 6.0.0.9 on. The tests of both run on SQL Server 2022 | Tests of a site with demo content, with Exponential Platform Layouts or of the edition Nexus |
 | [Oracle](database-oracle.md) | The driver, in `se7enxweb/doctrine-schema`: use 6.0.0.6 or later. Tested with Oracle 18c XE and Oracle AI Database 26ai Free (23.26.4). The changes to the core, from version 6.0.0.9 on. The core is tested with Oracle AI Database 26ai Free (23.26.4) | Tests of a site with demo content, with Exponential Platform Layouts or of the edition Nexus |
-| [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. The complete tests run on MongoDB 8.0. On 5.0, the storage, the installation and complete sites are tested | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
+| [MongoDB](mongodb.md) | A test version: the storage of content, users, URLs and languages, the search, and the installation. It needs a version newer than 6.0.0.6. The complete tests run on MongoDB 5.0 and 8.0, those with Solr as the search server only on 8.0 | Some parts of a site still need an SQL database, and [there are limits](mongodb.md#limits) |
 
 From version 6.0.0.9 of the platform on, a new site can be installed on SQL Server and Oracle. It needs `se7enxweb/user`
 6.0.0.4 or later and `se7enxweb/messenger` 6.0.0.3 or later. This was tested on SQL Server 2022 and Oracle AI Database

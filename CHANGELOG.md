@@ -5,14 +5,6 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
-- Added: `exponential:database:repair-keywords` gives versions made in Exponential
-  the keywords back they lost on a shared database. It only lists them without
-  `--apply`. See `doc/exponential-settings.md`.
-- Fixed: A new installation stored the name of the start page without the mark
-  "always available". Exponential found no name on a website without the language
-  of the start page.
-- Fixed: Installing again into a database that has the tables of Exponential works
-  on SQLite and PostgreSQL. It stopped at an index or a column that was there.
 - Fixed: `exponential:reindex` and the installation of the media demo could
   leave content out of the search index on MySQL and SQL Server. Several
   processes fill the index, and the database sometimes makes one of them give up
@@ -24,6 +16,17 @@ changes are listed in the `ibexa/core` release notes.
   installation is complete then, and the command names the items as before. **A
   script that goes on with `&&` stops there now.** Run `exponential:reindex
   --processes=1` and go on, or accept the exit status 3 in the script.
+
+## 6.0.0.11
+
+- Added: `exponential:database:repair-keywords` gives versions made in Exponential
+  the keywords back they lost on a shared database. It only lists them without
+  `--apply`. See `doc/exponential-settings.md`.
+- Fixed: A new installation stored the name of the start page without the mark
+  "always available". Exponential found no name on a website without the language
+  of the start page.
+- Fixed: Installing again into a database that has the tables of Exponential works
+  on SQLite and PostgreSQL. It stopped at an index or a column that was there.
 - Fixed: `exponential:database:check` and `exponential:database:adopt` work in a
   database that has the tables of the platform beside those of Exponential when
   the platform is set to use those of Exponential. `check` could not look at it,
