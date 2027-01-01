@@ -305,6 +305,19 @@ Exponential 6.0.14 and earlier do not know three things that the platform stores
 This is corrected in the main branch of Exponential from commit `eeb5148414c8` on. Until your Exponential contains the
 correction, edit content with keyword fields only on one side.
 
+Versions that have lost their keywords can get them back. Run this once, straight after the change to an Exponential with
+the correction, and before editors remove keywords there. A field that was emptied in Exponential on purpose looks the
+same in the database, and would get its keywords back too.
+
+1. `php bin/console exponential:database:repair-keywords` lists the versions and changes nothing.
+2. Back up the database.
+3. `php bin/console exponential:database:repair-keywords --apply` links the keywords of the version before to them. It also
+   clears the content cache of the platform, so the first pages afterwards take longer.
+4. `php bin/console exponential:reindex` makes the content found by these keywords again.
+
+Versions that were saved without keywords in the platform after the loss are only listed. Check them, and enter the
+keywords again where they are missing. The command is not for MongoDB.
+
 It was seen on PostgreSQL, MySQL 8.4, MariaDB 11.4, SQL Server 2022 and Oracle AI Database 26ai Free. The correction
 ran in the tests on MySQL, PostgreSQL and MongoDB, not on MariaDB, SQL Server and Oracle.
 

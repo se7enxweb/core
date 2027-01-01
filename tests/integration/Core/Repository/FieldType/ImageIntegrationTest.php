@@ -17,7 +17,6 @@ use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
 use Ibexa\Core\FieldType\Image\IO\Legacy as LegacyIOService;
 use Ibexa\Core\FieldType\Image\Value as ImageValue;
 use Ibexa\Core\IO\IOServiceInterface;
@@ -627,7 +626,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTestCase
 
     protected function checkSearchEngineSupport(): void
     {
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if (self::isLegacySearchEngineSetup()) {
             self::markTestSkipped(
                 "'ibexa_image' field type is not searchable with Legacy Search Engine"
             );

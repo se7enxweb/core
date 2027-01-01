@@ -5,6 +5,8 @@ on:
         branches:
             - '6.x'
     pull_request: ~
+    schedule:
+        - cron: '30 3 * * *'
     workflow_dispatch: ~
 
 concurrency:
@@ -67,14 +69,23 @@ jobs:
                     vendor/bin/phpunit -c phpunit.xml --fail-on-skipped --exclude-filter testSortFieldNumeric
                     tests/lib/Persistence/Legacy/MongoDb
 
-            -   name: Test that the address of the database chooses the services
+            -   name: Test the choice of the services, and parallel, repeated and interrupted changes
                 if: always()
-                run: vendor/bin/phpunit -c phpunit-integration-legacy.xml tests/integration/Core/Persistence/MongoDb
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/changes
+                run: >-
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --fail-on-skipped
+                    tests/integration/Core/Persistence/MongoDb
 
     integration:
-        name: Repository tests on MongoDB 8.0
+        name: Repository tests on MongoDB ${{ matrix.mongodb }}
         runs-on: "ubuntu-24.04"
         timeout-minutes: 90
+        strategy:
+            fail-fast: false
+            matrix:
+                # Not on 5.0 for a pull request: the suite takes about half an hour
+                mongodb: ${{ fromJSON(github.event_name == 'pull_request' && '["8.0"]' || '["5.0", "8.0"]') }}
         env:
             COMPOSER_ROOT_VERSION: 6.0.x-dev
             DOCTRINE_SCHEMA_VERSION: 6.x-dev
@@ -84,15 +95,15 @@ jobs:
 
             -   name: Start a replica set with one member
                 run: |
-                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+                    shell='$(command -v mongosh || command -v mongo) --quiet --eval'
+                    docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
                     for try in $(seq 1 60); do
-                        docker exec replica mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break
+                        docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
                         sleep 1
                     done
-                    docker exec replica mongosh --quiet --eval \
-                        'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+                    docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
                     for try in $(seq 1 60); do
-                        [ "$(docker exec replica mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && exit 0
+                        [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
                         sleep 1
                     done
                     echo "::error::The replica set has no primary"

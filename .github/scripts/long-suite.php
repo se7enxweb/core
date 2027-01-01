@@ -36,10 +36,8 @@ const PARTS = [
  */
 const SKIPPED = [
     'phpunit-integration-legacy.xml' => 5262,
-    // Searches in fields with several values, about 1,230, are skipped here too: the condition for them was made for the
-    // search in the database and also applies to Solr. So they say nothing about Solr yet. Most of the others are searches in
-    // binary files, media, images and addresses.
-    'phpunit-integration-legacy-solr.xml' => 3250,
+    // Most of them, 792, are searches in media files and web addresses: the platform does not offer these fields for searching
+    'phpunit-integration-legacy-solr.xml' => 921,
     'phpunit-integration-new-installation.xml' => 0,
     // One of them needs MySQL or MariaDB: only these refuse to compare texts with different collations
     'phpunit-integration.xml' => 27,

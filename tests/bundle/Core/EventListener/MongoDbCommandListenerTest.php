@@ -101,6 +101,7 @@ final class MongoDbCommandListenerTest extends TestCase
             ['doctrine:database:drop', ['--force' => true]],
             ['exponential:database:convert', []],
             ['exponential:database:convert', ['--apply' => true]],
+            ['exponential:database:repair-keywords', []],
         ];
         foreach ($changes as [$command, $input]) {
             yield $command . ' ' . implode(' ', array_keys($input)) => [

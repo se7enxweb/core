@@ -12,6 +12,7 @@ use Ibexa\Bundle\Core\Command;
 use Ibexa\Bundle\IO\Command\MigrateFilesCommand;
 use Ibexa\Bundle\RepositoryInstaller\Command\ConvertDatabaseCommand;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
+use Ibexa\Bundle\RepositoryInstaller\Command\RepairKeywordsCommand;
 use Ibexa\Bundle\RepositoryInstaller\Command\ValidatePasswordHashesCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +48,7 @@ final class ExponentialCommandNamesTest extends TestCase
             Command\VirtualFieldDuplicateFixCommand::class => ['exponential:content:remove-duplicate-fields', ['ibexa:content:remove-duplicate-fields']],
             MigrateFilesCommand::class => ['exponential:io:migrate-files', ['ibexa:io:migrate-files']],
             ConvertDatabaseCommand::class => ['exponential:database:convert', ['ibexa:database:convert']],
+            RepairKeywordsCommand::class => ['exponential:database:repair-keywords', []],
             InstallPlatformCommand::class => ['exponential:install', ['ibexa:install']],
             ValidatePasswordHashesCommand::class => ['exponential:user:validate-password-hashes', ['ibexa:user:validate-password-hashes']],
         ];

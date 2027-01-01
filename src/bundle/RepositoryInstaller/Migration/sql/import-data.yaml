@@ -182,7 +182,7 @@ ibexa_content_field:
 
     ', data_type_string: ezimage, language_code: eng-GB, language_id: 3, sort_key_int: 0, sort_key_string: ''}
 ibexa_content_name:
-    - {contentobject_id: 1, content_version: 9, content_translation: eng-GB, language_id: 2, name: Exponential Platform, real_translation: eng-GB}
+    - {contentobject_id: 1, content_version: 9, content_translation: eng-GB, language_id: 3, name: Exponential Platform, real_translation: eng-GB}
     - {contentobject_id: 4, content_version: 1, content_translation: eng-GB, language_id: 3, name: Users, real_translation: eng-GB}
     - {contentobject_id: 10, content_version: 2, content_translation: eng-GB, language_id: 3, name: Anonymous User, real_translation: eng-GB}
     - {contentobject_id: 11, content_version: 1, content_translation: eng-GB, language_id: 3, name: Guest accounts, real_translation: eng-GB}

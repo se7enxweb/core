@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Integration\RepositoryInstaller\Installer;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
@@ -55,6 +56,11 @@ final class RepeatedLegacySchemaImportTest extends TestCase
 
         ALTER TABLE ONLY exprepeat_item
             ADD CONSTRAINT exprepeat_item_pkey PRIMARY KEY (id);
+
+        -- The full text column has a statement of its own
+        ALTER TABLE exprepeat_item ADD COLUMN search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(search_text, ''))) STORED;
+
+        CREATE INDEX exprepeat_item_tsv ON exprepeat_item USING GIN (search_tsv);
         SQL;
 
     private const string SQLITE_SCHEMA = <<<'SQL'
@@ -67,6 +73,10 @@ final class RepeatedLegacySchemaImportTest extends TestCase
         CREATE INDEX exprepeat_item_name ON exprepeat_item (name);
 
         CREATE UNIQUE INDEX exprepeat_item_id ON exprepeat_item (id);
+
+        CREATE  INDEX exprepeat_item_text ON exprepeat_item  ( search_text );
+
+        CREATE  UNIQUE INDEX exprepeat_item_id_name ON exprepeat_item  ( id, name );
 
         CREATE VIRTUAL TABLE exprepeat_item_fts USING fts4(search_text);
         SQL;
@@ -127,6 +137,9 @@ final class RepeatedLegacySchemaImportTest extends TestCase
                 $this->connection->fetchAllNumeric('SELECT id, name FROM exprepeat_item ORDER BY id')
             )
         );
+        if ($this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->assertColumnWithAnotherDefinitionStopsTheImport();
+        }
     }
 
     public function testATableRemovedInBetweenIsCreatedAgainWithItsIndexes(): void
@@ -140,6 +153,30 @@ final class RepeatedLegacySchemaImportTest extends TestCase
         $this->importLegacySchema();
 
         self::assertSame($expected, $this->getIndexNames());
+    }
+
+    /**
+     * Only the schema for PostgreSQL adds a column with a statement of its own.
+     */
+    private function assertColumnWithAnotherDefinitionStopsTheImport(): void
+    {
+        $this->connection->executeStatement('ALTER TABLE exprepeat_item DROP COLUMN search_tsv');
+        $this->connection->executeStatement(
+            'ALTER TABLE exprepeat_item ADD COLUMN search_tsv tsvector '
+            . "GENERATED ALWAYS AS (to_tsvector('simple', name)) STORED"
+        );
+
+        $reason = '';
+        $this->connection->beginTransaction();
+        try {
+            $this->importLegacySchema();
+        } catch (DriverException $e) {
+            $reason = $e->getMessage();
+        } finally {
+            $this->connection->rollBack();
+        }
+
+        self::assertStringContainsString('column "search_tsv" of relation "exprepeat_item" already exists', $reason);
     }
 
     private function hasSchemaOfTheKernel(): bool
