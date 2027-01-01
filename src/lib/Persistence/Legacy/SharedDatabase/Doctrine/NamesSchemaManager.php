@@ -26,6 +26,7 @@ use Doctrine\DBAL\Schema\SchemaConfig;
 use Doctrine\DBAL\Schema\SQLiteSchemaManager;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Schema\View;
+use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use LogicException;
 use RuntimeException;
@@ -380,11 +381,17 @@ final class NamesSchemaManager extends AbstractSchemaManager
     }
 
     /**
+     * Exponential has other names for some columns on SQL Server and Oracle. The driver writes them.
+     *
      * @return array<string, string> platform column => stored column
      */
     private function getRenamedColumns(string $platformTable): array
     {
-        return $this->names->getRenamedColumns(strtolower(self::split($platformTable)[1]));
+        $platformTable = strtolower(self::split($platformTable)[1]);
+        $namesOfTheDatabase = DatabaseCapabilitiesResolver::find($this->platform)?->getExponentialColumnNames() ?? [];
+
+        return $this->names->getRenamedColumns($platformTable)
+            + ($namesOfTheDatabase[$this->names->getStoredTable($platformTable)] ?? []);
     }
 
     private function renameColumnName(

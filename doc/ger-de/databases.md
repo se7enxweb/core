@@ -68,13 +68,14 @@ gehört.
 
 | Datenbank | Was da ist | Was fehlt |
 | --- | --- | --- |
-| [SQL Server](database-sqlserver.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Die Änderungen am Kern, ab Version 6.0.0.7. Die Tests von beiden laufen auf SQL Server 2022 | Tests von `exponential:install` von Anfang bis Ende und einer vollständigen Website |
-| [Oracle](database-oracle.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Seine Tests laufen auf Oracle 18c XE und 23ai Free. Die Tests des Kerns laufen auf 23ai Free, im Branch `6.x` | Eine veröffentlichte Version: Bis 6.0.0.7 wurde keine auf Oracle getestet. Tests von `exponential:install` von Anfang bis Ende und einer vollständigen Website |
+| [SQL Server](database-sqlserver.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Die Änderungen am Kern, ab Version 6.0.0.7. Die Tests von beiden laufen auf SQL Server 2022 | Eine vollständige Installation, siehe unten. Tests einer vollständigen Website |
+| [Oracle](database-oracle.md) | Der Treiber, in `se7enxweb/doctrine-schema`: Verwenden Sie 6.0.0.5 oder neuer. Seine Tests laufen auf Oracle 18c XE und 23ai Free. Die Tests des Kerns laufen auf 23ai Free, im Branch `6.x` | Eine veröffentlichte Version: Bis 6.0.0.7 wurde keine auf Oracle getestet. Eine vollständige Installation, siehe unten. Tests einer vollständigen Website |
 | [MongoDB](mongodb.md) | Eine Testversion: die Speicherung von Inhalten, Benutzern, URLs und Sprachen, die Suche und die Installation. Sie braucht eine neuere Version als 6.0.0.6. Getestet mit MongoDB 5.0 und 8.0 | Einige Teile einer Website brauchen noch eine SQL-Datenbank, und [es gibt Grenzen](mongodb.md#grenzen) |
 
-`exponential:install` funktioniert bis Version 6.0.0.6 auf SQL Server und Oracle nicht. Für 6.0.0.7 macht ein Test eine neue
-Installation auf SQL Server über die Migrationen und besteht. Im Branch `6.x` besteht derselbe Test auch auf Oracle.
-Der Befehl selbst ist auf beiden nicht von Anfang bis Ende getestet.
+Eine vollständige Installation auf SQL Server und Oracle ist noch nicht möglich: Die Pakete `user` und `messenger` kennen
+diese Datenbanken nicht, und `exponential:install` hält dort an. Eine Korrektur ist in Vorbereitung. Die Tests des Kerns
+decken weniger ab: Sie führen die Migrationen des Kerns aus, auf SQL Server ab 6.0.0.7 und auf Oracle im Branch `6.x`, nicht
+die anderer Pakete.
 
 ## Andere Linien
 
@@ -138,8 +139,9 @@ Bis 6.0.0.7 lehnt der Befehl SQL Server ab.
   Plattform sie nur auf SQL Server speichert.
 - **Indizes:** Die Bedingung eines Index, seine absteigende Reihenfolge und mit `INCLUDE` hinzugefügte Spalten werden
   nicht kopiert. Der Befehl nennt sie.
-- **Nicht mit Exponential:** Eine gemeinsam mit Exponential genutzte Datenbank kopiert der Befehl weder nach noch von SQL
-  Server.
+- **Mit Exponential:** Neuere Versionen als 6.0.0.8 kopieren auch eine gemeinsam mit Exponential genutzte Datenbank, mit
+  der Option `--with-exponential`. Die Tests benutzen auf der Kopie die Plattform, nicht Exponential selbst: Probieren Sie
+  Exponential auf der Kopie aus, bevor Sie wechseln. Bis 6.0.0.8 lehnt der Befehl eine solche Datenbank ab.
 
 ### Von und nach Oracle
 

@@ -6,9 +6,11 @@ Deutsch: [Oracle](ger-de/database-oracle.md)
 of the platform run on Oracle 23ai Free, those of the driver also on Oracle 18c XE. For the state of all databases see
 [Databases](databases.md).
 
+**A complete installation is not possible yet.** The packages `user` and `messenger` do not know Oracle, and
+`exponential:install` stops there. A correction is being prepared.
+
 Not tested yet:
 
-- the command `exponential:install` as a whole. Its main part, the creation of the tables and the first content, is tested
 - Oracle 19c and 21c themselves. The driver is written for 19c and later
 - Autonomous Database, Real Application Clusters and Data Guard
 - the search with Solr on a site with Oracle. The search in the database, which is the default, is tested
