@@ -37,6 +37,7 @@ use Ibexa\Core\Base\Exceptions\NotFoundException as NotFound;
 use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway\DoctrineDatabase\QueryBuilder;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
@@ -379,7 +380,9 @@ final class DoctrineDatabase extends Gateway
                     'content_version',
                     $query->createNamedParameter($versionNo, ParameterType::INTEGER, ':versionNo')
                 )
-            );
+            )
+            // 0 stands for a language without a bit, and stays
+            ->andWhere($expr->neq('language_id', '0'));
         $query->executeStatement();
     }
 
@@ -405,9 +408,11 @@ final class DoctrineDatabase extends Gateway
                     'version',
                     $query->createNamedParameter($versionNo, ParameterType::INTEGER, ':versionNo')
                 )
-            );
+            )
+            // 0 stands for a language without a bit, and stays
+            ->andWhere($expr->neq('language_id', '0'));
 
-        // If there is only a single language, update all fields and return
+        // If there is only a single language with a bit, update all its fields and return
         if (!$this->languageMaskGenerator->isLanguageMaskComposite($languageMask)) {
             $this->setLanguageMaskForUpdateQuery($alwaysAvailable, $query, 'language_id');
 
@@ -1434,7 +1439,7 @@ final class DoctrineDatabase extends Gateway
             ->setParameter('name', $name, ParameterType::STRING)
             ->setParameter('content_id', $contentId, ParameterType::INTEGER)
             ->setParameter('version_no', $version, ParameterType::INTEGER)
-            ->setParameter('language_id', $language->id, ParameterType::INTEGER)
+            ->setParameter('language_id', LanguageSet::isExtraId($language->id) ? 0 : $language->id, ParameterType::INTEGER)
             ->setParameter('language_code', $language->languageCode, ParameterType::STRING)
         ;
 
@@ -1950,6 +1955,13 @@ final class DoctrineDatabase extends Gateway
         string $languageCode
     ): void {
         $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        if (LanguageSet::isExtraId($language->id)) {
+            // It has no bit in the masks
+            $this->replaceInitialLanguage($contentId, $language->id);
+            $this->deleteTranslationFromContentNames($contentId, $languageCode);
+
+            return;
+        }
 
         $this->connection->beginTransaction();
         try {
@@ -2003,6 +2015,13 @@ final class DoctrineDatabase extends Gateway
         string $languageCode
     ): void {
         $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        if (LanguageSet::isExtraId($language->id)) {
+            // It has no bit in the masks
+            $this->replaceInitialLanguage($contentId, $language->id, $versionNo);
+            $this->deleteTranslationFromContentNames($contentId, $languageCode, $versionNo);
+
+            return;
+        }
 
         $this->connection->beginTransaction();
         try {
@@ -2014,6 +2033,24 @@ final class DoctrineDatabase extends Gateway
             $this->connection->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Gives versions that were made for a language the main language instead. Imports of Exponential write the id of a
+     * language without a bit there.
+     */
+    private function replaceInitialLanguage(
+        int $contentId,
+        int $languageId,
+        ?int $versionNo = null
+    ): void {
+        $this->connection->update(
+            Gateway::CONTENT_VERSION_TABLE,
+            ['initial_language_id' => (int)$this->loadContentInfo($contentId)['initial_language_id']],
+            ['contentobject_id' => $contentId, 'initial_language_id' => $languageId]
+                + ($versionNo === null ? [] : ['version' => $versionNo]),
+            array_fill_keys(['initial_language_id', 'contentobject_id', 'version'], ParameterType::INTEGER)
+        );
     }
 
     /**

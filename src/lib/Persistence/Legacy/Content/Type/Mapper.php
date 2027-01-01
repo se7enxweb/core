@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\Group\CreateStruct as GroupCre
 use Ibexa\Contracts\Core\Persistence\Content\Type\UpdateStruct;
 use Ibexa\Core\FieldType\FieldTypeAliasResolverInterface;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\Legacy\Content\MultilingualStorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
@@ -48,7 +49,8 @@ class Mapper
         ConverterRegistry $converterRegistry,
         MaskGenerator $maskGenerator,
         StorageDispatcherInterface $storageDispatcher,
-        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver
+        private readonly FieldTypeAliasResolverInterface $fieldTypeAliasResolver,
+        private readonly ?ExtraLanguages $extraLanguages = null
     ) {
         $this->converterRegistry = $converterRegistry;
         $this->maskGenerator = $maskGenerator;
@@ -156,8 +158,13 @@ class Mapper
             }
         }
 
+        $extraNames = $this->extraLanguages?->loadContentTypeNames(array_keys($types)) ?? [];
         foreach ($types as $type) {
             sort($type->groupIds);
+            foreach ($extraNames[$type->id][$type->status] ?? [] as $languageCode => $name) {
+                $type->languageCodes[] = $languageCode;
+                $type->name[$languageCode] ??= $name;
+            }
         }
 
         if ($keepTypeIdAsKey) {

@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\RepositoryInstaller\NewInstallation;
 
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -29,6 +32,10 @@ final class InstalledDataTest extends RepositoryTestCase
         $expected = $installed = [];
         foreach (self::getData() as $table => $rows) {
             $columns = array_keys($rows[0]);
+            if ($table === 'ibexa_site_data') {
+                // Added by the migration that notes the support of more than 62 languages
+                $rows[] = ['name' => ExtraLanguagesGuard::PLATFORM_NAME, 'value' => ExtraLanguagesSupport::getEntry()];
+            }
             $expected[$table] = self::normalize($rows);
             $installedRows = $connection->createQueryBuilder()->select(...$columns)->from($table)->fetchAllAssociative();
             if ($table === 'ibexa_role') {
@@ -43,6 +50,22 @@ final class InstalledDataTest extends RepositoryTestCase
 
         self::assertNotEmpty($expected);
         self::assertSame($expected, $installed);
+    }
+
+    /**
+     * On Oracle and SQL Server they come from the current schema, on the other databases from a migration.
+     */
+    public function testTablesForMoreThan62LanguagesAreThereAndEmpty(): void
+    {
+        $connection = $this->getRawDatabaseConnection();
+
+        $rows = [];
+        foreach (Gateway::TABLES as $table) {
+            $rows[$table] = (int)$connection->fetchOne('SELECT COUNT(*) FROM ' . $table);
+        }
+
+        self::assertCount(5, $rows);
+        self::assertSame([0], array_values(array_unique($rows)));
     }
 
     public function testNewRowsGetIdsBehindTheImportedOnes(): void

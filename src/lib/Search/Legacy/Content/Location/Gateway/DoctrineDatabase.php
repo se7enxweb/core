@@ -17,6 +17,7 @@ use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Core\Base\Exceptions\DatabaseException;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use Ibexa\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
@@ -225,7 +226,8 @@ final class DoctrineDatabase extends Gateway
         }
 
         foreach ($languageFilter['languages'] as $languageCode) {
-            $mask |= $this->languageHandler->loadByLanguageCode($languageCode)->id;
+            $languageId = $this->languageHandler->loadByLanguageCode($languageCode)->id;
+            $mask |= LanguageSet::isExtraId($languageId) ? 0 : $languageId;
         }
 
         return $mask;

@@ -49,6 +49,9 @@
       <exclude>tests/integration/Core/Repository/Filtering/LegacyContentFilteringTest.php</exclude>
       <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/ExtraLanguagesReadingTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/ExtraLanguages/SavingTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/ExtraLanguages/UrlAliasesTest.php</exclude>
       <exclude>tests/integration/Core/Repository/UserService/FindUserGroupsTest.php</exclude>
       <exclude>tests/integration/Core/Repository/UserService/FindUsersTest.php</exclude>
       <exclude>tests/integration/Core/SchemaAlignmentTest.php</exclude>

@@ -46,7 +46,10 @@ class Mapper
         list($type, $destination) = $this->matchTypeAndDestination($data['action']);
         $urlAlias->id = $this->generateIdentityKey((int)$data['parent'], $data['text_md5']);
         $urlAlias->pathData = $this->normalizePathData($data['raw_path_data']);
-        $urlAlias->languageCodes = $this->languageMaskGenerator->extractLanguageCodesFromMask($data['lang_mask']);
+        $urlAlias->languageCodes = array_merge(
+            $this->languageMaskGenerator->extractLanguageCodesFromMask($data['lang_mask']),
+            $data['extra_language_codes'] ?? []
+        );
         $urlAlias->alwaysAvailable = $this->languageMaskGenerator->isAlwaysAvailable($data['lang_mask']);
         $urlAlias->isHistory = isset($data['is_path_history']) ? $data['is_path_history'] : !$data['is_original'];
         $urlAlias->isCustom = (bool)$data['is_alias'];
@@ -167,6 +170,16 @@ class Mapper
         array &$pathElementData,
         array $row
     ) {
+        if (array_key_exists('extra_language_code', $row)) {
+            // A language without a bit in the mask, see ExtraLanguageAliases
+            $pathElementData['always-available'] ??= false;
+            if ($row['extra_language_code'] !== null) {
+                $pathElementData['translations'][$row['extra_language_code']] = $row['text'];
+            }
+
+            return;
+        }
+
         $languageCodes = $this->languageMaskGenerator->extractLanguageCodesFromMask($row['lang_mask']);
         $pathElementData['always-available'] = $this->languageMaskGenerator->isAlwaysAvailable($row['lang_mask']);
         if (!empty($languageCodes)) {

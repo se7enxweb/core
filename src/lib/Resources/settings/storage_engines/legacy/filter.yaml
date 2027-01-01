@@ -45,6 +45,7 @@ services:
     Ibexa\Core\Persistence\Legacy\Filter\Gateway\Content\Doctrine\DoctrineGateway:
         arguments:
             $connection: '@ibexa.persistence.connection'
+            $extraLanguages: '@Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages'
 
     Ibexa\Core\Persistence\Legacy\Filter\Handler\ContentFilteringHandler:
         arguments:
