@@ -13,8 +13,11 @@ use Ibexa\Core\Persistence\Legacy\Content\Language\Gateway as LanguageGateway;
 use Ibexa\Core\Persistence\Legacy\Content\ObjectState\Gateway as ObjectStateGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Type\Gateway as TypeGateway;
 use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\Gateway as UrlAliasGateway;
+use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -121,6 +124,35 @@ final class ExtraLanguagesGuardTest extends RepositoryTestCase
                 $gateway->remove('eznode:2');
             },
         ];
+    }
+
+    /**
+     * A "schema_filter" of the project hides the tables of the platform from Doctrine, on every database.
+     */
+    public function testTheStateIsReadAndWrittenWhileTheProjectHidesTheTables(): void
+    {
+        $connection = $this->getRawDatabaseConnection();
+        if (ConnectionProvider::isMongoDb($connection)) {
+            self::markTestSkipped('There is no schema filter on MongoDB');
+        }
+        $configuration = $connection->getConfiguration();
+        $filter = $configuration->getSchemaAssetsFilter();
+        $configuration->setSchemaAssetsFilter(static fn (): bool => false);
+
+        try {
+            $siteData = new DoctrineDatabase($connection);
+            self::assertNull($siteData->getValue(ExtraLanguagesGuard::STATE_NAME));
+            $siteData->setValue(ExtraLanguagesGuard::STATE_NAME, ExtraLanguagesGuard::STATE_ENABLED);
+
+            self::assertSame(
+                ExtraLanguagesGuard::STATE_ENABLED,
+                $siteData->getValue(ExtraLanguagesGuard::STATE_NAME)
+            );
+            self::assertTrue(ExponentialDatabase::hasTables($connection, [self::TABLE]));
+            self::assertFalse(ExponentialDatabase::hasTables($connection, [self::TABLE, 'missing']));
+        } finally {
+            $configuration->setSchemaAssetsFilter($filter);
+        }
     }
 
     private function assertRefused(callable $save): void
