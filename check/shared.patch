@@ -1,0 +1,230 @@
+--- a/doc/exponential-shared-database.md
++++ b/doc/exponential-shared-database.md
+@@ -38,6 +38,14 @@
+ The migrations, the installer and the commands above then stop as long as the database has tables only Exponential creates. The setting
+ changes nothing else. Remove it when that Exponential does not use the database any more.
+ 
++Without the setting, `exponential:install` still looks for the entry `ezpublish-version`. The installer never writes it, so
++a website with that entry was made in Exponential or is shared with it. As long as the database holds content items,
++`exponential:install` stops with exit code 8 and changes nothing; `--delete-existing-content` installs all the same, and
++the content is lost.
++
++A project the platform installed itself has no such entry, and can be installed again without the option. If a separate
++Exponential works on the database of such a project, nothing in the database tells. Add the setting there.
++
+ A project that comes from version 4.6 with `ibexa.shared_database.exponential_root` gets an error about an unknown option.
+ This version cannot read the settings of an Exponential installation, as Exponential cannot use its tables. Replace the
+ line by `used_by_exponential: true` as long as that Exponential uses the database, otherwise remove it.
+--- a/src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
++++ b/src/bundle/RepositoryInstaller/Command/InstallPlatformCommand.php
+@@ -44,6 +44,7 @@
+     public const int EXIT_PARAMETERS_NOT_FOUND = 5;
+     public const int EXIT_UNKNOWN_INSTALL_TYPE = 6;
+     public const int EXIT_MISSING_PERMISSIONS = 7;
++    public const int EXIT_DATABASE_HAS_CONTENT = 8;
+     public const int EXIT_DATABASE_USED_BY_EXPONENTIAL = 9;
+ 
+     private Connection $connection;
+@@ -93,6 +94,12 @@
+             InputOption::VALUE_NONE,
+             'Skip indexing (exponential:reindex)'
+         );
++        $this->addOption(
++            'delete-existing-content',
++            null,
++            InputOption::VALUE_NONE,
++            'Install even if the database holds content of Exponential. It is lost.'
++        );
+     }
+ 
+     protected function execute(
+@@ -111,6 +118,19 @@
+             return self::EXIT_DATABASE_USED_BY_EXPONENTIAL;
+         }
+ 
++        if (!$input->getOption('delete-existing-content')) {
++            $contentItems = ExponentialDatabaseCheck::countContentItemsOfExponential($this->connection);
++            if ($contentItems > 0) {
++                $io->error([
++                    sprintf('The database holds %d content items and the version entry of Exponential. An installation would delete data of this website. Nothing was changed.', $contentItems),
++                    'If an Exponential in a directory of its own uses the database, set "ibexa.shared_database.used_by_exponential".',
++                    'To delete the content and install again, add --delete-existing-content.',
++                ]);
++
++                return self::EXIT_DATABASE_HAS_CONTENT;
++            }
++        }
++
+         // Also when the project hides the tables from Doctrine with a "schema_filter"
+         if (ExponentialDatabase::getTableNames($this->connection) !== []) {
+             if (!$io->confirm('Running this command will delete data in all Ibexa generated tables. Continue?')) {
+--- a/src/bundle/RepositoryInstaller/Installer/ExponentialDatabaseCheck.php
++++ b/src/bundle/RepositoryInstaller/Installer/ExponentialDatabaseCheck.php
+@@ -9,6 +9,7 @@
+ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
+ 
+ use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\Exception;
+ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
+ 
+ /**
+@@ -41,4 +42,35 @@
+ 
+         return null;
+     }
++
++    /**
++     * The content items in a database Exponential recorded its version in, whether the platform recorded its release as
++     * well or not. The installer of the platform never writes the version of Exponential, so the content is not what an
++     * earlier installation has left: it was made in Exponential, or Exponential works on it.
++     *
++     * @throws Exception
++     */
++    public static function countContentItemsOfExponential(Connection $connection): int
++    {
++        $isVersionRecorded = false;
++        // The migrations of this version give the tables the second name
++        foreach (['ezsite_data', 'ibexa_site_data'] as $table) {
++            $isVersionRecorded = $isVersionRecorded || (
++                ExponentialDatabase::hasTables($connection, [$table])
++                && (int)$connection->fetchOne("SELECT COUNT(*) FROM $table WHERE name = 'ezpublish-version'") > 0
++            );
++        }
++        if (!$isVersionRecorded) {
++            return 0;
++        }
++
++        $contentItems = 0;
++        foreach (['ezcontentobject', 'ibexa_content'] as $table) {
++            if (ExponentialDatabase::hasTables($connection, [$table])) {
++                $contentItems += (int)$connection->fetchOne("SELECT COUNT(*) FROM $table");
++            }
++        }
++
++        return $contentItems;
++    }
+ }
+--- a/tests/bundle/RepositoryInstaller/Command/InstallPlatformCommandTest.php
++++ b/tests/bundle/RepositoryInstaller/Command/InstallPlatformCommandTest.php
+@@ -96,6 +96,78 @@
+         self::assertStringContainsString('will delete data', $tester->getDisplay());
+     }
+ 
++    public function testTheContentOfADatabaseWithBothVersionEntriesIsNotDeleted(): void
++    {
++        $this->createContent(['ezpublish-version', 'ibexa-release']);
++
++        $tester = $this->install(false);
++
++        self::assertSame(InstallPlatformCommand::EXIT_DATABASE_HAS_CONTENT, $tester->getStatusCode());
++        self::assertStringContainsString('--delete-existing-content', $tester->getDisplay());
++    }
++
++    public function testTheOptionInstallsAllTheSame(): void
++    {
++        $this->createContent(['ezpublish-version', 'ibexa-release']);
++
++        self::assertSame(Command::SUCCESS, $this->install(true, ['--delete-existing-content' => true])->getStatusCode());
++    }
++
++    public function testTheOptionDoesNotOverruleTheRefusalOfADatabaseOfExponential(): void
++    {
++        $this->createContent(['ezpublish-version'], 'ezsite_data', 'ezcontentobject');
++
++        self::assertSame(
++            InstallPlatformCommand::EXIT_DATABASE_USED_BY_EXPONENTIAL,
++            $this->install(false, ['--delete-existing-content' => true])->getStatusCode()
++        );
++    }
++
++    public function testAProjectThePlatformInstalledIsInstalledAgainWithoutTheOption(): void
++    {
++        $this->createContent(['ibexa-release']);
++
++        self::assertSame(Command::SUCCESS, $this->install(true)->getStatusCode());
++    }
++
++    /**
++     * The project hides the tables from Doctrine.
++     *
++     * @param list<string> $versionEntries
++     */
++    private function createContent(
++        array $versionEntries,
++        string $siteDataTable = 'ibexa_site_data',
++        string $contentTable = 'ibexa_content'
++    ): void {
++        $this->connection->executeStatement("CREATE TABLE $contentTable (id INTEGER PRIMARY KEY)");
++        $this->connection->insert($contentTable, ['id' => 1]);
++        $this->connection->executeStatement("CREATE TABLE $siteDataTable (name TEXT PRIMARY KEY, value TEXT)");
++        foreach ($versionEntries as $name) {
++            $this->connection->insert($siteDataTable, ['name' => $name, 'value' => '6']);
++        }
++        $this->connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
++    }
++
++    /**
++     * @param array<string, bool> $options
++     */
++    private function install(
++        bool $isInstalled,
++        array $options = []
++    ): CommandTester {
++        $installer = $this->createMock(CoreInstaller::class);
++        $installer->expects($isInstalled ? self::once() : self::never())->method('importSchema');
++
++        $tester = new CommandTester($this->createCommand($installer));
++        $tester->execute(
++            ['type' => 'exponential-oss', '--skip-indexing' => true] + $options,
++            ['interactive' => false]
++        );
++
++        return $tester;
++    }
++
+     /**
+      * @param string[] $tables
+      */
+--- a/tests/bundle/RepositoryInstaller/Installer/ExponentialDatabaseCheckTest.php
++++ b/tests/bundle/RepositoryInstaller/Installer/ExponentialDatabaseCheckTest.php
+@@ -108,6 +108,40 @@
+     }
+ 
+     /**
++     * @param list<string> $versionEntries
++     *
++     * @dataProvider provideDatabasesWithContent
++     */
++    public function testCountsTheContentItemsOfAWebsiteExponentialRecordedItsVersionIn(
++        array $versionEntries,
++        string $siteDataTable,
++        string $contentTable,
++        int $expected
++    ): void {
++        $connection = $this->createDatabase($versionEntries, [$contentTable]);
++        if ($versionEntries !== [] && $siteDataTable !== 'ezsite_data') {
++            $connection->executeStatement("ALTER TABLE ezsite_data RENAME TO $siteDataTable");
++        }
++        $connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
++
++        self::assertSame($expected, ExponentialDatabaseCheck::countContentItemsOfExponential($connection));
++    }
++
++    /**
++     * @return iterable<string, array{list<string>, string, string, int}>
++     */
++    public static function provideDatabasesWithContent(): iterable
++    {
++        $both = ['ezpublish-version', 'ibexa-release'];
++        yield 'both entries, names of Exponential' => [$both, 'ezsite_data', 'ezcontentobject', 1];
++        yield 'both entries, names of the platform' => [$both, 'ibexa_site_data', 'ibexa_content', 1];
++        yield 'both entries, no content' => [$both, 'ibexa_site_data', 'ibexa_url', 0];
++        yield 'installed by the platform' => [['ibexa-release'], 'ibexa_site_data', 'ibexa_content', 0];
++        yield 'installed by the platform 4.6' => [['ibexa-release'], 'ezsite_data', 'ezcontentobject', 0];
++        yield 'no version entries' => [[], 'ibexa_site_data', 'ibexa_content', 0];
++    }
++
++    /**
+      * The migrations can refuse a database of version 4.6. The tables of the demo have to be there then.
+      */
+     public function testMediaInstallerDropsNothingBeforeTheMigrationsOfAnOldDatabase(): void

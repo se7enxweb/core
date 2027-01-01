@@ -6,72 +6,115 @@ permissions:
     contents: read
 env:
     COMPOSER_NO_INTERACTION: 1
+    # Head of pull request 270
+    CORE: 1f8eee2e5b1451f4a22f9ec8834add8318a01fa6
 jobs:
-    layouts-file:
-        name: Layouts file, before and after
+    tests:
+        name: tests
         runs-on: ubuntu-latest
-        timeout-minutes: 10
-        env: { PGHOST: 127.0.0.1, PGUSER: postgres, PGPASSWORD: postgres, PGDATABASE: testdb }
+        timeout-minutes: 25
         steps:
             - uses: actions/checkout@v6
               with: { path: change }
             - uses: actions/checkout@v6
-              with: { repository: se7enxweb/layouts-core, ref: 2.0.x, path: layouts }
-            - working-directory: layouts
-              run: |
-                  docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb postgres:latest
-                  for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Upostgres -c 'SELECT 1' testdb >/dev/null 2>&1 && break; sleep 2; done
-                  python3 -c "import yaml; [open('../%d.sh' % i, 'w').write(s['run']) for i, s in enumerate([s for s in yaml.safe_load(open('../change/check/new/schema.yml'))['jobs']['load-twice']['steps'] if 'run' in s])]"
-                  if bash -e ../0.sh; then echo "the check does not see the fault"; exit 1; fi
-                  echo "=== with the change"
-                  psql -q -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public'
-                  patch -p1 < ../change/check/layouts.patch
-                  bash -e ../0.sh; bash -e ../1.sh; echo "=== all passed"
-    tests:
-        name: tests, ${{ matrix.database }}
-        runs-on: ubuntu-latest
-        timeout-minutes: 25
-        strategy:
-            fail-fast: false
-            matrix:
-                database: [sqlite, postgresql]
-        steps:
-            - uses: actions/checkout@v6
+              with: { path: core, ref: '${{ env.CORE }}' }
             - uses: shivammathur/setup-php@v2
-              with: { php-version: '8.3', coverage: none, extensions: 'pdo_sqlite, pdo_pgsql, pdo_mysql, gd, intl, xsl', ini-values: 'memory_limit=-1' }
+              with: { php-version: '8.3', coverage: none, extensions: 'pdo_sqlite, gd, intl, xsl', ini-values: 'memory_limit=-1' }
             - name: Install
+              working-directory: core
               run: |
                   echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"; export COMPOSER_NO_AUDIT=0
                   composer config -g github-oauth.github.com "${{ github.token }}"
                   export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
                   composer update --no-progress
-                  for f in test core xcheck; do patch -p1 < check/$f.patch; done
-                  cp check/new/layouts-test.php tests/integration/RepositoryInstaller/Installer/RepeatedLayoutsSchemaImportTest.php
-            - name: Database
-              if: matrix.database == 'postgresql'
+            - name: Tests, code style and PHPStan
+              working-directory: core
               run: |
-                  docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb postgres:14
-                  for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Upostgres -c 'SELECT 1' testdb >/dev/null 2>&1 && break; sleep 2; done
-                  url='pgsql://postgres:postgres@127.0.0.1:5432/testdb?server_version=10'
-                  echo "DATABASE_URL=$url" >> "$GITHUB_ENV"; echo "DATABASE=$url" >> "$GITHUB_ENV"
-            - name: Green with the change, red when the refusal is taken out
-              run: |
-                  I=tests/integration/RepositoryInstaller/Installer
-                  M=src/bundle/RepositoryInstaller/Installer/CoreInstaller.php
-                  U="vendor/bin/phpunit -c phpunit.xml tests/bundle/RepositoryInstaller/Installer"
-                  L="vendor/bin/phpunit -c phpunit-integration.xml $I/RepeatedLayoutsSchemaImportTest.php"
-                  $U; $L; vendor/bin/phpunit -c phpunit-integration.xml $I/RepeatedLegacySchemaImportTest.php
-                  cp $M ../kept.php
-                  python3 -c "
-                  p='$M'; t=open(p).read(); a='if (\$this->isDatabaseChecked) {'
-                  assert t.count(a) == 1
-                  open(p, 'w').write(t.replace(a, 'if (true) {'))"
-                  echo "=== without the refusal"
-                  if [ ${{ matrix.database }} = sqlite ]; then T="$U"; else T="$L"; fi
-                  if $T; then echo "the test does not see it"; exit 1; fi
-                  cp ../kept.php $M
-            - name: Code style and PHPStan
-              if: matrix.database == 'sqlite'
-              run: |
+                  T="vendor/bin/phpunit -c phpunit.xml tests/bundle/RepositoryInstaller"
+                  patch -p1 < ../change/check/shared.patch
+                  cp -r src ../src-with-change
+                  git checkout -q -- src
+                  echo "=== without the change"; if $T; then echo "the tests do not see it"; exit 1; fi
+                  cp -r ../src-with-change/. src/
+                  echo "=== with the change"; $T
                   composer run-script check-cs
                   composer run-script phpstan
+    project:
+        name: ${{ matrix.project }}, ${{ matrix.database }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { project: exponential-platform-legacy, ref: 5.x, type: exponential-oss, database: postgresql }
+                    - { project: exponential-platform-legacy, ref: 5.x, type: exponential-oss, database: mysql }
+                    - { project: exponential-platform-nexus, ref: 1.3.0.x, type: exponential-media, database: sqlite }
+        steps:
+            - uses: actions/checkout@v6
+              with: { path: change }
+            - uses: actions/checkout@v6
+              with: { path: core, ref: '${{ env.CORE }}' }
+            - uses: actions/checkout@v6
+              with: { repository: 'se7enxweb/${{ matrix.project }}', ref: '${{ matrix.ref }}', path: project }
+            - uses: shivammathur/setup-php@v2
+              with: { php-version: '8.4', coverage: none, extensions: 'gd, intl, xsl, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1' }
+            - name: Throwaway database and settings
+              working-directory: project
+              run: |
+                  echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+                  case ${{ matrix.database }} in
+                      postgresql)
+                          docker run -d --name db -p 5432:5432 -e POSTGRES_USER=site -e POSTGRES_PASSWORD=site -e POSTGRES_DB=first postgres:17
+                          for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Usite -c 'SELECT 1' first >/dev/null 2>&1 && break; sleep 2; done
+                          url='postgresql://site:site@127.0.0.1:5432/first?serverVersion=17&charset=utf8' ;;
+                      mysql)
+                          docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=first mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+                          for i in $(seq 1 90); do docker exec db mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' first >/dev/null 2>&1 && break; sleep 2; done
+                          url='mysql://root:root@127.0.0.1:3306/first?serverVersion=8.4.0&charset=utf8mb4' ;;
+                      sqlite) url='sqlite:///%kernel.project_dir%/var/first.db' ;;
+                  esac
+                  {
+                      echo APP_ENV=dev
+                      echo SERVER_ENVIRONMENT=dev
+                      echo "APP_SECRET=$(openssl rand -hex 16)"
+                      echo "DATABASE_URL=\"${url}\""
+                      echo MESSENGER_TRANSPORT_DSN=sync://
+                      echo MAILER_DSN=null://null
+                      echo SEARCH_ENGINE=legacy
+                  } > .env.local
+                  composer config -g github-oauth.github.com "${{ github.token }}"
+            - name: The project with the core of the pull request and the change
+              working-directory: project
+              run: |
+                  composer install --no-progress --no-scripts
+                  patch -p1 -d ../core < ../change/check/shared.patch
+                  cp -r ../core/src ../core/data vendor/se7enxweb/exponential-platform-dxp-core/
+            - name: Fresh, again, shared, started over
+              working-directory: project
+              run: |
+                  install_site() { local n=$1; shift; php bin/console exponential:install --no-interaction --skip-indexing "$@" ${{ matrix.type }} > "../$n.txt" 2>&1; }
+                  ask() {
+                      case ${{ matrix.database }} in
+                          postgresql) docker exec db psql -Usite -At -c "$1" first ;;
+                          mysql) docker exec db mysql -uroot -proot -N first -e "$1" 2>/dev/null ;;
+                          sqlite) python3 -c "import sqlite3,sys; c=sqlite3.connect('var/first.db'); [print(*r, sep='|') for r in c.execute(sys.argv[1])]; c.commit()" "$1" ;;
+                      esac
+                  }
+                  names() { echo "ibexa_site_data:" $(ask 'SELECT name FROM ibexa_site_data ORDER BY name'); echo "ezsite_data:" $(ask 'SELECT name FROM ezsite_data ORDER BY name' 2>/dev/null || echo 'no such table'); }
+                  content() { ask 'SELECT COUNT(*) FROM ibexa_content'; ask 'SELECT name FROM ibexa_content WHERE id = 1'; }
+                  php bin/console cache:clear
+                  echo "=== fresh"; install_site 1 || { tail -30 ../1.txt; exit 1; }
+                  names
+                  echo "=== again, without the option"; install_site 2 || { tail -30 ../2.txt; exit 1; }
+                  names
+                  echo "=== with the version entry of Exponential"
+                  ask "INSERT INTO ibexa_site_data (name, value) VALUES ('ezpublish-version', '6.0.15stable')"
+                  ask "UPDATE ibexa_content SET name = 'Changed by an editor' WHERE id = 1"
+                  content | tee ../before.txt
+                  code=0; install_site 3 || code=$?; cat ../3.txt; test $code = 8
+                  content | diff ../before.txt -; names
+                  echo "=== with the option"; install_site 4 --delete-existing-content || { tail -30 ../4.txt; exit 1; }
+                  names; test "$(ask 'SELECT name FROM ibexa_content WHERE id = 1')" != 'Changed by an editor'
+                  echo "=== again, without the option"; install_site 5 || { tail -30 ../5.txt; exit 1; }
+                  echo "=== all passed"
