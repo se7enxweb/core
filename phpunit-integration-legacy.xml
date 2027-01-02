@@ -55,6 +55,7 @@
       <exclude>tests/integration/Core/Repository/SearchedTextWithWildcardsTest.php</exclude>
       <exclude>tests/integration/Core/Repository/Filtering/LegacyContentFilteringTest.php</exclude>
       <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
+      <exclude>tests/integration/Core/Repository/KeywordsOfOlderVersionsTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</exclude>
       <exclude>tests/integration/Core/Repository/ExtraLanguagesReadingTest.php</exclude>
       <exclude>tests/integration/Core/Repository/UserService/CustomUserGroupContentTypeTest.php</exclude>

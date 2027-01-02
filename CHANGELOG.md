@@ -13,6 +13,13 @@ changes are listed in the `ibexa/core` release notes.
   name a language that the database does not have. It ended with an error before.
   If the database has none of the languages, only content that is always available
   is found.
+- Changed: On MongoDB, `exponential:database:repair-keywords` says what to do
+  instead: edit the content and enter the keywords again. The command is only for
+  SQL databases.
+- Fixed: On a database shared with Exponential, older versions of a content item
+  keep their keywords when the platform saves a new version. Where Exponential
+  had stored the keywords for all versions at once, the older ones also showed
+  those of the new version.
 - Fixed: `exponential:reindex` and the installation of the media demo could
   leave content out of the search index on MySQL and SQL Server. Several
   processes fill the index, and the database sometimes makes one of them give up
@@ -24,6 +31,10 @@ changes are listed in the `ibexa/core` release notes.
   installation is complete then, and the command names the items as before. **A
   script that goes on with `&&` stops there now.** Run `exponential:reindex
   --processes=1` and go on, or accept the exit status 3 in the script.
+- Fixed: The forms of the media demo (`exponential-media`) had a preset recipient,
+  and its two accounts had preset mail addresses. They are `you@example.com`,
+  `admin@example.com` and `anonymous@example.com` now. In an existing project, set
+  the recipient of the forms and the addresses of the two accounts to your own.
 - Added: The installation type `exponential-media`, the media site demo, works on
   SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
   tables have ids of their own there, newer than 2.0.2. An older one is named

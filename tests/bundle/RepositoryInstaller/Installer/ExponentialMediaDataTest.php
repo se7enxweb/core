@@ -146,6 +146,21 @@ final class ExponentialMediaDataTest extends TestCase
     }
 
     /**
+     * A new site must not send the messages of its forms, or the mails to its accounts, to somebody else.
+     */
+    #[DataProvider('providePlatforms')]
+    public function testTheDemoUsesExampleAddresses(string $platform): void
+    {
+        $lines = $this->getLines($platform);
+        $rows = $this->findInserts($lines, '(?:ibexa_user|ezuser)');
+        self::assertCount(2, $rows);
+
+        // also the recipients of the forms and the mail links of the texts
+        preg_match_all('/[\w.+-]+@([\w-]+(?:\.[\w-]+)+)/', implode("\n", $lines), $matches);
+        self::assertSame(['example.com'], array_values(array_unique($matches[1])));
+    }
+
+    /**
      * @return array<mixed>
      */
     private function fetchAll(

@@ -46,11 +46,15 @@ class DoctrineStorage extends Gateway
         $contentTypeId
     ) {
         if (empty($field->value->externalData) && !empty($field->id)) {
-            $this->assignSharedKeywordsToOtherVersions($field->id, (int)$field->versionNo);
+            if ($this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo)) {
+                $this->deleteOldKeywordAssignments($field->id, self::ALL_VERSIONS);
+            }
             $this->deleteFieldData($field->id, $field->versionNo);
 
             return;
         }
+
+        $this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo);
 
         $existingKeywordMap = $this->getExistingKeywords(
             $field->value->externalData,
@@ -169,23 +173,49 @@ class DoctrineStorage extends Gateway
     }
 
     /**
-     * Replaces the links Exponential wrote by links of each version but the given one, so that this one can be empty.
+     * Gives each version but the given one links of its own to the keywords it has, as long as it has them only from
+     * links for all versions. Otherwise it would also show the keywords the given version gets.
+     *
+     * The links for all versions stay: an Exponential that knows no keywords of single versions needs them for the
+     * versions it makes.
+     *
+     * @return bool whether there are links for all versions
      */
     private function assignSharedKeywordsToOtherVersions(
         int $fieldId,
         int $versionNo
-    ): void {
-        $links = $this->getKeywordLinks($fieldId);
-        if (!$this->hasSharedLinks($links)) {
-            return;
+    ): bool {
+        $links = $this->connection->quoteSingleIdentifier(self::KEYWORD_ATTRIBUTE_LINK_TABLE);
+        $fields = $this->connection->quoteSingleIdentifier(self::CONTENT_FIELD_TABLE);
+        $version = $this->connection->quoteSingleIdentifier('version');
+
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('keyword_id')
+            ->from($links)
+            ->where($query->expr()->eq('objectattribute_id', ':field_id'))
+            ->andWhere($query->expr()->eq($version, ':all_versions'))
+            ->setMaxResults(1)
+            ->setParameter('field_id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('all_versions', self::ALL_VERSIONS, ParameterType::INTEGER);
+        if ($query->executeQuery()->fetchOne() === false) {
+            return false;
         }
 
-        $linkedVersions = array_column($links, 'version');
-        $keywordMap = array_column($links, 'id', 'keyword');
-        foreach (array_diff($this->getOtherVersions($fieldId, $versionNo), $linkedVersions) as $otherVersionNo) {
-            $this->assignKeywords($fieldId, $keywordMap, $otherVersionNo);
-        }
-        $this->deleteOldKeywordAssignments($fieldId, self::ALL_VERSIONS);
+        // One statement, however many versions there are. The order is that of the ids the links get
+        $this->connection->executeStatement(
+            "INSERT INTO $links (keyword_id, objectattribute_id, $version)"
+            . ' SELECT words.keyword_id, others.id, others.version_no'
+            . " FROM (SELECT DISTINCT keyword_id FROM $links WHERE objectattribute_id = ?) words"
+            . " CROSS JOIN (SELECT DISTINCT f.id, f.$version AS version_no FROM $fields f"
+            . " WHERE f.id = ? AND f.$version <> ? AND NOT EXISTS ("
+            . "SELECT 1 FROM $links l WHERE l.objectattribute_id = f.id AND l.$version = f.$version)) others"
+            . ' ORDER BY others.version_no, words.keyword_id',
+            [$fieldId, $fieldId, $versionNo],
+            [ParameterType::INTEGER, ParameterType::INTEGER, ParameterType::INTEGER]
+        );
+
+        return true;
     }
 
     /**

@@ -80,11 +80,8 @@ jobs:
                     tools: composer:v2
             -   name: Install the ODBC driver of Microsoft
                 if: matrix.engine == 'sqlserver'
-                run: |
-                    curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
-                    sudo dpkg -i --force-confnew "$RUNNER_TEMP/packages-microsoft-prod.deb"
-                    sudo apt-get update
-                    sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+                timeout-minutes: 15
+                uses: ./core/.github/actions/install-sqlserver-driver
             -   name: The extension of the database is there
                 run: php --ri ${{ matrix.extension }}
             -   name: Composer authentication

@@ -8,17 +8,15 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
-use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Persistence\Content\Handler as ContentHandler;
 use Ibexa\Contracts\Core\Persistence\Content\MetadataUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Core\Persistence\Legacy\Content\Handler;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Repository\Values\User\UserReference;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * Saves content, content types, object states and languages where Exponential keeps more than 62 languages, and compares the rows
@@ -26,6 +24,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class SavingExtraLanguagesTest extends KernelTestCase
 {
+    use StoredRowsTrait;
+
     private const int GSW = 1000000001;
     private const int ITA = 1000000003;
 
@@ -42,13 +42,11 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         }
 
         self::bootKernel();
-        $database = new ExponentialDatabase($this->getConnection(), $directory);
+        $database = new ExponentialDatabase(self::getConnection(), $directory);
         $database->create();
-        $database->insert(require __DIR__ . '/_fixtures/extra_languages.php');
+        $database->insert(require __DIR__ . '/_fixtures/extra_languages.php', self::getStoredRows());
         self::assertNotNull(self::$kernel);
-        $command = new CommandTester((new Application(self::$kernel))->find('exponential:database:adopt'));
-        $command->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
-        self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+        $database->adopt(self::$kernel);
         self::ensureKernelShutdown();
         self::bootKernel();
     }
@@ -57,7 +55,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
     {
         $directory = (string)getenv('EXPONENTIAL_DIR');
         if ($directory !== '') {
-            (new ExponentialDatabase($this->getConnection(), $directory))->drop();
+            (new ExponentialDatabase(self::getConnection(), $directory))->drop();
         }
         parent::tearDown();
     }
@@ -73,7 +71,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         self::assertSame([[2, self::GSW, 1], [3, self::GSW, 1]], $this->getTranslationRows(700002, 2));
         self::assertEquals(
             [['initial_language_id' => 2, 'language_mask' => 3]],
-            $this->fetch('SELECT initial_language_id, language_mask FROM ezcontentobject_version WHERE contentobject_id = 700002 AND version = 3')
+            self::readRows('ibexa_content_version', ['contentobject_id' => 700002, 'version' => 3], ['initial_language_id', 'language_mask'])
         );
 
         $update = $service->newContentUpdateStruct();
@@ -88,7 +86,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         );
         self::assertEquals(
             [['initial_language_id' => 2, 'language_mask' => 3]],
-            $this->fetch('SELECT initial_language_id, language_mask FROM ezcontentobject_version WHERE contentobject_id = 700002 AND version = 3')
+            self::readRows('ibexa_content_version', ['contentobject_id' => 700002, 'version' => 3], ['initial_language_id', 'language_mask'])
         );
         $this->assertLanguageIdsFitToCodes(700002);
         // The versions that were there before are the same
@@ -104,7 +102,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
     public function testPublishAndRemoveTranslation(): void
     {
         // In the rows of the fixture, the first version is still a published one
-        $this->getConnection()->update('ezcontentobject_version', ['status' => 3], ['contentobject_id' => 700002, 'version' => 1]);
+        self::getStoredRows()->update('ibexa_content_version', ['contentobject_id' => 700002, 'version' => 1], ['status' => 3]);
         $handler = $this->getContentHandler();
         $draft = $handler->createDraftFromVersion(700002, 2, 14, 'gsw-CH');
         $published = $handler->publish(700002, $draft->versionInfo->versionNo, new MetadataUpdateStruct([
@@ -115,7 +113,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         self::assertSame(['eng-US' => 'Import', 'gsw-CH' => 'Importiert'], $this->sortKeys($published->versionInfo->names));
         self::assertEquals(
             [['current_version' => 3, 'initial_language_id' => 2, 'language_mask' => 3, 'name' => 'Import']],
-            $this->fetch('SELECT current_version, initial_language_id, language_mask, name FROM ezcontentobject WHERE id = 700002')
+            self::readRows('ibexa_content', ['id' => 700002], ['current_version', 'initial_language_id', 'language_mask', 'name'])
         );
 
         foreach ([false, true] as $isAlwaysAvailable) {
@@ -127,15 +125,11 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         $handler->deleteTranslationFromContent(700002, 'gsw-CH');
         self::assertSame(['eng-US'], $handler->load(700002)->versionInfo->languageCodes);
         self::assertSame([], $this->getTranslationRows(700002));
-        self::assertEquals([['number' => 0]], $this->fetch(
-            "SELECT COUNT(*) AS number FROM ezcontentobject_attribute WHERE contentobject_id = 700002 AND language_code = 'gsw-CH'"
-        ));
-        self::assertEquals([['number' => 0]], $this->fetch(
-            "SELECT COUNT(*) AS number FROM ezcontentobject_name WHERE contentobject_id = 700002 AND content_translation = 'gsw-CH'"
-        ));
-        self::assertEquals([['number' => 0]], $this->fetch(
-            'SELECT COUNT(*) AS number FROM ezcontentobject_version WHERE contentobject_id = 700002 AND initial_language_id <> 2'
-        ));
+        self::assertSame([], self::readRows('ibexa_content_field', ['contentobject_id' => 700002, 'language_code' => 'gsw-CH']));
+        self::assertSame([], self::readRows('ibexa_content_name', ['contentobject_id' => 700002, 'content_translation' => 'gsw-CH']));
+        foreach (self::readRows('ibexa_content_version', ['contentobject_id' => 700002]) as $row) {
+            self::assertSame(2, (int)$row['initial_language_id']);
+        }
         self::assertNotSame([], $this->getTranslationRows(700001));
     }
 
@@ -150,8 +144,8 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         $copyId = $copy->versionInfo->contentInfo->id;
         self::assertSame($rows, $this->getTranslationRows($copyId));
         self::assertEquals(
-            $this->fetch('SELECT version, initial_language_id FROM ezcontentobject_version WHERE contentobject_id = 700001 ORDER BY version'),
-            $this->fetch('SELECT version, initial_language_id FROM ezcontentobject_version WHERE contentobject_id = ' . $copyId . ' ORDER BY version')
+            self::readRows('ibexa_content_version', ['contentobject_id' => 700001], ['version', 'initial_language_id']),
+            self::readRows('ibexa_content_version', ['contentobject_id' => $copyId], ['version', 'initial_language_id'])
         );
         $this->assertLanguageIdsFitToCodes($copyId);
 
@@ -164,7 +158,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
     public function testAnExtraLanguageIsNotTheMainOneOfContent(): void
     {
         $service = $this->getRepository()->getContentService();
-        $before = $this->fetch('SELECT * FROM ezcontentobject ORDER BY id');
+        $before = self::readRows('ibexa_content');
         $update = new MetadataUpdateStruct(['mainLanguageId' => self::GSW]);
         try {
             $this->getContentHandler()->updateMetadata(700002, $update);
@@ -184,15 +178,15 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         } catch (InvalidArgumentException $e) {
             self::assertStringContainsString('gsw-CH cannot be the main language of the content item', $e->getMessage());
         }
-        self::assertEquals($before, $this->fetch('SELECT * FROM ezcontentobject ORDER BY id'));
+        self::assertEquals($before, self::readRows('ibexa_content'));
     }
 
     public function testContentType(): void
     {
         $service = $this->getRepository()->getContentTypeService();
         $folder = $service->loadContentTypeByIdentifier('folder');
-        $before = $this->fetch('SELECT language_mask, initial_language_id FROM ezcontentclass WHERE id = 1 AND version = 0');
-        $namesBefore = $this->fetch('SELECT * FROM ezcontentclass_name WHERE contentclass_id = 1');
+        $before = self::readRows('ibexa_content_type', ['id' => 1, 'status' => 0], ['language_mask', 'initial_language_id']);
+        $namesBefore = self::readRows('ibexa_content_type_name', ['content_type_id' => 1]);
 
         $draft = $service->createContentTypeDraft($folder);
         self::assertSame([[0, self::GSW], [1, self::GSW]], $this->getTypeRows(1));
@@ -209,9 +203,9 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         self::assertSame([[0, self::GSW], [0, self::ITA]], $this->getTypeRows(1));
         self::assertEquals(
             $before,
-            $this->fetch('SELECT language_mask, initial_language_id FROM ezcontentclass WHERE id = 1 AND version = 0')
+            self::readRows('ibexa_content_type', ['id' => 1, 'status' => 0], ['language_mask', 'initial_language_id'])
         );
-        self::assertEquals($namesBefore, $this->fetch('SELECT * FROM ezcontentclass_name WHERE contentclass_id = 1'));
+        self::assertEquals($namesBefore, self::readRows('ibexa_content_type_name', ['content_type_id' => 1]));
 
         $copy = $service->copyContentType($folder);
         self::assertSame('Cartella', $copy->getName('ita-IT'));
@@ -241,10 +235,10 @@ final class SavingExtraLanguagesTest extends KernelTestCase
 
         $field = $service->loadContentTypeByIdentifier('folder')->getFieldDefinition('name');
         self::assertSame('Name uf Schwiizerdütsch', $field?->getName('gsw-CH'));
-        self::assertSame(
-            [],
-            $this->fetch('SELECT * FROM ezcontentclass_attribute_ml WHERE language_id NOT IN (SELECT id FROM ezcontent_language)')
-        );
+        self::assertSame([], array_values(array_diff(
+            array_column(self::readRows('ibexa_content_type_field_definition_ml'), 'language_id'),
+            array_column(self::readRows('ibexa_content_language'), 'id')
+        )));
     }
 
     public function testObjectStates(): void
@@ -259,11 +253,11 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         self::assertSame([[self::GSW, 'Stand', 'Text']], $this->getStateRows(2, $group->id));
         self::assertEquals(
             [['language_mask' => 3]],
-            $this->fetch('SELECT language_mask FROM ezcobj_state_group WHERE id = ' . $group->id)
+            self::readRows('ibexa_object_state_group', ['id' => $group->id], ['language_mask'])
         );
         self::assertCount(
             1,
-            $this->fetch('SELECT * FROM ezcobj_state_group_language WHERE contentobject_state_group_id = ' . $group->id)
+            self::readRows('ibexa_object_state_group_language', ['contentobject_state_group_id' => $group->id])
         );
 
         $create = $service->newObjectStateCreateStruct('new');
@@ -291,7 +285,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         $create = $service->newObjectStateGroupCreateStruct('stage');
         $create->defaultLanguageCode = 'gsw-CH';
         $create->names = ['gsw-CH' => 'Stand'];
-        $groups = $this->fetch('SELECT id FROM ezcobj_state_group');
+        $groups = self::readRows('ibexa_object_state_group', [], ['id']);
 
         try {
             $service->createObjectStateGroup($create);
@@ -299,7 +293,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         } catch (InvalidArgumentException $e) {
             self::assertStringContainsString('gsw-CH cannot be the main language', $e->getMessage());
         }
-        self::assertEquals($groups, $this->fetch('SELECT id FROM ezcobj_state_group'));
+        self::assertEquals($groups, self::readRows('ibexa_object_state_group', [], ['id']));
     }
 
     public function testLanguages(): void
@@ -376,11 +370,11 @@ final class SavingExtraLanguagesTest extends KernelTestCase
      */
     private function fillPlaces(): void
     {
-        $existing = array_map('intval', $this->getConnection()->fetchFirstColumn('SELECT id FROM ezcontent_language'));
+        $existing = array_map('intval', array_column(self::readRows('ibexa_content_language'), 'id'));
         for ($bit = 1; $bit <= 62; ++$bit) {
             if (!in_array(1 << $bit, $existing, true)) {
-                $this->getConnection()->insert(
-                    'ezcontent_language',
+                self::getStoredRows()->insert(
+                    'ibexa_content_language',
                     ['id' => 1 << $bit, 'locale' => sprintf('l%02d-XX', $bit), 'name' => 'Language ' . $bit, 'disabled' => 0]
                 );
             }
@@ -394,15 +388,12 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         int $contentId,
         int $fromVersion = 1
     ): array {
-        return array_map(
+        $rows = array_map(
             static fn (array $row): array => [(int)$row['version'], (int)$row['language_id'], (int)$row['is_edited']],
-            $this->fetch(sprintf(
-                'SELECT version, language_id, is_edited FROM exp_content_translation WHERE contentobject_id = %d'
-                . ' AND version >= %d ORDER BY version, language_id',
-                $contentId,
-                $fromVersion
-            ))
+            self::readRows(Gateway::CONTENT_TABLE, ['contentobject_id' => $contentId], ['version', 'language_id', 'is_edited'])
         );
+
+        return array_values(array_filter($rows, static fn (array $row): bool => $row[0] >= $fromVersion));
     }
 
     /**
@@ -414,18 +405,14 @@ final class SavingExtraLanguagesTest extends KernelTestCase
     ): array {
         $rows = [];
         foreach ([
-            'ezcontentobject_version' => ['version', 'version'],
-            'ezcontentobject_attribute' => ['version', 'version, id'],
-            'ezcontentobject_name' => ['content_version', 'content_version, content_translation'],
-            'exp_content_translation' => ['version', 'version, language_id'],
-        ] as $table => [$column, $order]) {
-            $rows[$table] = $this->fetch(sprintf(
-                'SELECT * FROM %s WHERE contentobject_id = %d AND %s <= %d ORDER BY %s',
-                $table,
-                $contentId,
-                $column,
-                $toVersion,
-                $order
+            'ibexa_content_version' => 'version',
+            'ibexa_content_field' => 'version',
+            'ibexa_content_name' => 'content_version',
+            Gateway::CONTENT_TABLE => 'version',
+        ] as $table => $column) {
+            $rows[$table] = array_values(array_filter(
+                self::readRows($table, ['contentobject_id' => $contentId]),
+                static fn (array $row): bool => (int)$row[$column] <= $toVersion
             ));
         }
 
@@ -437,17 +424,12 @@ final class SavingExtraLanguagesTest extends KernelTestCase
      */
     private function assertLanguageIdsFitToCodes(int $contentId): void
     {
-        foreach (['ezcontentobject_attribute' => 'language_code', 'ezcontentobject_name' => 'content_translation'] as $table => $column) {
-            $rows = $this->fetch(sprintf(
-                'SELECT DISTINCT %s AS code, language_id FROM %s WHERE contentobject_id = %d',
-                $column,
-                $table,
-                $contentId
-            ));
+        foreach (['ibexa_content_field' => 'language_code', 'ibexa_content_name' => 'content_translation'] as $table => $column) {
+            $rows = self::readRows($table, ['contentobject_id' => $contentId]);
             self::assertNotSame([], $rows);
             foreach ($rows as $row) {
-                $expected = $row['code'] === 'eng-US' ? 2 : 0;
-                self::assertSame($expected, (int)$row['language_id'] & ($expected === 0 ? -1 : ~1), $table . ' ' . $row['code']);
+                $expected = $row[$column] === 'eng-US' ? 2 : 0;
+                self::assertSame($expected, (int)$row['language_id'] & ($expected === 0 ? -1 : ~1), $table . ' ' . $row[$column]);
             }
         }
     }
@@ -483,10 +465,7 @@ final class SavingExtraLanguagesTest extends KernelTestCase
     {
         return array_map(
             static fn (array $row): array => [(int)$row['contentclass_version'], (int)$row['language_id']],
-            $this->fetch(
-                'SELECT contentclass_version, language_id FROM exp_class_translation WHERE contentclass_id = '
-                . $contentTypeId . ' ORDER BY contentclass_version, language_id'
-            )
+            self::readRows(Gateway::CONTENT_TYPE_TABLE, ['contentclass_id' => $contentTypeId], ['contentclass_version', 'language_id'])
         );
     }
 
@@ -499,21 +478,12 @@ final class SavingExtraLanguagesTest extends KernelTestCase
     ): array {
         return array_map(
             static fn (array $row): array => [(int)$row['language_id'], (string)$row['name'], (string)$row['description']],
-            $this->fetch(sprintf(
-                'SELECT language_id, name, description FROM exp_state_translation WHERE owner_type = %d AND owner_id = %d'
-                . ' ORDER BY language_id',
-                $ownerType,
-                $ownerId
-            ))
+            self::readRows(
+                Gateway::OBJECT_STATE_TABLE,
+                ['owner_type' => $ownerType, 'owner_id' => $ownerId],
+                ['language_id', 'name', 'description']
+            )
         );
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function fetch(string $sql): array
-    {
-        return $this->getConnection()->fetchAllAssociative($sql);
     }
 
     private function getRepository(): Repository
@@ -534,13 +504,5 @@ final class SavingExtraLanguagesTest extends KernelTestCase
         self::assertInstanceOf(ContentHandler::class, $handler);
 
         return $handler;
-    }
-
-    private function getConnection(): Connection
-    {
-        $connection = self::getContainer()->get('test.' . Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
-
-        return $connection;
     }
 }

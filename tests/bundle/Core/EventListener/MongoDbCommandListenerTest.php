@@ -102,6 +102,7 @@ final class MongoDbCommandListenerTest extends TestCase
             ['exponential:database:convert', []],
             ['exponential:database:convert', ['--apply' => true]],
             ['exponential:database:repair-keywords', []],
+            ['exponential:database:repair-keywords', ['--apply' => true]],
         ];
         foreach ($changes as [$command, $input]) {
             yield $command . ' ' . implode(' ', array_keys($input)) => [
@@ -116,6 +117,16 @@ final class MongoDbCommandListenerTest extends TestCase
         yield 'update, own database' => ['doctrine:schema:update', ['--em' => 'own', '--force' => true], self::RUNS];
         yield 'drop, own database' => ['doctrine:database:drop', ['--connection' => 'own'], self::RUNS];
         yield 'unknown connection' => ['doctrine:database:drop', ['--connection' => 'unknown'], self::RUNS];
+    }
+
+    public function testTheRepairOfKeywordsHasAnAdviceOfItsOwn(): void
+    {
+        $this->runCommand('exponential:database:repair-keywords', []);
+        $output = (string)preg_replace('/[\s!]+/', ' ', $this->output->fetch());
+
+        self::assertStringContainsString('edit the content and enter them again', $output);
+        // It would bring no keywords back
+        self::assertStringNotContainsString('exponential:install', $output);
     }
 
     public function testNothingChangesOnSql(): void

@@ -8,15 +8,12 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
-use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
 use Ibexa\Core\Base\Exceptions\ContentFieldValidationException;
 use Ibexa\Core\Repository\Values\User\UserReference;
 use PHPUnit\Framework\Attributes\TestWith;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * One side makes the draft of a folder, the other one publishes it. A draft of Exponential has only the fields of its own
@@ -24,6 +21,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class PublishingExponentialDraftsTest extends KernelTestCase
 {
+    use StoredRowsTrait;
+
     private string $directory;
 
     private ExponentialProcess $exponential;
@@ -41,19 +40,18 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
         }
 
         self::bootKernel();
-        (new ExponentialDatabase($this->getConnection(), $this->directory))->create();
-        $this->exponential = new ExponentialProcess($this->getConnection(), $this->directory);
+        $database = new ExponentialDatabase(self::getConnection(), $this->directory);
+        $database->create();
+        $this->exponential = new ExponentialProcess(self::getConnection(), $this->directory);
         self::assertNotNull(self::$kernel);
-        $command = new CommandTester((new Application(self::$kernel))->find('exponential:database:adopt'));
-        $command->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
-        self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+        $database->adopt(self::$kernel);
         $this->exponential->run(['addLanguages', ['ger-DE', 'ita-IT']]);
     }
 
     protected function tearDown(): void
     {
         if ($this->directory !== '') {
-            (new ExponentialDatabase($this->getConnection(), $this->directory))->drop();
+            (new ExponentialDatabase(self::getConnection(), $this->directory))->drop();
         }
         parent::tearDown();
     }
@@ -149,16 +147,16 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
     ): array {
         [$id] = $this->exponential->run(['create', 2, ['eng-US' => 'Hello', 'ger-DE' => 'Hallo']]);
         [$draft] = $this->exponential->run(['draft', $id, 'ger-DE', 'Servus']);
-        $connection = $this->getConnection();
-        $connection->update(
-            'ezcontentclass_attribute',
-            ['can_translate' => 0, 'is_required' => 1, 'data_text1' => $default],
-            ['contentclass_id' => 1, 'version' => 0, 'identifier' => 'short_name']
-        );
-        $connection->update(
-            'ezcontentobject_attribute',
-            ['data_text' => $inDraft],
-            ['contentobject_id' => $id, 'version' => $draft, 'contentclassattribute_id' => 155]
+        $rows = self::getStoredRows();
+        self::assertSame(1, $rows->update(
+            'ibexa_content_type_field_definition',
+            ['content_type_id' => 1, 'status' => 0, 'identifier' => 'short_name'],
+            ['can_translate' => 0, 'is_required' => 1, 'data_text1' => $default]
+        ));
+        $rows->update(
+            'ibexa_content_field',
+            ['contentobject_id' => $id, 'version' => $draft, 'content_type_field_definition_id' => 155],
+            ['data_text' => $inDraft]
         );
 
         return [$id, $draft];
@@ -262,11 +260,14 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
             $rows
         ));
         // One row for each of the five fields in each language
-        self::assertSame(array_fill(0, count($expected), 5), array_map('intval', $this->getConnection()->fetchFirstColumn(
-            'SELECT COUNT(*) FROM ezcontentobject_attribute WHERE contentobject_id = ? AND version ='
-            . ' (SELECT current_version FROM ezcontentobject WHERE id = ?) GROUP BY language_code',
-            [$id, $id]
-        )));
+        $rows = self::getStoredRows();
+        $fields = $rows->find('ibexa_content_field', [
+            'contentobject_id' => $id,
+            'version' => (int)$rows->find('ibexa_content', ['id' => $id])[0]['current_version'],
+        ]);
+        $counts = array_count_values(array_column($fields, 'language_code'));
+        ksort($counts);
+        self::assertSame(array_fill_keys(array_keys($expected), 5), $counts);
     }
 
     /**
@@ -285,13 +286,5 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
         $repository->getPermissionResolver()->setCurrentUserReference(new UserReference(14));
 
         return $repository;
-    }
-
-    private function getConnection(): Connection
-    {
-        $connection = self::getContainer()->get('test.' . Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
-
-        return $connection;
     }
 }

@@ -14,6 +14,7 @@ on:
             - 'tests/integration/Databases/**'
             - 'phpunit-integration-databases.xml'
             - '.github/workflows/databases.yaml'
+            - '.github/actions/install-sqlserver-driver/**'
     push:
         branches:
             - '6.x'
@@ -158,14 +159,10 @@ jobs:
                     php-version: '8.5'
                     php-extensions: sqlsrv
             -   name: Install the ODBC driver of Microsoft
-                # The download can hang
-                timeout-minutes: 10
-                run: |
-                    curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
-                    sudo dpkg -i --force-confnew "$RUNNER_TEMP/packages-microsoft-prod.deb"
-                    sudo apt-get update
-                    sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
-                    php --ri sqlsrv
+                timeout-minutes: 30
+                uses: ./.github/actions/install-sqlserver-driver
+            -   name: The SQL Server extension is there
+                run: php --ri sqlsrv
             -   name: Start the servers
                 run: |
                     docker run -d --name mysql -p 33306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test mysql:8.4

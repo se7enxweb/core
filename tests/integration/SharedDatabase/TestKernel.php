@@ -13,6 +13,7 @@ use Ibexa\Bundle\DoctrineMigrations\IbexaDoctrineMigrationsBundle;
 use Ibexa\Bundle\DoctrineSchema\DoctrineSchemaBundle;
 use Ibexa\Bundle\RepositoryInstaller\IbexaRepositoryInstallerBundle;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
+use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -29,6 +30,13 @@ class TestKernel extends IbexaTestKernel
         yield new DoctrineMigrationsBundle();
         yield new IbexaDoctrineMigrationsBundle();
         yield new IbexaRepositoryInstallerBundle();
+    }
+
+    protected static function getExposedServicesByClass(): iterable
+    {
+        yield from parent::getExposedServicesByClass();
+
+        yield Storage::class;
     }
 
     protected function loadConfiguration(LoaderInterface $loader): void

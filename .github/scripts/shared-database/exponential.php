@@ -56,12 +56,25 @@ $publish = static function ($version, $text) use ($load) {
         throw new RuntimeException("Version $number of content $id was not published");
     }
 };
-$create = static function ($language, $text) use ($publish) {
-    // Below a section of the site: visitors may not read new content directly below the content root
-    $parent = (int)eZURLAliasML::fetchNodeIDByPath('fit-healthy');
-    if ($parent <= 2) {
-        throw new RuntimeException('The site has no section fit-healthy');
+// Visitors may not read new content directly below the content root: it goes into the first folder they may read there
+$section = static function () use ($admin) {
+    $visitor = eZUser::fetch(eZUser::anonymousId());
+    eZUser::setCurrentlyLoggedInUser($visitor, $visitor->attribute('contentobject_id'), eZUser::NO_SESSION_REGENERATE);
+    $nodes = [];
+    foreach (eZContentObjectTreeNode::subTreeByNodeID(['Depth' => 1, 'DepthOperator' => 'eq'], 2) ?: [] as $node) {
+        if ($node->canRead() && $node->object()->contentClass()->attribute('is_container')) {
+            $nodes[(int)$node->attribute('node_id')] = $node;
+        }
     }
+    eZUser::setCurrentlyLoggedInUser($admin, $admin->attribute('contentobject_id'), eZUser::NO_SESSION_REGENERATE);
+    if (!$nodes) {
+        throw new RuntimeException('Visitors may read no folder below the content root');
+    }
+    ksort($nodes);
+
+    return reset($nodes);
+};
+$create = static function ($language, $text, $parent) use ($publish) {
     $object = eZContentClass::fetchByIdentifier('folder')->instantiateIn($language, 14, 1);
     eZNodeAssignment::create([
         'contentobject_id' => $object->attribute('id'), 'contentobject_version' => 1, 'parent_node' => $parent, 'is_main' => 1,
@@ -115,7 +128,13 @@ try {
     eZContentLanguage::setPrioritizedLanguages(array_unique(array_merge(['eng-GB'], array_keys($ids))));
     switch (getenv('STEP')) {
         case 'make':
-            $state['content'] = $create('eng-GB', 'Von Exponential, Größe Å');
+            $installed = array_keys($ids);
+            $parent = $section();
+            $address = $parent->urlAlias();
+            $parent = (int)$parent->attribute('node_id');
+            echo "The content goes below location $parent, \"$address\"; languages: ", implode(', ', $installed), "\n";
+            $check((int)eZURLAliasML::fetchNodeIDByPath($address) === $parent, 'its address leads to it');
+            $state['content'] = $create('eng-GB', 'Von Exponential, Größe Å', $parent);
             $state['location'] = (int)$load($state['content'])->attribute('main_node_id');
             $check($name($state['content'], 'eng-GB') === 'Von Exponential, Größe Å', 'content made and read');
 
@@ -130,8 +149,10 @@ try {
             $state['language'] = array_search(HIGHEST, $ids, true);
             $check(count($ids) === 62 && $state['language'] !== false, '62 languages, the one with the highest id is ' . $state['language']);
 
+            eZContentLanguage::setPrioritizedLanguages(array_unique(array_merge(['eng-GB', $state['language']], $installed)));
+            $check((int)eZURLAliasML::fetchNodeIDByPath($address) === $parent, 'the address leads to it with that language in the list, too');
             eZContentLanguage::setPrioritizedLanguages(['eng-GB', $state['language']]);
-            $state['high'] = $create($state['language'], 'Hoechste Sprache eins');
+            $state['high'] = $create($state['language'], 'Hoechste Sprache eins', $parent);
             $check($name($state['high'], $state['language']) === 'Hoechste Sprache eins', 'content made and read in it');
             $publish($load($state['high'])->createNewVersionIn('eng-GB', $state['language']), 'Highest language one');
             $check(

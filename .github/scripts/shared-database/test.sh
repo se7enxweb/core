@@ -91,7 +91,7 @@ pages() {
 }
 
 step "Exponential's setup" setup
-step 'Exponential makes content, also in its 62nd language' checks 4 exponential make
+step 'Exponential makes content, also in its 62nd language' checks 6 exponential make
 step 'The settings of the platform' configure
 step 'The settings read from Exponential' console exponential:settings:show
 step 'The tables before the adoption' tables before.txt

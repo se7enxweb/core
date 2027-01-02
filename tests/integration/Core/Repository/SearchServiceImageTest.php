@@ -38,6 +38,7 @@ final class SearchServiceImageTest extends RepositorySearchTestCase
     {
         parent::setUp();
 
+        $this->emptySearchServer();
         $this->createImages();
 
         $this->refreshSearch();

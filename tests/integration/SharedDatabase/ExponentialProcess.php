@@ -10,6 +10,8 @@ namespace Ibexa\Tests\Integration\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
+use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -31,7 +33,17 @@ final readonly class ExponentialProcess
     public function run(array ...$steps): array
     {
         $parameters = $this->connection->getParams();
-        $engine = DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->getName()->value;
+        $url = MongoDbDriver::getUrl($this->connection);
+        if ($url !== null) {
+            $engine = 'mongodb';
+            $parameters = [
+                'host' => parse_url($url, PHP_URL_HOST),
+                'port' => parse_url($url, PHP_URL_PORT),
+                'dbname' => ConnectionSettings::fromUrl($url)->getDatabase(),
+            ];
+        } else {
+            $engine = DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->getName()->value;
+        }
         if ($engine === 'postgresql') {
             // Every installation of Exponential has it: its driver needs digest()
             $this->connection->executeStatement('CREATE EXTENSION IF NOT EXISTS pgcrypto');
