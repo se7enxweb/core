@@ -226,7 +226,7 @@ final class ExponentialDatabase
     {
         switch ($this->getEngine()) {
             case 'mongodb':
-                $this->getMongoDb()->runOutsideTransaction(['dropDatabase' => 1]);
+                $this->getMongoDb()?->runOutsideTransaction(['dropDatabase' => 1]);
 
                 return;
             case 'postgresql':
@@ -293,7 +293,7 @@ final class ExponentialDatabase
     private function getServer(): string
     {
         if ($this->getEngine() === 'mongodb') {
-            return 'MongoDB ' . $this->getMongoDb()->getServerVersion();
+            return 'MongoDB ' . $this->getMongoDb()?->getServerVersion();
         }
 
         $version = (string)$this->connection->fetchOne(match ($this->getEngine()) {
@@ -313,9 +313,14 @@ final class ExponentialDatabase
         return $name . ' ' . (preg_match('/^\d+(\.\d+)*/', $version, $matches) === 1 ? $matches[0] : $version);
     }
 
-    private function getMongoDb(): MongoDbConnection
+    /**
+     * @return MongoDbConnection|null null when the database is an SQL one
+     */
+    public function getMongoDb(): ?MongoDbConnection
     {
-        return new MongoDbConnection(ConnectionSettings::fromUrl((string)MongoDbDriver::getUrl($this->connection)));
+        $url = MongoDbDriver::getUrl($this->connection);
+
+        return $url === null ? null : new MongoDbConnection(ConnectionSettings::fromUrl($url));
     }
 
     private function getEngine(): string
