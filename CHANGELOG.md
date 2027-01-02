@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: A search, also a full text search, works when the settings of a siteaccess
+  name a language that the database does not have. It ended with an error before.
+  If the database has none of the languages, only content that is always available
+  is found.
 - Fixed: `exponential:reindex` and the installation of the media demo could
   leave content out of the search index on MySQL and SQL Server. Several
   processes fill the index, and the database sometimes makes one of them give up
@@ -20,6 +24,13 @@ changes are listed in the `ibexa/core` release notes.
   SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
   tables have ids of their own there, newer than 2.0.2. An older one is named
   before anything is changed.
+- Fixed: `exponential:install --delete-existing-content` stops also when a database
+  has the versions of both Exponential and the platform on record and the content
+  is in the tables of Exponential. To upgrade such a database, run
+  `ibexa:doctrine:migrations:migrate`.
+- Fixed: `exponential:install exponential-oss` creates the tables of Exponential
+  Platform Layouts when it is installed. Its pages in the administration ended
+  with an error before.
 - Fixed: The migration that renames the tables of version 4.6 also finds them when a
   "schema_filter" of the project hides them. It then checks the database before it
   changes anything, and leaves renamed tables alone.

@@ -47,7 +47,7 @@ final class MongoDb extends Gateway
         $always = ['status' => ContentInfo::STATUS_PUBLISHED];
         if (!empty($languageFilter['languages'])) {
             $always['language_mask'] = [
-                'bits' => $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+                'bits' => $this->languageMaskGenerator->generateLanguageMaskOfExistingLanguages(
                     $languageFilter['languages'],
                     $languageFilter['useAlwaysAvailable'] ?? true
                 ),

@@ -253,6 +253,24 @@ class MaskGenerator
     }
 
     /**
+     * The mask of a search: as generateLanguageMaskFromLanguageCodes(), but without the languages the database does not
+     * have, as no content can be in them. The settings of a siteaccess may name one.
+     *
+     * @param string[] $languageCodes
+     */
+    public function generateLanguageMaskOfExistingLanguages(
+        array $languageCodes,
+        bool $isAlwaysAvailable
+    ): int {
+        $languageIds = [];
+        foreach ($this->languageHandler->loadListByLanguageCodes($languageCodes) as $language) {
+            $languageIds[] = (int)$language->id;
+        }
+
+        return $this->generateLanguageMaskFromLanguageIds($languageIds, $isAlwaysAvailable);
+    }
+
+    /**
      * Collect all translations of the given Persistence Fields and generate language mask.
      *
      * @param Field[] $fields

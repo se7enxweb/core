@@ -223,7 +223,7 @@ class FullText extends CriterionHandler
             );
 
         if (!empty($languageSettings['languages'])) {
-            $languageMask = $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+            $languageMask = $this->languageMaskGenerator->generateLanguageMaskOfExistingLanguages(
                 $languageSettings['languages'],
                 $languageSettings['useAlwaysAvailable'] ?? true
             );

@@ -68,7 +68,7 @@ final class FullTextHandler extends BaseHandler
         $filter = ['word_id' => ['in' => $this->findWords($criterion->value, $context)]];
         $languageSettings = $context->getLanguageSettings();
         if (!empty($languageSettings['languages'])) {
-            $languageMask = $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+            $languageMask = $this->languageMaskGenerator->generateLanguageMaskOfExistingLanguages(
                 $languageSettings['languages'],
                 $languageSettings['useAlwaysAvailable'] ?? true
             );
