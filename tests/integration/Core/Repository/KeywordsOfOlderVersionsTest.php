@@ -15,6 +15,7 @@ use Ibexa\Core\FieldType\Keyword\Value;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\LostKeywords;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
+use Psr\Cache\CacheItemPoolInterface;
 
 /**
  * Exponential links the keywords of a field to all its versions, with 0 as the version. The rows are written here as it
@@ -113,6 +114,9 @@ final class KeywordsOfOlderVersionsTest extends RepositoryTestCase
             'objectattribute_id' => $this->fieldId,
             'version' => $content->getVersionInfo()->versionNo,
         ]);
+        $cache = self::getContainer()->get('ibexa.cache_pool');
+        self::assertInstanceOf(CacheItemPoolInterface::class, $cache);
+        $cache->clear();
 
         self::assertSame(['apple', 'plum'], $this->load(4));
     }
@@ -120,7 +124,7 @@ final class KeywordsOfOlderVersionsTest extends RepositoryTestCase
     public function testNothingIsLeftOfASaveThatIsTakenBack(): void
     {
         $before = $this->findLinks();
-        $repository = self::getServiceByClassName(Repository::class);
+        $repository = $this->getIbexaTestCore()->getServiceByClassName(Repository::class);
         $repository->beginTransaction();
         $this->save(['cherry']);
         $repository->rollback();
