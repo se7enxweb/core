@@ -306,23 +306,24 @@ final class DoctrineDatabaseTest extends TestCase
                 $this->version = $version;
             }
 
-            public function connect(array $params, $username = null, $password = null, array $driverOptions = [])
-            {
-                return new class($this->version) extends PDOConnection {
+            public function connect(
+                array $params,
+                $username = null,
+                $password = null,
+                array $driverOptions = []
+            ) {
+                $connection = new class('sqlite::memory:') extends PDOConnection {
                     /** @var string */
-                    private $version;
-
-                    public function __construct(string $version)
-                    {
-                        $this->version = $version;
-                        parent::__construct('sqlite::memory:');
-                    }
+                    public $version;
 
                     public function getServerVersion()
                     {
                         return $this->version;
                     }
                 };
+                $connection->version = $this->version;
+
+                return $connection;
             }
         };
         $error = null;
@@ -345,8 +346,11 @@ final class DoctrineDatabaseTest extends TestCase
                 return new MySqlPlatform();
             }
 
-            public function fetchNumeric(string $query, array $params = [], array $types = [])
-            {
+            public function fetchNumeric(
+                string $query,
+                array $params = [],
+                array $types = []
+            ) {
                 if (strpos($query, 'SHOW') !== 0) {
                     return parent::fetchNumeric($query, $params, $types);
                 }
@@ -355,8 +359,11 @@ final class DoctrineDatabaseTest extends TestCase
                 return $this->setting === null ? false : ['innodb_snapshot_isolation', $this->setting];
             }
 
-            public function executeStatement($sql, array $params = [], array $types = [])
-            {
+            public function executeStatement(
+                $sql,
+                array $params = [],
+                array $types = []
+            ) {
                 if (strpos($sql, 'SET') !== 0) {
                     return parent::executeStatement($sql, $params, $types);
                 }
