@@ -1,6 +1,7 @@
 name: Changes on MongoDB
 
-# Whether the platform notices what Exponential has changed in a MongoDB database that both use.
+# Whether the platform notices what Exponential has changed in a MongoDB database that both use, and whether both can
+# take turns on it.
 
 on:
     push:
@@ -17,7 +18,7 @@ jobs:
     changes:
         name: Changes made in Exponential, MongoDB ${{ matrix.mongodb }}
         runs-on: "ubuntu-24.04"
-        timeout-minutes: 15
+        timeout-minutes: 30
         strategy:
             fail-fast: false
             matrix:
@@ -30,6 +31,13 @@ jobs:
             DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
         steps:
             -   uses: actions/checkout@v4
+
+            -   name: Get Exponential 6
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: main
+                    path: exponential
 
             -   name: Start a replica set with one member
                 run: |
@@ -47,11 +55,13 @@ jobs:
                     echo "::error::The replica set has no primary"
                     exit 1
 
-            -   name: Use the doctrine packages of the Exponential Platform
+            -   name: Use the doctrine packages of the Exponential Platform, and what Exponential needs for MongoDB
                 run: >-
                     composer require --no-update --no-interaction
                     "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
                     "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+                    "se7enxweb/expcomponents-base:^1.9"
+                    "mongodb/mongodb:^2.0"
 
             -   uses: ./.github/actions/composer-install
                 with:
@@ -70,3 +80,18 @@ jobs:
                 run: >-
                     vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --fail-on-skipped
                     --filter NoticeExponentialChangesTest
+
+            # With fewer tests than this, one of the classes has another name or is skipped
+            -   name: Both take turns on one database
+                if: ${{ !cancelled() }}
+                env:
+                    DATABASE_URL: mongodb://127.0.0.1:27017/shared
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+                    EXPECTED_DATABASE: MongoDB ${{ matrix.mongodb }}
+                run: |
+                    vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --fail-on-skipped \
+                        --log-junit shared.xml --filter \
+                        'ContentOfExponentialTest|ExtraLanguagesTest|ExtraLanguageUrlAliasesTest|PublishingExponentialDraftsTest|WithExponentialTest'
+                    number=$(grep -c '<testcase ' shared.xml)
+                    echo "$number tests"
+                    [ "$number" -ge 46 ]

@@ -13,6 +13,13 @@ changes are listed in the `ibexa/core` release notes.
   name a language that the database does not have. It ended with an error before.
   If the database has none of the languages, only content that is always available
   is found.
+- Changed: On MongoDB, `exponential:database:repair-keywords` says what to do
+  instead: edit the content and enter the keywords again. The command is only for
+  SQL databases.
+- Fixed: On a database shared with Exponential, older versions of a content item
+  keep their keywords when the platform saves a new version. Where Exponential
+  had stored the keywords for all versions at once, the older ones also showed
+  those of the new version.
 - Fixed: `exponential:reindex` and the installation of the media demo could
   leave content out of the search index on MySQL and SQL Server. Several
   processes fill the index, and the database sometimes makes one of them give up

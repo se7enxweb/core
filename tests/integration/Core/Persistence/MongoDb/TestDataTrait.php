@@ -24,7 +24,17 @@ trait TestDataTrait
 {
     private static bool $isSchemaImported = false;
 
+    private static bool $isDataKept = false;
+
     private bool $isDataImported = false;
+
+    /**
+     * For a test that goes on with a new kernel, as the next process does: its data stays.
+     */
+    public static function keepDataOnce(): void
+    {
+        self::$isDataKept = true;
+    }
 
     public function boot(): void
     {
@@ -34,6 +44,11 @@ trait TestDataTrait
             return;
         }
         $this->isDataImported = true;
+        if (self::$isDataKept) {
+            self::$isDataKept = false;
+
+            return;
+        }
 
         $container = $this->getContainer();
         $connection = $container->get('doctrine.dbal.default_connection');

@@ -9,6 +9,8 @@ declare(strict_types=1);
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\Core\Command\UpdateTimestampsToUTCCommand;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway as MaintenanceGateway;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
 
@@ -25,5 +27,11 @@ $kernel->boot();
 $connection = $kernel->getContainer()->get(IbexaTestKernel::getAliasServiceId(Connection::class));
 assert($connection instanceof Connection);
 
-$command = new UpdateTimestampsToUTCCommand($connection);
+// The gateway is private, and the container of the tests shows it
+$services = $kernel->getContainer()->get('test.service_container');
+assert($services instanceof ContainerInterface);
+$gateway = $services->get(MaintenanceGateway::class);
+assert($gateway instanceof MaintenanceGateway);
+
+$command = new UpdateTimestampsToUTCCommand($connection, null, $gateway);
 exit($command->run(new ArgvInput(array_slice($_SERVER['argv'], 1)), new ConsoleOutput()));

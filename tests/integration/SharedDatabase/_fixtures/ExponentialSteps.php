@@ -14,6 +14,24 @@ final class ExponentialSteps
 {
     private const int FOLDER = 1;
 
+    /** The start data on MongoDB, as the setup wizard imports it. SQL databases get it from the SQL files */
+    public function install(): void
+    {
+        $schema = $data = null;
+        include 'share/db_data.dba';
+        if (!is_array($data)) {
+            throw new RuntimeException('The start data were not read');
+        }
+        $installer = new expMongoSchema([
+            'instance' => eZDB::instance(),
+            'schema' => eZDbSchema::readArray('share/db_schema.dba'),
+            'data' => $data,
+        ]);
+        if (!$installer->insertSchema(['schema' => true, 'data' => true])) {
+            throw new RuntimeException('The start data were not imported');
+        }
+    }
+
     public function enable(bool $confirmed): string
     {
         return expExtraLanguageSwitch::enable(false, $confirmed);
@@ -242,7 +260,9 @@ final class ExponentialSteps
 // The kernel would replace the message by a general one
 try {
     $GLOBALS['eZCurrentAccess'] = ['name' => 'test', 'type' => 1];
-    $class = ['sqlite' => 'eZSQLite3DB', 'mysql' => 'eZMySQLiDB', 'postgresql' => 'eZPostgreSQLDB'][$input['engine']];
+    $class = [
+        'sqlite' => 'eZSQLite3DB', 'mysql' => 'eZMySQLiDB', 'postgresql' => 'eZPostgreSQLDB', 'mongodb' => 'expMongoDB',
+    ][$input['engine']];
     $db = new $class($input['connection'] + [
         'server' => '', 'port' => '', 'user' => '', 'password' => '', 'use_slave_server' => false, 'slave_server' => '', 'slave_port' => '',
         'slave_user' => '', 'slave_password' => '', 'slave_database' => '', 'socket' => false, 'charset' => 'utf-8',
@@ -252,17 +272,22 @@ try {
     $db->setErrorHandling(eZDB::ERROR_HANDLING_EXCEPTIONS);
     eZDB::setInstance($db);
     eZModule::setGlobalPathList(['kernel']);
-    eZContentLanguage::expireCache();
-    eZUser::setCurrentlyLoggedInUser(eZUser::fetch(14), 14, eZUser::NO_SESSION_REGENERATE);
+    $isInstallation = $input['steps'][0][0] === 'install';
+    if (!$isInstallation) {
+        eZContentLanguage::expireCache();
+        eZUser::setCurrentlyLoggedInUser(eZUser::fetch(14), 14, eZUser::NO_SESSION_REGENERATE);
+    }
     $steps = new ExponentialSteps();
     $answers = [];
     foreach ($input['steps'] as $step) {
-        if ($step[0] !== 'enable' && $step[0] !== 'pendingSince') {
+        if (!in_array($step[0], ['install', 'enable', 'pendingSince'], true)) {
             $steps->site();
         }
         $answers[] = $steps->{array_shift($step)}(...$step);
     }
-    eZContentLanguage::expireCache();
+    if (!$isInstallation) {
+        eZContentLanguage::expireCache();
+    }
     echo "\n=====\n", json_encode($answers, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
 } catch (Throwable $e) {
     fwrite(STDERR, $e . "\n");

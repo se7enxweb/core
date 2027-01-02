@@ -11,10 +11,20 @@ namespace Ibexa\Tests\Integration\SharedDatabase;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
+use Ibexa\DoctrineSchema\MongoDb\Connection as MongoDbConnection;
+use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
+use Ibexa\Tests\Integration\Core\StoredRows;
 use RuntimeException;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
- * Creates the database of a new Exponential 6 installation from the SQL files the Exponential kernel ships.
+ * Creates the database of a new Exponential 6 installation from the files the Exponential kernel ships.
  */
 final class ExponentialDatabase
 {
@@ -44,6 +54,8 @@ final class ExponentialDatabase
 
     private Connection $connection;
 
+    private string $directory;
+
     private string $sqlDirectory;
 
     public function __construct(
@@ -51,6 +63,7 @@ final class ExponentialDatabase
         string $exponentialDirectory
     ) {
         $this->connection = $connection;
+        $this->directory = $exponentialDirectory;
         $this->sqlDirectory = $exponentialDirectory . '/kernel/sql/';
     }
 
@@ -58,6 +71,11 @@ final class ExponentialDatabase
     {
         $this->checkServer();
         $this->drop();
+        if ($this->getEngine() === 'mongodb') {
+            (new ExponentialProcess($this->connection, $this->directory))->run(['install']);
+
+            return;
+        }
         foreach (self::FILES[$this->getEngine()] as $file) {
             $sql = file_get_contents($this->sqlDirectory . $file);
             if ($sql === false) {
@@ -78,12 +96,62 @@ final class ExponentialDatabase
     }
 
     /**
+     * Makes the platform ready to use the database too, with the command for it.
+     */
+    public function adopt(KernelInterface $kernel): void
+    {
+        $application = new Application($kernel);
+        if ($this->getEngine() !== 'mongodb') {
+            $tester = new CommandTester($application->find('exponential:database:adopt'));
+            $tester->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
+            self::checkSuccess($tester);
+
+            return;
+        }
+
+        // A listener adds the option when the console starts
+        $application->getDefinition()->addOption(new InputOption('siteaccess', null, InputOption::VALUE_OPTIONAL));
+        $tester = new CommandTester($application->find('exponential:install'));
+        // The installer asks for the directory "public" of a project
+        $directory = (string)getcwd();
+        $project = sys_get_temp_dir() . '/' . uniqid('shared-database-project', true);
+        (new Filesystem())->mkdir($project . '/public');
+        chdir($project);
+        try {
+            $tester->execute(['type' => 'exponential-oss', '--skip-indexing' => true], ['interactive' => false]);
+        } finally {
+            chdir($directory);
+            (new Filesystem())->remove($project);
+        }
+        self::checkSuccess($tester);
+    }
+
+    private static function checkSuccess(CommandTester $tester): void
+    {
+        if ($tester->getStatusCode() !== 0) {
+            throw new RuntimeException($tester->getDisplay());
+        }
+    }
+
+    /**
      * Rows with ids of their own leave the sequences of PostgreSQL behind. The next row would get an id that is taken.
      *
-     * @param array<string, list<array<string, int|float|string|null>>> $tables rows by table
+     * @param array<string, list<array<string, int|float|string|null>>> $tables rows by table, both with the names of
+     *        Exponential
+     * @param StoredRows|null $storedRows writes the rows on MongoDB
      */
-    public function insert(array $tables): void
-    {
+    public function insert(
+        array $tables,
+        ?StoredRows $storedRows = null
+    ): void {
+        if ($this->getEngine() === 'mongodb') {
+            if ($storedRows === null) {
+                throw new RuntimeException('MongoDB needs the stored rows');
+            }
+            $this->insertDocuments($tables, $storedRows);
+
+            return;
+        }
         foreach ($tables as $table => $rows) {
             foreach ($rows as $row) {
                 $this->connection->insert($table, $row);
@@ -94,6 +162,26 @@ final class ExponentialDatabase
             $sequence = $table . '_id_seq';
             if ($this->connection->fetchOne("SELECT 1 FROM pg_class WHERE relkind = 'S' AND relname = ?", [$sequence])) {
                 $this->connection->executeStatement("SELECT setval('$sequence', (SELECT MAX(id) FROM $table))");
+            }
+        }
+    }
+
+    /**
+     * @param array<string, list<array<string, int|float|string|null>>> $tables
+     */
+    private function insertDocuments(
+        array $tables,
+        StoredRows $storedRows
+    ): void {
+        $names = new ExponentialNames();
+        foreach ($tables as $storedTable => $rows) {
+            $table = $names->getPlatformTable($storedTable);
+            foreach ($rows as $row) {
+                $platformRow = [];
+                foreach ($row as $column => $value) {
+                    $platformRow[$names->getPlatformColumn($table, $column)] = $value;
+                }
+                $storedRows->insert($table, $platformRow);
             }
         }
     }
@@ -140,6 +228,10 @@ final class ExponentialDatabase
     public function drop(): void
     {
         switch ($this->getEngine()) {
+            case 'mongodb':
+                $this->getMongoDb()?->runOutsideTransaction(['dropDatabase' => 1]);
+
+                return;
             case 'postgresql':
                 $this->connection->executeStatement('DROP SCHEMA public CASCADE');
                 $this->connection->executeStatement('CREATE SCHEMA public');
@@ -203,6 +295,10 @@ final class ExponentialDatabase
      */
     private function getServer(): string
     {
+        if ($this->getEngine() === 'mongodb') {
+            return 'MongoDB ' . $this->getMongoDb()?->getServerVersion();
+        }
+
         $version = (string)$this->connection->fetchOne(match ($this->getEngine()) {
             'sqlite' => 'SELECT sqlite_version()',
             'postgresql' => 'SHOW server_version',
@@ -220,9 +316,21 @@ final class ExponentialDatabase
         return $name . ' ' . (preg_match('/^\d+(\.\d+)*/', $version, $matches) === 1 ? $matches[0] : $version);
     }
 
+    /**
+     * @return MongoDbConnection|null null when the database is an SQL one
+     */
+    public function getMongoDb(): ?MongoDbConnection
+    {
+        $url = MongoDbDriver::getUrl($this->connection);
+
+        return $url === null ? null : new MongoDbConnection(ConnectionSettings::fromUrl($url));
+    }
+
     private function getEngine(): string
     {
-        return DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->getName()->value;
+        return MongoDbDriver::getUrl($this->connection) !== null
+            ? 'mongodb'
+            : DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->getName()->value;
     }
 
     /**

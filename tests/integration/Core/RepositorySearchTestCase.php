@@ -12,6 +12,20 @@ use Ibexa\Solr\Handler as SolrHandler;
 
 abstract class RepositorySearchTestCase extends RepositoryTestCase
 {
+    /**
+     * The database is as before after every test, the index of a search server is not.
+     */
+    protected function emptySearchServer(): void
+    {
+        $handler = self::getContainer()->get('ibexa.spi.search');
+        if (
+            class_exists(SolrHandler::class)
+            && $handler instanceof SolrHandler
+        ) {
+            $handler->purgeIndex();
+        }
+    }
+
     protected function refreshSearch(): void
     {
         $handler = self::getContainer()->get('ibexa.spi.search');
