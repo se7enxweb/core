@@ -101,7 +101,10 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
         self::assertSame(ConsoleCommandEvent::RETURN_CODE_DISABLED, $tester->getStatusCode(), $tester->getDisplay());
         $display = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
         self::assertStringContainsString('Exponential uses this database too', $display);
-        self::assertStringContainsString('doctrine:migrations:generate', $display);
+        self::assertStringContainsString(
+            $input['command'] === 'doctrine:database:drop' ? 'removes the whole database' : 'doctrine:migrations:generate',
+            $display
+        );
         self::assertSame($tables, $this->connection->getSchemaManager()->listTableNames());
     }
 
@@ -126,6 +129,8 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
             ['command' => 'doctrine:schema:update', '--force' => true, '--em' => 'site'],
         ];
         yield 'drop' => [['command' => 'doctrine:schema:drop', '--force' => true]];
+        // Without --force the command would only say what it is going to do
+        yield 'drop of the database' => [['command' => 'doctrine:database:drop']];
         yield 'full drop' => [['command' => 'doctrine:schema:drop', '--full-database' => true, '--force' => true]];
     }
 

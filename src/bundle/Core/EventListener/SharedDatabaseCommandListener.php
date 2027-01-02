@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\Core\EventListener;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Ibexa\Bundle\Core\Doctrine\CommandConnection;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
@@ -23,11 +24,12 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Throwable;
 
 /**
- * Stops the commands of Doctrine that remove the tables they do not know, on a database Exponential uses too.
+ * Stops the commands of Doctrine that remove tables of Exponential, on a database Exponential uses too.
  *
- * They compare all tables of a database with those the platform or the entities of the project describe, and drop the
- * others or write a migration that does. On a shared database the others are the tables of Exponential and its
- * extensions. "schema_filter" makes no difference here: it is not known which tables the project left out.
+ * "doctrine:database:drop" removes the whole database. The others compare all tables of a database with those the
+ * platform or the entities of the project describe, and drop the others or write a migration that does. On a shared
+ * database the others are the tables of Exponential and its extensions. "schema_filter" makes no difference here: it is
+ * not known which tables the project left out.
  *
  * Every other database of the project can be used as before.
  */
@@ -38,12 +40,15 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
         self::UPDATE,
         'doctrine:migrations:diff',
         self::PLATFORM_DIFF,
+        self::DROP_DATABASE,
     ];
 
     /** Without --complete it only changes the tables the entities describe. */
     private const UPDATE = 'doctrine:schema:update';
 
     private const PLATFORM_DIFF = 'ibexa:doctrine:migrations:diff';
+
+    private const DROP_DATABASE = 'doctrine:database:drop';
 
     private const CONTENT_TABLE = 'ezcontentobject';
     private const SITE_DATA_TABLE = 'ezsite_data';
@@ -92,7 +97,11 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
                     return;
                 }
             }
-            if (!$this->isShared((new CommandConnection($this->locator, $this->parameters))->get($name, $input))) {
+            $connection = (new CommandConnection($this->locator, $this->parameters))->get($name, $input);
+            if ($name === self::DROP_DATABASE && $this->isFileMissing($connection)) {
+                return;
+            }
+            if (!$this->isShared($connection)) {
                 return;
             }
             $reason = $this->containsExponential()
@@ -105,15 +114,71 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
                 );
             }
         } catch (Throwable $e) {
+            if ($name === self::DROP_DATABASE && isset($connection) && $this->isDatabaseMissing($connection)) {
+                return;
+            }
             $reason = 'It could not be found out whether Exponential uses this database too: ' . $e->getMessage();
         }
 
         $event->disableCommand();
-        (new SymfonyStyle($input, $event->getOutput()))->error([
-            sprintf('"%s" was not run. %s', $name, $reason),
-            'The command removes tables or columns that Exponential and its extensions use, or writes a migration that does.',
-            'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
-        ]);
+        (new SymfonyStyle($input, $event->getOutput()))->error(array_merge(
+            [sprintf('"%s" was not run. %s', $name, $reason)],
+            $name === self::DROP_DATABASE ? [
+                'The command removes the whole database, with the content of Exponential and its extensions.',
+                'A database that is no longer needed can be removed with the programs of the database server.',
+            ] : [
+                'The command removes tables or columns that Exponential and its extensions use, or writes a migration that does.',
+                'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
+            ]
+        ));
+    }
+
+    /**
+     * SQLite would create the file of a database that does not exist, only to be asked.
+     */
+    private function isFileMissing(Connection $connection): bool
+    {
+        $path = $this->getDatabaseParameters($connection)['path'] ?? null;
+
+        return is_string($path) && $path !== '' && !file_exists($path);
+    }
+
+    /**
+     * True only when the server says so. A server that does not answer may still have the database.
+     */
+    private function isDatabaseMissing(Connection $connection): bool
+    {
+        $params = $this->getDatabaseParameters($connection);
+        $name = $params['dbname'] ?? null;
+        if (!is_string($name) || $name === '') {
+            return false;
+        }
+
+        // As the command does it: the server is asked without the name of the database
+        unset($params['dbname'], $params['url']);
+        if (strpos((string)($params['driver'] ?? ''), 'pgsql') !== false) {
+            $params['dbname'] = $params['default_dbname'] ?? 'postgres';
+        }
+
+        try {
+            $server = DriverManager::getConnection($params, $connection->getConfiguration());
+            $names = $server->getSchemaManager()->listDatabases();
+            $server->close();
+        } catch (Throwable $e) {
+            return false;
+        }
+
+        return !in_array(strtolower($name), array_map('strtolower', $names), true);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getDatabaseParameters(Connection $connection): array
+    {
+        $params = $connection->getParams();
+
+        return $params['primary'] ?? $params['master'] ?? $params;
     }
 
     /**
