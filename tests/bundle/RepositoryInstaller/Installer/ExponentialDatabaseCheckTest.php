@@ -73,6 +73,7 @@ final class ExponentialDatabaseCheckTest extends TestCase
         ];
         foreach ($steps as $name => [$class, $isData]) {
             yield $name . ', recognized' => [$class, $isData, ['ezpublish-version'], false];
+            yield $name . ', both versions on record' => [$class, $isData, ['ezpublish-version', 'ibexa-release'], false];
             yield $name . ', in the settings' => [$class, $isData, ['ezpublish-version', 'ibexa-release'], true];
         }
     }
@@ -102,6 +103,13 @@ final class ExponentialDatabaseCheckTest extends TestCase
         yield 'installed before' => [['ibexa-release'], ['ibexa_content'], false];
         yield 'with an own Exponential' => [[], ['ibexa_content', 'ezcontentobject', 'ezworkflow'], false];
         yield 'upgraded from Exponential' => [['ezpublish-version', 'ibexa-release'], ['ezworkflow'], false];
+        yield 'with the kernel of Exponential in the project' => [
+            ['ezpublish-version', 'ibexa-release'],
+            ['ibexa_content', 'ezcontentobject', 'ezworkflow'],
+            false,
+        ];
+        yield 'upgraded to this version' => [['ezpublish-version', 'ibexa-release'], ['ibexa_content', 'ezworkflow'], false];
+        yield 'of an earlier version, never used by Exponential' => [['ibexa-release'], ['ezcontentobject'], false];
     }
 
     /**

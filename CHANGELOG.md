@@ -20,6 +20,13 @@ changes are listed in the `ibexa/core` release notes.
   SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
   tables have ids of their own there, newer than 2.0.2. An older one is named
   before anything is changed.
+- Fixed: `exponential:install --delete-existing-content` stops also when a database
+  has the versions of both Exponential and the platform on record and the content
+  is in the tables of Exponential. To upgrade such a database, run
+  `ibexa:doctrine:migrations:migrate`.
+- Fixed: `exponential:install exponential-oss` creates the tables of Exponential
+  Platform Layouts when it is installed. Its pages in the administration ended
+  with an error before.
 
 ## 6.0.0.11
 
