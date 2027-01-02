@@ -5,6 +5,9 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Changed: On MongoDB, `exponential:database:repair-keywords` says what to do
+  instead: edit the content and enter the keywords again. The command is only for
+  SQL databases.
 - Fixed: On a database shared with Exponential, older versions of a content item
   keep their keywords when the platform saves a new version. Where Exponential
   had stored the keywords for all versions at once, the older ones also showed
