@@ -5,6 +5,9 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: A test, every night and by hand, in which Exponential's own setup makes a
+  database on SQL Server or Oracle, the platform joins it, and both work in it, also
+  with 62 languages.
 - Fixed: With MariaDB 11.6.2 and newer, `exponential:reindex` and the installation of the
   media demo no longer leave content out of the search index. By default these versions
   refuse a change when another process has changed the same word meanwhile ("Record has
