@@ -33,7 +33,7 @@ final class ExponentialMediaAddressesTest extends TestCase
         self::assertCount(2, $rows);
 
         // also the recipients of the forms and the mail links of the texts
-        preg_match_all('/[\w.+-]+@([\w.-]+)/', implode("\n", $lines), $matches);
+        preg_match_all('/[\w.+-]+@([\w-]+(?:\.[\w-]+)+)/', implode("\n", $lines), $matches);
         self::assertSame(['example.com'], array_values(array_unique($matches[1])));
     }
 
