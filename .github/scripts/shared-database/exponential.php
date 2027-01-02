@@ -72,7 +72,7 @@ $create = static function ($language, $text) use ($publish) {
 };
 // The draft of a content type and its fields, as the form of Exponential makes it; a copy gets ids of its own
 $draft = static function ($type, $isCopy) {
-    $original = clone $type;
+    $original = $type;
     $fields = $type->fetchAttributes();
     $groups = eZContentClassClassGroup::fetchGroupList($type->attribute('id'), eZContentClass::VERSION_STATUS_DEFINED);
     if ($isCopy) {
@@ -87,8 +87,9 @@ $draft = static function ($type, $isCopy) {
     }
     $copied = [];
     foreach ($fields as $index => $field) {
-        $fields[$index] = $new = clone $field;
+        $new = $field;
         if ($isCopy) {
+            $fields[$index] = $new = clone $field;
             $field->dataType()->cloneClassAttribute($field, $new);
             $new->setAttribute('contentclass_id', $type->attribute('id'));
         }
