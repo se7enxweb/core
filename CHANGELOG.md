@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: A search, also a full text search, works when the settings of a siteaccess
+  name a language that the database does not have. It ended with an error before.
+  If the database has none of the languages, only content that is always available
+  is found.
 - Fixed: `exponential:reindex` and the installation of the media demo could
   leave content out of the search index on MySQL and SQL Server. Several
   processes fill the index, and the database sometimes makes one of them give up
