@@ -70,6 +70,44 @@ $create = static function ($language, $text) use ($publish) {
 
     return (int)$object->attribute('id');
 };
+// The draft of a content type and its fields, as the form of Exponential makes it; a copy gets ids of its own
+$draft = static function ($type, $isCopy) {
+    $original = clone $type;
+    $fields = $type->fetchAttributes();
+    $groups = eZContentClassClassGroup::fetchGroupList($type->attribute('id'), eZContentClass::VERSION_STATUS_DEFINED);
+    if ($isCopy) {
+        $type = clone $type;
+        $type->initializeCopy($original);
+    }
+    $status = $isCopy ? eZContentClass::VERSION_STATUS_MODIFIED : eZContentClass::VERSION_STATUS_TEMPORARY;
+    $type->setAttribute('version', $status);
+    $type->store();
+    foreach ($groups as $group) {
+        eZContentClassClassGroup::create($type->attribute('id'), $status, $group->attribute('group_id'), $group->attribute('group_name'))->store();
+    }
+    $copied = [];
+    foreach ($fields as $index => $field) {
+        $fields[$index] = $new = clone $field;
+        if ($isCopy) {
+            $field->dataType()->cloneClassAttribute($field, $new);
+            $new->setAttribute('contentclass_id', $type->attribute('id'));
+        }
+        $new->setAttribute('version', $status);
+        $new->store();
+        $copied[(int)$field->attribute('id')] = (int)$new->attribute('id');
+    }
+    if ($isCopy) {
+        $type->copyUndefinedColumns($original, $copied);
+    }
+
+    return [$type, $fields];
+};
+$stored = static function ($identifier) {
+    unset($GLOBALS['eZContentClassObjectCache']);
+    $type = eZContentClass::fetchByIdentifier($identifier);
+
+    return $type ? array_map(static fn ($field) => $field->attribute('identifier'), $type->fetchAttributes()) : null;
+};
 
 try {
     $ids = $languages();
@@ -116,6 +154,17 @@ try {
             );
             $attribute = eZContentClassAttribute::fetch($state['field']);
             $check($attribute->name($high) === 'Auswahl' && $attribute->name('eng-GB') === 'Choice', 'reads the names of a field of the platform');
+
+            [$type, $fields] = $draft(eZContentClass::fetchByIdentifier('highest_language'), false);
+            $type->storeVersioned($fields, eZContentClass::VERSION_STATUS_DEFINED);
+            $check($stored('highest_language') === ['title', 'choice'], 'stores the content type of the platform');
+            [$type, $fields] = $draft(eZContentClass::fetchByIdentifier('highest_language'), true);
+            $state['copy'] = $type->attribute('identifier');
+            $type->storeVersioned($fields, eZContentClass::VERSION_STATUS_DEFINED);
+            $check(
+                $stored($state['copy']) === ['title', 'choice'] && $stored('highest_language') === ['title', 'choice'],
+                'copies it, both have their fields'
+            );
             $publish($load($state['content'])->createNewVersionIn('eng-GB', 'eng-GB'), 'Written by both');
             $check($name($state['content'], 'eng-GB') === 'Written by both', 'edits the content again');
             break;

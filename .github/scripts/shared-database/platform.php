@@ -117,6 +117,19 @@ switch (getenv('STEP')) {
         $check($name($state['content'], 'eng-GB') === 'Written by both', 'reads the last edit of Exponential');
         $check($contents->loadContentInfo($state['high'])->mainLanguageCode === $high, 'the content without its translation has the highest language');
         $check($contents->loadVersionInfoById($state['high'])->languageCodes === [$high], 'and no other');
+        $fields = static function (string $identifier) use ($repository, $high): array {
+            $type = $repository->getContentTypeService()->loadContentTypeByIdentifier($identifier, [$high]);
+            $names = [];
+            foreach ($type->getFieldDefinitions() as $field) {
+                $names[$field->id] = $field->identifier . ' ' . $field->getName($high);
+            }
+
+            return $names;
+        };
+        $own = $fields('highest_language');
+        $copy = $fields($state['copy']);
+        $check(array_values($own) === ['title Titel', 'choice Auswahl'], 'the content type Exponential has stored has its fields');
+        $check(array_values($copy) === array_values($own) && !array_intersect_key($copy, $own), 'and its copy has fields of its own');
         break;
     case 'rename':
         $edit($state['content'], 'eng-GB', 'Renamed by the platform');

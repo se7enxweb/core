@@ -103,10 +103,10 @@ step 'The database after it' console exponential:database:check
 step 'The search index' console exponential:reindex --processes=1
 step 'The caches' console cache:clear
 step 'The platform reads and writes' checks 11 platform work
-step 'Exponential reads that and writes' checks 7 exponential check
+step 'Exponential reads that and writes' checks 9 exponential check
 # A script of the platform does not look for changes of Exponential; its pages do, see below
 step 'The cache of the platform is cleared' console cache:pool:clear --all
-step 'The platform reads that' checks 3 platform last
+step 'The platform reads that' checks 5 platform last
 
 serve
 step 'The pages of both, now in their caches' checks 2 pages 'Written by both' 'Written by both'
