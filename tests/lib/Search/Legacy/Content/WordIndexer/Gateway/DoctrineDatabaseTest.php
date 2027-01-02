@@ -10,10 +10,14 @@ namespace Ibexa\Tests\Core\Search\Legacy\Content\WordIndexer\Gateway;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\AbstractException;
+use Doctrine\DBAL\Driver\PDO\SQLite\Driver;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DoctrineException;
 use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MariaDBPlatform;
 use Error;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
@@ -24,6 +28,7 @@ use Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway\DoctrineDatabase;
 use Ibexa\Core\Search\Legacy\Content\WordIndexer\Repository\SearchIndex;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DoctrineDatabase::class)]
@@ -105,6 +110,43 @@ final class DoctrineDatabaseTest extends TestCase
         $this->createGateway($searchIndex)->index(self::createFullTextData());
 
         self::assertSame(3, $attempts);
+        self::assertSame(0, $this->connection->getTransactionNestingLevel());
+    }
+
+    /**
+     * On MariaDB another process has changed a word. Another error, or the same number on another database, is told at once.
+     */
+    #[TestWith([1020, true, 3])]
+    #[TestWith([1054, true, 1])]
+    #[TestWith([1020, false, 1])]
+    public function testItemIsWrittenAgainAfterRecordHasChanged(
+        int $code,
+        bool $isMariaDb,
+        int $expectedAttempts
+    ): void {
+        if ($isMariaDb) {
+            $this->connection = new class(['memory' => true], new Driver()) extends Connection {
+                public function getDatabasePlatform(): AbstractPlatform
+                {
+                    return new MariaDBPlatform();
+                }
+            };
+        }
+        $attempts = 0;
+        $searchIndex = $this->createSearchIndexWithDeadlocks(
+            2,
+            $attempts,
+            new DriverException(new class('Not the text decides', null, $code) extends AbstractException {}, null)
+        );
+
+        $error = null;
+        try {
+            $this->createGateway($searchIndex)->index(self::createFullTextData());
+        } catch (DriverException $error) {
+        }
+
+        self::assertSame($expectedAttempts, $attempts);
+        self::assertSame($expectedAttempts === 1, $error !== null);
         self::assertSame(0, $this->connection->getTransactionNestingLevel());
     }
 
@@ -192,15 +234,16 @@ final class DoctrineDatabaseTest extends TestCase
      */
     private function createSearchIndexWithDeadlocks(
         int $deadlocks,
-        int &$attempts
+        int &$attempts,
+        ?DriverException $error = null
     ): SearchIndex {
         $searchIndex = self::createStub(SearchIndex::class);
         $searchIndex->method('getContentObjectWords')->willReturnCallback(
-            function () use ($deadlocks, &$attempts): array {
+            function () use ($deadlocks, &$attempts, $error): array {
                 if (++$attempts <= $deadlocks) {
                     $this->connection->executeStatement('ROLLBACK');
 
-                    throw new DeadlockException(new class('Deadlock found') extends AbstractException {}, null);
+                    throw $error ?? new DeadlockException(new class('Deadlock found') extends AbstractException {}, null);
                 }
 
                 return [];

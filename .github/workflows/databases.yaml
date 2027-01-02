@@ -10,6 +10,7 @@ on:
             - 'data/**'
             - 'src/bundle/RepositoryInstaller/**'
             - 'src/lib/Persistence/Legacy/SharedDatabase/**'
+            - 'src/lib/Search/Legacy/**'
             - 'src/bundle/Core/Resources/config/storage/legacy/schema.yaml'
             - 'tests/integration/Databases/**'
             - 'phpunit-integration-databases.xml'
@@ -79,10 +80,11 @@ jobs:
                         MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
                         MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
                         PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
-            # Its default collation is another one than that of the versions before
-            -   name: New tables of a site on MariaDB 11.8
+            # Its default collation is another one than that of the versions before, and it refuses to change a row that
+            # another transaction has changed meanwhile
+            -   name: New tables of a site, and the search index, on MariaDB 11.8
                 if: ${{ !cancelled() }}
-                run: composer run-script test-integration-databases -- --filter SiteCollationTest --testdox --fail-on-skipped
+                run: composer run-script test-integration-databases -- --filter 'SiteCollationTest|SearchIndexDeadlockTest' --testdox --fail-on-skipped
                 env:
                     EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
                     TEST_DATABASES: |

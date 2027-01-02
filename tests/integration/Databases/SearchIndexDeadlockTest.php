@@ -12,6 +12,8 @@ use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DoctrineException;
 use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\TransformationProcessor;
@@ -40,6 +42,9 @@ final class SearchIndexDeadlockTest extends TestCase
     /** One for each time the item is indexed: its old words are read first */
     private int $readings = 0;
 
+    /** Called after the old words were read for the first time */
+    private ?Closure $onFirstReading = null;
+
     /**
      * @return iterable<string, array{string}>
      */
@@ -67,7 +72,12 @@ final class SearchIndexDeadlockTest extends TestCase
         if ($error !== null) {
             self::fail('The item is not in the index: ' . $error->getMessage());
         }
-        self::assertSame(2, $this->readings, 'Without a deadlock the test shows nothing.');
+        if (self::hasSnapshotIsolation($connection)) {
+            // The second try can begin to read before the other process has saved its change
+            self::assertGreaterThanOrEqual(2, $this->readings, 'Without a deadlock the test shows nothing.');
+        } else {
+            self::assertSame(2, $this->readings, 'Without a deadlock the test shows nothing.');
+        }
         self::assertSame(0, $connection->getTransactionNestingLevel());
         $this->assertIndex($connection, [1 => ['aaa', 'zzz']]);
 
@@ -99,6 +109,106 @@ final class SearchIndexDeadlockTest extends TestCase
         $reader = $this->reconnect($engine);
         $this->assertIndex($reader, [2 => ['aaa', 'new']]);
         self::assertSame(0, (int)$reader->fetchOne("SELECT COUNT(*) FROM ibexa_search_word WHERE word = 'caller'"));
+    }
+
+    /**
+     * Another connection changes a word and saves it, after this transaction has begun to read. MariaDB refuses to change
+     * the word then, by default since 11.8. Every other database changes it at the first try.
+     */
+    #[DataProvider('provideEnginesWithRowLocks')]
+    public function testItemIsIndexedWhenAWordHasChanged(string $engine): void
+    {
+        $connection = $this->createIndex($engine);
+        $gateway = $this->createGateway($connection);
+        $this->resetWords($this->reconnect($engine));
+        $this->changeWordsAfterFirstReading($engine);
+
+        $gateway->index(self::createItem(1, 'aaa zzz'));
+
+        self::assertSame(self::hasSnapshotIsolation($connection) ? 2 : 1, $this->readings);
+        self::assertSame(0, $connection->getTransactionNestingLevel());
+        $gateway->index(self::createItem(2, 'aaa new'));
+        $this->assertIndex($this->reconnect($engine), [1 => ['aaa', 'zzz'], 2 => ['aaa', 'new']]);
+    }
+
+    /**
+     * MariaDB has ended the whole transaction, not only the statement: nothing of the caller may be saved, and only the
+     * caller can start again.
+     */
+    #[DataProvider('provideEnginesWithRowLocks')]
+    public function testItemInTransactionOfCallerIsNotRepeatedWhenAWordHasChanged(string $engine): void
+    {
+        $connection = $this->createIndex($engine);
+        $gateway = $this->createGateway($connection);
+        $this->resetWords($this->reconnect($engine));
+        $this->changeWordsAfterFirstReading($engine);
+        $isRefused = self::hasSnapshotIsolation($connection);
+
+        $connection->beginTransaction();
+        $connection->insert('ibexa_search_word', ['word' => 'caller', 'object_count' => 1]);
+        $error = null;
+        try {
+            $gateway->index(self::createItem(1, 'aaa zzz'));
+        } catch (DriverException $error) {
+        }
+
+        self::assertSame(1, $this->readings);
+        self::assertSame(1, $connection->getTransactionNestingLevel(), 'Only the transaction of the caller is left.');
+        if (!$isRefused) {
+            self::assertNull($error);
+            $connection->commit();
+            $this->assertIndex($this->reconnect($engine), [1 => ['aaa', 'zzz']]);
+
+            return;
+        }
+
+        self::assertNotNull($error);
+        self::assertSame(1020, $error->getCode(), $error->getMessage());
+        self::assertSame(0, (int)$connection->fetchOne('SELECT @@in_transaction'), 'The server has ended the transaction.');
+        try {
+            $connection->commit();
+            self::fail('The caller must not be able to save a part of its changes.');
+        } catch (DoctrineException) {
+        }
+        try {
+            $connection->rollBack();
+        } catch (DoctrineException) {
+            // The database has ended it already
+        }
+        self::assertSame(0, $connection->getTransactionNestingLevel());
+
+        $gateway->index(self::createItem(2, 'aaa new'));
+        $reader = $this->reconnect($engine);
+        $this->assertIndex($reader, [2 => ['aaa', 'new']]);
+        self::assertSame(0, (int)$reader->fetchOne("SELECT COUNT(*) FROM ibexa_search_word WHERE word = 'caller'"));
+    }
+
+    private function changeWordsAfterFirstReading(string $engine): void
+    {
+        $this->readings = 0;
+        $other = $this->reconnect($engine);
+        $ids = $other->fetchFirstColumn("SELECT id FROM ibexa_search_word WHERE word IN ('aaa', 'zzz')");
+        self::assertCount(2, $ids);
+        $this->onFirstReading = static function () use ($other, $ids): void {
+            // By their IDs: a search for the words could wait for the row that the caller has added
+            foreach ($ids as $id) {
+                $other->executeStatement('UPDATE ibexa_search_word SET object_count = object_count + 100 WHERE id = ?', [$id]);
+            }
+            $other->close();
+        };
+    }
+
+    /**
+     * Whether the server is a MariaDB that refuses to change a row another transaction has changed meanwhile.
+     */
+    private static function hasSnapshotIsolation(Connection $connection): bool
+    {
+        if (!$connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            return false;
+        }
+        $variable = $connection->fetchNumeric("SHOW VARIABLES LIKE 'innodb_snapshot_isolation'");
+
+        return $variable !== false && $variable[1] === 'ON';
     }
 
     private function endTransactionOfCaller(
@@ -231,6 +341,11 @@ final class SearchIndexDeadlockTest extends TestCase
     {
         $searchIndex = new class($connection, function (): void {
             ++$this->readings;
+            $onFirstReading = $this->onFirstReading;
+            $this->onFirstReading = null;
+            if ($onFirstReading !== null) {
+                $onFirstReading();
+            }
         }) extends SearchIndex {
             public function __construct(
                 Connection $connection,
@@ -244,9 +359,10 @@ final class SearchIndexDeadlockTest extends TestCase
              */
             public function getContentObjectWords(int $contentId): array
             {
+                $words = parent::getContentObjectWords($contentId);
                 ($this->onReading)();
 
-                return parent::getContentObjectWords($contentId);
+                return $words;
             }
         };
         $transformationProcessor = self::createStub(TransformationProcessor::class);

@@ -11,6 +11,8 @@ use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DoctrineException;
 use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as SPITypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\TransformationProcessor;
@@ -34,6 +36,12 @@ class DoctrineDatabase extends Gateway
 
     /** How often an item is written when the database keeps choosing this process to give up */
     private const int MAX_ATTEMPTS = 5;
+
+    /**
+     * ER_CHECKREAD of MariaDB: another process has changed the row since this transaction began to read. By default
+     * MariaDB 11.8 answers this way ("innodb_snapshot_isolation"), and ends the whole transaction as after a deadlock.
+     */
+    private const int RECORD_HAS_CHANGED = 1020;
 
     private const string SAVEPOINT = 'SEARCH_INDEX';
 
@@ -360,9 +368,10 @@ class DoctrineDatabase extends Gateway
     }
 
     /**
-     * Two processes that write to the index at the same time can wait for each other, and the database makes one of them
-     * give up. Everything since the beginning of the transaction is undone then, so the change runs again. It does not
-     * when the transaction is the one of the caller: only the caller knows what else has to be repeated.
+     * Two processes that write to the index at the same time can wait for each other, or change the same word, and the
+     * database makes one of them give up. Everything since the beginning of the transaction is undone then, so the change
+     * runs again. It does not when the transaction is the one of the caller: only the caller knows what else has to be
+     * repeated.
      */
     private function inTransaction(Closure $change): void
     {
@@ -381,12 +390,21 @@ class DoctrineDatabase extends Gateway
                 return;
             } catch (Throwable $e) {
                 $this->endTransaction();
-                if (!$e instanceof DeadlockException || $attempt === self::MAX_ATTEMPTS) {
+                if (!$this->hadToGiveUp($e) || $attempt === self::MAX_ATTEMPTS) {
                     throw $e;
                 }
             }
             usleep(random_int(1000, 20000) * $attempt);
         }
+    }
+
+    private function hadToGiveUp(Throwable $e): bool
+    {
+        // Doctrine has no exception of its own for it
+        return $e instanceof DeadlockException
+            || ($e instanceof DriverException
+                && $e->getCode() === self::RECORD_HAS_CHANGED
+                && $this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform);
     }
 
     /**
