@@ -1,0 +1,118 @@
+name: One database with Exponential
+
+# Exponential's own setup makes the database, the platform joins it, and both work in it. Every night and by hand only:
+# it takes the newest main of Exponential, so a fault there ends this run as well.
+
+on:
+    push:
+        branches:
+            - shared-databases-nightly
+    schedule:
+        - cron: '10 4 * * *'
+    workflow_dispatch: ~
+
+permissions:
+    contents: read
+
+concurrency:
+    group: shared-databases-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    shared-database:
+        name: Shared database (${{ matrix.name }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    -   name: SQL Server 2022
+                        engine: sqlserver
+                        extension: sqlsrv
+                        url: 'sqlsrv://site:A-long-Passw0rd@127.0.0.1:1433/site?driverOptions[TrustServerCertificate]=1'
+                    -   name: Oracle Free 23
+                        engine: oracle
+                        extension: oci8
+                        url: 'oci8://site:a-long-password@127.0.0.1:1521/FREEPDB1'
+        env:
+            ENGINE: ${{ matrix.engine }}
+            DATABASE_URL: ${{ matrix.url }}
+            EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+            PROJECT_DIR: ${{ github.workspace }}/project
+            COMPOSER_NO_INTERACTION: 1
+            COMPOSER_PROCESS_TIMEOUT: 0
+            EXP_SETUP_TELEMETRY: 0
+        steps:
+            -   uses: actions/checkout@v4
+                with:
+                    path: core
+            -   uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: main
+                    path: exponential
+            -   uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential-platform-dxp-skeleton
+                    ref: 6.x
+                    path: project
+            -   uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/doctrine-schema
+                    ref: 6.x
+                    path: doctrine-schema
+            -   name: What is tested
+                run: |
+                    for name in exponential core doctrine-schema project; do
+                        echo "$name $(git -C "$name" log -1 --format='%H %cI')" | tee -a "$GITHUB_STEP_SUMMARY"
+                    done
+
+            -   name: Start the database
+                run: bash core/.github/scripts/shared-database/start-database.sh
+
+            -   uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+                with:
+                    php-version: '8.5'
+                    coverage: none
+                    extensions: ${{ matrix.extension }}, gd, intl, xsl, curl, mbstring, pdo_sqlite, sqlite3, zip, sodium
+                    ini-values: memory_limit=2G
+                    tools: composer:v2
+            -   name: Install the ODBC driver of Microsoft
+                if: matrix.engine == 'sqlserver'
+                run: |
+                    curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+                    sudo dpkg -i --force-confnew "$RUNNER_TEMP/packages-microsoft-prod.deb"
+                    sudo apt-get update
+                    sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+            -   name: The extension of the database is there
+                run: php --ri ${{ matrix.extension }}
+            -   name: Composer authentication
+                run: composer config -g github-oauth.github.com "${{ github.token }}"
+
+            -   name: Install the packages of Exponential
+                working-directory: exponential
+                env:
+                    COMPOSER_ROOT_VERSION: dev-main
+                run: composer install --no-dev --prefer-dist --no-progress
+            # No page of the administration is opened: the scripts, which build its files for the browser, are left out
+            -   name: Install the platform with this core and the newest doctrine-schema
+                working-directory: project
+                run: |
+                    composer config repositories.core '{"type": "path", "url": "../core", "options": {"symlink": false, "versions": {"se7enxweb/exponential-platform-dxp-core": "6.0.99"}}}'
+                    composer config repositories.doctrine-schema '{"type": "path", "url": "../doctrine-schema", "options": {"symlink": false, "versions": {"se7enxweb/doctrine-schema": "6.0.99"}}}'
+                    composer update --no-scripts --prefer-dist --no-progress
+                    composer show se7enxweb/exponential-platform-dxp-core | grep -F '6.0.99'
+                    composer show se7enxweb/doctrine-schema | grep -F '6.0.99'
+
+            -   name: Exponential's setup, the adoption and the work of both
+                run: bash core/.github/scripts/shared-database/test.sh
+
+            -   uses: actions/upload-artifact@v4
+                if: failure()
+                with:
+                    name: logs-${{ matrix.engine }}
+                    path: |
+                        results
+                        exponential/var/log/*.log
+                        project/var/log/*.log
