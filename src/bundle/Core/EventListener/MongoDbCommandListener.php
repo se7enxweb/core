@@ -148,6 +148,8 @@ final class MongoDbCommandListener implements EventSubscriberInterface
             self::DROP_DATABASE => 'A database that is no longer needed can be removed with the programs of the MongoDB server.',
             self::CONVERT => 'The platform and Exponential use the same collections. exponential:install adds '
                 . 'those that are missing and keeps the content. exponential:reindex builds the search index.',
+            self::REPAIR_KEYWORDS => 'It repairs SQL databases only. If a version made in Exponential has lost its '
+                . 'keywords, edit the content and enter them again.',
             default => 'exponential:install creates the collections and indexes that are missing and keeps the content. '
                 . 'exponential:reindex builds the search index.',
         };
