@@ -18,6 +18,7 @@ use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use Ibexa\Tests\Integration\Core\StoredRows;
 use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -109,6 +110,8 @@ final class ExponentialDatabase
         }
 
         // The installer asks for the directory "public" of a project
+        // A listener adds the option when the console starts
+        $application->getDefinition()->addOption(new InputOption('siteaccess', null, InputOption::VALUE_OPTIONAL));
         $tester = new CommandTester($application->find('exponential:install'));
         $directory = (string)getcwd();
         $project = sys_get_temp_dir() . '/' . uniqid('shared-database-project', true);
