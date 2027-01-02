@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: `exponential:reindex` needs far less memory in the environment `dev`, also as
+  a part of `exponential:install`. There, Doctrine keeps every query for the
+  profiler. The command empties this list after every ten items. The index, the
+  debug mode and the log stay as they are. With `--profile` the list is kept.
 - Fixed: A search, also a full text search, works when the settings of a siteaccess
   name a language that the database does not have. It ended with an error before.
   If the database has none of the languages, only content that is always available

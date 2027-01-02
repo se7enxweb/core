@@ -47,6 +47,7 @@ services:
             $contentIdListGeneratorStrategy: '@Ibexa\Bundle\Core\Command\Indexer\ContentIdList\ContentTypeInputGeneratorStrategy'
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
             $connection: '@ibexa.persistence.connection'
+            $debugDataHolder: '@?doctrine.debug_data_holder'
         tags:
             - { name: console.command }
 
