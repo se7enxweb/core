@@ -123,7 +123,7 @@ final class SqlDatabaseCheckTest extends TestCase
         $errors = $this->check(CheckPurpose::Use)->getErrors();
 
         self::assertSame(['shared'], array_column($errors, 'name'));
-        self::assertStringContainsString('Remove "ibexa.shared_database.names"', (string)$errors[0]->remedy);
+        self::assertStringContainsString('Set "ibexa.shared_database.names: platform"', (string)$errors[0]->remedy);
     }
 
     public function testProjectWithTheKernelOfExponential(): void
@@ -144,7 +144,7 @@ final class SqlDatabaseCheckTest extends TestCase
         $errors = $this->check(CheckPurpose::Use)->getErrors();
 
         self::assertSame(['shared'], array_column($errors, 'name'));
-        self::assertStringContainsString('remove "ibexa.shared_database.names"', (string)$errors[0]->remedy);
+        self::assertStringContainsString('set "ibexa.shared_database.names: platform"', (string)$errors[0]->remedy);
     }
 
     public function testContentOfExponentialBesideEmptyTablesOfThePlatform(): void

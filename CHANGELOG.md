@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: When the platform is set to use the tables of Exponential and the content is in
+  its own, `exponential:settings:show` now says so. The advice of
+  `exponential:database:check` and `exponential:database:adopt` for this case is
+  `names: platform`, which also works next to `exponential_root`.
 - Added: A test, every night and by hand, in which Exponential's own setup makes a
   database on SQL Server or Oracle, the platform joins it, and both work in it, also
   with 62 languages.
