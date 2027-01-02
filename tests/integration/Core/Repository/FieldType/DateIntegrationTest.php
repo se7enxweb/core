@@ -10,7 +10,6 @@ namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
 use DateTime;
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
 use Ibexa\Core\FieldType\Date\Type;
 use Ibexa\Core\FieldType\Date\Value as DateValue;
 
@@ -325,7 +324,7 @@ class DateIntegrationTest extends SearchBaseIntegrationTest
     protected function getSearchTargetValueOne()
     {
         // Handling Legacy Search Engine, which stores Date value as timestamp
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             return $this->getValidSearchValueOne();
         }
 
@@ -335,7 +334,7 @@ class DateIntegrationTest extends SearchBaseIntegrationTest
     protected function getSearchTargetValueTwo()
     {
         // Handling Legacy Search Engine, which stores Date value as timestamp
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             return $this->getValidSearchValueTwo();
         }
 
