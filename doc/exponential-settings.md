@@ -39,7 +39,8 @@ All of this needs a version of line 6 **newer than 6.0.0.6**. For the other line
 | `content.ini`: `AvailableDataTypes` | `shared_database.opaque_field_types`, for types the platform does not have, or stores in another way (`ezmatrix`) |
 
 `shared_database.node_or_subtree_policies` is switched on, and `shared_database.names` is set to `exponential`: the
-platform works on the tables of Exponential (`ezcontentobject`) without renaming them.
+platform works on the tables of Exponential (`ezcontentobject`) without renaming them. Is your content in the tables of
+the platform (`ibexa_content`)? Then read [this section](#content-in-the-tables-of-the-platform) first.
 
 As in Exponential, content below the tree root has its address with and without the path of the root: with the prefix
 `site-a`, `/site-a/news` shows the same page as `/news`, and `/site-a` the start page. Links are written without it.
@@ -48,6 +49,37 @@ The values are the ones Exponential itself uses, in its own order: the defaults,
 siteaccess, active extensions, `settings/override`, and the additional files of its environment (`EXP_ENV`). Settings
 given to Exponential as `EXP_INI__...` environment variables or in PHP code are not seen. Only the settings of this
 table and the ones needed to find them are kept. Database logins, passwords and keys are never kept or shown.
+
+## Content in the tables of the platform
+
+A project installed new on an SQL database has its content in the tables of the platform (`ibexa_content`), also when it
+comes with an Exponential of its own. If you set `exponential_root` there, for example to use the settings of that
+Exponential, set `names: platform` next to it:
+
+```yaml
+ibexa:
+    shared_database:
+        exponential_root: '%kernel.project_dir%/ezpublish_legacy'
+        names: platform
+```
+
+Without this line the platform looks for the content in the tables of Exponential, which have none. The website then does
+not work: its pages answer with an error or lead to the login.
+
+| Where the content is | `names` |
+| --- | --- |
+| Tables of an Exponential installation (`ezcontentobject`) | Not needed, `exponential_root` sets `exponential` |
+| Tables of the platform (`ibexa_content`) | `platform` |
+| MongoDB | Not needed, both use the same collections |
+
+If the database has both tables, the one with your content counts:
+
+```sql
+SELECT COUNT(*) FROM ibexa_content;
+SELECT COUNT(*) FROM ezcontentobject;
+```
+
+After the change, clear the cache with `php bin/console cache:clear`.
 
 ## The project wins
 
