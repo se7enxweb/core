@@ -39,7 +39,9 @@ Das alles braucht eine Version von Linie 6, die **neuer als 6.0.0.6** ist. Für 
 | `content.ini`: `AvailableDataTypes` | `shared_database.opaque_field_types`, für Typen, die die Plattform nicht hat oder anders speichert (`ezmatrix`) |
 
 `shared_database.node_or_subtree_policies` wird eingeschaltet, und `shared_database.names` wird auf `exponential` gesetzt:
-Die Plattform arbeitet auf den Tabellen von Exponential (`ezcontentobject`), ohne sie umzubenennen.
+Die Plattform arbeitet auf den Tabellen von Exponential (`ezcontentobject`), ohne sie umzubenennen. Liegen Ihre Inhalte in
+den Tabellen der Plattform (`ibexa_content`)? Dann lesen Sie zuerst
+[diesen Abschnitt](#inhalte-in-den-tabellen-der-plattform).
 
 Wie in Exponential hat ein Inhalt unterhalb der Wurzel des Baums seine Adresse mit und ohne den Pfad der Wurzel: Mit dem
 Präfix `site-a` zeigt `/site-a/news` dieselbe Seite wie `/news`, und `/site-a` die Startseite. Links werden ohne das Präfix
@@ -50,6 +52,37 @@ Siteaccess, der Siteaccess, aktive Erweiterungen, `settings/override` und die zu
 (`EXP_ENV`). Einstellungen, die Exponential als Umgebungsvariablen `EXP_INI__...` oder in PHP-Code bekommt, werden nicht
 gesehen. Behalten werden nur die Einstellungen dieser Tabelle und die, die man braucht, um sie zu finden. Zugangsdaten der
 Datenbank, Passwörter und Schlüssel werden nie behalten oder gezeigt.
+
+## Inhalte in den Tabellen der Plattform
+
+Ein Projekt, das neu auf einer SQL-Datenbank installiert wurde, hat seine Inhalte in den Tabellen der Plattform
+(`ibexa_content`), auch wenn es ein eigenes Exponential mitbringt. Wenn Sie dort `exponential_root` setzen, zum Beispiel um
+die Einstellungen dieses Exponential zu übernehmen, setzen Sie daneben `names: platform`:
+
+```yaml
+ibexa:
+    shared_database:
+        exponential_root: '%kernel.project_dir%/ezpublish_legacy'
+        names: platform
+```
+
+Ohne diese Zeile sucht die Plattform die Inhalte in den Tabellen von Exponential, und dort sind keine. Die Website
+funktioniert dann nicht: Ihre Seiten antworten mit einem Fehler oder führen zur Anmeldung.
+
+| Wo die Inhalte liegen | `names` |
+| --- | --- |
+| Tabellen einer Exponential-Installation (`ezcontentobject`) | Nicht nötig, `exponential_root` setzt `exponential` |
+| Tabellen der Plattform (`ibexa_content`) | `platform` |
+| MongoDB | Nicht nötig, beide verwenden dieselben Collections |
+
+Hat die Datenbank beide Tabellen, zählt die mit Ihren Inhalten:
+
+```sql
+SELECT COUNT(*) FROM ibexa_content;
+SELECT COUNT(*) FROM ezcontentobject;
+```
+
+Leeren Sie nach der Änderung den Cache mit `php bin/console cache:clear`.
 
 ## Das Projekt hat Vorrang
 

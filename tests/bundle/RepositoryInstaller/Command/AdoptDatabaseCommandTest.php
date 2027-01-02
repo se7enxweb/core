@@ -95,7 +95,7 @@ final class AdoptDatabaseCommandTest extends TestCase
         $this->executeWithoutNames('CREATE TABLE ibexa_content (id INTEGER)');
         $display = $this->execute(null, ['--apply' => true], Command::FAILURE);
 
-        self::assertStringContainsString('remove "ibexa.shared_database.names"', $display);
+        self::assertStringContainsString('set "ibexa.shared_database.names: platform"', $display);
         self::assertStringContainsString('Do not run exponential:install', $display);
     }
 

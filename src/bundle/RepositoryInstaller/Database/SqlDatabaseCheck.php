@@ -290,7 +290,8 @@ final class SqlDatabaseCheck implements DatabaseCheck
             yield CheckResult::error(
                 'shared',
                 'The platform is set to use the tables of Exponential, which have no content. The database has tables of the platform too.',
-                'If the content is in those, remove "ibexa.shared_database.names" from config/packages/ibexa.yaml and clear the cache.'
+                'If the content is in those, set "ibexa.shared_database.names: platform" in config/packages/ibexa.yaml, '
+                . 'also next to "exponential_root", and clear the cache.'
             );
 
             return;
@@ -305,7 +306,8 @@ final class SqlDatabaseCheck implements DatabaseCheck
                 : CheckResult::error(
                     'shared',
                     'The platform is set to use the table names of Exponential, and the tables have those of the platform.',
-                    'Remove "ibexa.shared_database.names" from config/packages/ibexa.yaml.'
+                    'Set "ibexa.shared_database.names: platform" in config/packages/ibexa.yaml, also next to "exponential_root", '
+                    . 'and clear the cache.'
                 );
 
             return;

@@ -258,7 +258,7 @@ EOT
         if (!$this->databaseContentInspector->hasExponentialContentTable()) {
             return $this->databaseContentInspector->hasPlatformContentTable()
                 ? 'The database has the table names of the platform ("ibexa_content"): there is nothing to adopt. '
-                    . 'Remove "ibexa.shared_database.names" from the settings if it is set, and run the migrations.'
+                    . 'If "ibexa.shared_database.names" or "exponential_root" is set, set "names: platform" there. Then run the migrations.'
                 : 'The database has tables, but no "ezcontentobject": it does not belong to an Exponential installation. '
                     . 'Check the configured connection, or use exponential:install on an empty database.';
         }
@@ -266,12 +266,12 @@ EOT
         $usesEmptyTables = $this->databaseContentInspector->usesEmptyOneOfBothContentTables();
         if (!$usesExponentialNames && !$usesEmptyTables && $this->databaseContentInspector->hasBothContentTables()) {
             return 'The platform uses its own tables ("ibexa_content"), and those of the Exponential kernel are beside them: '
-                . 'there is nothing to adopt. Do not set "ibexa.shared_database.names".';
+                . 'there is nothing to adopt. Do not set "ibexa.shared_database.names: exponential".';
         }
         if ($usesExponentialNames && $usesEmptyTables) {
             return 'The platform is set to use the tables of Exponential, which have no content. The database has tables of '
-                . 'the platform too. If the content is in those, remove "ibexa.shared_database.names" from '
-                . 'config/packages/ibexa.yaml and clear the cache. Do not run exponential:install.';
+                . 'the platform too. If the content is in those, set "ibexa.shared_database.names: platform" in '
+                . 'config/packages/ibexa.yaml, also next to "exponential_root", and clear the cache. Do not run exponential:install.';
         }
         if (!$usesExponentialNames) {
             return 'The database has the table names of Exponential ("ezcontentobject"), and the platform is not set to use them. '

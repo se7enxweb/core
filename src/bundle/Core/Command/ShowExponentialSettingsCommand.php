@@ -13,6 +13,7 @@ use Doctrine\DBAL\Exception as DBALException;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\LanguageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsReader;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ContentTableAdvice;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\TagAccessAdvice;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -99,6 +100,7 @@ final class ShowExponentialSettingsCommand extends Command
         $rows[] = ['', 'announce_changes', $this->announcesChanges ? 'true' : 'false'];
         $io->table(['Siteaccess', 'Setting', 'Value'], $rows);
 
+        $this->showContentTable($io);
         $this->showStorage($io);
         $advice = LanguageAdvice::get($report);
         if ($advice !== []) {
@@ -148,6 +150,22 @@ final class ShowExponentialSettingsCommand extends Command
             ));
         }
         $advice = StorageAdvice::get($this->report);
+        if ($advice !== []) {
+            $io->warning($advice);
+        }
+    }
+
+    private function showContentTable(SymfonyStyle $io): void
+    {
+        if ($this->connection === null) {
+            return;
+        }
+        try {
+            $advice = ContentTableAdvice::get($this->connection);
+        } catch (DBALException $e) {
+            // The settings can be shown without a database
+            return;
+        }
         if ($advice !== []) {
             $io->warning($advice);
         }
