@@ -5,6 +5,8 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Updated: The guide for the database of an Exponential installation says to stop the
+  cron job of Exponential while `exponential:database:adopt --apply` runs.
 - Updated: When the platform is set to use the tables of Exponential and the content is in
   its own, `exponential:settings:show` now says so. The advice of
   `exponential:database:check` and `exponential:database:adopt` for this case is

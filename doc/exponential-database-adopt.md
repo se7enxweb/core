@@ -51,10 +51,23 @@ show the plan, which changes nothing:
 php bin/console exponential:database:adopt
 ```
 
+If Exponential has a cron job, stop it before you go on. Otherwise its queue can write to the tables meanwhile. In the
+directory of Exponential:
+
+```bash
+php bin/php/installcrontab.php --remove --apply
+```
+
 Back up the database, then carry the plan out:
 
 ```bash
 php bin/console exponential:database:adopt --apply
+```
+
+Then start the cron job of Exponential again:
+
+```bash
+php bin/php/installcrontab.php --add --apply
 ```
 
 | Option | Effect |
