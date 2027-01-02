@@ -53,8 +53,9 @@ setup() {
         options=(--db=sqlserver --db-host=127.0.0.1 --db-name=site --db-user=site --db-trust-server-certificate)
         password=A-long-Passw0rd
     fi
+    # No cron job: the queue of Exponential would write to the tables while they are compared
     # The bar of the setup is one line that is written again and again
-    EXP_INSTALL_DB_PASSWORD=$password php bin/php/install.php --apply "${options[@]}" --language=eng-GB \
+    EXP_INSTALL_DB_PASSWORD=$password php bin/php/install.php --apply "${options[@]}" --language=eng-GB --no-crontab \
         --url=http://127.0.0.1:8001 --password=A-long-Admin-2027 > "$RESULTS/setup.log" 2>&1 \
         || { tr '\r' '\n' < "$RESULTS/setup.log" | grep -v '^\[kickstart\] Installing' | tail -80; return 1; }
     tr '\r' '\n' < "$RESULTS/setup.log" | grep -v '^\[kickstart\] Installing' | tail -30
@@ -103,7 +104,7 @@ step 'The search index' console exponential:reindex --processes=1
 step 'The caches' console cache:clear
 step 'The platform reads and writes' checks 11 platform work
 step 'Exponential reads that and writes' checks 7 exponential check
-# The platform is told of changes of Exponential only by requests to its site, which is not served yet
+# A script of the platform does not look for changes of Exponential; its pages do, see below
 step 'The cache of the platform is cleared' console cache:pool:clear --all
 step 'The platform reads that' checks 3 platform last
 
