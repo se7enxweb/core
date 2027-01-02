@@ -254,5 +254,4 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         }
         self::fail('The column is missing');
     }
-
 }
