@@ -24,6 +24,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
+use Symfony\Contracts\Service\ResetInterface;
 use Throwable;
 
 use function count;
@@ -43,6 +44,9 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
 
     /** After so many errors without a single success, the search engine is at fault and not the content. */
     private const MAX_ERRORS_AT_START = 3;
+
+    /** In debug mode, the list of queries is emptied after so many items. */
+    private const ITEMS_PER_LIST_OF_QUERIES = 10;
 
     /** @var Indexer|IncrementalIndexer */
     private $searchIndexer;
@@ -73,6 +77,9 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
 
     private ContentIdListGeneratorStrategyInterface $contentIdListGeneratorStrategy;
 
+    /** Has the list of queries, null outside debug mode. */
+    private ?ResetInterface $queryCollector;
+
     public function __construct(
         Indexer $searchIndexer,
         Handler $locationHandler,
@@ -83,7 +90,8 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
         bool $isDebug,
         string $projectDir,
         ContentIdListGeneratorStrategyInterface $contentIdListGeneratorStrategy,
-        ?string $phpPath = null
+        ?string $phpPath = null,
+        ?ResetInterface $queryCollector = null
     ) {
         $this->gateway = $gateway;
         $this->searchIndexer = $searchIndexer;
@@ -95,6 +103,7 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
         $this->isDebug = $isDebug;
         $this->projectDir = $projectDir;
         $this->contentIdListGeneratorStrategy = $contentIdListGeneratorStrategy;
+        $this->queryCollector = $isDebug ? $queryCollector : null;
 
         parent::__construct();
     }
@@ -351,6 +360,9 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
     /**
      * One faulty item must not keep the others of its portion out of the index.
      *
+     * In debug mode, Doctrine keeps every query with its parameters for the profiler. With a few hundred items this list
+     * takes very much memory, so it is emptied on the way.
+     *
      * @param int[] $contentIds
      *
      * @return int[] the items that could not be indexed
@@ -365,7 +377,17 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
         $indexer = $this->searchIndexer;
         $contentIds = array_values($contentIds);
         try {
-            $indexer->updateSearchIndex($contentIds, $commit);
+            if ($this->queryCollector === null) {
+                $indexer->updateSearchIndex($contentIds, $commit);
+            } else {
+                foreach (array_chunk($contentIds, self::ITEMS_PER_LIST_OF_QUERIES) as $someContentIds) {
+                    $indexer->updateSearchIndex($someContentIds, false);
+                    $this->queryCollector->reset();
+                }
+                if ($commit) {
+                    $indexer->updateSearchIndex([], true);
+                }
+            }
 
             return $indexer->takeFailedContentIds();
         } catch (Throwable $e) {
@@ -393,6 +415,9 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
                     'exception' => $e,
                 ]);
                 $failedContentIds[] = $contentId;
+            }
+            if ($this->queryCollector !== null) {
+                $this->queryCollector->reset();
             }
         }
         if ($commit) {
