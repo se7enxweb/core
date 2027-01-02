@@ -31,6 +31,9 @@ changes are listed in the `ibexa/core` release notes.
 - Fixed: `exponential:install exponential-oss` creates the tables of Exponential
   Platform Layouts when it is installed. Its pages in the administration ended
   with an error before.
+- Fixed: The migration that renames the tables of version 4.6 also finds them when a
+  "schema_filter" of the project hides them. It then checks the database before it
+  changes anything, and leaves renamed tables alone.
 
 ## 6.0.0.11
 
