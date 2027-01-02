@@ -152,8 +152,12 @@ final class MongoDbStorage extends Gateway
         $filter = ['objectattribute_id' => $fieldId];
         $ids = array_unique($this->storage->findColumn(self::LINKS, 'keyword_id', $filter));
         $linkedVersions = $this->storage->findColumn(self::LINKS, 'version', $filter);
+        $unlinkedVersions = array_diff($this->findOtherVersions($fieldId, $versionNo), $linkedVersions);
+        // The order is that of the ids the links get, as on SQL databases
+        sort($ids);
+        sort($unlinkedVersions);
         $links = [];
-        foreach (array_diff($this->findOtherVersions($fieldId, $versionNo), $linkedVersions) as $otherVersionNo) {
+        foreach ($unlinkedVersions as $otherVersionNo) {
             foreach ($ids as $id) {
                 $links[] = ['keyword_id' => $id, 'objectattribute_id' => $fieldId, 'version' => $otherVersionNo];
             }

@@ -202,14 +202,15 @@ class DoctrineStorage extends Gateway
             return false;
         }
 
-        // One statement, however many versions there are
+        // One statement, however many versions there are. The order is that of the ids the links get
         $this->connection->executeStatement(
             "INSERT INTO $links (keyword_id, objectattribute_id, $version)"
             . ' SELECT words.keyword_id, others.id, others.version_no'
             . " FROM (SELECT DISTINCT keyword_id FROM $links WHERE objectattribute_id = ?) words"
             . " CROSS JOIN (SELECT DISTINCT f.id, f.$version AS version_no FROM $fields f"
             . " WHERE f.id = ? AND f.$version <> ? AND NOT EXISTS ("
-            . "SELECT 1 FROM $links l WHERE l.objectattribute_id = f.id AND l.$version = f.$version)) others",
+            . "SELECT 1 FROM $links l WHERE l.objectattribute_id = f.id AND l.$version = f.$version)) others"
+            . ' ORDER BY others.version_no, words.keyword_id',
             [$fieldId, $fieldId, $versionNo],
             [ParameterType::INTEGER, ParameterType::INTEGER, ParameterType::INTEGER]
         );
