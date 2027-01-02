@@ -18,7 +18,9 @@ use Ibexa\Contracts\Test\Core\IbexaTestCore;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
+use Ibexa\Tests\Integration\Core\TestKernel;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemPoolInterface;
 
@@ -80,10 +82,11 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
             );
             foreach ($fields as $field) {
                 // Far from the next numbers of the sequence on PostgreSQL
-                $field['id'] = 1000 + max(array_map(intval(...), array_column($rows->find('ibexa_content_field'), 'id')));
+                $field['id'] = 1000 + max([0, ...array_map(intval(...), array_column($rows->find('ibexa_content_field'), 'id'))]);
                 $field['language_id'] = 0;
                 $field['language_code'] = $code;
-                if ($field['data_type_string'] === 'ibexa_string') {
+                // MongoDB has the names of Exponential
+                if (in_array($field['data_type_string'], ['ibexa_string', 'ezstring'], true)) {
                     $field['data_text'] = 'Text ' . $code;
                 }
                 $rows->insert('ibexa_content_field', $field);
@@ -152,7 +155,10 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
     public function testTablesWithDifferentCollations(): void
     {
         $connection = $this->getIbexaTestCore()->getDoctrineConnection();
-        if (!$connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+        if (
+            MongoDbDriver::getUrl($connection) !== null
+            || !$connection->getDatabasePlatform() instanceof AbstractMySQLPlatform
+        ) {
             self::markTestSkipped('Only MySQL and MariaDB refuse to compare texts with different collations.');
         }
         $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
@@ -198,9 +204,7 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
         $this->createFolder(['eng-US' => 'A', 'ger-DE' => 'Y']);
         $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
         // As in the next process: this one has the answer from before in its memory
-        self::ensureKernelShutdown();
-        $testCore = new IbexaTestCore(self::getContainer());
-        $testCore->setAdministratorUser();
+        $testCore = $this->startAgain();
         $searchService = $testCore->getSearchService();
 
         $query = new Query([
@@ -237,9 +241,7 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
             'language_id' => 1000000005,
         ]);
         $this->setState(ExtraLanguagesGuard::STATE_ENABLED);
-        self::ensureKernelShutdown();
-        $testCore = new IbexaTestCore(self::getContainer());
-        $testCore->setAdministratorUser();
+        $testCore = $this->startAgain();
         $contentService = $testCore->getContentService();
 
         $ids = [];
@@ -322,6 +324,16 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
 
         // The kernel is new for every test, a cache on disk or in Redis is not
         $this->clearCache();
+    }
+
+    private function startAgain(): IbexaTestCore
+    {
+        self::ensureKernelShutdown();
+        TestKernel::keepDataOnce();
+        $testCore = new IbexaTestCore(self::getContainer());
+        $testCore->setAdministratorUser();
+
+        return $testCore;
     }
 
     private function clearCache(): void
