@@ -244,6 +244,7 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     ): bool {
         return $this->connection->createSchemaManager()->introspectTableByUnquotedName($table)->hasColumn($column);
     }
+
     private function getTextColumn(): Column
     {
         foreach ($this->connection->createSchemaManager()->introspectTable('ezcontentclass_attribute')->getColumns() as $column) {
