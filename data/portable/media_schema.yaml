@@ -1,0 +1,92 @@
+# The tables of the media site's own bundles, for the databases without an SQL file of their own (Oracle, SQL Server).
+# The same tables as in the media_schema.sql files next to this directory.
+tables:
+    eztags:
+        id:
+            id: { type: integer, nullable: false, options: { autoincrement: true } }
+        fields:
+            parent_id: { type: integer, nullable: false, options: { default: 0 } }
+            main_tag_id: { type: integer, nullable: false, options: { default: 0 } }
+            keyword: { type: string, length: 255, nullable: false, options: { default: '' } }
+            depth: { type: integer, nullable: false, options: { default: 1 } }
+            path_string: { type: string, length: 255, nullable: false, options: { default: '' } }
+            modified: { type: integer, nullable: false, options: { default: 0 } }
+            remote_id: { type: string, length: 100, nullable: false, options: { default: '' } }
+            main_language_id: { type: bigint, nullable: false, options: { default: 0 } }
+            language_mask: { type: bigint, nullable: false, options: { default: 0 } }
+        uniqueConstraints:
+            idx_eztags_remote_id: { fields: [remote_id] }
+        indexes:
+            idx_eztags_keyword: { fields: [keyword] }
+            idx_eztags_keyword_id: { fields: [keyword, id] }
+    eztags_attribute_link:
+        id:
+            id: { type: integer, nullable: false, options: { autoincrement: true } }
+        fields:
+            keyword_id: { type: integer, nullable: false, options: { default: 0 } }
+            objectattribute_id: { type: integer, nullable: false, options: { default: 0 } }
+            objectattribute_version: { type: integer, nullable: false, options: { default: 0 } }
+            object_id: { type: integer, nullable: false, options: { default: 0 } }
+            priority: { type: integer, nullable: false, options: { default: 0 } }
+        indexes:
+            idx_eztags_attr_link_keyword_id: { fields: [keyword_id] }
+            idx_eztags_attr_link_kid_oaid_oav: { fields: [keyword_id, objectattribute_id, objectattribute_version] }
+            idx_eztags_attr_link_kid_oid: { fields: [keyword_id, object_id] }
+            idx_eztags_attr_link_oaid_oav: { fields: [objectattribute_id, objectattribute_version] }
+    eztags_keyword:
+        id:
+            keyword_id: { type: integer, nullable: false, options: { default: 0 } }
+            locale: { type: string, length: 20, nullable: false, options: { default: '' } }
+        fields:
+            language_id: { type: bigint, nullable: false, options: { default: 0 } }
+            keyword: { type: string, length: 255, nullable: false, options: { default: '' } }
+            status: { type: integer, nullable: false, options: { default: 0 } }
+    novaseo_meta:
+        id:
+            objectattribute_id: { type: bigint, nullable: false }
+            objectattribute_version: { type: integer, nullable: false }
+            meta_name: { type: string, length: 191, nullable: false }
+        fields:
+            meta_content: { type: text, nullable: false }
+        indexes:
+            novaseo_idx_content: { fields: [objectattribute_id, objectattribute_version] }
+    sckenhancedselection:
+        fields:
+            contentobject_attribute_id: { type: integer, nullable: false, options: { default: 0 } }
+            contentobject_attribute_version: { type: integer, nullable: false, options: { default: 0 } }
+            identifier: { type: string, length: 255, nullable: false, options: { default: '' } }
+        indexes:
+            sckenhancedselection_coaid_coav: { fields: [contentobject_attribute_id, contentobject_attribute_version] }
+            sckenhancedselection_coaid_coav_iden: { fields: [contentobject_attribute_id, contentobject_attribute_version, identifier] }
+    ezinfocollection:
+        id:
+            id: { type: integer, nullable: false, options: { autoincrement: true } }
+        fields:
+            contentobject_id: { type: integer, nullable: false, options: { default: 0 } }
+            created: { type: integer, nullable: false, options: { default: 0 } }
+            creator_id: { type: integer, nullable: false, options: { default: 0 } }
+            modified: { type: integer, nullable: true, options: { default: 0 } }
+            user_identifier: { type: string, length: 34, nullable: true }
+        indexes:
+            ezinfocollection_co_id_created: { fields: [contentobject_id, created] }
+    ezinfocollection_attribute:
+        id:
+            id: { type: integer, nullable: false, options: { autoincrement: true } }
+        fields:
+            contentclass_attribute_id: { type: integer, nullable: false, options: { default: 0 } }
+            contentobject_attribute_id: { type: integer, nullable: true }
+            contentobject_id: { type: integer, nullable: true }
+            data_float: { type: float, nullable: true }
+            data_int: { type: integer, nullable: true }
+            data_text: { type: text, nullable: true }
+            informationcollection_id: { type: integer, nullable: false, options: { default: 0 } }
+        indexes:
+            ezinfocollection_attr_cca_id: { fields: [contentclass_attribute_id] }
+            ezinfocollection_attr_co_id: { fields: [contentobject_id] }
+            ezinfocollection_attr_coa_id: { fields: [contentobject_attribute_id] }
+            ezinfocollection_attr_ic_id: { fields: [informationcollection_id] }
+    nguser_setting:
+        id:
+            user_id: { type: integer, nullable: false, options: { default: 0 } }
+        fields:
+            is_activated: { type: integer, nullable: false, options: { default: 0 } }

@@ -22,8 +22,8 @@ use RuntimeException;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * The repository knows more databases than these installers have schema files for. Such a database has to end in an
- * error that names the database and the file.
+ * The repository knows more databases than these installers have schema files for. What is missing for such a database
+ * has to be named in an error.
  */
 #[CoversClass(ExponentialOssInstaller::class)]
 #[CoversClass(ExponentialMediaInstaller::class)]
@@ -62,12 +62,26 @@ final class DatabaseWithoutInstallerFilesTest extends TestCase
         $this->call(new ExponentialOssInstaller($connection), 'importLegacySchema');
     }
 
-    public function testLayoutsSchema(): void
+    public function testLayoutsSchemaWithoutThePackage(): void
     {
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
-            'This installer has no schema of Exponential Layouts for the database "oracle" (expected as '
-            . 'resources/data/schema.oracle.sql in se7enxweb/layouts-core or netgen/layouts-core).'
+            'The media site demo needs the Exponential Layouts tables, but no layouts-core package was found (looked for '
+            . $this->projectDir . '/vendor/se7enxweb/layouts-core/lib/Persistence/Doctrine/Schema/LayoutsTables.php and '
+        );
+        $this->call(new ExponentialMediaInstaller($this->createConnection()), 'importLayoutsSchema');
+    }
+
+    public function testLayoutsSchemaOfAPackageWithoutTablesForThisDatabase(): void
+    {
+        (new Filesystem())->dumpFile(
+            $this->projectDir . '/vendor/se7enxweb/layouts-core/lib/Persistence/Doctrine/Schema/LayoutsTables.php',
+            ''
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'The media site demo needs a newer layouts-core package on the database "oracle"'
         );
         $this->call(new ExponentialMediaInstaller($this->createConnection()), 'importLayoutsSchema');
     }

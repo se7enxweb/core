@@ -16,6 +16,10 @@ changes are listed in the `ibexa/core` release notes.
   installation is complete then, and the command names the items as before. **A
   script that goes on with `&&` stops there now.** Run `exponential:reindex
   --processes=1` and go on, or accept the exit status 3 in the script.
+- Added: The installation type `exponential-media`, the media site demo, works on
+  SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
+  tables have ids of their own there, newer than 2.0.2. An older one is named
+  before anything is changed.
 
 ## 6.0.0.11
 
@@ -31,6 +35,11 @@ changes are listed in the `ibexa/core` release notes.
   database that has the tables of the platform beside those of Exponential when
   the platform is set to use those of Exponential. `check` could not look at it,
   and `adopt` stopped with an error.
+- Fixed: `ibexa:doctrine:migrations:migrate` no longer widens the right of roles
+  with a `state/assign` policy that is limited to a Location or a Subtree.
+  Earlier releases removed this limitation, which gave the right in the whole
+  content tree. The command now names these roles and leaves them unchanged. The
+  notes of the release say how to find roles that were changed.
 
 ## 6.0.0.10
 

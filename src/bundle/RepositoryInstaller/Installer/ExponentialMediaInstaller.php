@@ -9,17 +9,18 @@ declare(strict_types=1);
 namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
+use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
 use Ibexa\Contracts\DoctrineSchema\Database\DatabasePlatformName;
-use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Ibexa\DoctrineSchema\Importer\SchemaImporter;
 use RuntimeException;
 
 /**
- * Installer for the "exponential-media" installation type: the media site demo on MySQL/MariaDB,
- * PostgreSQL and SQLite.
+ * Installer for the "exponential-media" installation type: the media site demo.
  *
  *   bin/console exponential:install exponential-media
  *
@@ -35,7 +36,8 @@ use RuntimeException;
  * then replaces the core bootstrap data with the media site demo data,
  * data/<platform>/media_data.sql. Those files are kept per platform in this package: the MySQL
  * file is the source, the SQLite and PostgreSQL files are generated from it by
- * data/convert_media_data_sql.py. The demo data carries the Exponential Layouts root rule group
+ * data/convert_media_data_sql.py. A database without files of its own gets the same tables and rows
+ * from data/portable, which holds no SQL. The demo data carries the Exponential Layouts root rule group
  * (and its nglayouts_rule_group_data row), which Layouts itself creates in its Doctrine migration
  * Version010300: the installer creates the Layouts tables from the schema files and runs none of
  * those migrations. The demo images and files are copied from the storage directory
@@ -56,10 +58,17 @@ class ExponentialMediaInstaller extends CoreInstaller
         'ibexa_url_alias',
     ];
 
+    private const string DATA_DIR = __DIR__ . '/../../../../data';
+
     private const array LAYOUTS_CORE_PACKAGES = [
         'se7enxweb/layouts-core',
         'netgen/layouts-core',
     ];
+
+    /** Creates the tables of Exponential Layouts on the databases the package has no SQL file for */
+    private const string LAYOUTS_TABLES_FILE = 'lib/Persistence/Doctrine/Schema/LayoutsTables.php';
+
+    private const string LAYOUTS_TABLES_CLASS = 'Netgen\\Layouts\\Persistence\\Doctrine\\Schema\\LayoutsTables';
 
     /** What visitors sent in forms. It is not part of the demo, so a repeated installation keeps it */
     private const array TABLES_TO_KEEP = [
@@ -76,71 +85,219 @@ class ExponentialMediaInstaller extends CoreInstaller
         $this->stopIfUsedByExponential();
 
         // both stop here if there is no schema for this database
-        $mediaSchemaFile = $this->getMediaSQLFile('media_schema.sql');
         $this->getLegacySchemaFile();
+        if ($this->getMediaFile('media_schema.sql') === null) {
+            // an older package has none for it
+            $this->getLayoutsSchemaFile();
+        }
         // The migrations rename the tables of a site of version 4.6, and can refuse to: nothing is dropped before that
         $hasTablesOfOldVersion = $this->tableExists('ezcontentobject') && !$this->tableExists('ibexa_content');
         if (!$hasTablesOfOldVersion) {
-            $this->dropTablesCreatedBy($mediaSchemaFile);
+            $this->dropMediaTables();
         }
 
         parent::importSchema();
 
         if ($hasTablesOfOldVersion) {
-            $this->dropTablesCreatedBy($mediaSchemaFile);
+            $this->dropMediaTables();
         }
 
         $this->importLayoutsSchema();
         $this->importLegacySchema();
-        $this->runQueriesFromFile($mediaSchemaFile);
+        $this->importMediaSchema();
     }
 
     public function importData(): void
     {
         $this->stopIfUsedByExponential();
 
-        $mediaDataFile = $this->getMediaSQLFile('media_data.sql');
+        $mediaDataFile = $this->getMediaFile('media_data.sql');
 
         $this->emptyTables(array_merge(
-            $this->getTablesFilledBy($mediaDataFile),
+            $mediaDataFile !== null ? $this->getTablesFilledBy($mediaDataFile) : $this->getTablesOfPortableData(),
             self::CORE_TABLES_WITHOUT_MEDIA_DATA
         ));
-        $this->runQueriesFromFile($mediaDataFile);
+        if ($mediaDataFile !== null) {
+            $this->runQueriesFromFile($mediaDataFile);
+        } else {
+            $this->importPortableData();
+        }
         DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->resetIdCounters($this->db);
     }
 
-    private function getMediaSQLFile(string $fileName): string
+    /**
+     * The SQL file for this database, null when it has none and takes the portable one.
+     */
+    private function getMediaFile(string $fileName): ?string
     {
-        $filePath = dirname(__DIR__, 4) . '/data/' . $this->getDBMSDataDirectoryName() . '/' . $fileName;
+        $filePath = self::DATA_DIR . '/' . $this->getDBMSDataDirectoryName() . '/' . $fileName;
 
-        if (!is_readable($filePath)) {
-            throw new InvalidArgumentException(
-                '$fileName',
-                sprintf('The media site demo has no %s for this database platform: %s', $fileName, $filePath)
-            );
+        return is_readable($filePath) ? (realpath($filePath) ?: $filePath) : null;
+    }
+
+    private function getPortableSchema(): Schema
+    {
+        return (new SchemaImporter())->importFromFile(self::DATA_DIR . '/portable/media_schema.yaml');
+    }
+
+    private function importMediaSchema(): void
+    {
+        $mediaSchemaFile = $this->getMediaFile('media_schema.sql');
+        if ($mediaSchemaFile !== null) {
+            $this->runQueriesFromFile($mediaSchemaFile);
+
+            return;
         }
 
-        return realpath($filePath) ?: $filePath;
+        // A migration of one of the bundles can have created its table already
+        $schema = $this->getPortableSchema();
+        foreach ($this->getTableNames($schema) as $table) {
+            if ($this->tableExists($table)) {
+                $schema->dropTable($table);
+            }
+        }
+
+        foreach ($schema->toSql($this->db->getDatabasePlatform()) as $statement) {
+            $this->db->executeStatement($statement);
+        }
     }
 
     /**
-     * Drops the tables a CREATE TABLE IF NOT EXISTS file creates, so that it creates them anew, except for
+     * Inserts the rows of the portable file. It is read line by line: an object names a table and its columns, the
+     * lists after it are the rows.
+     */
+    private function importPortableData(): void
+    {
+        $this->output->writeln('<info>Inserting the media site demo data</info>');
+
+        $capabilities = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform());
+        $this->executeIfAny($capabilities->getForeignKeyChecksSql(false));
+
+        try {
+            $this->db->transactional(function (): void {
+                $statement = '';
+                $current = [];
+                foreach ($this->readPortableData() as ['table' => $table, 'columns' => $columns, 'values' => $values]) {
+                    if ($current !== [$table, $columns]) {
+                        $current = [$table, $columns];
+                        $statement = $this->getInsertStatement($table, $columns);
+                    }
+
+                    $this->db->executeStatement($statement, $values, array_map(
+                        static fn (string | int | null $value): ParameterType => match (true) {
+                            $value === null => ParameterType::NULL,
+                            is_int($value) => ParameterType::INTEGER,
+                            default => ParameterType::STRING,
+                        },
+                        $values
+                    ));
+                }
+            });
+        } finally {
+            $this->executeIfAny($capabilities->getForeignKeyChecksSql(true));
+        }
+    }
+
+    /**
+     * @param list<string> $columns
+     */
+    private function getInsertStatement(
+        string $table,
+        array $columns
+    ): string {
+        $platform = $this->db->getDatabasePlatform();
+
+        return sprintf(
+            'INSERT INTO %s (%s) VALUES (%s)',
+            $platform->quoteSingleIdentifier($table),
+            implode(', ', array_map($platform->quoteSingleIdentifier(...), $columns)),
+            implode(', ', array_fill(0, count($columns), '?'))
+        );
+    }
+
+    /**
+     * @return iterable<array{table: string, columns: list<string>, values: list<string|int|null>}> one for each row
+     */
+    private function readPortableData(): iterable
+    {
+        $filePath = self::DATA_DIR . '/portable/media_data.jsonl';
+        $file = @fopen($filePath, 'r');
+        if ($file === false) {
+            throw new RuntimeException(sprintf('The media site demo data cannot be read: %s', $filePath));
+        }
+
+        $table = '';
+        /** @var list<string> $columns */
+        $columns = [];
+        try {
+            while (($line = fgets($file)) !== false) {
+                $values = json_decode($line, true, 8, JSON_THROW_ON_ERROR);
+                if (isset($values['table'], $values['columns'])) {
+                    ['table' => $table, 'columns' => $columns] = $values;
+                } else {
+                    yield ['table' => $table, 'columns' => $columns, 'values' => $values];
+                }
+            }
+        } finally {
+            fclose($file);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getTablesOfPortableData(): array
+    {
+        $tables = [];
+        foreach ($this->readPortableData() as ['table' => $table]) {
+            $tables[$table] = $table;
+        }
+
+        return array_values($tables);
+    }
+
+    /**
+     * Drops the tables importMediaSchema() creates, so that it creates them anew, except for
      * {@see self::TABLES_TO_KEEP}.
      */
-    private function dropTablesCreatedBy(string $schemaFile): void
+    private function dropMediaTables(): void
     {
+        $platform = $this->db->getDatabasePlatform();
+        foreach (array_diff($this->getMediaTables(), self::TABLES_TO_KEEP) as $table) {
+            if ($this->tableExists($table)) {
+                $this->db->executeStatement($platform->getDropTableSQL($platform->quoteSingleIdentifier($table)));
+            }
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getMediaTables(): array
+    {
+        $mediaSchemaFile = $this->getMediaFile('media_schema.sql');
+        if ($mediaSchemaFile === null) {
+            return $this->getTableNames($this->getPortableSchema());
+        }
+
         preg_match_all(
             '/CREATE TABLE IF NOT EXISTS\s+[`"]?(\w+)[`"]?/i',
-            (string) file_get_contents($schemaFile),
+            (string) file_get_contents($mediaSchemaFile),
             $matches
         );
 
-        $platform = $this->db->getDatabasePlatform();
-        foreach (array_diff(array_unique($matches[1]), self::TABLES_TO_KEEP) as $table) {
-            if ($this->tableExists($table)) {
-                $this->db->executeStatement('DROP TABLE ' . $platform->quoteIdentifier($table));
-            }
-        }
+        return array_values(array_unique($matches[1]));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getTableNames(Schema $schema): array
+    {
+        return array_map(
+            static fn (Table $table): string => $table->getObjectName()->getUnqualifiedName()->getValue(),
+            array_values($schema->getTables())
+        );
     }
 
     /**
@@ -203,14 +360,38 @@ class ExponentialMediaInstaller extends CoreInstaller
 
     /**
      * Creates the Exponential Layouts tables from the layouts-core package, in the dialect of the
-     * database. Skipped when they exist already, or when no layouts-core package is installed.
+     * database. Skipped when they exist already.
      */
     private function importLayoutsSchema(): void
     {
-        if ($this->tableExists('nglayouts_layout')) {
+        $schemaFile = $this->getLayoutsSchemaFile();
+        if ($schemaFile === null) {
             $this->output->writeln('<comment>Exponential Layouts tables exist already, not created again.</comment>');
 
             return;
+        }
+
+        [$packageDir, $relativeSchemaFile] = $schemaFile;
+        if ($relativeSchemaFile === self::LAYOUTS_TABLES_FILE) {
+            foreach ($this->getLayoutsStatements() as $statement) {
+                $this->db->executeStatement($statement);
+            }
+        } else {
+            $file = $packageDir . '/' . $relativeSchemaFile;
+            $this->runQueriesFromFile(realpath($file) ?: $file);
+        }
+        $this->recordLayoutsMigrations($packageDir . '/migrations/Doctrine');
+    }
+
+    /**
+     * Stops when this database or the project has no schema of Exponential Layouts.
+     *
+     * @return array{string, string}|null directory of the package and the file in it, null when the tables exist
+     */
+    private function getLayoutsSchemaFile(): ?array
+    {
+        if ($this->tableExists('nglayouts_layout')) {
+            return null;
         }
 
         $platformName = DatabaseCapabilitiesResolver::resolve($this->db->getDatabasePlatform())->getName();
@@ -218,11 +399,7 @@ class ExponentialMediaInstaller extends CoreInstaller
             DatabasePlatformName::MySQL => 'resources/data/schema.mysql.sql',
             DatabasePlatformName::PostgreSQL => 'resources/data/schema.pgsql.sql',
             DatabasePlatformName::SQLite => 'tests/_fixtures/schema/schema.sqlite.sql',
-            default => throw new RuntimeException(sprintf(
-                'This installer has no schema of Exponential Layouts for the database "%1$s" (expected as resources/data/schema.%1$s.sql in %2$s).',
-                $platformName->value,
-                implode(' or ', self::LAYOUTS_CORE_PACKAGES)
-            )),
+            DatabasePlatformName::SQLServer, DatabasePlatformName::Oracle => self::LAYOUTS_TABLES_FILE,
         };
 
         $candidateFiles = [];
@@ -230,10 +407,11 @@ class ExponentialMediaInstaller extends CoreInstaller
             $packageDir = $this->projectDir . '/vendor/' . $package;
             $candidateFiles[] = $candidateFile = $packageDir . '/' . $relativeSchemaFile;
             if (is_readable($candidateFile)) {
-                $this->runQueriesFromFile(realpath($candidateFile) ?: $candidateFile);
-                $this->recordLayoutsMigrations($packageDir . '/migrations/Doctrine');
+                if ($relativeSchemaFile === self::LAYOUTS_TABLES_FILE) {
+                    $this->getLayoutsStatements();
+                }
 
-                return;
+                return [$packageDir, $relativeSchemaFile];
             }
         }
 
@@ -241,6 +419,36 @@ class ExponentialMediaInstaller extends CoreInstaller
             'The media site demo needs the Exponential Layouts tables, but no layouts-core package was found (looked for %s).',
             implode(' and ', $candidateFiles)
         ));
+    }
+
+    /**
+     * The statements of the layouts-core package that create its tables with the root rule group.
+     *
+     * @return list<string>
+     *
+     * @throws RuntimeException when the package is older than its tables with ids of their own for this database
+     */
+    private function getLayoutsStatements(): array
+    {
+        $platform = $this->db->getDatabasePlatform();
+        $createSchema = [self::LAYOUTS_TABLES_CLASS, 'createSchema'];
+        $getCreateStatements = [self::LAYOUTS_TABLES_CLASS, 'getCreateStatements'];
+        $schema = is_callable($createSchema) ? $createSchema($platform) : null;
+        if (
+            !$schema instanceof Schema
+            || !is_callable($getCreateStatements)
+            || !$schema->getTable('nglayouts_layout')->getColumn('id')->getAutoincrement()
+        ) {
+            throw new RuntimeException(sprintf(
+                'The media site demo needs a newer layouts-core package on the database "%s": the tables of the installed one give new layouts no id there.',
+                DatabaseCapabilitiesResolver::resolve($platform)->getName()->value
+            ));
+        }
+
+        /** @var list<string> $statements */
+        $statements = $getCreateStatements($platform);
+
+        return $statements;
     }
 
     /**
