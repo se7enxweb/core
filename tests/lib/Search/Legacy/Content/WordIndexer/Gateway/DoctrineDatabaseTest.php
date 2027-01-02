@@ -335,7 +335,7 @@ final class DoctrineDatabaseTest extends TestCase
             /** @var string|null */
             public $setting;
 
-            /** @var \Doctrine\DBAL\Exception\DriverException|null */
+            /** @var DriverException|null */
             public $refusal;
 
             /** @var \Closure */
