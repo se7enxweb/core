@@ -134,9 +134,11 @@ Missing columns
 | These roles have a "state/assign" policy with a Location or Subtree limitation | On the platform such a policy gives no right. The command and the migrations leave it as it is. Without the limitation, the policy would give the right in the whole content tree. |
 
 `exponential:install` refuses the database of an Exponential installation and names this command. It stops also with the
-option `--delete-existing-content`, before it changes anything. When the database has a release entry of the platform as
-well, it recognizes Exponential only by the settings `exponential_root` or `used_by_exponential`: never use the option on
-a shared database.
+option `--delete-existing-content`, before it changes anything. That includes a database with the version entries of both,
+as long as the content is in the tables of Exponential. When the platform has content tables of its own there
+("ibexa_content"), it recognizes Exponential only by the settings `exponential_root` or `used_by_exponential`: never use
+the option on a shared database. To upgrade a database Exponential does not use any more, run
+`ibexa:doctrine:migrations:migrate` instead of the installation.
 
 ## Columns that are too short
 

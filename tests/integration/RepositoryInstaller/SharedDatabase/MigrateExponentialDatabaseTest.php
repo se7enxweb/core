@@ -170,6 +170,7 @@ final class MigrateExponentialDatabaseTest extends TestCase
     {
         foreach (['ibexa-oss', 'exponential-oss', 'exponential-media'] as $type) {
             yield $type => [$type, null];
+            yield $type . ', both versions on record' => [$type, 'nothing'];
             yield $type . ', used_by_exponential' => [$type, 'used_by_exponential'];
             yield $type . ', exponential_root' => [$type, 'exponential_root'];
         }

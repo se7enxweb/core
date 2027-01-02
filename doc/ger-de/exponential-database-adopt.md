@@ -137,9 +137,11 @@ Missing columns
 | These roles have a "state/assign" policy with a Location or Subtree limitation | In der Plattform gibt eine solche Richtlinie kein Recht. Der Befehl und die Migrationen ändern sie nicht. Ohne die Einschränkung würde die Richtlinie das Recht im ganzen Inhaltsbaum geben. |
 
 `exponential:install` lehnt die Datenbank einer Exponential-Installation ab und nennt diesen Befehl. Es hält auch mit der
-Option `--delete-existing-content` an, bevor es etwas ändert. Hat die Datenbank auch einen Versionseintrag der Plattform,
-erkennt es Exponential nur an den Einstellungen `exponential_root` oder `used_by_exponential`: Verwenden Sie die Option nie
-auf einer gemeinsamen Datenbank.
+Option `--delete-existing-content` an, bevor es etwas ändert. Das gilt auch für eine Datenbank mit den Versionseinträgen von
+beiden, solange die Inhalte in den Tabellen von Exponential liegen. Hat die Plattform dort eigene Inhaltstabellen
+("ibexa_content"), erkennt es Exponential nur an den Einstellungen `exponential_root` oder `used_by_exponential`: Verwenden
+Sie die Option nie auf einer gemeinsamen Datenbank. Um eine Datenbank zu aktualisieren, die Exponential nicht mehr
+verwendet, führen Sie statt der Installation `ibexa:doctrine:migrations:migrate` aus.
 
 ## Spalten, die zu kurz sind
 
