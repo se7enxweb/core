@@ -159,9 +159,10 @@ final class DoctrineDatabaseTest extends TestCase
         string $version,
         ?string $setting,
         bool $isRefused,
-        array $expectedForTwoItems
+        array $expectedForTwoItems,
+        ?AbstractPlatform $platform = null
     ): void {
-        $this->connection = $this->createServer($version, $setting, $isRefused);
+        $this->connection = $this->createServer($version, $setting, $isRefused, $platform);
         $searchIndex = self::createStub(SearchIndex::class);
         $searchIndex->method('getWords')->willReturn([['id' => 1, 'word' => 'foo']]);
         $gateway = $this->createGateway($searchIndex);
@@ -178,7 +179,7 @@ final class DoctrineDatabaseTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string|null, bool, list<string>}>
+     * @return iterable<string, array{string, string|null, bool, list<string>, 4?: AbstractPlatform}>
      */
     public static function provideServers(): iterable
     {
@@ -190,6 +191,13 @@ final class DoctrineDatabaseTest extends TestCase
         yield 'MariaDB without the variable' => ['10.6.17-MariaDB', null, false, [$read]];
         yield 'MariaDB, switched off by the site' => ['11.8.10-MariaDB', 'OFF', false, [$read]];
         yield 'MariaDB' => ['11.8.10-MariaDB', 'ON', false, [$read, $off, $restore, $off, $restore]];
+        yield 'MariaDB, MySQL in the settings of the project' => [
+            '11.8.10-MariaDB',
+            'ON',
+            false,
+            [$read, $off, $restore, $off, $restore],
+            new MySQL84Platform(),
+        ];
         yield 'MariaDB that refuses the setting' => ['11.8.10-MariaDB', 'ON', true, [$read, $off]];
     }
 
@@ -296,17 +304,21 @@ final class DoctrineDatabaseTest extends TestCase
     private function createServer(
         string $version,
         ?string $setting,
-        bool $isRefused
+        bool $isRefused,
+        ?AbstractPlatform $platform = null
     ): Connection {
         $note = function (string $sql): void {
             $this->settingStatements[] = $sql;
         };
 
-        return new class($version, $setting, $isRefused, $note) extends Connection {
+        $platform ??= str_contains($version, 'MariaDB') ? new MariaDBPlatform() : new MySQL84Platform();
+
+        return new class($version, $setting, $isRefused, $platform, $note) extends Connection {
             public function __construct(
                 private readonly string $version,
                 private readonly ?string $setting,
                 private readonly bool $isRefused,
+                private readonly AbstractPlatform $serverPlatform,
                 private readonly Closure $note
             ) {
                 parent::__construct(['memory' => true], new Driver());
@@ -314,7 +326,7 @@ final class DoctrineDatabaseTest extends TestCase
 
             public function getDatabasePlatform(): AbstractPlatform
             {
-                return str_contains($this->version, 'MariaDB') ? new MariaDBPlatform() : new MySQL84Platform();
+                return $this->serverPlatform;
             }
 
             public function getServerVersion(): string

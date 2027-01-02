@@ -435,7 +435,8 @@ class DoctrineDatabase extends Gateway
 
     private function readSnapshotIsolation(): bool
     {
-        // The version is known without a query. The platform can be another one, it comes from the settings of the project
+        // The version is known without a query. The platform can be another one, it comes from the settings of the project.
+        // A proxy can report a version without "MariaDB": then the item is only repeated.
         if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform
             || stripos($this->connection->getServerVersion(), 'mariadb') === false) {
             return false;
