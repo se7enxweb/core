@@ -5,10 +5,13 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
-- Fixed: `exponential:reindex` and the installation of the media demo no longer leave
-  content out of the search index on MariaDB 11.8. By default that version refuses a
-  change when another process has changed the same word meanwhile ("Record has changed
-  since last read"). The item is written again now, as after a deadlock.
+- Fixed: With MariaDB 11.6.2 and newer, `exponential:reindex` and the installation of the
+  media demo no longer leave content out of the search index. By default these versions
+  refuse a change when another process has changed the same word meanwhile ("Record has
+  changed since last read"). The search index switches this setting,
+  `innodb_snapshot_isolation`, off for its own transactions, which then wait for each
+  other as on the versions before. If the server does not allow that, the item is
+  written again, as after a deadlock.
 - Fixed: `exponential:reindex` needs far less memory in the environment `dev`, also as
   a part of `exponential:install`. There, Doctrine keeps every query for the
   profiler. The command empties this list after every ten items. The index, the

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Core\Search\Legacy\Content\WordIndexer\Gateway;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\Driver\PDO\SQLite\Driver;
@@ -18,6 +19,7 @@ use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MariaDBPlatform;
+use Doctrine\DBAL\Platforms\MySQL84Platform;
 use Error;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
@@ -36,6 +38,9 @@ use PHPUnit\Framework\TestCase;
 final class DoctrineDatabaseTest extends TestCase
 {
     private Connection $connection;
+
+    /** @var list<string> */
+    private array $settingStatements = [];
 
     protected function setUp(): void
     {
@@ -125,12 +130,8 @@ final class DoctrineDatabaseTest extends TestCase
         int $expectedAttempts
     ): void {
         if ($isMariaDb) {
-            $this->connection = new class(['memory' => true], new Driver()) extends Connection {
-                public function getDatabasePlatform(): AbstractPlatform
-                {
-                    return new MariaDBPlatform();
-                }
-            };
+            // Refuses the setting, so that the item can only be repeated
+            $this->connection = $this->createServer('11.8.10-MariaDB', 'ON', true);
         }
         $attempts = 0;
         $searchIndex = $this->createSearchIndexWithDeadlocks(
@@ -148,6 +149,63 @@ final class DoctrineDatabaseTest extends TestCase
         self::assertSame($expectedAttempts, $attempts);
         self::assertSame($expectedAttempts === 1, $error !== null);
         self::assertSame(0, $this->connection->getTransactionNestingLevel());
+    }
+
+    /**
+     * @param list<string> $expectedForTwoItems
+     */
+    #[DataProvider('provideServers')]
+    public function testSnapshotIsolationIsSwitchedOffForOwnTransactions(
+        string $version,
+        ?string $setting,
+        bool $isRefused,
+        array $expectedForTwoItems
+    ): void {
+        $this->connection = $this->createServer($version, $setting, $isRefused);
+        $searchIndex = self::createStub(SearchIndex::class);
+        $searchIndex->method('getWords')->willReturn([['id' => 1, 'word' => 'foo']]);
+        $gateway = $this->createGateway($searchIndex);
+
+        $gateway->index(self::createFullTextData());
+        $gateway->index(self::createFullTextData());
+        self::assertSame($expectedForTwoItems, $this->settingStatements);
+
+        $this->settingStatements = [];
+        $this->connection->beginTransaction();
+        $gateway->index(self::createFullTextData());
+        $this->connection->commit();
+        self::assertSame([], $this->settingStatements, 'The transaction of the caller stays as it is.');
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null, bool, list<string>}>
+     */
+    public static function provideServers(): iterable
+    {
+        $read = "SHOW VARIABLES LIKE 'innodb_snapshot_isolation'";
+        $off = 'SET @search_index_isolation = @@innodb_snapshot_isolation, SESSION innodb_snapshot_isolation = OFF';
+        $restore = 'SET SESSION innodb_snapshot_isolation = @search_index_isolation';
+
+        yield 'MySQL' => ['8.4.0', null, false, []];
+        yield 'MariaDB without the variable' => ['10.6.17-MariaDB', null, false, [$read]];
+        yield 'MariaDB, switched off by the site' => ['11.8.10-MariaDB', 'OFF', false, [$read]];
+        yield 'MariaDB' => ['11.8.10-MariaDB', 'ON', false, [$read, $off, $restore, $off, $restore]];
+        yield 'MariaDB that refuses the setting' => ['11.8.10-MariaDB', 'ON', true, [$read, $off]];
+    }
+
+    public function testSnapshotIsolationOfNewConnectionIsReadAgain(): void
+    {
+        $this->connection = $this->createServer('11.8.10-MariaDB', 'ON', false);
+        $attempts = 0;
+
+        // The transaction cannot be ended after the deadlock, so that the connection is closed
+        $this->createGateway($this->createSearchIndexWithDeadlocks(1, $attempts))->index(self::createFullTextData());
+
+        self::assertSame(2, $attempts);
+        self::assertSame(
+            ['SHOW', 'SET @search_index_isolation', 'SHOW', 'SET @search_index_isolation', 'SET SESSION'],
+            array_map(static fn (string $sql): string => (string)preg_replace('/^(SHOW|SET \S+).*/', '$1', $sql), $this->settingStatements)
+        );
     }
 
     public function testItemIsGivenUpAfterFiveDeadlocks(): void
@@ -232,6 +290,63 @@ final class DoctrineDatabaseTest extends TestCase
     /**
      * Like MySQL, MariaDB and SQL Server it ends the whole transaction, and Doctrine does not know.
      */
+    /**
+     * SQLite that answers like a server of the given version, and notes what is asked about its settings or changes them.
+     */
+    private function createServer(
+        string $version,
+        ?string $setting,
+        bool $isRefused
+    ): Connection {
+        $note = function (string $sql): void {
+            $this->settingStatements[] = $sql;
+        };
+
+        return new class($version, $setting, $isRefused, $note) extends Connection {
+            public function __construct(
+                private readonly string $version,
+                private readonly ?string $setting,
+                private readonly bool $isRefused,
+                private readonly Closure $note
+            ) {
+                parent::__construct(['memory' => true], new Driver());
+            }
+
+            public function getDatabasePlatform(): AbstractPlatform
+            {
+                return str_contains($this->version, 'MariaDB') ? new MariaDBPlatform() : new MySQL84Platform();
+            }
+
+            public function getServerVersion(): string
+            {
+                return $this->version;
+            }
+
+            public function fetchNumeric(string $query, array $params = [], array $types = []): array|false
+            {
+                if (!str_starts_with($query, 'SHOW')) {
+                    return parent::fetchNumeric($query, $params, $types);
+                }
+                ($this->note)($query);
+
+                return $this->setting === null ? false : ['innodb_snapshot_isolation', $this->setting];
+            }
+
+            public function executeStatement(string $sql, array $params = [], array $types = []): int|string
+            {
+                if (!str_starts_with($sql, 'SET')) {
+                    return parent::executeStatement($sql, $params, $types);
+                }
+                ($this->note)($sql);
+                if ($this->isRefused) {
+                    throw new DriverException(new class('Access denied', null, 1227) extends AbstractException {}, null);
+                }
+
+                return 0;
+            }
+        };
+    }
+
     private function createSearchIndexWithDeadlocks(
         int $deadlocks,
         int &$attempts,
