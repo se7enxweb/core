@@ -210,6 +210,12 @@ jobs:
 
             -   uses: ./.github/actions/start-solr
 
+            # The tests of the image criteria expect the data of this suite, they load none themselves
+            -   name: Fill the database
+                env:
+                    DATABASE_URL: ${{ matrix.url }}
+                run: vendor/bin/phpunit -c phpunit-integration.xml --colors=never --fail-on-skipped --filter BasicKernelTest
+
             -   name: Run the tests of the image criteria
                 env:
                     DATABASE_URL: ${{ matrix.url }}
