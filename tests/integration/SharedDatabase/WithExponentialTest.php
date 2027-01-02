@@ -8,13 +8,11 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
-use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Repository\Values\User\UserReference;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * The kernel of Exponential and the platform take turns on one database with more than 62 languages. Each reads what the
@@ -22,20 +20,22 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class WithExponentialTest extends KernelTestCase
 {
+    use StoredRowsTrait;
+
     private const int GSW = 1000000001;
     private const int ITA = 1000000003;
 
     /** The columns with places of languages, which have no place for the number of a further language */
     private const array MASKS = [
-        'ezcontentobject' => ['language_mask', 'initial_language_id'],
-        'ezcontentobject_version' => ['language_mask', 'initial_language_id'],
-        'ezcontentobject_attribute' => ['language_id'],
-        'ezcontentobject_name' => ['language_id'],
-        'ezcontentclass' => ['language_mask', 'initial_language_id'],
-        'ezcontentclass_name' => ['language_id'],
-        'ezcobj_state' => ['language_mask', 'default_language_id'],
-        'ezcobj_state_language' => ['language_id'],
-        'ezurlalias_ml' => ['lang_mask'],
+        'ibexa_content' => ['language_mask', 'initial_language_id'],
+        'ibexa_content_version' => ['language_mask', 'initial_language_id'],
+        'ibexa_content_field' => ['language_id'],
+        'ibexa_content_name' => ['language_id'],
+        'ibexa_content_type' => ['language_mask', 'initial_language_id'],
+        'ibexa_content_type_name' => ['language_id'],
+        'ibexa_object_state' => ['language_mask', 'default_language_id'],
+        'ibexa_object_state_language' => ['language_id'],
+        'ibexa_url_alias_ml' => ['lang_mask'],
     ];
 
     private string $directory;
@@ -55,12 +55,11 @@ final class WithExponentialTest extends KernelTestCase
         }
 
         self::bootKernel();
-        (new ExponentialDatabase($this->getConnection(), $this->directory))->create();
+        $database = new ExponentialDatabase($this->getConnection(), $this->directory);
+        $database->create();
         $this->exponential = new ExponentialProcess($this->getConnection(), $this->directory);
         self::assertNotNull(self::$kernel);
-        $command = new CommandTester((new Application(self::$kernel))->find('exponential:database:adopt'));
-        $command->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
-        self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+        $database->adopt(self::$kernel);
     }
 
     protected function tearDown(): void
@@ -382,22 +381,22 @@ final class WithExponentialTest extends KernelTestCase
      */
     private function getRows(int $id): array
     {
+        $stored = $this->getStoredRows();
         $rows = [];
         foreach ([
-            'ezcontentobject' => 'id',
-            'ezcontentobject_version' => 'contentobject_id',
-            'ezcontentobject_attribute' => 'contentobject_id',
-            'ezcontentobject_name' => 'contentobject_id',
-            'ezcontentobject_tree' => 'contentobject_id',
-            'exp_content_translation' => 'contentobject_id',
+            'ibexa_content' => 'id',
+            'ibexa_content_version' => 'contentobject_id',
+            'ibexa_content_field' => 'contentobject_id',
+            'ibexa_content_name' => 'contentobject_id',
+            'ibexa_content_tree' => 'contentobject_id',
+            Gateway::CONTENT_TABLE => 'contentobject_id',
         ] as $table => $column) {
-            $rows[$table] = $this->getConnection()->fetchAllAssociative("SELECT * FROM $table WHERE $column = $id");
+            $rows[$table] = $stored->find($table, [$column => $id]);
+            self::assertNotEmpty($rows[$table], $table);
         }
-        foreach (['ezurlalias_ml', 'exp_urlalias'] as $table) {
-            $rows[$table] = $this->getConnection()->fetchAllAssociative(
-                "SELECT * FROM $table WHERE action = ?",
-                ['eznode:' . $rows['ezcontentobject_tree'][0]['node_id']]
-            );
+        foreach (['ibexa_url_alias_ml', Gateway::URL_ALIAS_TABLE] as $table) {
+            $rows[$table] = $stored->find($table, ['action' => 'eznode:' . $rows['ibexa_content_tree'][0]['node_id']]);
+            self::assertNotEmpty($rows[$table], $table);
         }
         foreach ($rows as &$ofTable) {
             sort($ofTable);
@@ -408,20 +407,22 @@ final class WithExponentialTest extends KernelTestCase
 
     private function assertNoNumberInMasks(): void
     {
+        $rows = $this->getStoredRows();
         foreach (self::MASKS as $table => $columns) {
             foreach ($columns as $column) {
-                foreach ([self::GSW, self::ITA] as $number) {
-                    self::assertSame(0, (int)$this->getConnection()->fetchOne(
-                        "SELECT COUNT(*) FROM $table WHERE $column IN ($number, $number - 1)"
-                    ), "$table.$column");
+                foreach ([self::GSW, self::GSW - 1, self::ITA, self::ITA - 1] as $number) {
+                    self::assertSame([], $rows->find($table, [$column => $number]), "$table.$column");
                 }
             }
         }
-        foreach (['ezcontentobject_attribute' => 'language_code', 'ezcontentobject_name' => 'content_translation'] as $table => $code) {
-            self::assertSame(0, (int)$this->getConnection()->fetchOne(
-                "SELECT COUNT(*) FROM $table WHERE (language_id = 0 AND $code NOT IN ('gsw-CH', 'ita-IT'))"
-                . " OR (language_id <> 0 AND $code IN ('gsw-CH', 'ita-IT'))"
-            ), $table);
+        // A row without a place belongs to one of the two languages, and no other row does
+        foreach (['ibexa_content_field' => 'language_code', 'ibexa_content_name' => 'content_translation'] as $table => $code) {
+            $withoutPlace = array_unique(array_column($rows->find($table, ['language_id' => 0]), $code));
+            self::assertSame([], array_values(array_diff($withoutPlace, ['gsw-CH', 'ita-IT'])), $table);
+            foreach (['gsw-CH', 'ita-IT'] as $extra) {
+                $places = array_map(intval(...), array_column($rows->find($table, [$code => $extra]), 'language_id'));
+                self::assertSame([], array_filter($places), "$table, $extra");
+            }
         }
     }
 
@@ -441,13 +442,5 @@ final class WithExponentialTest extends KernelTestCase
         $repository->getPermissionResolver()->setCurrentUserReference(new UserReference(14));
 
         return $repository;
-    }
-
-    private function getConnection(): Connection
-    {
-        $connection = self::getContainer()->get('test.' . Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
-
-        return $connection;
     }
 }
