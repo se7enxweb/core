@@ -24,6 +24,9 @@ changes are listed in the `ibexa/core` release notes.
   has the versions of both Exponential and the platform on record and the content
   is in the tables of Exponential. To upgrade such a database, run
   `ibexa:doctrine:migrations:migrate`.
+- Fixed: `exponential:install exponential-oss` creates the tables of Exponential
+  Platform Layouts when it is installed. Its pages in the administration ended
+  with an error before.
 
 ## 6.0.0.11
 
