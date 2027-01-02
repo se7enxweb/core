@@ -34,6 +34,18 @@ changes are listed in the `ibexa/core` release notes.
 - Fixed: The migration that renames the tables of version 4.6 also finds them when a
   "schema_filter" of the project hides them. It then checks the database before it
   changes anything, and leaves renamed tables alone.
+- Added: `ibexa.shared_database.announce_changes: true` tells an Exponential with
+  its own installation on the same database about every change made in the
+  platform, so that it does not go on showing what it has cached. Off by default.
+  Exponential needs the setting `SharedWithPlatform=enabled` for it. See
+  `doc/exponential-settings.md`.
+- Added: `exponential:database:adopt --widen-columns` gives a column that is too
+  short in the database of an Exponential installation the length the platform
+  needs. A default value of more than 50 characters for a text line could not be
+  saved there. Without the option the command only names the column.
+- Fixed: On Oracle, `exponential:database:adopt` and `exponential:database:check`
+  named the numbers of an Exponential installation as too small. They hold 38
+  digits.
 
 ## 6.0.0.11
 

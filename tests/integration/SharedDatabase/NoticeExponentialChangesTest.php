@@ -20,6 +20,8 @@ use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\YamlFixture;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeNotice;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Ibexa\Core\Repository\Values\User\UserReference;
 use Ibexa\DoctrineSchema\MongoDb\Exception\MongoDbException;
 use Ibexa\Tests\Bundle\Core\DependencyInjection\Exponential\ExponentialInstallation;
@@ -481,6 +483,57 @@ final class NoticeExponentialChangesTest extends KernelTestCase
             $this->repairCheck();
         }
         $this->check();
+    }
+
+    public function testOwnChangesAreAnnounced(): void
+    {
+        $notices = [$this->getNotice()];
+        $content = $this->createFolder('Announced', self::ROOT_LOCATION_ID);
+        $notices[] = $this->getNotice();
+        $repository = $this->getRepository();
+        $contentService = $repository->getContentService();
+        $contentService->hideContent($content->contentInfo);
+        $notices[] = $this->getNotice();
+
+        $repository->beginTransaction();
+        $contentService->revealContent($content->contentInfo);
+        self::assertSame(end($notices), $this->getNotice());
+        $repository->commit();
+        $notices[] = $this->getNotice();
+
+        $repository->beginTransaction();
+        $contentService->hideContent($content->contentInfo);
+        $repository->rollback();
+        self::assertSame(end($notices), $this->getNotice());
+
+        $contentService->deleteContent($content->contentInfo);
+        $notices[] = $this->getNotice();
+        self::assertCount(5, array_unique($notices, SORT_REGULAR));
+    }
+
+    /**
+     * Otherwise both systems would clear their caches in turn without an end.
+     */
+    public function testNoticingAChangeIsNotAnnounced(): void
+    {
+        $content = $this->createFolder('Before', self::ROOT_LOCATION_ID);
+        $this->settle();
+        $notice = $this->getNotice();
+        $this->changeText($content->id, 'Before', 'After');
+        $this->touchPath($this->getMainLocationId($content));
+        $this->check();
+        $this->checkContent();
+
+        self::assertSame('After', $this->loadName($content->id));
+        self::assertSame($notice, $this->getNotice());
+    }
+
+    private function getNotice(): ?string
+    {
+        $siteData = self::getContainer()->get('test.' . SiteData::class);
+        self::assertInstanceOf(SiteData::class, $siteData);
+
+        return $siteData->getValue(ChangeNotice::NAME);
     }
 
     private function breakCheck(): void

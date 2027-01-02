@@ -90,5 +90,6 @@ services:
             $opaqueFieldTypes: '%ibexa.shared_database.opaque_field_types%'
             $connection: '@ibexa.persistence.connection'
             $anonymousUserId: '%ibexa.site_access.config.default.anonymous_user_id%'
+            $announcesChanges: '%ibexa.shared_database.announce_changes%'
         tags:
             - { name: console.command }

@@ -11,6 +11,7 @@ namespace Ibexa\Tests\Integration\SharedDatabase;
 use Ibexa\Contracts\Core\Test\IbexaTestKernel;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeCheck;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Config\Loader\LoaderInterface;
@@ -30,6 +31,7 @@ final class CachingTestKernel extends IbexaTestKernel
         yield from parent::getExposedServicesByClass();
 
         yield ChangeCheck::class;
+        yield SiteData::class;
         yield Storage::class;
     }
 
@@ -52,6 +54,7 @@ final class CachingTestKernel extends IbexaTestKernel
                 'shared_database' => [
                     'opaque_field_types' => ['ezinisetting', 'ezpackage', 'ezxmltext'],
                     'exponential_root' => self::$exponentialRoot,
+                    'announce_changes' => true,
                 ],
                 'system' => [
                     'default' => [

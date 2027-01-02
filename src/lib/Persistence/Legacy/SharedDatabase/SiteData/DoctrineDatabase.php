@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
@@ -31,6 +32,9 @@ final class DoctrineDatabase implements SiteData
 
     /** The errors of the others: MySQL and MariaDB for a table and a column, SQL Server for both, Oracle */
     private const array ERRORS_NO_RIGHT = [1142, 1143, 229, 230, 1031];
+
+    /** The table that replaceValue() has found, which is called after every change */
+    private ?string $table = null;
 
     public function __construct(private readonly Connection $connection) {}
 
@@ -99,6 +103,34 @@ final class DoctrineDatabase implements SiteData
                 });
 
                 return;
+            }
+        }
+
+        throw new RuntimeException('The database has none of the tables ' . implode(', ', self::TABLES));
+    }
+
+    public function replaceValue(
+        string $name,
+        string $value
+    ): void {
+        $table = $this->table ??= $this->findTable();
+        if ($this->connection->update($table, ['value' => $value], ['name' => $name]) > 0) {
+            return;
+        }
+
+        try {
+            $this->connection->insert($table, ['name' => $name, 'value' => $value]);
+        } catch (UniqueConstraintViolationException) {
+            // Another process was faster
+            $this->connection->update($table, ['value' => $value], ['name' => $name]);
+        }
+    }
+
+    private function findTable(): string
+    {
+        foreach (self::TABLES as $table) {
+            if (ExponentialDatabase::hasTables($this->connection, [$table])) {
+                return $table;
             }
         }
 

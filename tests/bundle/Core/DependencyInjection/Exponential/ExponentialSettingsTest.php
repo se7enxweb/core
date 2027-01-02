@@ -18,8 +18,10 @@ use Ibexa\Bundle\Core\DependencyInjection\Exponential\LanguageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\SettingsMapper;
 use Ibexa\Bundle\Core\DependencyInjection\Exponential\StorageAdvice;
 use Ibexa\Bundle\Core\DependencyInjection\IbexaCoreExtension;
+use Ibexa\Bundle\Core\EventListener\ChangeNoticeSubscriber;
 use Ibexa\Bundle\Core\EventListener\ExponentialChangeListener;
 use Ibexa\Core\IO\Flysystem\Adapter\SharedDirectoryFilesystemAdapter;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeNotice;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -515,6 +517,23 @@ final class ExponentialSettingsTest extends TestCase
         ]);
         self::assertSame(0, $container->getParameter('ibexa.shared_database.change_check_interval'));
         self::assertSame(5, $container->getParameter('ibexa.shared_database.content_check_interval'));
+    }
+
+    public function testExponentialIsOnlyToldAboutChangesWithTheSetting(): void
+    {
+        $container = $this->build();
+        self::assertFalse($container->getParameter('ibexa.shared_database.announce_changes'));
+        self::assertFalse($container->hasDefinition(ChangeNotice::class));
+        self::assertFalse($container->hasDefinition(ChangeNoticeSubscriber::class));
+
+        // It does not need the files of Exponential
+        $container = $this->build([[
+            'siteaccess' => ['default_siteaccess' => 'own', 'list' => ['own'], 'match' => null],
+            'shared_database' => ['announce_changes' => true],
+        ]], [], null);
+        self::assertTrue($container->getParameter('ibexa.shared_database.announce_changes'));
+        self::assertTrue($container->hasDefinition(ChangeNotice::class));
+        self::assertTrue($container->getDefinition(ChangeNoticeSubscriber::class)->hasTag('kernel.event_subscriber'));
     }
 
     /**

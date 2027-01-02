@@ -74,10 +74,16 @@ final class AdoptDatabaseCommand extends Command
                 InputOption::VALUE_NONE,
                 'Show the SQL statements of the plan'
             )
+            ->addOption(
+                'widen-columns',
+                null,
+                InputOption::VALUE_NONE,
+                'Also give the columns named as too short the length the platform needs. Without --apply it shows the statements.'
+            )
             ->setHelp(
                 <<<EOT
 The command <info>%command.name%</info> compares the database with the schema of the platform and adds the tables,
-columns and indexes that are missing. It never drops, renames or changes anything that exists, and writes no content.
+columns and indexes that are missing. It drops, renames and changes nothing that exists, and writes no content.
 Exponential 6 keeps working on the same database.
 
 The tables keep the names of Exponential ("ezcontentobject"), which the platform has to be told first:
@@ -98,10 +104,20 @@ The same in a script:
 
     <info>%command.full_name% --apply --backup-exists --no-interaction</info>
 
+A column that refuses a text the platform accepts is named and left as it is. To widen it as well, which keeps every
+value, show the statements first, then carry them out:
+
+    <info>%command.full_name% --widen-columns</info>
+    <info>%command.full_name% --widen-columns --apply</info>
+
 With <info>ibexa.shared_database.exponential_root</info> the platform notices edits in Exponential within seconds. Without it an
 edit does not clear the persistence cache of the platform. Then set <info>CACHE_POOL=ibexa.cache_pool.none</info>
 (or <info>cache_service_name</info> in the settings of the siteaccesses) to read all content from the database, or clear the
 cache after edits in Exponential.
+
+In the other direction Exponential can go on showing what it has cached. Set <info>ibexa.shared_database.announce_changes</info>
+to true, and SharedWithPlatform=enabled in the block [ContentSettings] of Exponential's site.ini. An Exponential that
+does not have this setting needs its content caches cleared after edits in the platform.
 
 Running it again is safe: it only adds what is still missing. For an empty database use
 <info>exponential:install</info> instead.
@@ -155,11 +171,13 @@ EOT
         OutputInterface $output
     ): int {
         $plan = $this->schemaAdopter->plan();
+        $widensColumns = $input->getOption('widen-columns') && $plan->getShortColumns() !== [];
         $this->showDifferences($io, $plan);
+        $this->showShortColumns($io, $plan, $widensColumns);
         $this->showSettings($io);
         $this->warnAboutPackages($io);
 
-        if ($plan->isEmpty()) {
+        if ($plan->isEmpty() && !$widensColumns) {
             return $this->finishCompleteSchema($io, (bool)$input->getOption('apply'));
         }
 
@@ -168,9 +186,13 @@ EOT
         if ($collationNotice !== null) {
             $io->getErrorStyle()->note($collationNotice);
         }
-        if ($input->getOption('dump-sql')) {
+        $statements = $input->getOption('dump-sql') ? $this->schemaAdopter->getSql($plan) : [];
+        if ($widensColumns && ($input->getOption('dump-sql') || !$input->getOption('apply'))) {
+            array_push($statements, ...$this->schemaAdopter->getWideningSql($plan));
+        }
+        if ($statements !== []) {
             $io->section('SQL');
-            foreach ($this->schemaAdopter->getSql($plan) as $statement) {
+            foreach ($statements as $statement) {
                 $output->writeln($statement . ';', OutputInterface::OUTPUT_RAW);
             }
             $io->newLine();
@@ -195,7 +217,7 @@ EOT
             }
         }
 
-        $this->schemaAdopter->apply($plan);
+        $this->schemaAdopter->apply($plan, $widensColumns);
         $this->extraLanguagesSupport?->register();
         $this->recordMigrations($io);
         $this->cachePool->clear();
@@ -204,6 +226,11 @@ EOT
             'The platform caches content. It notices edits made in Exponential with "ibexa.shared_database.exponential_root". '
             . 'Without that setting, set CACHE_POOL=ibexa.cache_pool.none to always read the database, or clear the cache '
             . 'pool "ibexa.cache_pool" after such edits.'
+        );
+        $io->note(
+            'Exponential caches pages and can go on showing them after edits made in the platform. Set '
+            . '"ibexa.shared_database.announce_changes: true" here and SharedWithPlatform=enabled in the block [ContentSettings] '
+            . 'of its site.ini, or clear its content caches after such edits.'
         );
         $io->success('The platform can use this database now, together with the Exponential installation it belongs to.');
 
@@ -438,6 +465,34 @@ EOT
             ],
             $plan->getDifferences()
         ));
+    }
+
+    private function showShortColumns(
+        SymfonyStyle $io,
+        AdoptionPlan $plan,
+        bool $widensColumns
+    ): void {
+        if ($plan->getShortColumns() === []) {
+            return;
+        }
+
+        $io->section($widensColumns ? 'Columns to widen' : 'Columns that are too short');
+        $io->listing(array_map(
+            fn (array $short): string => sprintf(
+                '%s.%s: %d characters, the platform accepts %d',
+                $this->getTableName($short['table']),
+                $short['column']->getObjectName()->getIdentifier()->getValue(),
+                $short['column']->getLength(),
+                $short['length']
+            ),
+            $plan->getShortColumns()
+        ));
+        if (!$widensColumns) {
+            $io->text([
+                'The platform cannot save a longer text there: a content type whose text line has a longer default value ends in',
+                'a database error, and keeps the old one. Nothing that is stored is lost. Add --widen-columns to widen them.',
+            ]);
+        }
     }
 
     private function getTableName(Table $table): string
