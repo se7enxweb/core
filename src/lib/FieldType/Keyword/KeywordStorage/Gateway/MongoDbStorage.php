@@ -43,11 +43,15 @@ final class MongoDbStorage extends Gateway
     ): void {
         $keywords = array_values(array_unique(array_map('strval', $field->value->externalData ?? [])));
         if ($keywords === []) {
-            $this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo);
+            if ($this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo)) {
+                $this->deleteUnusedKeywords($this->deleteLinks((int)$field->id, self::ALL_VERSIONS));
+            }
             $this->deleteFieldData((int)$field->id, (int)$field->versionNo);
 
             return;
         }
+
+        $this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo);
 
         $ids = array_column($this->storage->findColumns(
             self::KEYWORDS,
@@ -129,14 +133,20 @@ final class MongoDbStorage extends Gateway
     }
 
     /**
-     * Replaces the links Exponential wrote by links of each version but the given one, so that this one can be empty.
+     * Gives each version but the given one links of its own to the keywords it has, as long as it has them only from
+     * links for all versions. Otherwise it would also show the keywords the given version gets.
+     *
+     * The links for all versions stay: an Exponential that knows no keywords of single versions needs them for the
+     * versions it makes.
+     *
+     * @return bool whether there are links for all versions
      */
     private function assignSharedKeywordsToOtherVersions(
         int $fieldId,
         int $versionNo
-    ): void {
+    ): bool {
         if ($this->findKeywordIds($fieldId, self::ALL_VERSIONS) === []) {
-            return;
+            return false;
         }
 
         $filter = ['objectattribute_id' => $fieldId];
@@ -149,7 +159,8 @@ final class MongoDbStorage extends Gateway
             }
         }
         $this->storage->insertAll(self::LINKS, $links);
-        $this->deleteUnusedKeywords($this->deleteLinks($fieldId, self::ALL_VERSIONS));
+
+        return true;
     }
 
     /**
