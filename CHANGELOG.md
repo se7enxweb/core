@@ -9,6 +9,12 @@ changes are listed in the `ibexa/core` release notes.
   a part of `exponential:install`. There, Doctrine keeps every query for the
   profiler. The command empties this list after every ten items. The index, the
   debug mode and the log stay as they are. With `--profile` the list is kept.
+- Fixed: A page that shows all fields of a content item no longer ends with an error
+  when one of them has a field type that only Exponential implements, for example
+  `ezoption` or `ezmultiprice`. Such a field shows nothing. A template block of
+  your own for the field type is used as before. To show the options and prices of
+  a shared database, set `ibexa.shared_database.exponential_root` or name the field
+  types in `ibexa.shared_database.opaque_field_types`.
 - Fixed: A search, also a full text search, works when the settings of a siteaccess
   name a language that the database does not have. It ended with an error before.
   If the database has none of the languages, only content that is always available
