@@ -4,9 +4,6 @@ name: One database with Exponential
 # it takes the newest main of Exponential, so a fault there ends this run as well.
 
 on:
-    push:
-        branches:
-            - shared-databases-nightly
     schedule:
         - cron: '10 4 * * *'
     workflow_dispatch: ~
