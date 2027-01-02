@@ -53,10 +53,23 @@ Lassen Sie sich dann den Plan zeigen. Das ändert nichts:
 php bin/console exponential:database:adopt
 ```
 
+Hat Exponential einen Cronjob, halten Sie ihn vorher an. Sonst kann seine Warteschlange währenddessen in die Tabellen
+schreiben. Im Verzeichnis von Exponential:
+
+```bash
+php bin/php/installcrontab.php --remove --apply
+```
+
 Sichern Sie die Datenbank und führen Sie den Plan aus:
 
 ```bash
 php bin/console exponential:database:adopt --apply
+```
+
+Starten Sie danach den Cronjob von Exponential wieder:
+
+```bash
+php bin/php/installcrontab.php --add --apply
 ```
 
 | Option | Wirkung |

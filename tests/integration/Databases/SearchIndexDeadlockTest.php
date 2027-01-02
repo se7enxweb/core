@@ -51,12 +51,16 @@ final class SearchIndexDeadlockTest extends TestCase
      */
     public static function provideEnginesWithRowLocks(): iterable
     {
+        $engines = [];
         foreach (self::provideEngines() as $name => $arguments) {
             // SQLite has one writer at a time
             if (!TestDatabase::get($arguments[0], self::PURPOSE)->isSqlite()) {
-                yield $name => $arguments;
+                $engines[$name] = $arguments;
             }
         }
+
+        // PHPUnit takes a provider without data for an error: the tests say that they are skipped, see createIndex()
+        return $engines ?: ['no database with row locks' => ['']];
     }
 
     #[DataProvider('provideEnginesWithRowLocks')]
@@ -268,6 +272,9 @@ final class SearchIndexDeadlockTest extends TestCase
 
     private function createIndex(string $engine): Connection
     {
+        if ($engine === '') {
+            self::markTestSkipped('This needs a database with more than one writer at a time, and only SQLite is tested.');
+        }
         $database = $this->createDatabase($engine, self::PURPOSE);
         $this->useDatabase($database->url);
         $this->install();

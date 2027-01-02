@@ -149,6 +149,7 @@ try {
             $state['language'] = array_search(HIGHEST, $ids, true);
             $check(count($ids) === 62 && $state['language'] !== false, '62 languages, the one with the highest id is ' . $state['language']);
 
+            // All installed languages: the addresses of the demo are in eng-US first, a list without it does not find them
             eZContentLanguage::setPrioritizedLanguages(array_unique(array_merge(['eng-GB', $state['language']], $installed)));
             $check((int)eZURLAliasML::fetchNodeIDByPath($address) === $parent, 'the address leads to it with that language in the list, too');
             eZContentLanguage::setPrioritizedLanguages(['eng-GB', $state['language']]);
