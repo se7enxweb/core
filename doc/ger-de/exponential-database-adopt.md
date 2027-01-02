@@ -7,6 +7,7 @@ Plattform sie zusammen mit Exponential verwenden kann. Beide zeigen und bearbeit
 
 Der Befehl ergänzt die Tabellen, Spalten und Indizes, die die Plattform braucht und Exponential nicht hat. Er löscht,
 ändert und benennt nichts um, was schon da ist, und schreibt keine Inhalte. Exponential arbeitet auf der Datenbank weiter.
+Nur mit der Option `--widen-columns` verlängert er auch die Spalten, die er als zu kurz nennt.
 
 Die Tabellen behalten die Namen von Exponential. Diese Linie der Plattform hat für viele davon andere Namen
 (`ibexa_content` statt `ezcontentobject`). Deshalb müssen Sie ihr sagen, dass die Datenbank die Namen von Exponential hat:
@@ -63,6 +64,7 @@ php bin/console exponential:database:adopt --apply
 | keine | Zeigt den Plan und ändert nichts. |
 | `--dump-sql` | Zeigt auch die SQL-Anweisungen des Plans. Lässt sich mit `--apply` verbinden. |
 | `--apply` | Führt den Plan aus und fragt vorher, ob es eine Sicherung gibt. |
+| `--widen-columns` | Gibt auch den als zu kurz genannten Spalten die Länge, die die Plattform braucht. Jeder Wert bleibt. Ohne `--apply` zeigt sie die Anweisungen. |
 | `--backup-exists` | Bestätigt die Sicherung, damit nichts gefragt wird. In Skripten (`--no-interaction`) mit `--apply` notwendig. |
 
 `ibexa:database:adopt` ist ein veralteter Name desselben Befehls.
@@ -86,6 +88,7 @@ Jeder Teil erscheint nur, wenn es etwas zu sagen gibt.
 | Teil | Bedeutung |
 | --- | --- |
 | Definitions that differ, left as they are | Spalten und Indizes, die beide kennen, aber verschieden definieren. Zur Information. Der Befehl ändert sie nicht. |
+| Columns that are too short | Spalten, die einen Text ablehnen, den die Plattform annimmt, siehe [Spalten, die zu kurz sind](#spalten-die-zu-kurz-sind). |
 | Field types without an implementation in the platform | Inhalte mit einem solchen Feld lassen sich nicht laden, oder eine Bearbeitung in der Plattform würde das Feld leeren. Die Einstellung weiter unten verhindert beides. |
 | Roles that give less access in the platform | Rollen mit einer Richtlinie, die eine Node- und eine Subtree-Einschränkung hat. Exponential verlangt eine von beiden, die Plattform beide. |
 | Settings for config/packages/ibexa.yaml | Die Einstellungen für die beiden letzten Punkte. Mit [`exponential_root`](exponential-settings.md) sind sie nicht nötig, es deckt beide ab. |
@@ -137,6 +140,24 @@ Missing columns
 Option `--delete-existing-content` an, bevor es etwas ändert. Hat die Datenbank auch einen Versionseintrag der Plattform,
 erkennt es Exponential nur an den Einstellungen `exponential_root` oder `used_by_exponential`: Verwenden Sie die Option nie
 auf einer gemeinsamen Datenbank.
+
+## Spalten, die zu kurz sind
+
+Eine Installation von Exponential kann für die Spalte `data_text1` von `ezcontentclass_attribute` 50 Zeichen haben, die
+Plattform hat 255. Dort steht der Standardwert einer Textzeile, einer E-Mail-Adresse oder einer ISBN. Speichern Sie in der
+Plattform einen längeren Standardwert, endet das mit einem Datenbankfehler. Der alte Wert bleibt, und nichts Gespeichertes
+geht verloren. SQLite hat diese Grenze nicht.
+
+Lassen Sie sich die Anweisung zeigen und führen Sie sie nach einer Sicherung aus:
+
+```bash
+php bin/console exponential:database:adopt --widen-columns
+php bin/console exponential:database:adopt --widen-columns --apply
+```
+
+Die Upgrade-Prüfung eines Exponential, dessen eigenes Schema noch 50 Zeichen hat, führt die Spalte als geändert auf. Führen
+Sie die vorgeschlagene Anweisung nicht aus: Sie würde die Spalte wieder verkürzen. Sobald Exponentials eigenes Schema
+255 Zeichen hat, führt die Prüfung die Spalte nicht mehr auf, und diese Warnung gilt nicht mehr.
 
 ## Befehle, die angehalten werden
 
