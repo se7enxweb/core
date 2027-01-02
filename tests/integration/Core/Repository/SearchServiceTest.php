@@ -2911,8 +2911,7 @@ class SearchServiceTest extends BaseTestCase
      */
     public function testQueryModifiedField()
     {
-        // Check using get_class since the others extend SetupFactory\Legacy
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             self::markTestIncomplete(
                 'Custom fields not supported by LegacySE ' .
                 '(@todo: Legacy should fallback to just querying normal field so this should be tested here)'
@@ -2952,8 +2951,7 @@ class SearchServiceTest extends BaseTestCase
      */
     public function testSortModifiedField()
     {
-        // Check using get_class since the others extend SetupFactory\Legacy
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             self::markTestIncomplete(
                 'Custom field sort not supported by LegacySE ' .
                 '(@todo: Legacy should fallback to just querying normal field so this should be tested here)'
@@ -4594,8 +4592,7 @@ class SearchServiceTest extends BaseTestCase
         self::assertEquals(3, $searchResult->totalCount);
 
         // Legacy search engine does have scoring, sorting the results by ID in that case
-        $setupFactory = $this->getSetupFactory();
-        if ($setupFactory instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             $this->sortSearchHitsById($searchHits);
 
             self::assertEquals($content1->id, $searchHits[0]->valueObject->id);
@@ -4662,8 +4659,7 @@ class SearchServiceTest extends BaseTestCase
         self::assertEquals(3, $searchResult->totalCount);
 
         // Legacy search engine does have scoring, sorting the results by ID in that case
-        $setupFactory = $this->getSetupFactory();
-        if ($setupFactory instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             $this->sortSearchHitsById($searchHits);
 
             self::assertEquals($content1->id, $searchHits[0]->valueObject->contentId);
