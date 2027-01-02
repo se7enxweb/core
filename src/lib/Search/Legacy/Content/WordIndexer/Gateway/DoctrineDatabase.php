@@ -9,7 +9,10 @@ namespace Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway;
 
 use Closure;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DoctrineException;
 use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as SPITypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Ibexa\Core\Persistence\TransformationProcessor;
@@ -17,6 +20,8 @@ use Ibexa\Core\Search\Legacy\Content\FullTextData;
 use Ibexa\Core\Search\Legacy\Content\FullTextValue;
 use Ibexa\Core\Search\Legacy\Content\WordIndexer\Gateway;
 use Ibexa\Core\Search\Legacy\Content\WordIndexer\Repository\SearchIndex;
+use mysqli;
+use PDO;
 use Throwable;
 
 /**
@@ -34,7 +39,16 @@ class DoctrineDatabase extends Gateway
     /** How often an item is written when the database keeps choosing this process to give up */
     private const int MAX_ATTEMPTS = 5;
 
+    /**
+     * ER_CHECKREAD of MariaDB: another process has changed the row since this transaction began to read. The whole
+     * transaction is ended, as after a deadlock. See switchSnapshotIsolationOff().
+     */
+    private const int RECORD_HAS_CHANGED = 1020;
+
     private const string SAVEPOINT = 'SEARCH_INDEX';
+
+    /** Null: this connection was not asked yet */
+    private ?bool $hasSnapshotIsolation = null;
 
     /** @var Connection */
     protected $connection;
@@ -359,9 +373,10 @@ class DoctrineDatabase extends Gateway
     }
 
     /**
-     * Two processes that write to the index at the same time can wait for each other, and the database makes one of them
-     * give up. Everything since the beginning of the transaction is undone then, so the change runs again. It does not
-     * when the transaction is the one of the caller: only the caller knows what else has to be repeated.
+     * Two processes that write to the index at the same time can wait for each other, or change the same word, and the
+     * database makes one of them give up. Everything since the beginning of the transaction is undone then, so the change
+     * runs again. It does not when the transaction is the one of the caller: only the caller knows what else has to be
+     * repeated.
      */
     private function inTransaction(Closure $change): void
     {
@@ -372,20 +387,104 @@ class DoctrineDatabase extends Gateway
         }
 
         for ($attempt = 1; ; ++$attempt) {
-            $this->connection->beginTransaction();
+            $isSwitchedOff = $this->switchSnapshotIsolationOff();
             try {
-                $change();
-                $this->connection->commit();
+                $this->connection->beginTransaction();
+                try {
+                    $change();
+                    $this->connection->commit();
 
-                return;
-            } catch (Throwable $e) {
-                $this->endTransaction();
-                if (!$e instanceof DeadlockException || $attempt === self::MAX_ATTEMPTS) {
-                    throw $e;
+                    return;
+                } catch (Throwable $e) {
+                    $this->endTransaction();
+                    if (!$this->hadToGiveUp($e) || $attempt === self::MAX_ATTEMPTS) {
+                        throw $e;
+                    }
+                }
+            } finally {
+                if ($isSwitchedOff) {
+                    $this->restoreSnapshotIsolation();
                 }
             }
             usleep(random_int(1000, 20000) * $attempt);
         }
+    }
+
+    /**
+     * With "innodb_snapshot_isolation", the default since MariaDB 11.6.2, a change of a row that another process has changed
+     * since this transaction began to read ends the transaction. Processes that fill the index change the counters of common
+     * words all the time, so that an item can fail at every try. The index only adds to the counters and subtracts from
+     * them, which is right with the newest value, too. So its changes wait for each other, as on the versions before.
+     *
+     * @return bool false when there is nothing to restore. If the server refuses the setting, the item is only repeated
+     */
+    private function switchSnapshotIsolationOff(): bool
+    {
+        try {
+            $this->hasSnapshotIsolation ??= $this->readSnapshotIsolation();
+            if (!$this->hasSnapshotIsolation) {
+                return false;
+            }
+            $this->connection->executeStatement(
+                'SET @search_index_isolation = @@innodb_snapshot_isolation, SESSION innodb_snapshot_isolation = OFF'
+            );
+
+            return true;
+        } catch (DoctrineException) {
+            return $this->hasSnapshotIsolation = false;
+        }
+    }
+
+    private function readSnapshotIsolation(): bool
+    {
+        // The version is known without a query. The platform can be another one, it comes from the settings of the project.
+        // A proxy can report a version without "MariaDB": then the item is only repeated.
+        if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform
+            || stripos($this->getServerVersion(), 'mariadb') === false) {
+            return false;
+        }
+        $variable = $this->connection->fetchNumeric("SHOW VARIABLES LIKE 'innodb_snapshot_isolation'");
+
+        return $variable !== false && $variable[1] === 'ON';
+    }
+
+    private function getServerVersion(): string
+    {
+        $connection = $this->connection->getNativeConnection();
+        if ($connection instanceof PDO) {
+            return (string)$connection->getAttribute(PDO::ATTR_SERVER_VERSION);
+        }
+
+        return $connection instanceof mysqli ? $connection->server_info : '';
+    }
+
+    private function restoreSnapshotIsolation(): void
+    {
+        if (!$this->connection->isConnected()) {
+            // The next connection begins with the setting of the server
+            return;
+        }
+        try {
+            $this->connection->executeStatement('SET SESSION innodb_snapshot_isolation = @search_index_isolation');
+        } catch (DoctrineException) {
+            // Must not hide why the change failed, or that it is saved
+            $this->closeConnection();
+        }
+    }
+
+    private function closeConnection(): void
+    {
+        $this->connection->close();
+        $this->hasSnapshotIsolation = null;
+    }
+
+    private function hadToGiveUp(Throwable $e): bool
+    {
+        // Doctrine has no exception of its own for it
+        return $e instanceof DeadlockException
+            || ($e instanceof DriverException
+                && $e->getCode() === self::RECORD_HAS_CHANGED
+                && $this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform);
     }
 
     /**
@@ -437,6 +536,6 @@ class DoctrineDatabase extends Gateway
         }
 
         // The database gives up what is open, and the next statement connects again
-        $this->connection->close();
+        $this->closeConnection();
     }
 }
