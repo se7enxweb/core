@@ -299,19 +299,23 @@ final class DoctrineDatabaseTest extends TestCase
         ?string $setting,
         bool $isRefused
     ): Connection {
-        $note = function (string $sql): void {
-            $this->settingStatements[] = $sql;
-        };
+        $server = new class('sqlite::memory:') extends PDO {
+            public string $version;
 
-        return new class($version, $setting, $isRefused, $note) extends Connection {
-            public function __construct(
-                private readonly string $version,
-                private readonly ?string $setting,
-                private readonly bool $isRefused,
-                private readonly Closure $note
-            ) {
-                parent::__construct(['memory' => true], new Driver());
+            public function getAttribute(int $attribute): mixed
+            {
+                return $attribute === PDO::ATTR_SERVER_VERSION ? $this->version : parent::getAttribute($attribute);
             }
+        };
+        $server->version = $version;
+        $connection = new class(['memory' => true], new Driver()) extends Connection {
+            public PDO $server;
+
+            public ?string $setting;
+
+            public bool $isRefused;
+
+            public Closure $note;
 
             public function getDatabasePlatform(): AbstractPlatform
             {
@@ -320,21 +324,14 @@ final class DoctrineDatabaseTest extends TestCase
 
             public function getNativeConnection(): PDO
             {
-                return new class($this->version) extends PDO {
-                    public function __construct(private readonly string $version)
-                    {
-                        parent::__construct('sqlite::memory:');
-                    }
-
-                    public function getAttribute(int $attribute): mixed
-                    {
-                        return $attribute === PDO::ATTR_SERVER_VERSION ? $this->version : parent::getAttribute($attribute);
-                    }
-                };
+                return $this->server;
             }
 
-            public function fetchNumeric(string $query, array $params = [], array $types = [])
-            {
+            public function fetchNumeric(
+                string $query,
+                array $params = [],
+                array $types = []
+            ) {
                 if (!str_starts_with($query, 'SHOW')) {
                     return parent::fetchNumeric($query, $params, $types);
                 }
@@ -343,8 +340,11 @@ final class DoctrineDatabaseTest extends TestCase
                 return $this->setting === null ? false : ['innodb_snapshot_isolation', $this->setting];
             }
 
-            public function executeStatement($sql, array $params = [], array $types = [])
-            {
+            public function executeStatement(
+                $sql,
+                array $params = [],
+                array $types = []
+            ) {
                 if (!str_starts_with($sql, 'SET')) {
                     return parent::executeStatement($sql, $params, $types);
                 }
@@ -356,6 +356,14 @@ final class DoctrineDatabaseTest extends TestCase
                 return 0;
             }
         };
+        $connection->setting = $setting;
+        $connection->isRefused = $isRefused;
+        $connection->server = $server;
+        $connection->note = function (string $sql): void {
+            $this->settingStatements[] = $sql;
+        };
+
+        return $connection;
     }
 
     private function createSearchIndexWithDeadlocks(
