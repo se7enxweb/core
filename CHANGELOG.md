@@ -5,6 +5,9 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Added: A test, every night and by hand, in which Exponential's own setup makes a
+  database on SQL Server or Oracle, the platform joins it, and both work in it, also
+  with 62 languages.
 - Fixed: `exponential:reindex` needs far less memory in the environment `dev`, also as
   a part of `exponential:install`. There, Doctrine keeps every query for the
   profiler. The command empties this list after every ten items. The index, the
