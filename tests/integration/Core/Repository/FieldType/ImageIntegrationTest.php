@@ -17,7 +17,6 @@ use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
 use Ibexa\Core\FieldType\Image\IO\Legacy as LegacyIOService;
 use Ibexa\Core\FieldType\Image\Value as ImageValue;
 use Ibexa\Core\IO\IOServiceInterface;
@@ -629,7 +628,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTest
 
     protected function checkSearchEngineSupport(): void
     {
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             $this->markTestSkipped(
                 "'ezimage' field type is not searchable with Legacy Search Engine"
             );

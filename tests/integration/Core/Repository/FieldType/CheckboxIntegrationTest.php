@@ -17,7 +17,6 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
 use Ibexa\Core\FieldType\Checkbox\Value as CheckboxValue;
 
@@ -297,7 +296,7 @@ class CheckboxIntegrationTest extends SearchBaseIntegrationTest
     protected function getSearchTargetValueOne()
     {
         // Handling Legacy Search Engine, which stores Checkbox value as integer
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             return (int)$this->getValidSearchValueOne();
         }
 
@@ -307,7 +306,7 @@ class CheckboxIntegrationTest extends SearchBaseIntegrationTest
     protected function getSearchTargetValueTwo()
     {
         // Handling Legacy Search Engine, which stores Checkbox value as integer
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             return (int)$this->getValidSearchValueTwo();
         }
 
