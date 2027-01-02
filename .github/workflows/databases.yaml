@@ -7,6 +7,7 @@ on:
         branches:
             - '6.x'
         paths:
+            - 'data/**'
             - 'src/bundle/RepositoryInstaller/**'
             - 'src/lib/Persistence/Legacy/SharedDatabase/**'
             - 'src/bundle/Core/Resources/config/storage/legacy/schema.yaml'
@@ -58,6 +59,8 @@ jobs:
                     wait_for mariadb healthcheck.sh --connect --innodb_initialized
                     wait_for mariadb118 healthcheck.sh --connect --innodb_initialized
                     wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
+            -   name: The demo files for the other databases are made from the one for MySQL
+                run: python3 data/convert_media_data_sql.py --check
             -   name: Unit tests
                 run: vendor/bin/phpunit -c phpunit.xml --testsuite bundle_installer
             -   name: Get Exponential 6
@@ -83,6 +86,28 @@ jobs:
                     EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
                     TEST_DATABASES: |
                         MariaDB-11.8 mysql://root:test@127.0.0.1:33308/?serverVersion=11.8.0-MariaDB
+            -   name: Get the tables of Exponential Platform Layouts
+                if: ${{ !cancelled() }}
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/layouts-core
+                    ref: master
+                    path: layouts-core
+            # Every row of the demo, and the number of rows in every table compared with MySQL
+            -   name: Media site demo
+                if: ${{ !cancelled() }}
+                run: vendor/bin/phpunit -c phpunit-integration-databases.xml --filter MediaDemoTest --testdox --fail-on-skipped
+                env:
+                    LAYOUTS_CORE_DIR: ${{ github.workspace }}/layouts-core
+                    DEMO_REPORT: ${{ runner.temp }}/media-demo.txt
+                    TEST_DATABASES: |
+                        MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
+                        SQLite sqlite:
+                        MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
+                        PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
+            -   name: Numbers of the media site demo
+                if: ${{ !cancelled() }}
+                run: cat "$RUNNER_TEMP/media-demo.txt"
             # Every row, compared with import-data.yaml. SQL Server and Oracle have jobs of their own for it.
             -   name: Data of a new installation
                 if: ${{ !cancelled() }}
@@ -173,6 +198,27 @@ jobs:
                         MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
                         PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
                         SQL_Server-2022 ${{ env.SQL_SERVER }}/?driverOptions[TrustServerCertificate]=1
+            -   name: Get the tables of Exponential Platform Layouts
+                if: ${{ !cancelled() }}
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/layouts-core
+                    ref: master
+                    path: layouts-core
+            # Every row of the demo, and the number of rows in every table compared with MySQL
+            -   name: Media site demo on SQL Server
+                if: ${{ !cancelled() }}
+                run: vendor/bin/phpunit -c phpunit-integration-databases.xml --filter MediaDemoTest --testdox --fail-on-skipped
+                env:
+                    LAYOUTS_CORE_DIR: ${{ github.workspace }}/layouts-core
+                    DEMO_REPORT: ${{ runner.temp }}/media-demo.txt
+                    TESTED_DATABASE: SQL_Server-2022
+                    TEST_DATABASES: |
+                        MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
+                        SQL_Server-2022 ${{ env.SQL_SERVER }}/?driverOptions[TrustServerCertificate]=1
+            -   name: Numbers of the media site demo
+                if: ${{ !cancelled() }}
+                run: cat "$RUNNER_TEMP/media-demo.txt"
             -   name: Integration suite on a copy
                 if: ${{ !cancelled() }}
                 run: |
@@ -234,6 +280,27 @@ jobs:
                         MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
                         PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18
                         Oracle-23 oci8://system:test@127.0.0.1:31521/FREEPDB1
+            -   name: Get the tables of Exponential Platform Layouts
+                if: ${{ !cancelled() }}
+                uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/layouts-core
+                    ref: master
+                    path: layouts-core
+            # Every row of the demo, and the number of rows in every table compared with MySQL
+            -   name: Media site demo on Oracle
+                if: ${{ !cancelled() }}
+                run: vendor/bin/phpunit -c phpunit-integration-databases.xml --filter MediaDemoTest --testdox --fail-on-skipped
+                env:
+                    LAYOUTS_CORE_DIR: ${{ github.workspace }}/layouts-core
+                    DEMO_REPORT: ${{ runner.temp }}/media-demo.txt
+                    TESTED_DATABASE: Oracle-23
+                    TEST_DATABASES: |
+                        MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0
+                        Oracle-23 oci8://system:test@127.0.0.1:31521/FREEPDB1
+            -   name: Numbers of the media site demo
+                if: ${{ !cancelled() }}
+                run: cat "$RUNNER_TEMP/media-demo.txt"
             -   name: Integration suite on a copy
                 if: ${{ !cancelled() }}
                 run: |

@@ -3,6 +3,13 @@
 Changes specific to the Exponential 6.x line of this repository. Upstream
 changes are listed in the `ibexa/core` release notes.
 
+## 6.x (unreleased)
+
+- Added: The installation type `exponential-media`, the media site demo, works on
+  SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
+  tables have ids of their own there, newer than 2.0.2. An older one is named
+  before anything is changed.
+
 ## 6.0.0.11
 
 - Added: `exponential:database:repair-keywords` gives versions made in Exponential
