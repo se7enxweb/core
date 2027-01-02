@@ -95,6 +95,11 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         yield 'full drop' => ['doctrine:schema:drop', ['--full-database' => true], [], false];
         yield 'drop' => ['doctrine:schema:drop', ['--force' => true], [], false];
         yield 'drop, own' => ['doctrine:schema:drop', ['--force' => true, '--em' => 'own'], [], true];
+        $database = 'doctrine:database:drop';
+        yield 'drop the database' => [$database, ['--force' => true], [], false];
+        yield 'drop the database, by name' => [$database, ['--force' => true, '--connection' => 'default'], [], false];
+        yield 'drop the database, only shown' => [$database, [], [], false];
+        yield 'drop the database, own' => [$database, ['--force' => true, '--connection' => 'own'], [], true];
         yield 'generate' => ['doctrine:migrations:generate', [], [], true];
         yield 'migrate' => ['doctrine:migrations:migrate', [], [], true];
     }
@@ -106,7 +111,8 @@ final class SharedDatabaseCommandListenerTest extends TestCase
      */
     public function testDatabasesExponentialDoesNotUse(array $sql): void
     {
-        foreach (['doctrine:migrations:diff', 'ibexa:doctrine:migrations:diff'] as $command) {
+        $commands = ['doctrine:migrations:diff', 'ibexa:doctrine:migrations:diff', 'doctrine:database:drop'];
+        foreach ($commands as $command) {
             self::assertTrue($this->runs($command, [], $sql), $this->output->fetch());
         }
     }
@@ -190,6 +196,28 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         ];
     }
 
+    public function testDroppingADatabaseThatDoesNotExistIsNotRefused(): void
+    {
+        self::assertTrue($this->runs('doctrine:database:drop', ['--connection' => 'broken'], self::EXPONENTIAL));
+    }
+
+    public function testDroppingTheDatabaseOfASilentServerIsRefused(): void
+    {
+        self::assertFalse($this->runs('doctrine:database:drop', ['--connection' => 'silent'], []));
+        self::assertStringContainsString('could not be found out', $this->getMessage());
+    }
+
+    public function testMessageAboutTheWholeDatabase(): void
+    {
+        $this->runs('doctrine:database:drop', ['--force' => true], self::EXPONENTIAL);
+
+        $message = $this->getMessage();
+        self::assertStringContainsString('"doctrine:database:drop" was not run', $message);
+        self::assertStringContainsString('Exponential uses this database too', $message);
+        self::assertStringContainsString('removes the whole database', $message);
+        self::assertStringNotContainsString('doctrine:migrations:generate', $message);
+    }
+
     public function testMessageNamesReasonAndWayOut(): void
     {
         $this->runs('doctrine:schema:update', ['--complete' => true], self::EXPONENTIAL);
@@ -251,6 +279,9 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         $connections = [
             'default' => $default,
             'own' => DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]),
+            'silent' => DriverManager::getConnection([
+                'driver' => 'pdo_mysql', 'host' => '127.0.0.1', 'port' => 1, 'dbname' => 'site', 'serverVersion' => '8.0.36',
+            ]),
             'broken' => DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => '/missing/directory/file.db']),
         ];
 
@@ -261,6 +292,7 @@ final class SharedDatabaseCommandListenerTest extends TestCase
             $command->addOption('configuration', null, InputOption::VALUE_REQUIRED);
         } else {
             $command->addOption('force', null, InputOption::VALUE_NONE);
+            $command->addOption('connection', null, InputOption::VALUE_REQUIRED);
             $command->addOption('complete', null, InputOption::VALUE_NONE);
             $command->addOption('full-database', null, InputOption::VALUE_NONE);
         }
@@ -319,5 +351,10 @@ final class SharedDatabaseCommandListenerTest extends TestCase
         );
 
         return $registry;
+    }
+
+    private function getMessage(): string
+    {
+        return (string)preg_replace('/\s+/', ' ', $this->output->fetch());
     }
 }
