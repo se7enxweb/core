@@ -10,6 +10,8 @@ namespace Ibexa\Tests\Integration\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Schema\Column;
 use Ibexa\Bundle\RepositoryInstaller\Adoption\DatabaseContentInspector;
 use Ibexa\Contracts\DoctrineSchema\Database\DefaultTableOptions;
 use Ibexa\DoctrineSchema\Database\Collation\SiteCollationReader;
@@ -137,6 +139,61 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
         self::assertSame($rows, $this->database->countRows());
     }
 
+    /**
+     * A column that is too short is only widened on request, and keeps its values.
+     */
+    #[Depends('testSecondRunHasNothingToDo')]
+    public function testShortColumnIsWidenedOnRequest(): void
+    {
+        $isSqlite = $this->connection->getDatabasePlatform() instanceof SQLitePlatform;
+        $column = 'ezcontentclass_attribute.data_text1';
+        $set = 'UPDATE ezcontentclass_attribute SET data_text1 = ? WHERE identifier = ? AND contentclass_id = 1';
+        $this->connection->executeStatement($set, ['kept', 'name']);
+        $before = $this->getTextColumn();
+
+        $display = $this->executeCommand('exponential:database:adopt', [])->getDisplay();
+        if ($isSqlite || $before->getLength() === 255) {
+            self::assertStringNotContainsString($column, $display);
+            self::assertStringNotContainsString(
+                'ALTER TABLE',
+                $this->executeCommand('exponential:database:adopt', ['--widen-columns' => true])->getDisplay()
+            );
+
+            return;
+        }
+        self::assertStringContainsString($column, $display);
+        self::assertStringContainsString('--widen-columns', $display);
+
+        $display = $this->executeCommand('exponential:database:adopt', ['--widen-columns' => true])->getDisplay();
+        self::assertSame(1, substr_count($display, 'ALTER TABLE'), $display);
+        self::assertSame(50, $this->getTextColumn()->getLength());
+
+        $arguments = ['--widen-columns' => true, '--apply' => true];
+        self::assertSame(
+            Command::INVALID,
+            $this->executeCommand('exponential:database:adopt', $arguments)->getStatusCode()
+        );
+        $tester = $this->executeCommand('exponential:database:adopt', $arguments + ['--backup-exists' => true]);
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+
+        $after = $this->getTextColumn();
+        self::assertSame(255, $after->getLength());
+        self::assertSame(
+            [$before->getNotnull(), $before->getDefault(), $before->getCollation()],
+            [$after->getNotnull(), $after->getDefault(), $after->getCollation()]
+        );
+        self::assertSame('kept', $this->connection->fetchOne(
+            'SELECT data_text1 FROM ezcontentclass_attribute WHERE identifier = ? AND contentclass_id = 1 AND version = 0',
+            ['name']
+        ));
+        $this->connection->executeStatement($set, [str_repeat('x', 255), 'name']);
+        $this->connection->executeStatement($set, ['', 'name']);
+
+        $display = $this->executeCommand('exponential:database:adopt', $arguments + ['--backup-exists' => true])->getDisplay();
+        self::assertStringContainsString('Nothing to do', $display);
+        self::assertStringNotContainsString($column, $display);
+    }
+
     #[Depends('testApplyAddsWhatIsMissingAndKeepsEveryRow')]
     public function testTheClusterTableHasNumbersForDefaults(): void
     {
@@ -187,4 +244,14 @@ final class AdoptExponentialDatabaseTest extends KernelTestCase
     ): bool {
         return $this->connection->createSchemaManager()->introspectTableByUnquotedName($table)->hasColumn($column);
     }
+    private function getTextColumn(): Column
+    {
+        foreach ($this->connection->createSchemaManager()->introspectTable('ezcontentclass_attribute')->getColumns() as $column) {
+            if (strtolower($column->getObjectName()->getIdentifier()->getValue()) === 'data_text1') {
+                return $column;
+            }
+        }
+        self::fail('The column is missing');
+    }
+
 }

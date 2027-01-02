@@ -46,6 +46,9 @@ services:
             - '@Ibexa\DoctrineSchema\MongoDb\Connection'
             - '@Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler'
             - '@Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler'
+        calls:
+            # Only there with "ibexa.shared_database.announce_changes"
+            - [setChangeNotice, ['@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeNotice']]
         tags:
             - { name: ibexa.mongodb.replaces, service: 'Ibexa\Core\Persistence\Legacy\TransactionHandler' }
 

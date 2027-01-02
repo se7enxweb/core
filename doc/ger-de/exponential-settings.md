@@ -293,6 +293,45 @@ HTTP-Cache erfüllt jede Überwachung, die die Adresse aufruft, denselben Zweck.
 - Scheitert die Prüfung, zum Beispiel weil `var/cache` nicht beschreibbar ist, wird einmal ein Fehler protokolliert, und die
   Seiten werden wie ohne die Prüfung ausgeliefert.
 
+## Änderungen in der Plattform
+
+Exponential speichert Seiten und Teile davon in seinem Cache. Es sieht nicht, was die Plattform ändert, und zeigt weiter den
+alten Inhalt, auch wenn er verborgen oder gelöscht wurde. Lassen Sie es sich von der Plattform sagen, mit je einer
+Einstellung auf beiden Seiten:
+
+```yaml
+ibexa:
+    shared_database:
+        announce_changes: true   # Standard: false
+```
+
+```ini
+# settings/override/site.ini.append.php von Exponential
+[ContentSettings]
+SharedWithPlatform=enabled
+```
+
+Ein Exponential, in dessen `settings/site.ini` `SharedWithPlatform` nicht vorkommt, kann das noch nicht. Leeren Sie dann nach
+Änderungen in der Plattform seine Inhalts-Caches: `php bin/php/ezcache.php --clear-tag=content`. Ein Projekt mit dem Kernel
+von Exponential in der Plattform und der Legacy Bridge braucht die Einstellung nicht: Die Bridge leert diese Caches selbst.
+
+Nach jeder Änderung an Inhalten, Orten, Papierkorb, Sektionen, Objektstatus, Inhaltstypen, Sprachen, URL-Aliasen, Benutzern
+oder Rollen schreibt die Plattform einen neuen zufälligen Wert in den Eintrag `exp-platform-changes` der Tabelle
+`ezsite_data`. Exponential sieht höchstens alle zwei Sekunden nach und lässt dann alles verfallen, was es vom Inhalt
+gespeichert hat. Entwürfe zählen nicht. `exponential_root` ist dafür nicht nötig.
+
+- Geschrieben wird einmal je Transaktion, nachdem sie gespeichert ist, und nicht nach einem Abbruch.
+- Kann der Wert nicht geschrieben werden, bleibt die Änderung gespeichert, und es wird einmal ein Fehler protokolliert. Die
+  Plattform versucht es am Ende der Anfrage und mit der nächsten Änderung wieder.
+- Jede Änderung leert die Inhalts-Caches von Exponential ganz. Arbeiten Redakteure den ganzen Tag in der Plattform, werden
+  seine Seiten öfter neu erzeugt.
+- Änderungen an den Schlagwörtern selbst (TagsBundle) werden noch nicht gemeldet: Ihre Namen und Seiten können in
+  Exponential alt bleiben, bis sich ein Inhalt ändert oder seine Inhalts-Caches geleert werden.
+- Seiten, die vor Exponential gespeichert sind (statische Seiten, ein Proxy, ein Antwort-Cache), brauchen zusätzlich den Teil
+  `platformchanges` seiner Cronjobs.
+- Mit Kopien der Datenbank (Replikaten) muss Exponential diesen Eintrag und den Inhalt vom selben Server lesen. Sonst kann es
+  den alten Inhalt noch einmal speichern.
+
 ## Entwürfe aus Exponential
 
 Ein Entwurf aus Exponential enthält nur die Sprache, die bearbeitet wird. Veröffentlicht die Plattform einen solchen

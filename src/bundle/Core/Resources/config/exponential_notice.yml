@@ -1,0 +1,13 @@
+# Only loaded with "ibexa.shared_database.announce_changes"
+services:
+    Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeNotice:
+        arguments:
+            $siteData: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData'
+            $logger: '@?logger'
+
+    Ibexa\Bundle\Core\EventListener\ChangeNoticeSubscriber:
+        arguments:
+            $notice: '@Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeNotice'
+            $transaction: '@Ibexa\Core\Persistence\Legacy\TransactionHandler'
+        tags:
+            - { name: kernel.event_subscriber }

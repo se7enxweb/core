@@ -454,6 +454,14 @@ class IbexaCoreExtension extends Extension implements PrependExtensionInterface
             'ibexa.shared_database.node_or_subtree_policies',
             $config['shared_database']['node_or_subtree_policies']
         );
+        $container->setParameter(
+            'ibexa.shared_database.announce_changes',
+            $config['shared_database']['announce_changes']
+        );
+        if ($config['shared_database']['announce_changes']) {
+            $loader = new Loader\YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
+            $loader->load('exponential_notice.yml');
+        }
     }
 
     /**

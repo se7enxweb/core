@@ -79,3 +79,6 @@ services:
             $connection: '@ibexa.api.storage_engine.legacy.connection'
             $contentTypeHandler: '@Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler'
             $languageHandler: '@Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler'
+        calls:
+            # Only there with "ibexa.shared_database.announce_changes"
+            - [setChangeNotice, ['@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeNotice']]

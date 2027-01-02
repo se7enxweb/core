@@ -39,6 +39,7 @@ use Ibexa\DoctrineSchema\Database\DbPlatform\SqliteDbPlatform;
  *
  * The target is the schema the installer creates ({@see SchemaBuilderInterface}: the core tables and those of every
  * installed package). Only what is missing is added; nothing that exists is dropped, renamed, altered or written to.
+ * The one exception are the columns in {@see WIDENABLE_COLUMNS}, and only when the caller asks for it.
  *
  * It is compared under the names of the platform; the statements have those of Exponential.
  */
@@ -56,6 +57,14 @@ final class SchemaAdopter
         Types::INTEGER => 3,
         Types::BIGINT => 4,
     ];
+
+    /** Table => columns in which a longer text is an error that users meet. Widening them keeps every value */
+    private const array WIDENABLE_COLUMNS = [
+        'ibexa_content_type_field_definition' => ['data_text1'],
+    ];
+
+    /** So many digits has the largest number of the type BIGINT */
+    private const int BIGINT_DIGITS = 19;
 
     private const array TEXT_TYPES = [Types::STRING, Types::TEXT, Types::JSON, Types::ASCII_STRING];
 
@@ -198,6 +207,33 @@ final class SchemaAdopter
     }
 
     /**
+     * The statements that give the short columns of the plan the length of the platform. Everything else about them stays.
+     *
+     * @return list<string>
+     *
+     * @throws Exception
+     */
+    public function getWideningSql(AdoptionPlan $plan): array
+    {
+        $comparator = $this->connection->createSchemaManager()->createComparator();
+        $statements = [];
+        foreach ($plan->getShortColumns() as ['existingTable' => $existingTable, 'column' => $column, 'length' => $length]) {
+            $widened = $existingTable->edit()->modifyColumn(
+                $column->getObjectName(),
+                static function (ColumnEditor $editor) use ($length): void {
+                    $editor->setLength($length);
+                }
+            )->create();
+            array_push(
+                $statements,
+                ...$this->getPlatform()->getAlterTableSQL($comparator->compareTables($existingTable, $widened))
+            );
+        }
+
+        return $this->translate($statements);
+    }
+
+    /**
      * @return string|null what to tell about the collation of the new tables when the site has another one than the
      *         options for new tables
      */
@@ -248,9 +284,14 @@ final class SchemaAdopter
      * Some databases commit every statement that changes a table on their own. A run that stops there half way is
      * completed by the next one, which only adds what is still missing.
      */
-    public function apply(AdoptionPlan $plan): void
-    {
+    public function apply(
+        AdoptionPlan $plan,
+        bool $widensColumns = false
+    ): void {
         $statements = $this->getSql($plan);
+        if ($widensColumns) {
+            array_push($statements, ...$this->getWideningSql($plan));
+        }
         if (!in_array($this->getDatabaseName(), self::DATABASES_WITH_TRANSACTIONS_FOR_TABLES, true)) {
             $this->execute($statements);
 
@@ -321,6 +362,12 @@ final class SchemaAdopter
             $isNumberedByTrigger = $this->isNumberedByTrigger($table, $column, $numberedColumns);
             foreach ($this->getProblems($column, $existingColumns[$name], $isNumberedByTrigger) as $problem) {
                 $plan->addDifference($this->getName($table), $this->getColumnName($column), $problem);
+            }
+            if (
+                in_array($name, self::WIDENABLE_COLUMNS[strtolower($this->getName($table))] ?? [], true)
+                && $this->isTooShort($column, $existingColumns[$name])
+            ) {
+                $plan->addShortColumn($table, $existingTable, $existingColumns[$name], $this->getLength($column));
             }
         }
 
@@ -478,22 +525,16 @@ final class SchemaAdopter
             if (
                 self::INTEGER_SIZES[$existingType] < self::INTEGER_SIZES[$type]
                 && !$this->isSqlite()
+                && !$this->isLargeOracleNumber($existingColumn)
             ) {
                 $problems[] = sprintf('is %s, which holds smaller numbers than %s', $existingType, $type);
             }
-        } elseif (
-            $existingType === Types::STRING
-            && !$this->isSqlite()
-            && !$this->isLongText($type, $existingColumn)
-        ) {
-            $length = $type === Types::STRING ? $this->getLength($column) : null;
-            if ($length === null || $this->getLength($existingColumn) < $length) {
-                $problems[] = sprintf(
-                    'holds %d characters, expected %s',
-                    $this->getLength($existingColumn),
-                    $length ?? $type
-                );
-            }
+        } elseif ($this->isTooShort($column, $existingColumn)) {
+            $problems[] = sprintf(
+                'holds %d characters, expected %s',
+                $this->getLength($existingColumn),
+                $type === Types::STRING ? $this->getLength($column) : $type
+            );
         }
 
         if (!$column->getNotnull() && $existingColumn->getNotnull()) {
@@ -504,6 +545,34 @@ final class SchemaAdopter
         }
 
         return $problems;
+    }
+
+    private function isTooShort(
+        Column $column,
+        Column $existingColumn
+    ): bool {
+        $type = $column->getTypeName();
+        if (
+            $existingColumn->getTypeName() !== Types::STRING
+            || $this->isSqlite()
+            || $this->isLongText($type, $existingColumn)
+        ) {
+            return false;
+        }
+
+        return $type !== Types::STRING || $this->getLength($existingColumn) < $this->getLength($column);
+    }
+
+    /**
+     * Exponential creates its numbers as INTEGER, which is a NUMBER with 38 digits on Oracle and has no precision in the
+     * catalog. Doctrine knows a BIGINT only by its own precision, and calls every other number an integer.
+     */
+    private function isLargeOracleNumber(Column $existingColumn): bool
+    {
+        $digits = $existingColumn->getPrecision();
+
+        return $this->getDatabaseName() === DatabasePlatformName::Oracle
+            && ($digits === null || $digits >= self::BIGINT_DIGITS);
     }
 
     /**

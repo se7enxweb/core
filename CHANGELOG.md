@@ -5,6 +5,14 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: `exponential:reindex` needs far less memory in the environment `dev`, also as
+  a part of `exponential:install`. There, Doctrine keeps every query for the
+  profiler. The command empties this list after every ten items. The index, the
+  debug mode and the log stay as they are. With `--profile` the list is kept.
+- Fixed: A search, also a full text search, works when the settings of a siteaccess
+  name a language that the database does not have. It ended with an error before.
+  If the database has none of the languages, only content that is always available
+  is found.
 - Changed: On MongoDB, `exponential:database:repair-keywords` says what to do
   instead: edit the content and enter the keywords again. The command is only for
   SQL databases.
@@ -27,6 +35,28 @@ changes are listed in the `ibexa/core` release notes.
   SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
   tables have ids of their own there, newer than 2.0.2. An older one is named
   before anything is changed.
+- Fixed: `exponential:install --delete-existing-content` stops also when a database
+  has the versions of both Exponential and the platform on record and the content
+  is in the tables of Exponential. To upgrade such a database, run
+  `ibexa:doctrine:migrations:migrate`.
+- Fixed: `exponential:install exponential-oss` creates the tables of Exponential
+  Platform Layouts when it is installed. Its pages in the administration ended
+  with an error before.
+- Fixed: The migration that renames the tables of version 4.6 also finds them when a
+  "schema_filter" of the project hides them. It then checks the database before it
+  changes anything, and leaves renamed tables alone.
+- Added: `ibexa.shared_database.announce_changes: true` tells an Exponential with
+  its own installation on the same database about every change made in the
+  platform, so that it does not go on showing what it has cached. Off by default.
+  Exponential needs the setting `SharedWithPlatform=enabled` for it. See
+  `doc/exponential-settings.md`.
+- Added: `exponential:database:adopt --widen-columns` gives a column that is too
+  short in the database of an Exponential installation the length the platform
+  needs. A default value of more than 50 characters for a text line could not be
+  saved there. Without the option the command only names the column.
+- Fixed: On Oracle, `exponential:database:adopt` and `exponential:database:check`
+  named the numbers of an Exponential installation as too small. They hold 38
+  digits.
 
 ## 6.0.0.11
 

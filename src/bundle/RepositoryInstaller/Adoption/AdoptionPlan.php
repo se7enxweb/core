@@ -30,6 +30,9 @@ final class AdoptionPlan
     /** @var list<array{table: string, name: string, problem: string}> */
     private array $differences = [];
 
+    /** @var list<array{table: Table, existingTable: Table, column: Column, length: int}> */
+    private array $shortColumns = [];
+
     public function addTable(Table $table): void
     {
         $this->tables[$table->getObjectName()->getUnqualifiedName()->getValue()] = $table;
@@ -55,6 +58,23 @@ final class AdoptionPlan
         string $problem
     ): void {
         $this->differences[] = ['table' => $table, 'name' => $name, 'problem' => $problem];
+    }
+
+    /**
+     * @param Column $column as it is in the existing table
+     */
+    public function addShortColumn(
+        Table $table,
+        Table $existingTable,
+        Column $column,
+        int $length
+    ): void {
+        $this->shortColumns[] = [
+            'table' => $table,
+            'existingTable' => $existingTable,
+            'column' => $column,
+            'length' => $length,
+        ];
     }
 
     /**
@@ -90,7 +110,17 @@ final class AdoptionPlan
     }
 
     /**
-     * True when the database lacks nothing. Definitions that differ do not count: they are never changed.
+     * The columns that refuse a text the platform accepts. They are differences too, and are only changed on request.
+     *
+     * @return list<array{table: Table, existingTable: Table, column: Column, length: int}>
+     */
+    public function getShortColumns(): array
+    {
+        return $this->shortColumns;
+    }
+
+    /**
+     * True when the database lacks nothing. Definitions that differ do not count: they are not changed without a request.
      */
     public function isEmpty(): bool
     {

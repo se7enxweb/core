@@ -13,6 +13,7 @@ use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\CachingHandler as CachingLanguageHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Type\MemoryCachingHandler as CachingContentTypeHandler;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ChangeNotice;
 use Ibexa\Core\Persistence\TransactionState;
 use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Throwable;
@@ -31,6 +32,9 @@ final class TransactionHandler implements TransactionHandlerInterface, Transacti
     /** @var CachingHandler|null */
     private $languageHandler;
 
+    /** @var ChangeNotice|null */
+    private $changeNotice;
+
     /** A commit that the database refuses ends the transaction, and whoever asked for it still rolls it back */
     private bool $isEndedByRefusedCommit = false;
 
@@ -42,6 +46,14 @@ final class TransactionHandler implements TransactionHandlerInterface, Transacti
         $this->connection = $connection;
         $this->contentTypeHandler = $contentTypeHandler;
         $this->languageHandler = $languageHandler;
+    }
+
+    /**
+     * Only with "ibexa.shared_database.announce_changes".
+     */
+    public function setChangeNotice(?ChangeNotice $changeNotice): void
+    {
+        $this->changeNotice = $changeNotice;
     }
 
     public function isTransactionActive(): bool
@@ -65,6 +77,10 @@ final class TransactionHandler implements TransactionHandlerInterface, Transacti
 
             throw $e;
         }
+
+        if ($this->changeNotice !== null && !$this->isTransactionActive()) {
+            $this->changeNotice->send();
+        }
     }
 
     public function rollback(): void
@@ -73,6 +89,9 @@ final class TransactionHandler implements TransactionHandlerInterface, Transacti
             $this->connection->rollBack();
         }
         $this->isEndedByRefusedCommit = false;
+        if ($this->changeNotice !== null && !$this->isTransactionActive()) {
+            $this->changeNotice->cancel();
+        }
 
         if ($this->contentTypeHandler !== null) {
             $this->contentTypeHandler->clearCache();

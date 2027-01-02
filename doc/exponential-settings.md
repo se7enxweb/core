@@ -280,6 +280,44 @@ that calls the address does the same.
 - When the check fails, for example because `var/cache` is not writable, an error is logged once and pages are served as
   without the check.
 
+## Changes made in the platform
+
+Exponential caches pages and parts of them. It does not see what the platform changes, and goes on showing the old content,
+also content that was hidden or deleted. Let the platform tell it, with one setting on each side:
+
+```yaml
+ibexa:
+    shared_database:
+        announce_changes: true   # default: false
+```
+
+```ini
+# settings/override/site.ini.append.php of Exponential
+[ContentSettings]
+SharedWithPlatform=enabled
+```
+
+An Exponential whose `settings/site.ini` does not have `SharedWithPlatform` cannot do this yet. Clear its content caches
+after changes in the platform instead: `php bin/php/ezcache.php --clear-tag=content`. A project with the Exponential
+kernel inside the platform and the legacy bridge does not need the setting: the bridge clears these caches itself.
+
+After each change to content, locations, the trash, sections, object states, content types, languages, URL aliases, users
+or roles, the platform writes a new random value into the entry `exp-platform-changes` of the table `ezsite_data`.
+Exponential looks at it every two seconds at most, and then lets everything it has cached of the content expire. Drafts do
+not count. `exponential_root` is not needed for this.
+
+- It is written once for a transaction, after it is saved, and not after a rollback.
+- When it cannot be written, the change stays saved and an error is logged once. The platform tries again at the end of
+  the request and with the next change.
+- Each change empties the content caches of Exponential completely. While editors work in the platform all day, its pages
+  are built anew more often.
+- Changes to tags themselves (TagsBundle) are not announced yet: their names and pages can stay old in Exponential until
+  the next change of content, or until its content caches are cleared.
+- Pages stored in front of Exponential (static pages, a proxy, a response cache) need the part `platformchanges` of its
+  cron jobs as well.
+- With database replicas, Exponential must read this entry and the content from the same server. Otherwise it can store
+  the old content once more.
+
 ## Drafts made in Exponential
 
 A draft made in Exponential holds only the language that is edited. When the platform publishes such a draft, for example

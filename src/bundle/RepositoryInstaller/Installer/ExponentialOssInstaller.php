@@ -21,6 +21,7 @@ namespace Ibexa\Bundle\RepositoryInstaller\Installer;
 #[KeepsExistingContent]
 class ExponentialOssInstaller extends CoreInstaller
 {
+    use LayoutsSchemaImportTrait;
     use LegacySchemaImportTrait;
 
     public function importSchema(): void
@@ -30,6 +31,7 @@ class ExponentialOssInstaller extends CoreInstaller
 
         parent::importSchema();
 
+        $this->importLayoutsSchemaIfInstalled();
         $this->importLegacySchema();
     }
 }

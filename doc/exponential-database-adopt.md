@@ -5,8 +5,9 @@ Deutsch: [Die Datenbank einer Exponential-Installation verwenden](ger-de/exponen
 `exponential:database:adopt` prepares the database of an existing Exponential 6 installation, so that the platform can
 use it together with Exponential. Both then show and edit the same content.
 
-The command adds the tables, columns and indexes the platform needs and Exponential does not have. It never drops,
-renames or changes anything that exists, and writes no content. Exponential keeps working on the database.
+The command adds the tables, columns and indexes the platform needs and Exponential does not have. It drops, renames and
+changes nothing that exists, and writes no content. Exponential keeps working on the database. Only with the option
+`--widen-columns` it also makes the columns longer that it names as too short.
 
 The tables keep the names of Exponential. This line of the platform has other names for many of them (`ibexa_content`
 instead of `ezcontentobject`), so it has to be told that the database has those of Exponential:
@@ -61,6 +62,7 @@ php bin/console exponential:database:adopt --apply
 | none | Shows the plan and changes nothing. |
 | `--dump-sql` | Shows the SQL statements of the plan as well. Can be combined with `--apply`. |
 | `--apply` | Carries the plan out, after asking whether a backup exists. |
+| `--widen-columns` | Also gives the columns named as too short the length the platform needs. Every value stays. Without `--apply` it shows the statements. |
 | `--backup-exists` | Confirms the backup, so that nothing is asked. Required with `--apply` in scripts (`--no-interaction`). |
 
 `ibexa:database:adopt` is a deprecated name of the same command.
@@ -83,6 +85,7 @@ Each part is only shown if there is something to say.
 | Part | Meaning |
 | --- | --- |
 | Definitions that differ, left as they are | Columns and indexes that both know, but define differently. For information. The command does not change them. |
+| Columns that are too short | Columns that refuse a text the platform accepts, see [Columns that are too short](#columns-that-are-too-short). |
 | Field types without an implementation in the platform | Content with such a field cannot be loaded, or an edit in the platform would empty the field. The setting below prevents both. |
 | Roles that give less access in the platform | Roles with a policy that has a Node and a Subtree limitation. Exponential asks for one of them, the platform for both. |
 | Settings for config/packages/ibexa.yaml | The settings for the last two. They are not needed with [`exponential_root`](exponential-settings.md), which covers both. |
@@ -131,9 +134,29 @@ Missing columns
 | These roles have a "state/assign" policy with a Location or Subtree limitation | On the platform such a policy gives no right. The command and the migrations leave it as it is. Without the limitation, the policy would give the right in the whole content tree. |
 
 `exponential:install` refuses the database of an Exponential installation and names this command. It stops also with the
-option `--delete-existing-content`, before it changes anything. When the database has a release entry of the platform as
-well, it recognizes Exponential only by the settings `exponential_root` or `used_by_exponential`: never use the option on
-a shared database.
+option `--delete-existing-content`, before it changes anything. That includes a database with the version entries of both,
+as long as the content is in the tables of Exponential. When the platform has content tables of its own there
+("ibexa_content"), it recognizes Exponential only by the settings `exponential_root` or `used_by_exponential`: never use
+the option on a shared database. To upgrade a database Exponential does not use any more, run
+`ibexa:doctrine:migrations:migrate` instead of the installation.
+
+## Columns that are too short
+
+An Exponential installation can have 50 characters for the column `data_text1` of `ezcontentclass_attribute`, where the
+platform has 255. It holds the default value of a text line, an e-mail address or an ISBN. Saving a longer default value
+in the platform then ends in a database error. The old value stays, and nothing that is stored is lost. SQLite has no such
+limit.
+
+Show the statement, then carry it out after a backup:
+
+```bash
+php bin/console exponential:database:adopt --widen-columns
+php bin/console exponential:database:adopt --widen-columns --apply
+```
+
+The upgrade check of an Exponential whose own schema still has 50 characters lists the column as changed. Do not
+run the statement it proposes: it would make the column shorter again. Once Exponential's own schema has 255 characters,
+the check no longer lists the column, and this warning does not apply any more.
 
 ## Commands that are stopped
 
@@ -164,6 +187,10 @@ tables with `schema_filter`.
   point) it [notices edits made in Exponential](exponential-settings.md#changes-made-in-exponential) by itself. Without
   it, set `CACHE_POOL=ibexa.cache_pool.none` in the environment to read all content from the database, or clear the cache
   pool `ibexa.cache_pool` after such edits.
+- **Content edited in the platform.** Exponential caches pages too. With `announce_changes: true` here and
+  `SharedWithPlatform=enabled` there it
+  [is told about edits made in the platform](exponential-settings.md#changes-made-in-the-platform). Without them, clear its
+  content caches after such edits.
 - **Content with keywords.** Keywords entered in the platform can be missing there after somebody has published a new
   version of the content in Exponential, even if they did not touch the keywords. Edit such content only in the
   platform, or enter the keywords again there afterwards. With an Exponential that keeps the keywords,

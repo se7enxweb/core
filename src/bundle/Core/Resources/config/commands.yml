@@ -47,6 +47,7 @@ services:
             $contentIdListGeneratorStrategy: '@Ibexa\Bundle\Core\Command\Indexer\ContentIdList\ContentTypeInputGeneratorStrategy'
             $repositoryConfigurationProvider: '@Ibexa\Contracts\Core\Container\ApiLoader\RepositoryConfigurationProviderInterface'
             $connection: '@ibexa.persistence.connection'
+            $debugDataHolder: '@?doctrine.debug_data_holder'
         tags:
             - { name: console.command }
 
@@ -90,5 +91,6 @@ services:
             $opaqueFieldTypes: '%ibexa.shared_database.opaque_field_types%'
             $connection: '@ibexa.persistence.connection'
             $anonymousUserId: '%ibexa.site_access.config.default.anonymous_user_id%'
+            $announcesChanges: '%ibexa.shared_database.announce_changes%'
         tags:
             - { name: console.command }
