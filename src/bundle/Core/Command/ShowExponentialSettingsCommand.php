@@ -42,6 +42,9 @@ final class ShowExponentialSettingsCommand extends Command
     /** @var int */
     private $anonymousUserId;
 
+    /** @var bool */
+    private $announcesChanges;
+
     /**
      * @param array<string, mixed>|null $report
      * @param string[] $opaqueFieldTypes
@@ -50,12 +53,14 @@ final class ShowExponentialSettingsCommand extends Command
         ?array $report,
         array $opaqueFieldTypes,
         ?Connection $connection = null,
-        int $anonymousUserId = 10
+        int $anonymousUserId = 10,
+        bool $announcesChanges = false
     ) {
         $this->report = $report;
         $this->opaqueFieldTypes = $opaqueFieldTypes;
         $this->connection = $connection;
         $this->anonymousUserId = $anonymousUserId;
+        $this->announcesChanges = $announcesChanges;
 
         parent::__construct();
     }
@@ -91,6 +96,7 @@ final class ShowExponentialSettingsCommand extends Command
             $rows[] = [$siteAccess, $name, $isMapped ? $value : '(set by the project)'];
         }
         $rows[] = ['', 'opaque_field_types', implode(', ', $this->opaqueFieldTypes)];
+        $rows[] = ['', 'announce_changes', $this->announcesChanges ? 'true' : 'false'];
         $io->table(['Siteaccess', 'Setting', 'Value'], $rows);
 
         $this->showStorage($io);
@@ -117,6 +123,12 @@ final class ShowExponentialSettingsCommand extends Command
             $io->listing($report['notes']);
         }
         $this->showTagAccess($io);
+        $io->note($this->announcesChanges
+            ? 'Exponential is told about changes made in the platform. It needs the setting SharedWithPlatform=enabled in the block '
+                . '[ContentSettings] of its site.ini; whether it has it is not checked here.'
+            : 'Exponential is not told about changes made in the platform and can go on showing what it has cached. Set '
+                . '"ibexa.shared_database.announce_changes: true" here and SharedWithPlatform=enabled in the block [ContentSettings] '
+                . 'of its site.ini, or clear its content caches after such changes.');
 
         return $this->showState($io);
     }

@@ -11,6 +11,7 @@ namespace Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
+use Ibexa\DoctrineSchema\MongoDb\Exception\MongoDbException;
 
 /**
  * @internal
@@ -52,6 +53,28 @@ final class MongoDb implements SiteData
         }
 
         $this->storage->update(self::TABLE, ['name' => $name], ['value' => $value]);
+    }
+
+    public function replaceValue(
+        string $name,
+        string $value
+    ): void {
+        if ($this->storage->update(self::TABLE, ['name' => $name], ['value' => $value]) > 0) {
+            return;
+        }
+
+        try {
+            $this->storage->getConnection()->upsert(
+                $this->storage->getCollection(self::TABLE),
+                $this->storage->toDocument(self::TABLE, ['name' => $name]),
+                $this->storage->toDocument(self::TABLE, ['value' => $value])
+            );
+        } catch (MongoDbException $e) {
+            // Another process was faster, unless there is still none
+            if ($this->storage->update(self::TABLE, ['name' => $name], ['value' => $value]) === 0) {
+                throw $e;
+            }
+        }
     }
 
     public function getDatabaseId(): string

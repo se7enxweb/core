@@ -164,6 +164,10 @@ tables with `schema_filter`.
   point) it [notices edits made in Exponential](exponential-settings.md#changes-made-in-exponential) by itself. Without
   it, set `CACHE_POOL=ibexa.cache_pool.none` in the environment to read all content from the database, or clear the cache
   pool `ibexa.cache_pool` after such edits.
+- **Content edited in the platform.** Exponential caches pages too. With `announce_changes: true` here and
+  `SharedWithPlatform=enabled` there it
+  [is told about edits made in the platform](exponential-settings.md#changes-made-in-the-platform). Without them, clear its
+  content caches after such edits.
 - **Content with keywords.** Keywords entered in the platform can be missing there after somebody has published a new
   version of the content in Exponential, even if they did not touch the keywords. Edit such content only in the
   platform, or enter the keywords again there afterwards. With an Exponential that keeps the keywords,

@@ -20,6 +20,11 @@ changes are listed in the `ibexa/core` release notes.
   SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
   tables have ids of their own there, newer than 2.0.2. An older one is named
   before anything is changed.
+- Added: `ibexa.shared_database.announce_changes: true` tells an Exponential with
+  its own installation on the same database about every change made in the
+  platform, so that it does not go on showing what it has cached. Off by default.
+  Exponential needs the setting `SharedWithPlatform=enabled` for it. See
+  `doc/exponential-settings.md`.
 
 ## 6.0.0.11
 

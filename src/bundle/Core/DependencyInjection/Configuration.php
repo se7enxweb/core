@@ -580,6 +580,14 @@ EOT;
                             ->defaultValue(30)
                             ->min(0)
                         ->end()
+                        ->booleanNode('announce_changes')
+                            ->info(
+                                'Whether an Exponential with its own installation is told in the database about changes made in ' .
+                                'the platform, so that it does not go on showing what it has cached. It needs ' .
+                                '"SharedWithPlatform=enabled" in the block [ContentSettings] of its site.ini.'
+                            )
+                            ->defaultFalse()
+                        ->end()
                     ->end()
                 ->end()
             ->end();

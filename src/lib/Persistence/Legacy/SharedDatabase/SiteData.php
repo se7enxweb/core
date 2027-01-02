@@ -31,6 +31,15 @@ interface SiteData
     ): void;
 
     /**
+     * The same with a single statement, for a value that several processes may write at once: the last one stays. The value
+     * must differ from the stored one. Not for use within a transaction, which a failed statement can end.
+     */
+    public function replaceValue(
+        string $name,
+        string $value
+    ): void;
+
+    /**
      * Tells databases apart, without anything secret.
      */
     public function getDatabaseId(): string;

@@ -103,6 +103,10 @@ edit does not clear the persistence cache of the platform. Then set <info>CACHE_
 (or <info>cache_service_name</info> in the settings of the siteaccesses) to read all content from the database, or clear the
 cache after edits in Exponential.
 
+In the other direction Exponential can go on showing what it has cached. Set <info>ibexa.shared_database.announce_changes</info>
+to true, and SharedWithPlatform=enabled in the block [ContentSettings] of Exponential's site.ini. An Exponential that
+does not have this setting needs its content caches cleared after edits in the platform.
+
 Running it again is safe: it only adds what is still missing. For an empty database use
 <info>exponential:install</info> instead.
 EOT
@@ -204,6 +208,11 @@ EOT
             'The platform caches content. It notices edits made in Exponential with "ibexa.shared_database.exponential_root". '
             . 'Without that setting, set CACHE_POOL=ibexa.cache_pool.none to always read the database, or clear the cache '
             . 'pool "ibexa.cache_pool" after such edits.'
+        );
+        $io->note(
+            'Exponential caches pages and can go on showing them after edits made in the platform. Set '
+            . '"ibexa.shared_database.announce_changes: true" here and SharedWithPlatform=enabled in the block [ContentSettings] '
+            . 'of its site.ini, or clear its content caches after such edits.'
         );
         $io->success('The platform can use this database now, together with the Exponential installation it belongs to.');
 
