@@ -307,22 +307,18 @@ final class DoctrineDatabaseTest extends TestCase
         bool $isRefused,
         ?AbstractPlatform $platform = null
     ): Connection {
-        $note = function (string $sql): void {
-            $this->settingStatements[] = $sql;
-        };
-
         $platform ??= str_contains($version, 'MariaDB') ? new MariaDBPlatform() : new MySQL84Platform();
 
-        return new class($version, $setting, $isRefused, $platform, $note) extends Connection {
-            public function __construct(
-                private readonly string $version,
-                private readonly ?string $setting,
-                private readonly bool $isRefused,
-                private readonly AbstractPlatform $serverPlatform,
-                private readonly Closure $note
-            ) {
-                parent::__construct(['memory' => true], new Driver());
-            }
+        $connection = new class(['memory' => true], new Driver()) extends Connection {
+            public string $version;
+
+            public ?string $setting;
+
+            public bool $isRefused;
+
+            public AbstractPlatform $serverPlatform;
+
+            public Closure $note;
 
             public function getDatabasePlatform(): AbstractPlatform
             {
@@ -334,8 +330,11 @@ final class DoctrineDatabaseTest extends TestCase
                 return $this->version;
             }
 
-            public function fetchNumeric(string $query, array $params = [], array $types = []): array|false
-            {
+            public function fetchNumeric(
+                string $query,
+                array $params = [],
+                array $types = []
+            ): array | false {
                 if (!str_starts_with($query, 'SHOW')) {
                     return parent::fetchNumeric($query, $params, $types);
                 }
@@ -344,8 +343,11 @@ final class DoctrineDatabaseTest extends TestCase
                 return $this->setting === null ? false : ['innodb_snapshot_isolation', $this->setting];
             }
 
-            public function executeStatement(string $sql, array $params = [], array $types = []): int|string
-            {
+            public function executeStatement(
+                string $sql,
+                array $params = [],
+                array $types = []
+            ): int | string {
                 if (!str_starts_with($sql, 'SET')) {
                     return parent::executeStatement($sql, $params, $types);
                 }
@@ -357,6 +359,15 @@ final class DoctrineDatabaseTest extends TestCase
                 return 0;
             }
         };
+        $connection->setting = $setting;
+        $connection->isRefused = $isRefused;
+        $connection->version = $version;
+        $connection->serverPlatform = $platform;
+        $connection->note = function (string $sql): void {
+            $this->settingStatements[] = $sql;
+        };
+
+        return $connection;
     }
 
     private function createSearchIndexWithDeadlocks(
