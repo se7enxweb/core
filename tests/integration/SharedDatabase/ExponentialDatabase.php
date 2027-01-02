@@ -109,10 +109,10 @@ final class ExponentialDatabase
             return;
         }
 
-        // The installer asks for the directory "public" of a project
         // A listener adds the option when the console starts
         $application->getDefinition()->addOption(new InputOption('siteaccess', null, InputOption::VALUE_OPTIONAL));
         $tester = new CommandTester($application->find('exponential:install'));
+        // The installer asks for the directory "public" of a project
         $directory = (string)getcwd();
         $project = sys_get_temp_dir() . '/' . uniqid('shared-database-project', true);
         (new Filesystem())->mkdir($project . '/public');
