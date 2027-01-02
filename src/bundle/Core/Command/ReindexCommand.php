@@ -21,6 +21,7 @@ use Ibexa\Core\Search\Common\Indexer;
 use Ibexa\Core\Search\Legacy\Content\Indexer as LegacySearchIndexer;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Symfony\Bridge\Doctrine\Middleware\Debug\DebugDataHolder;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
@@ -54,6 +55,9 @@ class ReindexCommand extends Command
 
     /** After so many errors without a single success, the search engine is at fault and not the content. */
     private const int MAX_ERRORS_AT_START = 3;
+
+    /** In debug mode, the list of queries is emptied after so many items. */
+    private const int ITEMS_PER_LIST_OF_QUERIES = 10;
 
     /** So much of what a failed process wrote is shown, the log has all of it. */
     private const int MAX_LINES_OF_A_FAILED_PROCESS = 40;
@@ -99,7 +103,8 @@ class ReindexCommand extends Command
         ContentIdListGeneratorStrategyInterface $contentIdListGeneratorStrategy,
         private readonly RepositoryConfigurationProviderInterface $repositoryConfigurationProvider,
         ?string $phpPath = null,
-        private readonly ?Connection $connection = null
+        private readonly ?Connection $connection = null,
+        private ?DebugDataHolder $debugDataHolder = null
     ) {
         $this->gateway = $gateway;
         $this->searchIndexer = $searchIndexer;
@@ -126,6 +131,10 @@ class ReindexCommand extends Command
         OutputInterface $output
     ): void {
         parent::initialize($input, $output);
+        if ($input->hasOption('profile') && $input->getOption('profile')) {
+            // Somebody wants to see the queries of this command
+            $this->debugDataHolder = null;
+        }
         if (!$this->searchIndexer instanceof Indexer) {
             throw new RuntimeException(
                 sprintf(
@@ -353,6 +362,10 @@ class ReindexCommand extends Command
     /**
      * One faulty item must not keep the others of its portion out of the index.
      *
+     * In debug mode, Doctrine keeps every query with its parameters and its backtrace for the
+     * profiler. With a few hundred items this list takes a gigabyte, so it is emptied on the
+     * way, unless the option --profile asks for it.
+     *
      * @param int[] $contentIds
      *
      * @return int[] the items that could not be indexed
@@ -367,7 +380,17 @@ class ReindexCommand extends Command
         $indexer = $this->searchIndexer;
         $contentIds = array_values($contentIds);
         try {
-            $indexer->updateSearchIndex($contentIds, $commit);
+            if ($this->debugDataHolder === null) {
+                $indexer->updateSearchIndex($contentIds, $commit);
+            } else {
+                foreach (array_chunk($contentIds, self::ITEMS_PER_LIST_OF_QUERIES) as $someContentIds) {
+                    $indexer->updateSearchIndex($someContentIds, false);
+                    $this->debugDataHolder->reset();
+                }
+                if ($commit) {
+                    $indexer->updateSearchIndex([], true);
+                }
+            }
 
             return $indexer->takeFailedContentIds();
         } catch (Throwable $e) {
@@ -396,6 +419,7 @@ class ReindexCommand extends Command
                 ]);
                 $failedContentIds[] = $contentId;
             }
+            $this->debugDataHolder?->reset();
         }
         if ($commit) {
             $indexer->updateSearchIndex([], true);
