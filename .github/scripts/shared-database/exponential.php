@@ -57,9 +57,14 @@ $publish = static function ($version, $text) use ($load) {
     }
 };
 $create = static function ($language, $text) use ($publish) {
+    // Below a section of the site: visitors may not read new content directly below the content root
+    $parent = (int)eZURLAliasML::fetchNodeIDByPath('fit-healthy');
+    if ($parent <= 2) {
+        throw new RuntimeException('The site has no section fit-healthy');
+    }
     $object = eZContentClass::fetchByIdentifier('folder')->instantiateIn($language, 14, 1);
     eZNodeAssignment::create([
-        'contentobject_id' => $object->attribute('id'), 'contentobject_version' => 1, 'parent_node' => 2, 'is_main' => 1,
+        'contentobject_id' => $object->attribute('id'), 'contentobject_version' => 1, 'parent_node' => $parent, 'is_main' => 1,
     ])->store();
     $publish($object->version(1), $text);
 

@@ -94,10 +94,13 @@ jobs:
                 working-directory: exponential
                 env:
                     COMPOSER_ROOT_VERSION: dev-main
+                    COMPOSER_NO_AUDIT: 0 # setup-php turns the report about security advisories off
                 run: composer install --no-dev --prefer-dist --no-progress
             # No page of the administration is opened: the scripts, which build its files for the browser, are left out
             -   name: Install the platform with this core and the newest doctrine-schema
                 working-directory: project
+                env:
+                    COMPOSER_NO_AUDIT: 0
                 run: |
                     composer config repositories.core '{"type": "path", "url": "../core", "options": {"symlink": false, "versions": {"se7enxweb/exponential-platform-dxp-core": "6.0.99"}}}'
                     composer config repositories.doctrine-schema '{"type": "path", "url": "../doctrine-schema", "options": {"symlink": false, "versions": {"se7enxweb/doctrine-schema": "6.0.99"}}}'
