@@ -19,7 +19,6 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Tests\Integration\Core\RepositoryTestCase;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemPoolInterface;
 
@@ -27,7 +26,6 @@ use Psr\Cache\CacheItemPoolInterface;
  * Reads what Exponential stores for languages from the 63rd on. The rows are written here as Exponential writes them,
  * because the platform refuses to save next to them.
  */
-#[Group('sql')]
 final class ExtraLanguagesReadingTest extends RepositoryTestCase
 {
     private const int GSW = 1000000001;
@@ -39,27 +37,21 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
     {
         parent::setUp();
 
-        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
-        $this->contentId = (int)$connection->fetchOne(
-            'SELECT contentobject_id FROM ibexa_content_tree WHERE node_id = ?',
-            [self::CONTENT_TREE_ROOT_ID]
-        );
-        $content = $connection->fetchAssociative(
-            'SELECT current_version, content_type_id FROM ibexa_content WHERE id = ?',
-            [$this->contentId]
-        );
-        self::assertIsArray($content);
+        $rows = $this->getStoredRows();
+        $location = $rows->find('ibexa_content_tree', ['node_id' => self::CONTENT_TREE_ROOT_ID])[0];
+        $this->contentId = (int)$location['contentobject_id'];
+        $content = $rows->find('ibexa_content', ['id' => $this->contentId])[0];
         $version = (int)$content['current_version'];
 
         foreach ([[self::GSW, 'gsw-CH', 'Schwiizerdütsch'], [self::NDS, 'nds-DE', 'Plattdeutsch']] as [$id, $code, $name]) {
-            $connection->insert(Gateway::LANGUAGE_TABLE, ['id' => $id, 'locale' => $code, 'name' => $name]);
-            $connection->insert(Gateway::CONTENT_TABLE, [
+            $rows->insert(Gateway::LANGUAGE_TABLE, ['id' => $id, 'locale' => $code, 'name' => $name]);
+            $rows->insert(Gateway::CONTENT_TABLE, [
                 'contentobject_id' => $this->contentId,
                 'version' => $version,
                 'language_id' => $id,
                 'is_edited' => $id === self::NDS ? 1 : 0,
             ]);
-            $connection->insert(ContentGateway::CONTENT_NAME_TABLE, [
+            $rows->insert(ContentGateway::CONTENT_NAME_TABLE, [
                 'contentobject_id' => $this->contentId,
                 'content_version' => $version,
                 'content_translation' => $code,
@@ -67,14 +59,14 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
                 'language_id' => 0,
                 'name' => 'Name ' . $code,
             ]);
-            $connection->insert(Gateway::CONTENT_TYPE_TABLE, [
+            $rows->insert(Gateway::CONTENT_TYPE_TABLE, [
                 'contentclass_id' => (int)$content['content_type_id'],
                 'contentclass_version' => 0,
                 'language_id' => $id,
                 'name' => 'Type ' . $code,
             ]);
             foreach ([Gateway::OBJECT_STATE, Gateway::OBJECT_STATE_GROUP] as $ownerType) {
-                $connection->insert(Gateway::OBJECT_STATE_TABLE, [
+                $rows->insert(Gateway::OBJECT_STATE_TABLE, [
                     'owner_type' => $ownerType,
                     'owner_id' => $ownerType === Gateway::OBJECT_STATE ? 1 : 2,
                     'language_id' => $id,
@@ -82,19 +74,19 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
                 ]);
             }
 
-            $fields = $connection->fetchAllAssociative(
-                'SELECT * FROM ibexa_content_field WHERE contentobject_id = ? AND version = ? AND language_id > 0',
-                [$this->contentId, $version]
+            $fields = array_filter(
+                $rows->find('ibexa_content_field', ['contentobject_id' => $this->contentId, 'version' => $version]),
+                static fn (array $field): bool => (int)$field['language_id'] > 0
             );
             foreach ($fields as $field) {
                 // Far from the next numbers of the sequence on PostgreSQL
-                $field['id'] = 1000 + (int)$connection->fetchOne('SELECT MAX(id) FROM ibexa_content_field');
+                $field['id'] = 1000 + max(array_map(intval(...), array_column($rows->find('ibexa_content_field'), 'id')));
                 $field['language_id'] = 0;
                 $field['language_code'] = $code;
                 if ($field['data_type_string'] === 'ibexa_string') {
                     $field['data_text'] = 'Text ' . $code;
                 }
-                $connection->insert('ibexa_content_field', $field);
+                $rows->insert('ibexa_content_field', $field);
             }
         }
     }
@@ -232,14 +224,14 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
      */
     public function testACodeInBothTablesIsOneLanguage(): void
     {
-        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+        $rows = $this->getStoredRows();
         $languageService = $this->getIbexaTestCore()->getLanguageService();
         $contentService = $this->getIbexaTestCore()->getContentService();
         $contentInfo = $contentService->loadContentInfo($this->contentId);
         $code = $contentInfo->mainLanguageCode;
         $id = $languageService->loadLanguage($code)->id;
-        $connection->insert(Gateway::LANGUAGE_TABLE, ['id' => 1000000005, 'locale' => $code, 'name' => 'Twice']);
-        $connection->insert(Gateway::CONTENT_TABLE, [
+        $rows->insert(Gateway::LANGUAGE_TABLE, ['id' => 1000000005, 'locale' => $code, 'name' => 'Twice']);
+        $rows->insert(Gateway::CONTENT_TABLE, [
             'contentobject_id' => $this->contentId,
             'version' => $contentInfo->currentVersionNo,
             'language_id' => 1000000005,
@@ -324,9 +316,8 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
 
     private function setState(?string $state): void
     {
-        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
         if ($state !== null) {
-            $connection->insert('ibexa_site_data', ['name' => ExtraLanguagesGuard::STATE_NAME, 'value' => $state]);
+            $this->getStoredRows()->insert('ibexa_site_data', ['name' => ExtraLanguagesGuard::STATE_NAME, 'value' => $state]);
         }
 
         // The kernel is new for every test, a cache on disk or in Redis is not

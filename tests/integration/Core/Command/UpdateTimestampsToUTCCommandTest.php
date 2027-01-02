@@ -10,14 +10,13 @@ namespace Ibexa\Tests\Integration\Core\Command;
 
 use Ibexa\Bundle\Core\Command\UpdateTimestampsToUTCCommand;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway;
+use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway as MaintenanceGateway;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Console\Helper\HelperSet;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Tester\CommandTester;
 
 #[CoversClass(UpdateTimestampsToUTCCommand::class)]
-#[Group('sql')]
 final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
 {
     // five hours behind UTC, without summer time on the dates used here
@@ -75,8 +74,10 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
     public function testOnlyVersionsOfTheGivenTimeAreShifted(): void
     {
         $this->storeDates(self::DATES);
-        $connection = self::getDoctrineConnection();
-        $connection->executeStatement('UPDATE ' . Gateway::CONTENT_VERSION_TABLE . ' SET modified = 1000000000');
+        $rows = $this->getRows();
+        foreach ($rows->find(Gateway::CONTENT_VERSION_TABLE) as $version) {
+            $rows->update(Gateway::CONTENT_VERSION_TABLE, ['id' => (int)$version['id']], ['modified' => 1000000000]);
+        }
 
         self::assertStringContainsString('Nothing to process', $this->executeCommand(['--from' => '-1 day']));
         self::assertStringContainsString('Nothing to process', $this->executeCommand(['--to' => '2001-09-08']));
@@ -94,7 +95,9 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
      */
     private function executeCommand(array $options = []): string
     {
-        $command = new UpdateTimestampsToUTCCommand(self::getDoctrineConnection());
+        $gateway = self::getContainer()->get(MaintenanceGateway::class);
+        self::assertInstanceOf(MaintenanceGateway::class, $gateway);
+        $command = new UpdateTimestampsToUTCCommand(self::getDoctrineConnection(), null, $gateway);
         $command->setHelperSet(new HelperSet([new QuestionHelper()]));
         $tester = new CommandTester($command);
         $tester->setInputs(['yes']);
@@ -113,23 +116,25 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
      */
     private function storeDates(array $dates): void
     {
-        $connection = self::getDoctrineConnection();
-        $connection->executeStatement(
-            'UPDATE ' . Gateway::CONTENT_FIELD_TABLE . ' SET data_int = NULL WHERE ' . $this->isDate()
-        );
-        $keys = $connection->fetchAllAssociative(
-            'SELECT a.id, a.version FROM ' . Gateway::CONTENT_FIELD_TABLE . ' a'
-            . ' INNER JOIN ' . Gateway::CONTENT_VERSION_TABLE . ' v'
-            . ' ON v.contentobject_id = a.contentobject_id AND v.version = a.version'
-            . ' ORDER BY a.id, a.version'
-        );
-        self::assertGreaterThanOrEqual(count($dates), count($keys));
+        $rows = $this->getRows();
+        foreach ($this->findDateFields() as $field) {
+            $rows->update(Gateway::CONTENT_FIELD_TABLE, $this->getKey($field), ['data_int' => null]);
+        }
+        $versions = [];
+        foreach ($rows->find(Gateway::CONTENT_VERSION_TABLE) as $version) {
+            $versions[$version['contentobject_id'] . '-' . $version['version']] = true;
+        }
+        $fields = array_values(array_filter(
+            $this->sortFields($rows->find(Gateway::CONTENT_FIELD_TABLE)),
+            static fn (array $field): bool => isset($versions[$field['contentobject_id'] . '-' . $field['version']])
+        ));
+        self::assertGreaterThanOrEqual(count($dates), count($fields));
 
         foreach ($dates as $i => $date) {
-            $connection->update(
+            $rows->update(
                 Gateway::CONTENT_FIELD_TABLE,
-                ['data_type_string' => 'ibexa_date', 'data_int' => $date, 'sort_key_int' => $date],
-                $keys[$i]
+                $this->getKey($fields[$i]),
+                ['data_type_string' => 'ibexa_date', 'data_int' => $date, 'sort_key_int' => $date]
             );
         }
         self::assertSame($dates, $this->fetchDates());
@@ -140,18 +145,49 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
      */
     private function fetchDates(): array
     {
-        $query = 'SELECT data_int, sort_key_int FROM ' . Gateway::CONTENT_FIELD_TABLE
-            . ' WHERE data_int IS NOT NULL AND ' . $this->isDate() . ' ORDER BY id, version';
-        $rows = self::getDoctrineConnection()->fetchAllAssociative($query);
-        $dates = array_map('intval', array_column($rows, 'data_int'));
-        self::assertSame($dates, array_map('intval', array_column($rows, 'sort_key_int')));
+        $fields = array_filter(
+            $this->sortFields($this->findDateFields()),
+            static fn (array $field): bool => $field['data_int'] !== null
+        );
+        $dates = array_map('intval', array_column($fields, 'data_int'));
+        self::assertSame($dates, array_map('intval', array_column($fields, 'sort_key_int')));
 
         return $dates;
     }
 
-    private function isDate(): string
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function findDateFields(): array
     {
-        return "data_type_string IN ('ibexa_date', 'ibexa_datetime')";
+        $rows = $this->getRows();
+
+        return [
+            ...$rows->find(Gateway::CONTENT_FIELD_TABLE, ['data_type_string' => 'ibexa_date']),
+            ...$rows->find(Gateway::CONTENT_FIELD_TABLE, ['data_type_string' => 'ibexa_datetime']),
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $fields
+     *
+     * @return list<array<string, mixed>> in the order in which the command reads them
+     */
+    private function sortFields(array $fields): array
+    {
+        usort($fields, fn (array $a, array $b): int => array_values($this->getKey($a)) <=> array_values($this->getKey($b)));
+
+        return $fields;
+    }
+
+    /**
+     * @param array<string, mixed> $field
+     *
+     * @return array{id: int, version: int}
+     */
+    private function getKey(array $field): array
+    {
+        return ['id' => (int)$field['id'], 'version' => (int)$field['version']];
     }
 
     /**

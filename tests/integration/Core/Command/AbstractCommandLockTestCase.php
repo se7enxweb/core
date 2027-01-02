@@ -89,6 +89,11 @@ abstract class AbstractCommandLockTestCase extends IbexaKernelTestCase
         return self::getServiceByClassName(Repository::class);
     }
 
+    protected function getRows(): StoredRows
+    {
+        return new StoredRows(self::getDoctrineConnection(), $this->storage);
+    }
+
     /**
      * Fails with "database is locked" on SQLite when the command holds the write lock.
      */
