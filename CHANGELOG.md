@@ -5,6 +5,10 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: On a database shared with Exponential, older versions of a content item
+  keep their keywords when the platform saves a new version. Where Exponential
+  had stored the keywords for all versions at once, the older ones also showed
+  those of the new version.
 - Fixed: `exponential:reindex` and the installation of the media demo could
   leave content out of the search index on MySQL and SQL Server. Several
   processes fill the index, and the database sometimes makes one of them give up
