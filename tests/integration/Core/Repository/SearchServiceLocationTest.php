@@ -19,7 +19,6 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchHit;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Tests\Solr\SetupFactory\LegacySetupFactory as LegacySolrSetupFactory;
 
@@ -493,8 +492,7 @@ class SearchServiceLocationTest extends BaseTestCase
      */
     public function testQueryModifiedField()
     {
-        // Check using get_class since the others extend SetupFactory\Legacy
-        if ($this->getSetupFactory() instanceof Legacy) {
+        if ($this->isLegacySearchEngineSetup()) {
             self::markTestIncomplete(
                 'Custom fields not supported by LegacySE ' .
                 '(@todo: Legacy should fallback to just querying normal field so this should be tested here)'
