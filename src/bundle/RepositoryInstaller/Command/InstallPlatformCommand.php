@@ -48,6 +48,8 @@ use Symfony\Component\Process\Process;
 )]
 final class InstallPlatformCommand extends Command
 {
+    /** The installation is complete except for some content items in the search index. */
+    public const int EXIT_CONTENT_NOT_INDEXED = ReindexCommand::EXIT_CONTENT_NOT_INDEXED;
     public const int EXIT_GENERAL_DATABASE_ERROR = 4;
     public const int EXIT_PARAMETERS_NOT_FOUND = 5;
     public const int EXIT_UNKNOWN_INSTALL_TYPE = 6;
@@ -217,16 +219,19 @@ final class InstallPlatformCommand extends Command
 
         $this->cacheClear();
 
+        $isIndexComplete = true;
         if ($keepsContent) {
             // The built-in search of Exponential uses the same collections
             $io->note('The search index was not changed. Run exponential:reindex to build it for the platform.');
         } elseif (!$input->getOption('skip-indexing')) {
-            $this->indexData($output, $siteaccess);
+            $isIndexComplete = $this->indexData($output, $siteaccess);
         }
 
-        return $installer instanceof HasFollowUpCommands
+        $exitCode = $installer instanceof HasFollowUpCommands
             ? $this->runFollowUpCommands($installer, $io, $siteaccess)
             : self::SUCCESS;
+
+        return $exitCode === self::SUCCESS && !$isIndexComplete ? self::EXIT_CONTENT_NOT_INDEXED : $exitCode;
     }
 
     /**
@@ -385,11 +390,13 @@ final class InstallPlatformCommand extends Command
      *       This is done after cache clearing to make sure no cached data from before sql import is used.
      *
      * IMPORTANT: This is done using a command because config has change, so container and all services are different.
+     *
+     * @return bool whether the index has every content item
      */
     private function indexData(
         OutputInterface $output,
         ?string $siteaccess = null
-    ): void {
+    ): bool {
         $output->writeln(
             sprintf('Search engine re-indexing, executing command exponential:reindex')
         );
@@ -400,9 +407,12 @@ final class InstallPlatformCommand extends Command
         }
 
         $exitCode = $this->executeCommand($output, $command, 300, [ReindexCommand::EXIT_CONTENT_NOT_INDEXED]);
-        if ($exitCode === ReindexCommand::EXIT_CONTENT_NOT_INDEXED) {
-            $output->writeln('<comment>The installation is complete, but the search index lacks the content items named above.</comment>');
+        if ($exitCode !== ReindexCommand::EXIT_CONTENT_NOT_INDEXED) {
+            return true;
         }
+        $output->writeln('<comment>The installation is complete, but the search index lacks the content items named above.</comment>');
+
+        return false;
     }
 
     /**

@@ -128,7 +128,7 @@ Missing columns
 | Nothing was changed. These columns have no type, and the platform cannot read their tables | Only on SQLite. Create each named table again with a type for every column and copy its rows. Tables the platform does not use can stay as they are. |
 | Nothing was changed. Add --backup-exists to confirm that a backup of the database exists. | Make the backup, then add the option. |
 | Images and files are not shared with Exponential | Set [`exponential_root`](exponential-settings.md) and remove `var_dir` from the project. |
-| RemoveStateAssignLocationLimitationsMigration would let these roles assign object states in the whole content tree | Record the migration instead of running it: `ibexa:doctrine:migrations:version --add`. |
+| These roles have a "state/assign" policy with a Location or Subtree limitation | On the platform such a policy gives no right. The command and the migrations leave it as it is. Without the limitation, the policy would give the right in the whole content tree. |
 
 `exponential:install` refuses the database of an Exponential installation and names this command. It stops also with the
 option `--delete-existing-content`, before it changes anything. When the database has a release entry of the platform as

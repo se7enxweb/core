@@ -11,7 +11,6 @@ namespace Ibexa\Bundle\RepositoryInstaller\Adoption;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
-use Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration;
 use Ibexa\Core\Persistence\Legacy\MongoDb\ConnectionProvider;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\Doctrine\NamesMiddleware;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
@@ -150,8 +149,8 @@ final class DatabaseContentInspector
     }
 
     /**
-     * The roles whose "state/assign" policies are limited to a part of the content tree. The platform's migration
-     * {@see RemoveStateAssignLocationLimitationsMigration} removes these limitations, which Exponential does honor.
+     * The roles whose "state/assign" policies are limited to a part of the content tree. The platform does not support
+     * these limitations: such a policy gives no right there.
      *
      * @return list<string>
      */
