@@ -51,7 +51,7 @@ final class PlaceholderFieldTypesTest extends TestCase
 
         $renderer = $this->createRenderer([['template' => self::PLACEHOLDERS, 'priority' => 0]]);
         foreach ($placeholders as $fieldType) {
-            $field = new Field(['value' => new Value('stored data')]);
+            $field = new Field(['value' => new Value(4711)]);
             self::assertSame('', $renderer->renderContentFieldView($field, $fieldType), $fieldType);
         }
     }
@@ -68,8 +68,8 @@ final class PlaceholderFieldTypesTest extends TestCase
         string $expected
     ): void {
         $resources = [];
-        foreach (self::getDefaultTemplates() as $template => $priority) {
-            $resources[] = ['template' => $template, 'priority' => $priority];
+        foreach (self::getDefaultTemplates() as $defaultTemplate => $priority) {
+            $resources[] = ['template' => $defaultTemplate, 'priority' => $priority];
         }
         $resources[] = ['template' => $template, 'priority' => 0];
 
