@@ -26,25 +26,15 @@ final class ExponentialMediaAddressesTest extends TestCase
      *
      * @dataProvider providePlatforms
      */
-    public function testFormsAndAccountsUseExampleAddresses(string $platform): void
+    public function testTheDemoUsesExampleAddresses(string $platform): void
     {
         $lines = $this->getLines($platform);
         $rows = $this->findInserts($lines, '(?:ibexa_user|ezuser)');
         self::assertCount(2, $rows);
 
-        $emailFields = array_filter(
-            $this->findInserts($lines, '(?:ibexa_content_field|ezcontentobject_attribute)'),
-            static fn (string $line): bool => (bool) preg_match("/'(?:ibexa_email|ezemail)'/", $line)
-        );
-        self::assertNotEmpty($emailFields);
-
-        $domains = [];
-        foreach ([...$rows, ...$emailFields] as $row) {
-            preg_match_all('/[\w.+-]+@([\w.-]+)/', $row, $matches);
-            $domains = [...$domains, ...$matches[1]];
-        }
-
-        self::assertSame(['example.com'], array_values(array_unique($domains)));
+        // also the recipients of the forms and the mail links of the texts
+        preg_match_all('/[\w.+-]+@([\w.-]+)/', implode("\n", $lines), $matches);
+        self::assertSame(['example.com'], array_values(array_unique($matches[1])));
     }
 
     /**
