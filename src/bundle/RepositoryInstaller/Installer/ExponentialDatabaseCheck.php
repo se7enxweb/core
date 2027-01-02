@@ -39,6 +39,11 @@ final class ExponentialDatabaseCheck
                 . 'data of it. Use an empty database, or "exponential:database:adopt" to share this one. To convert the '
                 . 'database for this version for good, run "exponential:database:convert", which explains the steps. Nothing was changed.';
         }
+        if (ExponentialDatabase::hasContentOfExponential($connection)) {
+            return 'This database has the tables of Exponential, and the versions of both Exponential and the platform '
+                . 'are on record. An installation could delete data of Exponential. Use an empty database. If Exponential '
+                . 'does not use this one any more, upgrade it with "ibexa:doctrine:migrations:migrate". Nothing was changed.';
+        }
 
         return null;
     }

@@ -46,6 +46,20 @@ final class ExponentialDatabase
         return self::isNamedIn($connection->fetchFirstColumn('SELECT name FROM ' . self::SITE_DATA_TABLE));
     }
 
+    /**
+     * True when the content is in the tables of Exponential, next to tables only Exponential creates, and it has
+     * recorded its version, whether the platform has recorded one or not. A project with the kernel of Exponential in
+     * it has its content in the table of the platform, also after an upgrade from an earlier version.
+     */
+    public static function hasContentOfExponential(Connection $connection): bool
+    {
+        return self::hasTables($connection, [self::SITE_DATA_TABLE, 'ezcontentobject'])
+            // With the names of Exponential, Doctrine shows its table under this name
+            && (NamesMiddleware::isUsedBy($connection) || !self::hasTables($connection, ['ibexa_content']))
+            && self::hasOwnTables($connection)
+            && in_array('ezpublish-version', $connection->fetchFirstColumn('SELECT name FROM ' . self::SITE_DATA_TABLE), true);
+    }
+
     public static function isUsedByStorage(Storage $storage): bool
     {
         return self::isNamedIn(array_column($storage->findColumns(self::SITE_DATA_TABLE, ['name'], []), 'name'));
