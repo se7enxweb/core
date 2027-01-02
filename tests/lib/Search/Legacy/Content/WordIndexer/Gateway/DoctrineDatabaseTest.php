@@ -9,10 +9,14 @@ declare(strict_types=1);
 namespace Ibexa\Tests\Core\Search\Legacy\Content\WordIndexer\Gateway;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDOConnection;
+use Doctrine\DBAL\Driver\PDOSqlite\Driver as SQLiteDriver;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DoctrineException;
 use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Error;
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
@@ -30,6 +34,9 @@ use PHPUnit\Framework\TestCase;
 final class DoctrineDatabaseTest extends TestCase
 {
     private Connection $connection;
+
+    /** @var string[] */
+    private array $settingStatements = [];
 
     protected function setUp(): void
     {
@@ -106,6 +113,90 @@ final class DoctrineDatabaseTest extends TestCase
 
         self::assertSame(3, $attempts);
         self::assertSame(0, $this->connection->getTransactionNestingLevel());
+    }
+
+    /**
+     * @return iterable<string, array{int, bool, int}>
+     */
+    public static function providerForTestItemIsWrittenAgainAfterRecordHasChanged(): iterable
+    {
+        yield 'another process has changed a word, on MariaDB' => [1020, true, 3];
+        yield 'another error' => [1054, true, 1];
+        yield 'the same number on another database' => [1020, false, 1];
+    }
+
+    /**
+     * @dataProvider providerForTestItemIsWrittenAgainAfterRecordHasChanged
+     */
+    public function testItemIsWrittenAgainAfterRecordHasChanged(
+        int $code,
+        bool $isMariaDb,
+        int $expectedAttempts
+    ): void {
+        if ($isMariaDb) {
+            // Refuses the setting, so that the item can only be repeated
+            $this->connection = $this->createServer('11.8.10-MariaDB', 'ON', true);
+        }
+        $error = $this->createStub(DriverException::class);
+        $error->method('getErrorCode')->willReturn($code);
+        $attempts = 0;
+        $searchIndex = $this->createSearchIndexWithDeadlocks(2, $attempts, $error);
+
+        $caught = null;
+        try {
+            $this->createGateway($searchIndex)->index(self::createFullTextData());
+        } catch (DriverException $caught) {
+        }
+
+        self::assertSame($expectedAttempts, $attempts);
+        self::assertSame($expectedAttempts === 1, $caught !== null);
+        self::assertSame(0, $this->connection->getTransactionNestingLevel());
+    }
+
+    /**
+     * The platform is always the one of MySQL here, as with "serverVersion=8.0" in the settings of a project that uses
+     * MariaDB. Only the server itself says what it is.
+     *
+     * @dataProvider providerForTestSnapshotIsolationIsSwitchedOffForOwnTransactions
+     *
+     * @param string[] $expectedForTwoItems
+     */
+    public function testSnapshotIsolationIsSwitchedOffForOwnTransactions(
+        string $version,
+        ?string $setting,
+        bool $isRefused,
+        array $expectedForTwoItems
+    ): void {
+        $this->connection = $this->createServer($version, $setting, $isRefused);
+        $searchIndex = $this->createStub(SearchIndex::class);
+        $searchIndex->method('getWords')->willReturn([['id' => 1, 'word' => 'foo']]);
+        $gateway = $this->createGateway($searchIndex);
+
+        $gateway->index(self::createFullTextData());
+        $gateway->index(self::createFullTextData());
+        self::assertSame($expectedForTwoItems, $this->settingStatements);
+
+        $this->settingStatements = [];
+        $this->connection->beginTransaction();
+        $gateway->index(self::createFullTextData());
+        $this->connection->commit();
+        self::assertSame([], $this->settingStatements, 'The transaction of the caller stays as it is.');
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null, bool, string[]}>
+     */
+    public static function providerForTestSnapshotIsolationIsSwitchedOffForOwnTransactions(): iterable
+    {
+        $read = "SHOW VARIABLES LIKE 'innodb_snapshot_isolation'";
+        $off = 'SET @search_index_isolation = @@innodb_snapshot_isolation, SESSION innodb_snapshot_isolation = OFF';
+        $restore = 'SET SESSION innodb_snapshot_isolation = @search_index_isolation';
+
+        yield 'MySQL' => ['8.4.0', null, false, []];
+        yield 'MariaDB without the variable' => ['10.6.17-MariaDB', null, false, [$read]];
+        yield 'MariaDB, switched off by the site' => ['11.8.10-MariaDB', 'OFF', false, [$read]];
+        yield 'MariaDB' => ['11.8.10-MariaDB', 'ON', false, [$read, $off, $restore, $off, $restore]];
+        yield 'MariaDB that refuses the setting' => ['11.8.10-MariaDB', 'ON', true, [$read, $off]];
     }
 
     public function testItemIsGivenUpAfterFiveDeadlocks(): void
@@ -198,17 +289,106 @@ final class DoctrineDatabaseTest extends TestCase
     /**
      * Like MySQL, MariaDB and SQL Server it ends the whole transaction, and Doctrine does not know.
      */
+    /**
+     * SQLite that answers like a server of the given version, and notes what is asked about its settings or changes them.
+     */
+    private function createServer(
+        string $version,
+        ?string $setting,
+        bool $isRefused
+    ): Connection {
+        $driver = new class($version) extends SQLiteDriver {
+            /** @var string */
+            private $version;
+
+            public function __construct(string $version)
+            {
+                $this->version = $version;
+            }
+
+            public function connect(array $params, $username = null, $password = null, array $driverOptions = [])
+            {
+                return new class($this->version) extends PDOConnection {
+                    /** @var string */
+                    private $version;
+
+                    public function __construct(string $version)
+                    {
+                        $this->version = $version;
+                        parent::__construct('sqlite::memory:');
+                    }
+
+                    public function getServerVersion()
+                    {
+                        return $this->version;
+                    }
+                };
+            }
+        };
+        $error = null;
+        if ($isRefused) {
+            $error = $this->createStub(DriverException::class);
+            $error->method('getErrorCode')->willReturn(1227);
+        }
+        $connection = new class(['memory' => true], $driver) extends Connection {
+            /** @var string|null */
+            public $setting;
+
+            /** @var \Doctrine\DBAL\Exception\DriverException|null */
+            public $refusal;
+
+            /** @var \Closure */
+            public $note;
+
+            public function getDatabasePlatform()
+            {
+                return new MySqlPlatform();
+            }
+
+            public function fetchNumeric(string $query, array $params = [], array $types = [])
+            {
+                if (strpos($query, 'SHOW') !== 0) {
+                    return parent::fetchNumeric($query, $params, $types);
+                }
+                ($this->note)($query);
+
+                return $this->setting === null ? false : ['innodb_snapshot_isolation', $this->setting];
+            }
+
+            public function executeStatement($sql, array $params = [], array $types = [])
+            {
+                if (strpos($sql, 'SET') !== 0) {
+                    return parent::executeStatement($sql, $params, $types);
+                }
+                ($this->note)($sql);
+                if ($this->refusal !== null) {
+                    throw $this->refusal;
+                }
+
+                return 0;
+            }
+        };
+        $connection->setting = $setting;
+        $connection->refusal = $error;
+        $connection->note = function (string $sql): void {
+            $this->settingStatements[] = $sql;
+        };
+
+        return $connection;
+    }
+
     private function createSearchIndexWithDeadlocks(
         int $deadlocks,
-        int &$attempts
+        int &$attempts,
+        ?DriverException $error = null
     ): SearchIndex {
         $searchIndex = $this->createStub(SearchIndex::class);
         $searchIndex->method('getContentObjectWords')->willReturnCallback(
-            function () use ($deadlocks, &$attempts): array {
+            function () use ($deadlocks, &$attempts, $error): array {
                 if (++$attempts <= $deadlocks) {
                     $this->connection->executeStatement('ROLLBACK');
 
-                    throw $this->createStub(DeadlockException::class);
+                    throw $error ?? $this->createStub(DeadlockException::class);
                 }
 
                 return [];
