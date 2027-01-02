@@ -103,6 +103,8 @@ step 'The search index' console exponential:reindex --processes=1
 step 'The caches' console cache:clear
 step 'The platform reads and writes' checks 11 platform work
 step 'Exponential reads that and writes' checks 7 exponential check
+# The platform is told of changes of Exponential only by requests to its site, which is not served yet
+step 'The cache of the platform is cleared' console cache:pool:clear --all
 step 'The platform reads that' checks 3 platform last
 
 serve

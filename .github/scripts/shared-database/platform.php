@@ -114,8 +114,6 @@ switch (getenv('STEP')) {
         $check($field->getName($high) === 'Auswahl' && ($stored[$high] ?? null) === $options[$high] && ($stored['eng-GB'] ?? null) === $options['eng-GB'], 'makes a content type with texts in both languages');
         break;
     case 'last':
-        // Another process than the one of Exponential, with the cache of the platform
-        $kernel->getContainer()->get('ibexa.cache_pool')->clear();
         $check($name($state['content'], 'eng-GB') === 'Written by both', 'reads the last edit of Exponential');
         $check($contents->loadContentInfo($state['high'])->mainLanguageCode === $high, 'the content without its translation has the highest language');
         $check($contents->loadVersionInfoById($state['high'])->languageCodes === [$high], 'and no other');
