@@ -5,6 +5,24 @@ changes are listed in the `ibexa/core` release notes.
 
 ## 6.x (unreleased)
 
+- Fixed: `exponential:reindex` and the installation of the media demo could
+  leave content out of the search index on MySQL and SQL Server. Several
+  processes fill the index, and the database sometimes makes one of them give up
+  (a deadlock). The item was then missing, on MySQL also every other one that
+  process had left. Now it is written again. Versions before this one fill the
+  index with `exponential:reindex --processes=1`.
+- Changed: `exponential:install` ends with the exit status 3 when the search index
+  lacks content items, like `exponential:reindex`. Before, it ended with 0. The
+  installation is complete then, and the command names the items as before. **A
+  script that goes on with `&&` stops there now.** Run `exponential:reindex
+  --processes=1` and go on, or accept the exit status 3 in the script.
+- Added: The installation type `exponential-media`, the media site demo, works on
+  SQL Server and Oracle. It needs a version of `se7enxweb/layouts-core` whose
+  tables have ids of their own there, newer than 2.0.2. An older one is named
+  before anything is changed.
+
+## 6.0.0.11
+
 - Added: `exponential:database:repair-keywords` gives versions made in Exponential
   the keywords back they lost on a shared database. It only lists them without
   `--apply`. See `doc/exponential-settings.md`.
@@ -17,6 +35,11 @@ changes are listed in the `ibexa/core` release notes.
   database that has the tables of the platform beside those of Exponential when
   the platform is set to use those of Exponential. `check` could not look at it,
   and `adopt` stopped with an error.
+- Fixed: `ibexa:doctrine:migrations:migrate` no longer widens the right of roles
+  with a `state/assign` policy that is limited to a Location or a Subtree.
+  Earlier releases removed this limitation, which gave the right in the whole
+  content tree. The command now names these roles and leaves them unchanged. The
+  notes of the release say how to find roles that were changed.
 
 ## 6.0.0.10
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Regenerate data/sqlite/media_data.sql and data/postgresql/media_data.sql from
-data/mysql/media_data.sql.
+Regenerate data/sqlite/media_data.sql, data/postgresql/media_data.sql and
+data/portable/media_data.jsonl from data/mysql/media_data.sql.
 
 The MySQL file is the source. Its string literals use MySQL's backslash
 escapes (\\n, \\r, \\t, \\0, \\Z, \\', \\", \\\\). Neither SQLite nor PostgreSQL
@@ -13,16 +13,25 @@ target dialect:
               with char(N), e.g. 'a' || char(10) || 'b'.
   PostgreSQL  'text' with '' for a quote; a literal that holds a backslash or
               a control character is written as an E'' string with \\n, \\r,
-              \\t and \\\\ escapes.
+              \\t and \\\\ escapes. Columns that are a boolean there get true and
+              false, and the tables of Exponential Layouts come parents first,
+              because their foreign keys cannot be switched off.
 
 Each statement stays on one line, because the installer splits the file on a
 semicolon at the end of a line (DbBasedInstaller::runQueriesFromFile()).
 
+The portable file is for the databases without an SQL file of their own (Oracle,
+SQL Server). It holds values, no SQL, and has one JSON document per line, so it
+can be read in small portions: an object with the name and the columns of a
+table, then one list of values per row.
+
 Usage:
-  python3 data/convert_media_data_sql.py           # rewrite both files
+  python3 data/convert_media_data_sql.py           # rewrite all files
   python3 data/convert_media_data_sql.py --check   # exit 1 if they are stale
 """
 
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -36,6 +45,29 @@ MYSQL_ESCAPES = {
     # MySQL keeps the backslash for \% and \_ (they only matter in LIKE).
     '%': '\\%', '_': '\\_',
 }
+
+
+# Columns that are a boolean on PostgreSQL, a small integer elsewhere.
+PG_BOOLEANS = {
+    'ibexa_content': ['is_hidden'],
+    'ibexa_content_type_field_definition': ['is_thumbnail'],
+    'ibexa_content_type_group': ['is_system'],
+    'nglayouts_block': ['always_available', 'translatable'],
+    'nglayouts_collection': ['always_available', 'translatable'],
+    'nglayouts_layout': ['shared'],
+    'nglayouts_rule_data': ['enabled'],
+    'nglayouts_rule_group_data': ['enabled'],
+}
+
+# The tables with foreign keys, parents first.
+PG_TABLE_ORDER = [
+    'nglayouts_layout', 'nglayouts_layout_translation', 'nglayouts_block', 'nglayouts_block_translation',
+    'nglayouts_zone', 'nglayouts_collection', 'nglayouts_collection_translation', 'nglayouts_block_collection',
+    'nglayouts_collection_item', 'nglayouts_collection_query', 'nglayouts_collection_query_translation',
+    'nglayouts_rule_group', 'nglayouts_rule_group_data', 'nglayouts_rule', 'nglayouts_rule_data',
+    'nglayouts_rule_target', 'nglayouts_rule_condition', 'nglayouts_rule_condition_rule', 'nglayouts_role',
+    'nglayouts_role_policy',
+]
 
 
 def tokenize(statement):
@@ -116,8 +148,38 @@ def pg_literal(value):
     return "E'" + body + "'"
 
 
+def pg_line(line):
+    table, columns, values = portable_row(line)
+    booleans = PG_BOOLEANS.get(table, [])
+    texts = []
+    for column, value in zip(columns, values):
+        if value is None:
+            texts.append('NULL')
+        elif column in booleans:
+            texts.append('true' if value else 'false')
+        else:
+            texts.append(pg_literal(value) if isinstance(value, str) else str(value))
+    return 'INSERT INTO "%s" (%s) VALUES (%s);' % (
+        table, ', '.join('"%s"' % column for column in columns), ','.join(texts)
+    )
+
+
+def sort_pg_rows(lines):
+    """Put the rows of the tables in PG_TABLE_ORDER in that order; comments and blank lines stay where they are."""
+    rows = {}
+    for i, line in enumerate(lines):
+        table = line.split('"', 2)[1] if line.startswith('INSERT') else ''
+        if table in PG_TABLE_ORDER:
+            rows[i] = table
+        elif table.startswith('nglayouts_'):
+            raise ValueError('no place in the order of the tables for ' + table)
+    ordered = [lines[i] for i in sorted(rows, key=lambda i: PG_TABLE_ORDER.index(rows[i]))]
+    for i, line in zip(rows, ordered):
+        lines[i] = line
+    return lines
+
+
 def convert(source_text, dbms):
-    literal = sqlite_literal if dbms == 'sqlite' else pg_literal
     lines = list(HEADER)
     if dbms == 'sqlite':
         lines += ['', 'PRAGMA foreign_keys = OFF;']
@@ -127,18 +189,60 @@ def convert(source_text, dbms):
         if not line.startswith('INSERT'):
             lines.append(line)
             continue
+        if dbms == 'postgresql':
+            lines.append(pg_line(line))
+            continue
         parts = tokenize(line)
-        lines.append(''.join(text if kind == 'sql' else literal(text) for kind, text in parts))
-    return '\n'.join(lines)
+        lines.append(''.join(text if kind == 'sql' else sqlite_literal(text) for kind, text in parts))
+    return '\n'.join(sort_pg_rows(lines) if dbms == 'postgresql' else lines)
+
+
+def portable_row(line):
+    """Return the table, the columns and the values of an INSERT with one row."""
+    parts = tokenize(line)
+    head = re.match(r'INSERT INTO "(\w+)" \(([^()]*)\) VALUES \(', parts[0][1])
+    if head is None or not parts[-1][1].rstrip().endswith(');'):
+        raise ValueError('not an INSERT with one row: ' + line[:120])
+    columns = re.findall(r'"(\w+)"', head.group(2))
+    strings = [text for kind, text in parts if kind == 'str']
+    # a quote cannot be part of the SQL outside of the literals, so it marks their places
+    sql = ''.join(text if kind == 'sql' else "'" for kind, text in parts)[head.end():].rstrip()[:-2]
+    values = []
+    for value in (part.strip() for part in sql.split(',')):
+        if value == "'":
+            values.append(strings.pop(0))
+        elif value == 'NULL':
+            values.append(None)
+        elif re.fullmatch(r'-?\d+', value):
+            values.append(int(value))
+        else:
+            raise ValueError('value %r in: %s' % (value, line[:120]))
+    if len(values) != len(columns) or strings:
+        raise ValueError('columns and values differ: ' + line[:120])
+    return head.group(1), columns, values
+
+
+def convert_portable(source_text):
+    lines = []
+    current = None
+    for line in source_text.split('\n'):
+        if not line.startswith('INSERT'):
+            continue
+        table, columns, values = portable_row(line)
+        if current != (table, columns):
+            current = (table, columns)
+            lines.append({'table': table, 'columns': columns})
+        lines.append(values)
+    return ''.join(json.dumps(line, ensure_ascii=False, separators=(',', ':')) + '\n' for line in lines)
 
 
 def main(argv):
     check = '--check' in argv
     source_text = SOURCE.read_text(encoding='utf-8')
     stale = []
-    for dbms in ('sqlite', 'postgresql'):
-        target = DATA_DIR / dbms / 'media_data.sql'
-        content = convert(source_text, dbms)
+    targets = {DATA_DIR / dbms / 'media_data.sql': convert(source_text, dbms) for dbms in ('sqlite', 'postgresql')}
+    targets[DATA_DIR / 'portable' / 'media_data.jsonl'] = convert_portable(source_text)
+    for target, content in targets.items():
         current = target.read_text(encoding='utf-8') if target.exists() else None
         if current == content:
             print('PASS %s is current' % target.relative_to(DATA_DIR.parent))
@@ -147,6 +251,7 @@ def main(argv):
             stale.append(target)
             print('FAIL %s is stale' % target.relative_to(DATA_DIR.parent))
             continue
+        target.parent.mkdir(exist_ok=True)
         target.write_text(content, encoding='utf-8')
         print('WROTE %s' % target.relative_to(DATA_DIR.parent))
     return 1 if stale else 0

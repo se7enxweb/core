@@ -37,7 +37,7 @@ final class ExponentialMediaInstallerFormsTest extends TestCase
             "INSERT INTO ezinfocollection_attribute (id, informationcollection_id, data_text) VALUES (9, 7, 'Answer')"
         );
 
-        (new ReflectionMethod($installer, 'dropTablesCreatedBy'))->invoke($installer, $schemaFile);
+        (new ReflectionMethod($installer, 'dropMediaTables'))->invoke($installer);
 
         self::assertFalse(
             $connection->createSchemaManager()->tablesExist(['eztags']),

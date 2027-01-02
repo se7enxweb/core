@@ -42,7 +42,7 @@ final class AdoptDatabaseCommandTest extends TestCase
         'ezcontentclass (id INTEGER, version INTEGER, identifier TEXT)',
         'ezcontentclass_attribute (contentclass_id INTEGER, version INTEGER, data_type_string TEXT)',
         'ezrole (id INTEGER, version INTEGER, name TEXT)',
-        'ezpolicy (id INTEGER, role_id INTEGER)',
+        'ezpolicy (id INTEGER, role_id INTEGER, module_name TEXT, function_name TEXT)',
         'ezpolicy_limitation (policy_id INTEGER, identifier TEXT)',
         'ezsite_data (name TEXT, value TEXT)',
     ];
@@ -97,6 +97,19 @@ final class AdoptDatabaseCommandTest extends TestCase
 
         self::assertStringContainsString('remove "ibexa.shared_database.names"', $display);
         self::assertStringContainsString('Do not run exponential:install', $display);
+    }
+
+    public function testRolesWithALimitationThePlatformDoesNotSupportAreNamed(): void
+    {
+        self::assertStringNotContainsString('state/assign', $this->execute(null, []));
+
+        $this->connection->executeStatement("INSERT INTO ezrole VALUES (1, 0, 'State editor')");
+        $this->connection->executeStatement("INSERT INTO ezpolicy VALUES (1, 1, 'state', 'assign')");
+        $this->connection->executeStatement("INSERT INTO ezpolicy_limitation VALUES (1, 'Subtree')");
+
+        foreach ([[], ['--apply' => true]] as $options) {
+            self::assertStringContainsString('Subtree limitation: State editor.', $this->execute(null, $options));
+        }
     }
 
     public function testNoHintWhenTheProjectLeavesOutNoLanguage(): void

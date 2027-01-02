@@ -12,6 +12,7 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
+use Ibexa\Bundle\Core\Command\ReindexCommand;
 use Ibexa\Bundle\RepositoryInstaller\Command\InstallPlatformCommand;
 use Ibexa\Bundle\RepositoryInstaller\Database\CheckPurpose;
 use Ibexa\Bundle\RepositoryInstaller\Database\CheckResult;
@@ -156,6 +157,28 @@ final class InstallPlatformCommandTest extends TestCase
     public function testInstallsOnAnEmptyDatabase(): void
     {
         self::assertSame(Command::SUCCESS, $this->runInstaller($this->once())->getStatusCode());
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function providerForTestTellsWhenTheSearchIndexIsNotComplete(): iterable
+    {
+        yield 'complete' => [0, Command::SUCCESS];
+        yield 'some content is missing' => [ReindexCommand::EXIT_CONTENT_NOT_INDEXED, InstallPlatformCommand::EXIT_CONTENT_NOT_INDEXED];
+    }
+
+    #[DataProvider('providerForTestTellsWhenTheSearchIndexIsNotComplete')]
+    public function testTellsWhenTheSearchIndexIsNotComplete(
+        int $exitCodeOfReindex,
+        int $expected
+    ): void {
+        (new Filesystem())->dumpFile($this->projectDir . '/bin/console', "<?php exit($exitCodeOfReindex);");
+
+        $tester = $this->runInstaller($this->once(), ['--skip-indexing' => false]);
+
+        self::assertSame($expected, $tester->getStatusCode());
+        self::assertSame($expected !== Command::SUCCESS, str_contains($tester->getDisplay(), 'the search index lacks the content items'));
     }
 
     public function testInstallsWhenTheContentTableIsEmpty(): void
@@ -383,7 +406,7 @@ final class InstallPlatformCommandTest extends TestCase
         // An option of the console application
         $command->addOption('siteaccess', null, InputOption::VALUE_OPTIONAL);
         $tester = new CommandTester($command);
-        $tester->execute(['type' => 'exponential-oss', '--skip-indexing' => true] + $input, ['interactive' => false]);
+        $tester->execute($input + ['type' => 'exponential-oss', '--skip-indexing' => true], ['interactive' => false]);
 
         return $tester;
     }
