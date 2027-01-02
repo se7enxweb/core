@@ -156,6 +156,8 @@ parameters:
     # Templates to use while rendering fields
     ibexa.site_access.config.default.field_templates:
         - {template: '%ibexa.default_templates.field_templates%', priority: 0}
+        # Empty blocks of the placeholder field types, after every other template
+        - {template: '@@IbexaCore/content_fields_placeholders.html.twig', priority: -10000}
 
     # Templates for Field edition. Follows the same structure than for field_templates
     ibexa.site_access.config.default.field_edit_templates: []

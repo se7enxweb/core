@@ -18,6 +18,11 @@ class TemplatesTest extends AbstractParserTestCase
 {
     private $config;
 
+    private const array DEFAULT_FIELD_TEMPLATES = [
+        ['template' => '%ibexa.default_templates.field_templates%', 'priority' => 0],
+        ['template' => '@IbexaCore/content_fields_placeholders.html.twig', 'priority' => -10000],
+    ];
+
     protected function getContainerExtensions(): array
     {
         return [
@@ -41,8 +46,8 @@ class TemplatesTest extends AbstractParserTestCase
         $this->assertConfigResolverParameterValue(
             'field_templates',
             array_merge(
-                // Adding default kernel value.
-                [['template' => '%ibexa.default_templates.field_templates%', 'priority' => 0]],
+                // Adding default kernel values.
+                self::DEFAULT_FIELD_TEMPLATES,
                 $groupFieldTemplates,
                 $demoSiteFieldTemplates
             ),
@@ -52,8 +57,8 @@ class TemplatesTest extends AbstractParserTestCase
         $this->assertConfigResolverParameterValue(
             'field_templates',
             array_merge(
-                // Adding default kernel value.
-                [['template' => '%ibexa.default_templates.field_templates%', 'priority' => 0]],
+                // Adding default kernel values.
+                self::DEFAULT_FIELD_TEMPLATES,
                 $groupFieldTemplates
             ),
             'fre',
@@ -61,7 +66,7 @@ class TemplatesTest extends AbstractParserTestCase
         );
         $this->assertConfigResolverParameterValue(
             'field_templates',
-            [['template' => '%ibexa.default_templates.field_templates%', 'priority' => 0]],
+            self::DEFAULT_FIELD_TEMPLATES,
             'ibexa_demo_site_admin',
             false
         );
