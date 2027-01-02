@@ -18,7 +18,7 @@ use Ibexa\Tests\Integration\Core\StoredRows;
  */
 trait StoredRowsTrait
 {
-    private function getConnection(): Connection
+    private static function getConnection(): Connection
     {
         $connection = self::getContainer()->get('test.' . Connection::class);
         self::assertInstanceOf(Connection::class, $connection);
@@ -26,9 +26,9 @@ trait StoredRowsTrait
         return $connection;
     }
 
-    private function getStoredRows(): StoredRows
+    private static function getStoredRows(): StoredRows
     {
-        $connection = $this->getConnection();
+        $connection = self::getConnection();
         if (MongoDbDriver::getUrl($connection) === null) {
             return new StoredRows($connection, null);
         }
@@ -36,5 +36,29 @@ trait StoredRowsTrait
         self::assertInstanceOf(Storage::class, $storage);
 
         return new StoredRows($connection, $storage);
+    }
+
+    /**
+     * @param array<string, int|string> $criteria
+     * @param string[] $columns all of them without any
+     *
+     * @return list<array<string, mixed>> sorted by the columns, as the two kinds of databases give no order of their own
+     */
+    private static function readRows(
+        string $table,
+        array $criteria = [],
+        array $columns = []
+    ): array {
+        $rows = [];
+        foreach (self::getStoredRows()->find($table, $criteria) as $row) {
+            ksort($row);
+            if ($columns !== []) {
+                $row = array_replace(array_flip($columns), array_intersect_key($row, array_flip($columns)));
+            }
+            $rows[] = $row;
+        }
+        sort($rows);
+
+        return $rows;
     }
 }

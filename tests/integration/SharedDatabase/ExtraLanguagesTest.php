@@ -8,16 +8,13 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
-use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
 use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Filter\Filter;
 use Ibexa\Core\Repository\Values\User\UserReference;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * Reads rows that an Exponential kernel wrote (_fixtures/extra_languages.php), not rows made for this test.
@@ -26,6 +23,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class ExtraLanguagesTest extends KernelTestCase
 {
+    use StoredRowsTrait;
+
     /** Published in gsw-CH, and with a draft that is only in ita-IT: its language mask has no language at all */
     private const int PUBLISHED = 700001;
 
@@ -48,15 +47,9 @@ final class ExtraLanguagesTest extends KernelTestCase
         self::$database->create();
         /** @var array<string, list<array<string, int|float|string|null>>> $tables */
         $tables = require __DIR__ . '/_fixtures/extra_languages.php';
-        foreach ($tables as $table => $rows) {
-            foreach ($rows as $row) {
-                self::getConnection()->insert($table, $row);
-            }
-        }
+        self::$database->insert($tables, self::getStoredRows());
         self::assertNotNull(self::$kernel);
-        $command = new CommandTester((new Application(self::$kernel))->find('exponential:database:adopt'));
-        $command->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
-        self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+        self::$database->adopt(self::$kernel);
         self::ensureKernelShutdown();
     }
 
@@ -173,13 +166,5 @@ final class ExtraLanguagesTest extends KernelTestCase
         $repository->getPermissionResolver()->setCurrentUserReference(new UserReference(14));
 
         return $repository;
-    }
-
-    private static function getConnection(): Connection
-    {
-        $connection = self::getContainer()->get('test.' . Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
-
-        return $connection;
     }
 }

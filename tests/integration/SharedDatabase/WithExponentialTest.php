@@ -55,9 +55,9 @@ final class WithExponentialTest extends KernelTestCase
         }
 
         self::bootKernel();
-        $database = new ExponentialDatabase($this->getConnection(), $this->directory);
+        $database = new ExponentialDatabase(self::getConnection(), $this->directory);
         $database->create();
-        $this->exponential = new ExponentialProcess($this->getConnection(), $this->directory);
+        $this->exponential = new ExponentialProcess(self::getConnection(), $this->directory);
         self::assertNotNull(self::$kernel);
         $database->adopt(self::$kernel);
     }
@@ -65,7 +65,7 @@ final class WithExponentialTest extends KernelTestCase
     protected function tearDown(): void
     {
         if ($this->directory !== '') {
-            (new ExponentialDatabase($this->getConnection(), $this->directory))->drop();
+            (new ExponentialDatabase(self::getConnection(), $this->directory))->drop();
         }
         parent::tearDown();
     }
@@ -381,7 +381,7 @@ final class WithExponentialTest extends KernelTestCase
      */
     private function getRows(int $id): array
     {
-        $stored = $this->getStoredRows();
+        $stored = self::getStoredRows();
         $rows = [];
         foreach ([
             'ibexa_content' => 'id',
@@ -407,7 +407,7 @@ final class WithExponentialTest extends KernelTestCase
 
     private function assertNoNumberInMasks(): void
     {
-        $rows = $this->getStoredRows();
+        $rows = self::getStoredRows();
         foreach (self::MASKS as $table => $columns) {
             foreach ($columns as $column) {
                 foreach ([self::GSW, self::GSW - 1, self::ITA, self::ITA - 1] as $number) {

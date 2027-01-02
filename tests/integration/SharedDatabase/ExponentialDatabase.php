@@ -11,9 +11,11 @@ namespace Ibexa\Tests\Integration\SharedDatabase;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
 use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
 use Ibexa\DoctrineSchema\MongoDb\Connection as MongoDbConnection;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
+use Ibexa\Tests\Integration\Core\StoredRows;
 use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -131,10 +133,22 @@ final class ExponentialDatabase
     /**
      * Rows with ids of their own leave the sequences of PostgreSQL behind. The next row would get an id that is taken.
      *
-     * @param array<string, list<array<string, int|float|string|null>>> $tables rows by table
+     * @param array<string, list<array<string, int|float|string|null>>> $tables rows by table, both with the names of
+     *        Exponential
+     * @param StoredRows|null $storedRows writes the rows on MongoDB
      */
-    public function insert(array $tables): void
-    {
+    public function insert(
+        array $tables,
+        ?StoredRows $storedRows = null
+    ): void {
+        if ($this->getEngine() === 'mongodb') {
+            if ($storedRows === null) {
+                throw new RuntimeException('MongoDB needs the stored rows');
+            }
+            $this->insertDocuments($tables, $storedRows);
+
+            return;
+        }
         foreach ($tables as $table => $rows) {
             foreach ($rows as $row) {
                 $this->connection->insert($table, $row);
@@ -145,6 +159,26 @@ final class ExponentialDatabase
             $sequence = $table . '_id_seq';
             if ($this->connection->fetchOne("SELECT 1 FROM pg_class WHERE relkind = 'S' AND relname = ?", [$sequence])) {
                 $this->connection->executeStatement("SELECT setval('$sequence', (SELECT MAX(id) FROM $table))");
+            }
+        }
+    }
+
+    /**
+     * @param array<string, list<array<string, int|float|string|null>>> $tables
+     */
+    private function insertDocuments(
+        array $tables,
+        StoredRows $storedRows
+    ): void {
+        $names = new ExponentialNames();
+        foreach ($tables as $storedTable => $rows) {
+            $table = $names->getPlatformTable($storedTable);
+            foreach ($rows as $row) {
+                $platformRow = [];
+                foreach ($row as $column => $value) {
+                    $platformRow[$names->getPlatformColumn($table, $column)] = $value;
+                }
+                $storedRows->insert($table, $platformRow);
             }
         }
     }

@@ -40,9 +40,9 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
         }
 
         self::bootKernel();
-        $database = new ExponentialDatabase($this->getConnection(), $this->directory);
+        $database = new ExponentialDatabase(self::getConnection(), $this->directory);
         $database->create();
-        $this->exponential = new ExponentialProcess($this->getConnection(), $this->directory);
+        $this->exponential = new ExponentialProcess(self::getConnection(), $this->directory);
         self::assertNotNull(self::$kernel);
         $database->adopt(self::$kernel);
         $this->exponential->run(['addLanguages', ['ger-DE', 'ita-IT']]);
@@ -51,7 +51,7 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
     protected function tearDown(): void
     {
         if ($this->directory !== '') {
-            (new ExponentialDatabase($this->getConnection(), $this->directory))->drop();
+            (new ExponentialDatabase(self::getConnection(), $this->directory))->drop();
         }
         parent::tearDown();
     }
@@ -147,7 +147,7 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
     ): array {
         [$id] = $this->exponential->run(['create', 2, ['eng-US' => 'Hello', 'ger-DE' => 'Hallo']]);
         [$draft] = $this->exponential->run(['draft', $id, 'ger-DE', 'Servus']);
-        $rows = $this->getStoredRows();
+        $rows = self::getStoredRows();
         self::assertSame(1, $rows->update(
             'ibexa_content_type_field_definition',
             ['content_type_id' => 1, 'status' => 0, 'identifier' => 'short_name'],
@@ -260,7 +260,7 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
             $rows
         ));
         // One row for each of the five fields in each language
-        $rows = $this->getStoredRows();
+        $rows = self::getStoredRows();
         $fields = $rows->find('ibexa_content_field', [
             'contentobject_id' => $id,
             'version' => (int)$rows->find('ibexa_content', ['id' => $id])[0]['current_version'],

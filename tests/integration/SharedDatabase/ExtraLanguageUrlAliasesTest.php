@@ -8,21 +8,21 @@ declare(strict_types=1);
 
 namespace Ibexa\Tests\Integration\SharedDatabase;
 
-use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\URLAlias;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use Ibexa\Core\Repository\Values\User\UserReference;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * URL aliases on a website where Exponential keeps more than 62 languages, through the services of the repository.
  */
 final class ExtraLanguageUrlAliasesTest extends KernelTestCase
 {
+    use StoredRowsTrait;
+
     private const int ROOT = 2;
     private const int HELLO = 700001;
     private const int IMPORT = 700002;
@@ -43,13 +43,11 @@ final class ExtraLanguageUrlAliasesTest extends KernelTestCase
         }
 
         self::bootKernel();
-        $database = new ExponentialDatabase($this->getConnection(), $directory);
+        $database = new ExponentialDatabase(self::getConnection(), $directory);
         $database->create();
-        $database->insert(require __DIR__ . '/_fixtures/extra_languages.php');
+        $database->insert(require __DIR__ . '/_fixtures/extra_languages.php', self::getStoredRows());
         self::assertNotNull(self::$kernel);
-        $command = new CommandTester((new Application(self::$kernel))->find('exponential:database:adopt'));
-        $command->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
-        self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+        $database->adopt(self::$kernel);
         self::ensureKernelShutdown();
         self::bootKernel();
     }
@@ -58,7 +56,7 @@ final class ExtraLanguageUrlAliasesTest extends KernelTestCase
     {
         $directory = (string)getenv('EXPONENTIAL_DIR');
         if ($directory !== '') {
-            (new ExponentialDatabase($this->getConnection(), $directory))->drop();
+            (new ExponentialDatabase(self::getConnection(), $directory))->drop();
         }
         parent::tearDown();
     }
@@ -179,14 +177,19 @@ final class ExtraLanguageUrlAliasesTest extends KernelTestCase
 
     protected function assertPostConditions(): void
     {
-        self::assertSame([], $this->fetch('SELECT * FROM ezurlalias_ml WHERE lang_mask > 7'));
-        self::assertSame([], $this->fetch(
-            'SELECT text FROM exp_urlalias WHERE parent <> 0'
-            . ' AND parent NOT IN (SELECT id FROM ezurlalias_ml) AND parent NOT IN (SELECT id FROM exp_urlalias)'
+        $aliases = self::readRows('ibexa_url_alias_ml');
+        self::assertSame([], array_filter($aliases, static fn (array $row): bool => (int)$row['lang_mask'] > 7));
+        $ids = array_map(intval(...), array_column($aliases, 'id'));
+        $extraAliases = $this->loadRows();
+        $allIds = [...$ids, ...array_map(intval(...), array_column($extraAliases, 'id'))];
+        self::assertSame([], array_filter(
+            $extraAliases,
+            static fn (array $row): bool => (int)$row['parent'] !== 0 && !in_array((int)$row['parent'], $allIds, true)
         ));
-        self::assertSame([], $this->fetch(
-            'SELECT text FROM exp_urlalias WHERE is_original = 1 AND is_alias = 0'
-            . ' AND id NOT IN (SELECT id FROM ezurlalias_ml)'
+        self::assertSame([], array_filter(
+            $extraAliases,
+            static fn (array $row): bool => (int)$row['is_original'] === 1 && (int)$row['is_alias'] === 0
+                && !in_array((int)$row['id'], $ids, true)
         ));
     }
 
@@ -253,15 +256,7 @@ final class ExtraLanguageUrlAliasesTest extends KernelTestCase
      */
     private function loadRows(): array
     {
-        return $this->fetch('SELECT * FROM exp_urlalias ORDER BY parent, text_md5, language_id');
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function fetch(string $sql): array
-    {
-        return $this->getConnection()->fetchAllAssociative($sql);
+        return self::readRows(Gateway::URL_ALIAS_TABLE);
     }
 
     private function getRepository(): Repository
@@ -271,13 +266,5 @@ final class ExtraLanguageUrlAliasesTest extends KernelTestCase
         $repository->getPermissionResolver()->setCurrentUserReference(new UserReference(14));
 
         return $repository;
-    }
-
-    private function getConnection(): Connection
-    {
-        $connection = self::getContainer()->get('test.' . Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
-
-        return $connection;
     }
 }
